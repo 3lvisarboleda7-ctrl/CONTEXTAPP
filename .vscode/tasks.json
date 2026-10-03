@@ -1,0 +1,75 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Fase 1: levantar",
+      "type": "shell",
+      "command": "docker compose -f infra/docker-compose.fase1.yml up -d",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Fase 1: detener",
+      "type": "shell",
+      "command": "docker compose -f infra/docker-compose.fase1.yml down",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Fase 2: levantar",
+      "type": "shell",
+      "command": "docker compose -f infra/docker-compose.fase2.yml up -d",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Flutter: run dev",
+      "type": "shell",
+      "command": "flutter run --flavor dev -t lib/main_dev.dart",
+      "options": { "cwd": "${workspaceFolder}/mobile" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend: sincronizar dependencias",
+      "type": "shell",
+      "command": "uv sync",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Pruebas: Flutter",
+      "type": "shell",
+      "command": "flutter test",
+      "options": { "cwd": "${workspaceFolder}/mobile" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Pruebas: backend",
+      "type": "shell",
+      "command": "uv run pytest",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Pruebas: SQL de Supabase",
+      "type": "shell",
+      "command": "bash supabase/tests/ejecutar.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Pruebas: todo",
+      "dependsOrder": "sequence",
+      "dependsOn": ["Pruebas: Flutter", "Pruebas: backend", "Pruebas: SQL de Supabase"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "ML: entrenar",
+      "type": "shell",
+      "command": "uv run python -m contextapp_ml.entrenar",
+      "options": { "cwd": "${workspaceFolder}/ml" },
+      "problemMatcher": []
+    }
+  ]
+}

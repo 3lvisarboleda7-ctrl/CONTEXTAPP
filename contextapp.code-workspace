@@ -1,0 +1,35 @@
+{
+  // Workspace multi-root: cada carpeta usa su propio SDK o intérprete.
+  // La raíz va primero para que .vscode/tasks.json y launch.json estén disponibles.
+  "folders": [
+    { "name": "contextapp (raíz)", "path": "." },
+    { "name": "mobile", "path": "mobile" },
+    { "name": "backend", "path": "backend" },
+    { "name": "ml", "path": "ml" },
+    { "name": "supabase", "path": "supabase" },
+    { "name": "infra", "path": "infra" },
+    { "name": "contracts", "path": "contracts" },
+    { "name": "docs", "path": "docs" }
+  ],
+  "settings": {
+    "files.eol": "\n",
+    "editor.formatOnSave": true
+  },
+  "extensions": {
+    "recommendations": [
+      "Dart-Code.dart-code",
+      "Dart-Code.flutter",
+      "fwcd.kotlin",
+      "ms-python.python",
+      "ms-python.vscode-pylance",
+      "charliermarsh.ruff",
+      "ms-azuretools.vscode-docker",
+      "redhat.vscode-yaml",
+      "github.vscode-github-actions",
+      "ms-ossdata.vscode-pgsql",
+      "bierner.markdown-mermaid",
+      "humao.rest-client",
+      "EditorConfig.EditorConfig"
+    ]
+  }
+}

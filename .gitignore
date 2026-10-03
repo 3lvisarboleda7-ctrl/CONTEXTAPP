@@ -1,0 +1,51 @@
+# ---------------------------------------------------------------
+# Secretos: nunca se versionan (la service_role solo vive en el
+# .env de la PC y en los secretos del CI)
+# ---------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+
+# ---------------------------------------------------------------
+# Datos y artefactos del modelo (datos personales: fuera de git)
+# ---------------------------------------------------------------
+ml/datos/
+ml/modelos/
+*.parquet
+*.joblib
+*.pkl
+
+# ---------------------------------------------------------------
+# Python / uv
+# ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+*.egg-info/
+dist/
+build/
+.coverage
+htmlcov/
+
+# ---------------------------------------------------------------
+# Supabase CLI (estado local)
+# ---------------------------------------------------------------
+supabase/.temp/
+supabase/.branches/
+
+# ---------------------------------------------------------------
+# Sistema operativo y editores
+# ---------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.idea/
+*.iml

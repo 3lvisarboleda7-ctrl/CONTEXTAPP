@@ -1,0 +1,49 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Flutter: dev",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/mobile",
+      "program": "lib/main_dev.dart",
+      "args": ["--flavor", "dev"]
+    },
+    {
+      "name": "Flutter: sin flavor (hasta configurar flavors)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/mobile",
+      "program": "lib/main.dart"
+    },
+    {
+      "name": "Backend: lanzador Fase 1",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/backend/lanzador_fase1.py",
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+      "envFile": "${workspaceFolder}/infra/.env",
+      "justMyCode": true
+    },
+    {
+      "name": "Backend: relay",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "relay_svc",
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+      "envFile": "${workspaceFolder}/infra/.env",
+      "justMyCode": true
+    },
+    {
+      "name": "ML: entrenar",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "contextapp_ml.entrenar",
+      "cwd": "${workspaceFolder}/ml",
+      "python": "${workspaceFolder}/ml/.venv/Scripts/python.exe",
+      "justMyCode": true
+    }
+  ]
+}
