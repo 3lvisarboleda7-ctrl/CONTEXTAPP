@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/sobre.schema.json",
+  "title": "Sobre de evento de ContextApp",
+  "description": "CloudEvents 1.0 con las extensiones correlationid y origen (PLAN §6.1). El contenido de 'data' se valida aparte contra el schema indicado en 'dataschema'.",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "subject",
+    "datacontenttype",
+    "dataschema",
+    "correlationid",
+    "origen",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "const": "1.0"
+    },
+    "id": {
+      "description": "UUID del evento. Clave de idempotencia: un consumidor ignora un id ya procesado.",
+      "$ref": "#/$defs/uuid"
+    },
+    "source": {
+      "description": "Productor: /contextapp/mobile, /contextapp/supabase o /contextapp/<servicio>.",
+      "type": "string",
+      "pattern": "^/contextapp/[a-z_]+$"
+    },
+    "type": {
+      "description": "pe.uni.contextapp.<entidad>.<hecho>.v<N>. La routing key en RabbitMQ es el type sin prefijo ni versión.",
+      "type": "string",
+      "pattern": "^pe\\.uni\\.contextapp\\.[a-z_]+\\.[a-z_]+\\.v[0-9]+$"
+    },
+    "time": {
+      "description": "Instante en que ocurrió el hecho, RFC 3339 con zona horaria.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "subject": {
+      "description": "Usuario seudónimo (auth.uid). Nunca nombres ni correos.",
+      "type": "string",
+      "minLength": 1
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "type": "string",
+      "pattern": "^contracts/eventos/[a-z_]+\\.[a-z_]+\\.v[0-9]+\\.json$"
+    },
+    "correlationid": {
+      "description": "Nace en ContextoActualizado y viaja por toda la cadena hasta RecomendacionDisponible.",
+      "$ref": "#/$defs/uuid"
+    },
+    "origen": {
+      "description": "Los eventos 'simulado' se excluyen de la evaluación.",
+      "enum": ["real", "manual", "simulado"]
+    },
+    "data": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}
