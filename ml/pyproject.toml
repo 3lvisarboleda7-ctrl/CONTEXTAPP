@@ -1,0 +1,35 @@
+[project]
+name = "contextapp-ml"
+version = "0.1.0"
+description = "Extracción, etiquetado, entrenamiento y evaluación del modelo de ContextApp"
+requires-python = ">=3.12"
+dependencies = [
+    "contextapp-features",
+    "scikit-learn>=1.6",
+    "pandas>=2.2",
+    "pyarrow>=18",
+    "psycopg[binary]>=3.2",
+    "matplotlib>=3.9",
+    "joblib>=1.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "ipykernel>=6.29",
+]
+
+[tool.uv.sources]
+contextapp-features = { path = "../backend/features", editable = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["contextapp_ml"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

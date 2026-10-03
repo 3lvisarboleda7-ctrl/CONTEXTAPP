@@ -1,0 +1,64 @@
+[project]
+name = "contextapp-backend"
+version = "0.1.0"
+description = "Servicios de ContextApp. Fase 1: los consumidores en un proceso; Fase 2: un contenedor por servicio."
+requires-python = ">=3.12"
+dependencies = [
+    "contextapp-comun",
+    "contextapp-features",
+    "relay-svc",
+    "contexto-svc",
+    "prediccion-svc",
+    "recomendaciones-svc",
+    "historial-svc",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = [
+    "comun",
+    "features",
+    "relay",
+    "contexto",
+    "prediccion",
+    "recomendaciones",
+    "historial",
+]
+
+[tool.uv.sources]
+contextapp-comun = { workspace = true }
+contextapp-features = { workspace = true }
+relay-svc = { workspace = true }
+contexto-svc = { workspace = true }
+prediccion-svc = { workspace = true }
+recomendaciones-svc = { workspace = true }
+historial-svc = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = [
+    "comun/tests",
+    "features/tests",
+    "relay/tests",
+    "contexto/tests",
+    "prediccion/tests",
+    "recomendaciones/tests",
+    "historial/tests",
+    "tests_integracion",
+]

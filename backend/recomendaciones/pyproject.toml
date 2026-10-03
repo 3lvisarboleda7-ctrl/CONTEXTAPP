@@ -1,0 +1,15 @@
+[project]
+name = "recomendaciones-svc"
+version = "0.1.0"
+description = "DECISIÓN (2/2) + ADAPTACIÓN: motor de reglas que publica RecomendacionDisponible y PoliticaAjustada"
+requires-python = ">=3.12"
+dependencies = [
+    "contextapp-comun",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["recomendaciones_svc"]

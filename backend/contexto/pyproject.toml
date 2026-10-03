@@ -1,0 +1,16 @@
+[project]
+name = "contexto-svc"
+version = "0.1.0"
+description = "PROCESAMIENTO: agrega el contexto en ventanas de 15 min y publica ContextoPreparado"
+requires-python = ">=3.12"
+dependencies = [
+    "contextapp-comun",
+    "contextapp-features",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["contexto_svc"]
