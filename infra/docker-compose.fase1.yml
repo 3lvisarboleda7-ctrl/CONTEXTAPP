@@ -1,0 +1,146 @@
+# Fase 1 (EDA): todo lo que corre en la PC del equipo.
+#   docker compose -f infra/docker-compose.fase1.yml up -d                        # solo infraestructura
+#   docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d    # + relay y backend
+# Variables: copiar infra/.env.example a infra/.env.
+# Todos los puertos se publican solo en 127.0.0.1: la PC no debe ser alcanzable desde la red.
+name: contextapp-fase1
+
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?definir RABBITMQ_USER en infra/.env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:?definir RABBITMQ_PASS en infra/.env}
+      RABBITMQ_DEFAULT_VHOST: contextapp
+    ports:
+      - "127.0.0.1:5672:5672"     # AMQP
+      - "127.0.0.1:15672:15672"   # consola de administración
+    volumes:
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+      - rabbitmq-datos:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  # Importa exchanges, colas, bindings y políticas de rabbitmq/definitions.json.
+  # Se hace por la API HTTP (y no con load_definitions) para que las credenciales
+  # vivan solo en .env y no en un archivo versionado. La importación es idempotente.
+  rabbitmq-topologia:
+    image: curlimages/curl:8.10.1
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - ./rabbitmq/definitions.json:/definitions.json:ro
+    command:
+      - "-fsS"
+      - "--retry"
+      - "5"
+      - "--retry-connrefused"
+      - "--retry-delay"
+      - "3"
+      - "-u"
+      - "${RABBITMQ_USER}:${RABBITMQ_PASS}"
+      - "-H"
+      - "content-type: application/json"
+      - "-X"
+      - "POST"
+      - "--data-binary"
+      - "@/definitions.json"
+      - "http://rabbitmq:15672/api/definitions"
+    restart: "no"
+
+  # Fase 1: una sola base para los servicios, con un esquema por servicio
+  # (ver postgres/init). En la Fase 2 cada esquema pasa a su propia base.
+  postgres-servicios:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?definir POSTGRES_USER en infra/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD en infra/.env}
+      POSTGRES_DB: contextapp_servicios
+    ports:
+      - "127.0.0.1:5433:5432"     # 5433 para no chocar con un Postgres local
+    volumes:
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      - postgres-datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d contextapp_servicios"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-datos:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?definir GRAFANA_ADMIN_PASSWORD en infra/.env}
+      # Usados por provisioning/datasources para conectarse a postgres-servicios
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-datos:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+      - postgres-servicios
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # Servicios propios. Perfil "servicios": no arrancan hasta que
+  # existan sus Dockerfile (semana 3 en adelante).
+  # ---------------------------------------------------------------
+  relay:
+    profiles: ["servicios"]
+    build:
+      context: ../backend
+      dockerfile: relay/Dockerfile
+    environment:
+      AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/contextapp
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      SUPABASE_DB_URL: ${SUPABASE_DB_URL}
+      PUERTO_METRICAS: "9101"
+    depends_on:
+      rabbitmq-topologia:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  backend:
+    profiles: ["servicios"]
+    build:
+      context: ../backend
+      dockerfile: Dockerfile.fase1
+    environment:
+      AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/contextapp
+      SERVICIOS_DB_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-servicios:5432/contextapp_servicios
+      PUERTO_METRICAS: "9100"
+    depends_on:
+      rabbitmq-topologia:
+        condition: service_completed_successfully
+      postgres-servicios:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  rabbitmq-datos:
+  postgres-datos:
+  prometheus-datos:
+  grafana-datos:
