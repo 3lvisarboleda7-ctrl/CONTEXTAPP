@@ -1,0 +1,45 @@
+name: Mantener activo Supabase
+
+# Heredado del proyecto anterior. Supabase pausa los proyectos gratuitos tras
+# ~7 días sin actividad. Este workflow hace a diario una consulta mínima a la
+# base de cada proyecto (recolección y dev).
+#
+# Consulta la base directamente (y no una tabla por la API) para no depender
+# de que exista ninguna migración. Los secretos son las URIs del Session
+# pooler (IPv4, puerto 5432), las mismas que usa el relay.
+
+on:
+  schedule:
+    - cron: "0 12 * * *" # todos los días a las 12:00 UTC (07:00 en Lima)
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    name: Consulta a ${{ matrix.proyecto }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        proyecto: [recoleccion, dev]
+
+    steps:
+      - name: Asegurar el cliente de PostgreSQL
+        run: command -v psql >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+
+      - name: Consulta mínima
+        env:
+          PROYECTO: ${{ matrix.proyecto }}
+          URL_RECOLECCION: ${{ secrets.SUPABASE_DB_URL }}
+          URL_DEV: ${{ secrets.SUPABASE_DB_URL_DEV }}
+        run: |
+          # Se elige aquí y no con `cond && a || b` en la expresión: si faltara
+          # el secreto de un proyecto, la expresión caería en el otro sin avisar.
+          if [ "$PROYECTO" = "recoleccion" ]; then url="$URL_RECOLECCION"; secreto=SUPABASE_DB_URL
+          else url="$URL_DEV"; secreto=SUPABASE_DB_URL_DEV; fi
+
+          if [ -z "$url" ]; then
+            echo "::error::Falta el secreto $secreto."
+            exit 1
+          fi
+          psql -X -q -t -c "select 'activo: ' || now()" "$url"

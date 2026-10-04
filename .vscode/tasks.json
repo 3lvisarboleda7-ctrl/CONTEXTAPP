@@ -30,6 +30,13 @@
       "problemMatcher": []
     },
     {
+      "label": "Flutter: run recoleccion",
+      "type": "shell",
+      "command": "flutter run --flavor recoleccion -t lib/main.dart",
+      "options": { "cwd": "${workspaceFolder}/mobile" },
+      "problemMatcher": []
+    },
+    {
       "label": "Backend: sincronizar dependencias",
       "type": "shell",
       "command": "uv sync",
@@ -54,7 +61,11 @@
       "label": "Pruebas: SQL de Supabase",
       "type": "shell",
       "command": "bash supabase/tests/ejecutar.sh",
-      "options": { "cwd": "${workspaceFolder}" },
+      "options": {
+        "cwd": "${workspaceFolder}",
+        // Git Bash: en PowerShell, "bash" abre el de WSL, que no tiene el repo ni Docker.
+        "shell": { "executable": "C:\\Program Files\\Git\\bin\\bash.exe", "args": ["-c"] }
+      },
       "problemMatcher": []
     },
     {

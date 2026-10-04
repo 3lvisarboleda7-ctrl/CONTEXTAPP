@@ -1,0 +1,285 @@
+name: APK
+
+# Heredado del proyecto anterior ("cada push es una actualización"), adaptado a
+# los flavors (PLAN §9.3) y a las ramas del README:
+#
+#   merge a main         → flavor dev         → release main-latest        → aviso en app_config de contextapp-dev
+#   merge a recoleccion  → flavor recoleccion → release recoleccion-latest → aviso en app_config de contextapp (dataset)
+#   pull request         → solo analyze + test: no compila ni publica
+#   manual, otra rama    → flavor dev → release <rama>-latest, sin aviso (para probar una APK antes del merge)
+#
+# Un merge de un pull request ES un push a la rama de destino, así que basta
+# con listar main y recoleccion para que cada merge publique una actualización.
+# (En el proyecto anterior main no estaba en la lista: por eso un merge a main
+# no habría generado ninguna APK.)
+
+on:
+  push:
+    branches: [main, recoleccion]
+    paths:
+      - "mobile/**"
+      - "contracts/**"
+      - ".github/workflows/apk.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+      - "contracts/**"
+      - ".github/workflows/apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  # Un push nuevo cancela la compilación anterior de esa misma rama.
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: mobile
+
+jobs:
+  pruebas:
+    name: Analizar y probar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      # La versión se fija a propósito: una APK compilada con otro Flutter que
+      # el del equipo puede fallar de formas que no se reproducen en local.
+      - name: Configurar Flutter 3.47.3
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.3
+          channel: stable
+          cache: true
+
+      - name: Descargar dependencias
+        run: flutter pub get
+
+      - name: Analizar
+        run: flutter analyze
+
+      - name: Probar
+        run: flutter test
+
+  apk:
+    name: Compilar y publicar APK
+    needs: pruebas
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      # Cada rama va a su flavor y a su proyecto de Supabase. Los secretos se
+      # eligen aquí, en bash, y no con `cond && a || b` en la expresión: si
+      # faltara un secreto, la expresión caería en el del otro proyecto sin avisar.
+      - name: Elegir flavor y proyecto
+        id: destino
+        env:
+          URL_RECOLECCION: ${{ secrets.SUPABASE_URL }}
+          CLAVE_RECOLECCION: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          URL_DEV: ${{ secrets.SUPABASE_URL_DEV }}
+          CLAVE_DEV: ${{ secrets.SUPABASE_PUBLISHABLE_KEY_DEV }}
+          BUILD_SHA: ${{ github.sha }}
+        run: |
+          # Ref del proyecto del dataset. No es secreto: va en su URL pública.
+          REF_RECOLECCION=yjzbktkovfjwdsxdmhst
+          # main -> main ; steven/captura-uso -> steven-captura-uso
+          slug="$(echo "$GITHUB_REF_NAME" | tr './' '--')"
+
+          if [ "$GITHUB_REF_NAME" = "recoleccion" ]; then
+            flavor=recoleccion; entrada=lib/main.dart
+            url="$URL_RECOLECCION"; clave="$CLAVE_RECOLECCION"
+            case "$url" in
+              *"$REF_RECOLECCION"*) ;;
+              *) echo "::error::SUPABASE_URL falta o no apunta al proyecto de recolección ($REF_RECOLECCION)."; exit 1 ;;
+            esac
+          else
+            flavor=dev; entrada=lib/main_dev.dart
+            url="$URL_DEV"; clave="$CLAVE_DEV"
+            case "$url" in
+              *"$REF_RECOLECCION"*) echo "::error::SUPABASE_URL_DEV apunta al proyecto del dataset: el flavor dev nunca debe escribir ahí."; exit 1 ;;
+              "") echo "::warning::Sin SUPABASE_URL_DEV y SUPABASE_PUBLISHABLE_KEY_DEV, la APK no podrá conectarse a Supabase." ;;
+            esac
+          fi
+
+          # Se compila dentro de la APK. La clave publishable es pública por
+          # diseño (la protege RLS); la secreta nunca va aquí. BUILD_SHA y
+          # BUILD_RAMA permiten que la app se compare con app_config y sepa si
+          # hay una versión más nueva.
+          printf '{"SUPABASE_URL":"%s","SUPABASE_PUBLISHABLE_KEY":"%s","BUILD_SHA":"%s","BUILD_RAMA":"%s"}\n' \
+            "$url" "$clave" "$BUILD_SHA" "$slug" > env.json
+
+          {
+            echo "slug=$slug"
+            echo "flavor=$flavor"
+            echo "entrada=$entrada"
+          } >> "$GITHUB_OUTPUT"
+          echo "Rama $GITHUB_REF_NAME -> flavor $flavor"
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configurar Flutter 3.47.3
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.3
+          channel: stable
+          cache: true
+
+      - name: Descargar dependencias
+        run: flutter pub get
+
+      # Sin una clave fija, cada runner firma con una clave de depuración nueva
+      # y Android rechaza instalar la APK encima de la anterior ("conflicto con
+      # un paquete"): el aviso de actualización llevaría a una descarga que no
+      # se puede instalar. Con la clave de los secretos, todas comparten firma.
+      - name: Preparar la clave de firma
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FLAVOR: ${{ steps.destino.outputs.flavor }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            if [ "$FLAVOR" = "recoleccion" ]; then
+              echo "::error::Falta ANDROID_KEYSTORE_BASE64: la APK de recolección tiene que poder instalarse como actualización."
+              exit 1
+            fi
+            echo "::warning::Sin ANDROID_KEYSTORE_BASE64, la APK se firma con la clave de depuración y no podrá instalarse como actualización."
+            exit 0
+          fi
+
+          if [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Falta el secreto ANDROID_KEYSTORE_PASSWORD."
+            exit 1
+          fi
+
+          # `tr` quita saltos, espacios y retornos de carro: copiar el base64
+          # desde Windows suele colar un \r que rompe la decodificación.
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" \
+            | tr -d '[:space:]' \
+            | base64 -d > android/app/upload-keystore.jks || {
+              echo "::error::ANDROID_KEYSTORE_BASE64 no es base64 válido. Ver .github/workflows/README.md."
+              exit 1
+            }
+
+          # Un keystore pesa unos 2,7 KB. Si quedó muy por debajo, el secreto se
+          # pegó a medias: mejor decirlo aquí que fallar luego en Gradle con
+          # "keystore was tampered with".
+          tam=$(wc -c < android/app/upload-keystore.jks)
+          if [ "$tam" -lt 1000 ]; then
+            echo "::error::El keystore quedó en $tam bytes: el secreto está incompleto."
+            exit 1
+          fi
+
+          cat > android/key.properties <<PROPS
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=contextapp
+          storeFile=upload-keystore.jks
+          PROPS
+
+      # Una sola compilación: --split-per-abi produce una APK por arquitectura.
+      # Se publican arm64 (la normal) y armeabi-v7a (celulares de 32 bits). Ya
+      # no se compilan la universal ni la de depuración: en un repo privado los
+      # minutos de Actions cuentan, y cada una duplicaba el tiempo.
+      #
+      # --build-number hace que el versionCode suba en cada compilación.
+      # force-version-code-ignoring-abi deja el mismo versionCode en todas las
+      # arquitecturas, para que Android no vea una instalación como "vuelta atrás".
+      - name: Compilar APK de release
+        env:
+          FLAVOR: ${{ steps.destino.outputs.flavor }}
+          ENTRADA: ${{ steps.destino.outputs.entrada }}
+        run: |
+          flutter build apk --release --split-per-abi \
+            --flavor "$FLAVOR" -t "$ENTRADA" \
+            --dart-define-from-file=env.json \
+            --build-number=${{ github.run_number }} \
+            -Pforce-version-code-ignoring-abi=true
+
+      - name: Preparar archivos de descarga
+        env:
+          SLUG: ${{ steps.destino.outputs.slug }}
+          FLAVOR: ${{ steps.destino.outputs.flavor }}
+        run: |
+          mkdir -p dist
+          for abi in arm64-v8a armeabi-v7a; do
+            cp "build/app/outputs/flutter-apk/app-$abi-$FLAVOR-release.apk" \
+              "dist/ContextApp-$SLUG-$abi.apk"
+          done
+          ls -lh dist/*.apk | awk '{print "  " $9 "  " $5}'
+
+          cat > dist/notas-release.md <<NOTAS
+          APK generada automáticamente desde la rama \`$GITHUB_REF_NAME\` (flavor \`$FLAVOR\`, commit ${GITHUB_SHA::7}).
+
+          - \`ContextApp-$SLUG-arm64-v8a.apk\`: **la normal**, para cualquier celular actual. Es la que ofrece el aviso de actualización dentro de la app.
+          - \`ContextApp-$SLUG-armeabi-v7a.apk\`: solo para celulares de 32 bits.
+          NOTAS
+
+      - name: Guardar APK en la ejecución
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-${{ steps.destino.outputs.slug }}-${{ github.run_number }}
+          path: mobile/dist/*.apk
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Crear o actualizar la descarga permanente
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLUG: ${{ steps.destino.outputs.slug }}
+        run: |
+          tag="$SLUG-latest"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_REF_NAME" \
+              --title "APK de $GITHUB_REF_NAME" --notes "APK generada desde $GITHUB_REF_NAME." --prerelease
+          fi
+          gh release upload "$tag" dist/*.apk --clobber
+          gh release edit "$tag" --title "APK de $GITHUB_REF_NAME" --notes-file dist/notas-release.md
+
+      # Avisa a la app que hay una versión nueva. Escribe en app_config con la
+      # clave secreta del proyecto (anon y authenticated solo leen); esa clave
+      # nunca sale de este paso ni va en la APK.
+      - name: Avisar la versión nueva a la app
+        if: github.ref_name == 'main' || github.ref_name == 'recoleccion'
+        env:
+          URL_RECOLECCION: ${{ secrets.SUPABASE_URL }}
+          SECRETA_RECOLECCION: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          URL_DEV: ${{ secrets.SUPABASE_URL_DEV }}
+          SECRETA_DEV: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY_DEV }}
+          SLUG: ${{ steps.destino.outputs.slug }}
+        run: |
+          if [ "$GITHUB_REF_NAME" = "recoleccion" ]; then url="$URL_RECOLECCION"; clave="$SECRETA_RECOLECCION"
+          else url="$URL_DEV"; clave="$SECRETA_DEV"; fi
+
+          if [ -z "$clave" ]; then
+            echo "::warning::Sin la clave secreta del proyecto, la app no avisará de esta versión."
+            exit 0
+          fi
+
+          # Las claves nuevas (sb_secret_...) no son JWT: van solo en apikey.
+          # La service_role clásica (JWT) va también como Bearer.
+          cabeceras=(-H "apikey: $clave" -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates")
+          case "$clave" in sb_*) ;; *) cabeceras+=(-H "Authorization: Bearer $clave") ;; esac
+
+          apk_url="https://github.com/$GITHUB_REPOSITORY/releases/download/$SLUG-latest/ContextApp-$SLUG-arm64-v8a.apk"
+          codigo=$(curl -s -o respuesta.json -w '%{http_code}' -X POST "$url/rest/v1/app_config" "${cabeceras[@]}" \
+            -d "{\"rama\":\"$SLUG\",\"build_sha\":\"$GITHUB_SHA\",\"apk_url\":\"$apk_url\"}")
+
+          case "$codigo" in
+            2??) echo "Aviso publicado en app_config (HTTP $codigo)." ;;
+            404) echo "::warning::app_config todavía no existe en este proyecto (migración 0009_actualizaciones.sql). La APK se publicó, pero la app no avisará." ;;
+            *)   echo "::error::app_config respondió HTTP $codigo"; cat respuesta.json; exit 1 ;;
+          esac
