@@ -2,7 +2,7 @@
 
 | Documento | Estado | Dueño | Para cuándo |
 |---|---|---|---|
-| [PLAN.md](PLAN.md) | v1.0 | Todos | — |
+| [PLAN.md](PLAN.md) | v1.1 (cambios en §20) | Todos | — |
 | [adr/](adr/) | 0001–0003 | Quien toma la decisión | Una por decisión relevante |
 | `ARQUITECTURA.md` | Pendiente | Elvis | Semana 10 |
 | `BUENAS_PRACTICAS.md` | Pendiente: copiar el heredado + PLAN §13.2 | Elvis | Semana 1 |

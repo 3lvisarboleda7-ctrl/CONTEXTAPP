@@ -49,12 +49,8 @@ El contenedor `rabbitmq-topologia` importa `definitions.json` por la API HTTP y 
 | `historial.q` | `#` |
 | `relay.salida.q` | `recomendacion.disponible`, `politica.ajustada` |
 
-### Diferencias con el PLAN §6.3 (a confirmar por el equipo)
-
-1. **`contexto.q` también recibe `uso.registrado`.** `ContextoPreparado` incluye "última categoría usada" y "minutos desde el último uso" (§9.5); sin el uso, `contexto` no puede calcularlos sin una llamada síncrona a `historial`.
-2. **`contexto.q` recibe `consentimiento.cambiado` e `historial.eliminado`**, porque el catálogo (§6.2) dice que los consumen "todos" y `contexto` guardará una proyección por usuario.
-3. **`recomendaciones.q` enlaza los tres eventos de interacción por nombre** en lugar de `recomendacion.*`. El comodín también captura `recomendacion.disponible` y `recomendacion.expirada`, que publica el propio servicio, así que se consumiría sus propios eventos.
+Coincide con [PLAN v1.1 §6.3](../docs/PLAN.md#63-topología-en-rabbitmq), donde se explica por qué `contexto.q` recibe `uso.registrado` y por qué `recomendaciones.q` no usa el comodín `recomendacion.*`.
 
 ### Pendiente para la Fase 2
 
-`modelo.actualizado` está enlazado a `prediccion.q`. Con varias réplicas de `prediccion` (§5.5), una cola compartida reparte los mensajes entre réplicas y **solo una recargaría el modelo**. En la Fase 2 cada réplica debe declarar su propia cola exclusiva (*auto-delete*) enlazada a `modelo.actualizado`.
+`modelo.actualizado` está enlazado a `prediccion.q`. Con varias réplicas de `prediccion`, una cola compartida reparte los mensajes entre réplicas y **solo una recargaría el modelo**. En la Fase 2 cada réplica declara su propia cola exclusiva (*auto-delete*) enlazada a `modelo.actualizado` y, al arrancar, carga la versión vigente desde el registro de modelos (PLAN §6.3).

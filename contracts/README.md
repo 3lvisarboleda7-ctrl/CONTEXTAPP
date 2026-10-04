@@ -8,7 +8,7 @@ La app (Dart) y el backend (Python) validan contra estos JSON Schema. Ningún pr
 
 ```
 contracts/
-├── sobre.schema.json        # CloudEvents 1.0 + correlationid + origen
+├── sobre.schema.json        # CloudEvents 1.0 + correlationid + origen + recibidoen
 ├── eventos/                 # un schema por type, solo el contenido de "data"
 ├── ejemplos/
 │   ├── validos/             # fixtures que ambos lados usan en sus pruebas

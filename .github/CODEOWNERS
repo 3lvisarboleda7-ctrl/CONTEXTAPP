@@ -1,0 +1,39 @@
+# Revisor por carpeta según PLAN §14.2. GitHub pide la revisión del dueño
+# cuando otro integrante toca su carpeta. Si una ruta tiene varios dueños,
+# basta la aprobación de cualquiera de ellos. Gana la última regla que coincide.
+#
+# GitHub no deja que el autor apruebe su propio pull request. Si se activa
+# "Require review from Code Owners", las rutas con un solo dueño quedan
+# bloqueadas para los PR de ese mismo dueño. Por eso conviene exigir
+# 1 aprobación de cualquier integrante y usar este archivo para asignar revisores.
+
+# Por defecto: plataforma (Elvis)
+*                               @3lvisarboleda7-ctrl
+
+# Elvis: plataforma, eventos, DevOps y motor de reglas
+/supabase/                      @3lvisarboleda7-ctrl
+/infra/                         @3lvisarboleda7-ctrl
+/.github/                       @3lvisarboleda7-ctrl
+/backend/                       @3lvisarboleda7-ctrl
+/backend/comun/                 @3lvisarboleda7-ctrl
+/backend/relay/                 @3lvisarboleda7-ctrl
+/backend/recomendaciones/       @3lvisarboleda7-ctrl
+
+# Steven: app Flutter y captura nativa
+/mobile/                        @StevenCadilloS
+/docs/RECOLECCION.md            @StevenCadilloS
+
+# Juan: modelo, features, contexto, predicción e historial
+/ml/                            @jc2709
+/backend/features/              @jc2709
+/backend/contexto/              @jc2709
+/backend/prediccion/            @jc2709
+/backend/historial/             @jc2709
+/docs/PRIVACIDAD.md             @jc2709
+
+# Compartido
+/backend/tests_integracion/     @3lvisarboleda7-ctrl @StevenCadilloS @jc2709
+/infra/grafana/dashboards/      @3lvisarboleda7-ctrl @jc2709
+/contracts/                     @3lvisarboleda7-ctrl @StevenCadilloS @jc2709
+/docs/adr/                      @3lvisarboleda7-ctrl @StevenCadilloS @jc2709
+/docs/PLAN.md                   @3lvisarboleda7-ctrl @StevenCadilloS @jc2709

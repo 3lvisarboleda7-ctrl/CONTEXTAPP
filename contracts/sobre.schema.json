@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/sobre.schema.json",
   "title": "Sobre de evento de ContextApp",
-  "description": "CloudEvents 1.0 con las extensiones correlationid y origen (PLAN §6.1). El contenido de 'data' se valida aparte contra el schema indicado en 'dataschema'.",
+  "description": "CloudEvents 1.0 con las extensiones correlationid, origen y recibidoen (PLAN §6.1). El contenido de 'data' se valida aparte contra el schema indicado en 'dataschema'.",
   "type": "object",
   "required": [
     "specversion",
@@ -59,6 +59,11 @@
     "origen": {
       "description": "Los eventos 'simulado' se excluyen de la evaluación.",
       "enum": ["real", "manual", "simulado"]
+    },
+    "recibidoen": {
+      "description": "Hora de Supabase al recibir el evento. La fija fn_publicar_evento (el celular nunca la envía) y los eventos derivados la heredan. Se usa para el corte de 120 s, la marca de borrado y la latencia en el servidor (PLAN §6.1).",
+      "type": "string",
+      "format": "date-time"
     },
     "data": {
       "type": "object"
