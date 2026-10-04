@@ -16,7 +16,8 @@ on:
 jobs:
   keepalive:
     name: Consulta a ${{ matrix.proyecto }}
-    runs-on: ubuntu-latest
+    # Fijo, no ubuntu-latest: ese alias pasa a Ubuntu 26 el 2026-10-19, en plena recolección.
+    runs-on: ubuntu-24.04
     timeout-minutes: 3
     strategy:
       fail-fast: false
