@@ -1,7 +1,19 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Heredado: datos de la clave de firma. key.properties NO está en git; en CI lo
+// escribe .github/workflows/apk.yml a partir de los secretos del repositorio.
+val propiedadesFirma = Properties()
+val archivoFirma = rootProject.file("key.properties")
+val hayClavePropia = archivoFirma.exists()
+if (hayClavePropia) {
+    propiedadesFirma.load(FileInputStream(archivoFirma))
 }
 
 android {
@@ -29,11 +41,46 @@ android {
         versionName = flutter.versionName
     }
 
+    buildFeatures {
+        resValues = true
+    }
+
+    // PLAN §9.3: dos apps en el mismo celular. Un bug en dev nunca rompe el dataset.
+    flavorDimensions += "entorno"
+    productFlavors {
+        create("recoleccion") {
+            dimension = "entorno"
+            resValue("string", "app_name", "ContextApp")
+        }
+        create("dev") {
+            dimension = "entorno"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            resValue("string", "app_name", "ContextApp Dev")
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            if (hayClavePropia) {
+                keyAlias = propiedadesFirma.getProperty("keyAlias")
+                keyPassword = propiedadesFirma.getProperty("keyPassword")
+                storeFile = file(propiedadesFirma.getProperty("storeFile"))
+                storePassword = propiedadesFirma.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Con la clave propia, todas las APK comparten firma y una se instala
+            // encima de la anterior. Sin key.properties (un clon recién hecho) se
+            // usa la de depuración, para que `flutter build apk` no falle.
+            signingConfig = if (hayClavePropia) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

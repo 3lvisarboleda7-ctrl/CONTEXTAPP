@@ -10,11 +10,12 @@
       "args": ["--flavor", "dev"]
     },
     {
-      "name": "Flutter: sin flavor (hasta configurar flavors)",
+      "name": "Flutter: recoleccion",
       "type": "dart",
       "request": "launch",
       "cwd": "${workspaceFolder}/mobile",
-      "program": "lib/main.dart"
+      "program": "lib/main.dart",
+      "args": ["--flavor", "recoleccion"]
     },
     {
       "name": "Backend: lanzador Fase 1",
