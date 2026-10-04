@@ -42,7 +42,8 @@ defaults:
 jobs:
   pruebas:
     name: Analizar y probar
-    runs-on: ubuntu-latest
+    # Fijo, no ubuntu-latest: ese alias pasa a Ubuntu 26 el 2026-10-19, en plena recolección.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:
@@ -71,7 +72,7 @@ jobs:
     name: Compilar y publicar APK
     needs: pruebas
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
 
     steps:
