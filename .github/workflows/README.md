@@ -49,4 +49,4 @@ y pegarlo como `ANDROID_KEYSTORE_BASE64`.
 
 ## Instalar una APK
 
-La primera vez se descarga a mano desde *Releases*: `main-latest` para ContextApp Dev y `recoleccion-latest` para ContextApp, el archivo `…-arm64-v8a.apk`. Después, la app avisa sola cuando hay una versión nueva. Para eso necesita la tabla `app_config` (migración `0009`) y el servicio de actualización heredado en `mobile/`. Hasta que existan, el workflow publica la APK y deja una advertencia.
+La primera vez se descarga a mano desde *Releases*: `main-latest` para ContextApp Dev y `recoleccion-latest` para ContextApp, el archivo `…-arm64-v8a.apk`. Después, la app avisa sola cuando hay una versión nueva. Para eso necesita la tabla `app_config` (migración `0006`) y el servicio de actualización heredado en `mobile/`. Hasta que existan, el workflow publica la APK y deja una advertencia.
