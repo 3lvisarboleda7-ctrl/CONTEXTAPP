@@ -5,7 +5,7 @@
 ```
 supabase/
 ├── migrations/      # 0001…0009, en orden
-└── tests/           # 01…05_*.sql + ejecutar.sh (heredado: cada suite corre dentro de ROLLBACK)
+└── tests/           # 01…06_*.sql + ejecutar.sh (heredado: cada suite corre dentro de ROLLBACK)
 ```
 
 `config.toml` ya está generado (`supabase init`).
@@ -66,25 +66,59 @@ supabase db push                                   # aplica supabase/migrations/
 - Se trabaja siempre enlazado a **dev**. Solo Elvis enlaza a recolección (`yjzbktkovfjwdsxdmhst`), para aplicar migraciones ya probadas en dev, y al terminar vuelve a enlazar dev.
 - `supabase start` (una base local completa) necesita Docker Desktop.
 
-## Migraciones planificadas
+## Migraciones
 
-| Archivo | Contenido |
+| Archivo | Contenido | Estado |
+|---|---|---|
+| `0001_perfiles.sql` | `perfiles` (los crea un trigger en `auth.users`), `consentimientos` granulares con versión, fecha y `revocado_en`; `fn_otorgar_consentimiento`, `fn_revocar_consentimiento` | Lista |
+| `0002_zonas.sql` | `zonas` sin coordenadas | Lista |
+| `0003_catalogo_apps.sql` | `catalogo_apps` (con Realtime), `preferencias_app` | Lista |
+| `0004_recursos.sql` | `recursos_usuario` | Lista |
+| `0005_outbox.sql` | `eventos_entrada` (PK = `id` del evento), lista blanca `tipos_evento` y `campos_con_consentimiento`, `fn_publicar_evento` | Lista |
+| `0006_recomendaciones.sql` | `recomendaciones` con Realtime filtrado por RLS; solo escribe el relay | Pendiente |
+| `0007_politica.sql` | `politica_usuario` | Pendiente |
+| `0008_privacidad.sql` | `fn_eliminar_historial` (registra la marca de borrado), `fn_exportar_datos` | Pendiente |
+| `0009_actualizaciones.sql` | `app_config` (heredado) | Pendiente |
+
+Los valores fijos, que deben coincidir con `contracts/`:
+
+| Dominio | Valores |
 |---|---|
-| `0001_perfiles.sql` | `perfiles`, `consentimientos` granulares con versión, fecha y `revocado_en` |
-| `0002_zonas.sql` | `zonas` sin coordenadas |
-| `0003_catalogo_apps.sql` | `catalogo_apps`, `preferencias_app` |
-| `0004_recursos.sql` | `recursos_usuario` |
-| `0005_outbox.sql` | `eventos_entrada` (PK = `id` del evento) y `fn_publicar_evento` |
-| `0006_recomendaciones.sql` | `recomendaciones` con Realtime filtrado por RLS; solo escribe el relay |
-| `0007_politica.sql` | `politica_usuario` |
-| `0008_privacidad.sql` | `fn_eliminar_historial` (registra la marca de borrado), `fn_exportar_datos` |
-| `0009_actualizaciones.sql` | `app_config` (heredado) |
+| `categoria_app` | `educacion`, `productividad`, `comunicacion`, `entretenimiento` |
+| `tipo_consentimiento` | `uso_apps`, `ubicacion`, `movimiento` |
+| Tipo de zona | `casa`, `universidad`, `trabajo`, `otro` |
 
-### Notas para `0005_outbox.sql`
+### Cómo la usa la app
 
-- Guardar `recibido_en timestamptz default now()` (reloj del servidor) además del `time` del celular, y copiarlo al sobre como `recibidoen` (el celular nunca lo envía). Sirve para el corte de 120 s, la marca de borrado y la latencia en el servidor sin depender del reloj del teléfono.
-- Columna `seq` (`bigint generated always as identity`): el relay publica en ese orden, para que el uso pendiente llegue antes del contexto que pide la recomendación (PLAN §9.5).
-- Columna `publicado_en` nula hasta que el relay confirme la publicación en RabbitMQ. `NOTIFY` solo **despierta** al relay: si la PC estaba apagada, las notificaciones se pierden, así que al arrancar (y cada minuto) el relay lee las filas con `publicado_en IS NULL`.
+| Para qué | Cómo |
+|---|---|
+| Onboarding | `rpc('fn_otorgar_consentimiento', {tipo, version_texto})`, una vez por tipo. Repetirla con la misma versión no hace nada |
+| Revocar | `rpc('fn_revocar_consentimiento', {tipo})` |
+| Ver consentimientos | `select` en `consentimientos`; vigente = `revocado_en` nulo |
+| Publicar un evento | `rpc('fn_publicar_evento', {evento})` con el sobre completo **sin** `subject` ni `recibidoen`: los pone Supabase. Reenviar un evento que ya llegó (mismo `id`) no es error |
+| Zonas | La app genera el `id` y crea la zona con `insert`; después solo cambia `tipo` o `nombre` con `update`. No usar *upsert*: el `id` y el dueño no se pueden actualizar |
+| Recursos | Igual que las zonas. Cada recurso tiene `paquete` (abre una app) o `url` (https), nunca los dos. Para quitarlo de las sugerencias: `activo = false` |
+| Correcciones de categoría | *Upsert* en `preferencias_app` sobre (`usuario_id`, `paquete`) |
+| Catálogo | `select` en `catalogo_apps` y suscripción por Realtime |
+
+`usuario_id` toma `auth.uid()` por defecto: la app no lo envía.
+
+Si `fn_publicar_evento` rechaza un evento, el `hint` del error dice qué hacer con él:
+
+| `hint` | Qué hace la app |
+|---|---|
+| `no_autenticado` | Renueva la sesión y reintenta |
+| `sin_consentimiento` | Descarta el evento: el usuario no autorizó ese dato |
+| `sobre_invalido`, `tipo_no_permitido`, `subject_ajeno`, `id_repetido` | Error de la app: descarta el evento y lo registra en el log |
+
+`contexto.actualizado` no exige consentimiento como evento completo: sin ubicación ni movimiento, la hora sigue sirviendo para pedir una recomendación (modelo A). Lo exigen sus campos: `zonaId` y `velocidad` piden `ubicacion`, y `actividad` pide `movimiento`. Si llegan con un valor no nulo y falta ese consentimiento, se rechaza el evento. Estos nombres tienen que coincidir con los de `contracts/eventos/contexto.actualizado.v1.json`; si el schema usa otros, se cambian en `campos_con_consentimiento` con una migración nueva.
+
+### Cómo la usa el relay
+
+- Se conecta como `postgres` por el *pooler* en modo sesión y escucha el canal `eventos_entrada` (`LISTEN eventos_entrada`). Cada `insert` en el outbox manda un `NOTIFY` a ese canal.
+- `NOTIFY` solo **despierta** al relay: si la PC estaba apagada, las notificaciones se pierden. Por eso, al arrancar y cada minuto, publica las filas con `publicado_en IS NULL` en orden de `seq`. Así, el uso pendiente llega antes que el contexto que pide la recomendación (PLAN §9.5).
+- Publica la columna `sobre` tal cual: ya trae el `subject` de la sesión y el `recibidoen` de Supabase (igual a `recibido_en`), que sirve para el corte de 120 s, la marca de borrado y la latencia en el servidor.
+- Marca `publicado_en` cuando RabbitMQ confirma la publicación.
 
 ### Notas para `0008_privacidad.sql`
 
@@ -107,7 +141,16 @@ bash supabase/tests/ejecutar.sh     # o la tarea "Pruebas: SQL de Supabase" (nec
 
 Levanta una base desechable con la imagen `supabase/postgres` de la misma versión que los proyectos. Antes de las migraciones aplica `tests/preparar_base.sql`, que deja los permisos por defecto igual que en la nube. Después aplica todas las migraciones, corre cada `tests/NN_*.sql` dentro de su transacción con `ROLLBACK` y borra la base. El CI hace lo mismo (`supabase-sql.yml`).
 
-Las ayudas están en `tests/00_ayudas.sql`: `test_igual`, `test_cierto`, `test_falla` y `test_ok`, heredadas, más `test_como(rol, uid)`, que simula la sesión que PostgREST arma con el JWT:
+| Archivo | Prueba |
+|---|---|
+| `01_perfiles.sql` | Perfil automático, otorgar, revocar y versiones del consentimiento |
+| `02_zonas.sql` | Zonas propias, sin coordenadas; el `id` y el dueño no cambian |
+| `03_catalogo_apps.sql` | Lectura del catálogo, Realtime y correcciones del usuario |
+| `04_recursos.sql` | Recursos propios: app o enlace https |
+| `05_seguridad.sql` | La suite de seguridad del PLAN (abajo) |
+| `06_outbox.sql` | `fn_publicar_evento`: reintentos, orden, `recibidoen` y validación del sobre |
+
+Las ayudas están en `tests/00_ayudas.sql`: `test_igual`, `test_cierto`, `test_falla` y `test_ok`, heredadas, más tres de ContextApp. `test_usuario(uid)` da de alta un usuario en Auth. `test_sobre(tipo, data, id)` arma un sobre válido. `test_como(rol, uid)` simula la sesión que PostgREST arma con el JWT:
 
 ```sql
 begin;
@@ -120,4 +163,12 @@ rollback;
 
 ## Suite de seguridad (`tests/05_seguridad.sql`)
 
-Debe fallar si la clave pública puede escribir en `recomendaciones`, `politica_usuario` o `catalogo_apps`; si un usuario puede publicar eventos a nombre de otro; o si se acepta un evento cuyo consentimiento fue revocado.
+Debe fallar si la clave pública puede escribir en `recomendaciones`, `politica_usuario` o `catalogo_apps`; si un usuario puede publicar eventos a nombre de otro; o si se acepta un evento cuyo consentimiento fue revocado. Por ahora cubre `catalogo_apps`; `recomendaciones` y `politica_usuario` se suman con 0006 y 0007.
+
+Además revisa cuatro reglas que valen para cualquier tabla o función nueva de `public`:
+- Todas las tablas tienen RLS.
+- `anon` no ejecuta ninguna función.
+- `authenticated` solo ejecuta las funciones de una lista explícita. Una función nueva para la app hay que sumarla ahí a propósito.
+- Toda función `security definer` fija su `search_path`.
+
+Para comprobar que las pruebas detectan errores reales, al escribirlas se rompió a propósito cada regla: escritura de la clave pública en el catálogo, consentimientos desactivados, RLS apagado, permisos de más, sin el trigger del perfil, etc. Cada cambio hizo fallar la prueba esperada.

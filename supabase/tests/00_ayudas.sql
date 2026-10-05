@@ -97,6 +97,41 @@ begin
 end;
 $fn$;
 
+-- ContextApp: da de alta un usuario en Auth, como si se hubiera registrado.
+-- El trigger de 0001 le crea el perfil. Llamar antes de test_como().
+create or replace function test_usuario(uid uuid)
+returns void
+language sql
+as $fn$
+  insert into auth.users (id, aud, role) values (uid, 'authenticated', 'authenticated');
+$fn$;
+
+-- ContextApp: un sobre válido, como lo arma la app antes de llamar a
+-- fn_publicar_evento. [tipo] va sin el prefijo pe.uni.contextapp., p. ej.
+-- 'uso.registrado.v1'. Para probar un sobre roto, modificar el resultado con
+-- || (cambiar o agregar un campo) o con - (quitarlo).
+create or replace function test_sobre(
+  tipo text,
+  data jsonb default '{}',
+  id uuid default gen_random_uuid()
+)
+returns jsonb
+language sql
+as $fn$
+  select jsonb_build_object(
+    'specversion', '1.0',
+    'id', id,
+    'source', '/contextapp/mobile',
+    'type', 'pe.uni.contextapp.' || tipo,
+    'time', '2026-10-05T08:00:00-05:00',
+    'datacontenttype', 'application/json',
+    'dataschema', 'contracts/eventos/' || tipo || '.json',
+    'correlationid', gen_random_uuid(),
+    'origen', 'real',
+    'data', data
+  );
+$fn$;
+
 -- preparar_base.sql quita el EXECUTE por defecto, igual que en la nube. Las
 -- ayudas se pueden llamar con cualquier rol, también después de test_como().
 grant execute on function
@@ -104,5 +139,7 @@ grant execute on function
   test_cierto(boolean, text),
   test_falla(text, text, text),
   test_ok(text),
-  test_como(text, uuid)
+  test_como(text, uuid),
+  test_usuario(uuid),
+  test_sobre(text, jsonb, uuid)
 to public;
