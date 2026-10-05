@@ -62,10 +62,11 @@ Cada carpeta tiene su propio README.
 | Rama | Para qué | Cómo entra el código | Qué pasa con cada merge |
 |---|---|---|---|
 | `<nombre>/<tema>` | Trabajo diario, una rama por tema (p. ej. `steven/captura-uso`, `juan/etiquetado`) | Commits de su autor | Nada: en el PR, el CI analiza y prueba |
-| `main` | Integración | Solo por *pull request* aprobado | Se publica la APK **dev** y "ContextApp Dev" muestra "Actualizar" en los celulares |
-| `recoleccion` | La app que captura el dataset (desde la semana 2) | Solo por *pull request* desde `main` (o un arreglo urgente) | Se publica la APK **recoleccion** y "ContextApp" muestra "Actualizar" en los tres celulares |
+| `main` | Integración | Solo por *pull request* aprobado | Si el cambio toca `mobile/` o `contracts/`: se publica la APK **dev** y "ContextApp Dev" muestra "Actualizar" en los celulares |
+| `recoleccion` | La app que captura el dataset (desde la semana 2) | Solo por *pull request* desde `main` (o un arreglo urgente) | Si el cambio toca `mobile/` o `contracts/`: se publica la APK **recoleccion** y "ContextApp" muestra "Actualizar" en los tres celulares |
+| `fix/<tema>` | Arreglo urgente de la app de recolección | Sale de `recoleccion` | Nada: en el PR, el CI analiza y prueba |
 
-El merge de un *pull request* **es un push** a la rama de destino, así que dispara el workflow igual que un push directo. En el proyecto anterior `apk.yml` solo escuchaba `steven1.1` y `arbol5-modelo-ofertas`: un merge a `main` no generaba APK porque `main` no estaba en la lista. Aquí sí están `main` y `recoleccion` ([.github/workflows/README.md](.github/workflows/README.md)).
+El merge de un *pull request* **es un push** a la rama de destino, así que dispara el workflow igual que un push directo. En el proyecto anterior `apk.yml` solo escuchaba `steven1.1` y `arbol5-modelo-ofertas`: un merge a `main` no generaba APK porque `main` no estaba en la lista. Aquí sí están `main` y `recoleccion` ([.github/workflows/README.md](.github/workflows/README.md)). Para ahorrar minutos de Actions, la APK solo se compila si el cambio toca `mobile/`, `contracts/` o el propio `apk.yml`: un *pull request* que solo cambia `backend/` no publica APK, y eso es lo esperado.
 
 ```mermaid
 gitGraph
@@ -82,6 +83,12 @@ gitGraph
   merge juan/etiquetado id: "PR 2: APK dev"
   checkout recoleccion
   merge main id: "PR 3: APK recolección"
+  branch fix/permiso-uso
+  commit id: "arreglo"
+  checkout recoleccion
+  merge fix/permiso-uso id: "PR 4: APK recolección"
+  checkout main
+  merge recoleccion id: "PR 5: el arreglo vuelve a main"
 ```
 
 ### El día a día
@@ -89,17 +96,19 @@ gitGraph
 1. Partir de `main` actualizado: `git switch main` y `git pull`.
 2. Crear la rama del tema: `git switch -c steven/captura-uso`.
 3. Commits pequeños y `git push -u origin steven/captura-uso`.
-4. Abrir el *pull request* hacia `main`. CODEOWNERS pide la revisión al dueño de la carpeta, y el CI corre `flutter analyze`, `flutter test` y las pruebas SQL si se tocó `supabase/`.
+4. Abrir el *pull request* hacia `main`. CODEOWNERS pide la revisión al dueño de la carpeta. El CI corre `flutter analyze` y `flutter test` si se tocó `mobile/` o `contracts/`, y las pruebas SQL si se tocó `supabase/`.
 5. Otro integrante aprueba → **Squash and merge** → borrar la rama.
 6. Para probar una APK **antes** del merge: *Actions → APK → Run workflow* y elegir la rama. Publica `<rama>-latest` para instalarla a mano, sin avisar a la app.
 
 ### Pasar a recolección (desde la semana 2)
 
+**Crear la rama (una sola vez):** Elvis la crea desde `main` cuando la app recolectora de Steven ya esté en `main` y probada en ContextApp Dev: `git switch main`, `git pull` y `git push origin main:recoleccion`. Es el único push directo a `recoleccion`. Si después no aparece una ejecución de APK en `recoleccion`, lanzarla a mano (*Actions → APK → Run workflow*, rama `recoleccion`): publica `recoleccion-latest`, la primera versión que se instala en los tres celulares.
+
 1. Cuando `main` lleva unos días funcionando bien en ContextApp Dev: *pull request* de `main` → `recoleccion`, titulado "Versión AAAA-MM-DD".
-2. Lo aprueba al menos otro integrante y se integra con **Create a merge commit**, no con *squash*. Así las dos ramas comparten historial y el siguiente *pull request* no repite cambios ya pasados.
+2. Lo aprueba al menos otro integrante y se integra con **Create a merge commit**, no con *squash*. Así las dos ramas comparten historial y el siguiente *pull request* no repite cambios ya pasados. Se elige en la flechita ▾ del botón de merge: GitHub recuerda el último método usado, y en `main` siempre es *squash*.
 3. Cada merge actualiza la app de los tres celulares. Hacerlo cuando los tres puedan actualizar ese día.
 
-**Arreglo urgente en recolección:** rama `fix/<tema>` desde `recoleccion` → *pull request* a `recoleccion` → después un *pull request* de `recoleccion` → `main`, para que `main` no pierda el arreglo.
+**Arreglo urgente en recolección:** rama `fix/<tema>` desde `recoleccion` → *pull request* a `recoleccion` → después un *pull request* de `recoleccion` → `main`, para que `main` no pierda el arreglo. Ese último también va con **Create a merge commit**: con *squash*, el siguiente *pull request* de `main` → `recoleccion` vuelve a mostrar el arreglo como cambio nuevo y puede dar conflictos.
 
 ### Reglas
 
