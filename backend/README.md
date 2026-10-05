@@ -14,6 +14,8 @@ Cada servicio es un paquete independiente del workspace. Los servicios **nunca s
 | `lanzador_fase1.py` | — | Fase 1: los 4 consumidores en un proceso | Elvis |
 | `tests_integracion/` | — | Flujo completo y resiliencia contra RabbitMQ y Postgres reales | Todos |
 
+La hoja de ruta de `features/`, `contexto/`, `prediccion/` e `historial/` está en [ml/README.md](../ml/README.md#hoja-de-ruta-juan), junto con la de `ml/`.
+
 ## Reglas
 
 - Un servicio solo importa `contextapp_comun`, `contextapp_features` y librerías externas.

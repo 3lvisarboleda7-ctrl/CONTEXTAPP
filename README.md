@@ -34,7 +34,7 @@ Pipeline del curso: **CONTEXTO → PROCESAMIENTO → DECISIÓN → ADAPTACIÓN**
 | [docs/](docs/) | Plan, ADRs, privacidad y protocolo de recolección | Todos |
 | [.github/](.github/) | CI/CD y plantilla de pull request | Elvis |
 
-Cada carpeta tiene su propio README.
+Cada carpeta tiene su propio README. Las hojas de ruta semana a semana están en el de cada dueño: [Steven en mobile/README.md](mobile/README.md#hoja-de-ruta-steven) y [Juan en ml/README.md](ml/README.md#hoja-de-ruta-juan), que también cubre sus servicios de `backend/`. Las actividades de todos, como las entrevistas de la semana 1, están en [PLAN §15](docs/PLAN.md#15-cronograma).
 
 ## Requisitos (Windows)
 
