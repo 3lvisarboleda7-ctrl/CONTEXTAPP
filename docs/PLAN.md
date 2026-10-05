@@ -611,7 +611,6 @@ contextapp/
 └── docs/
     ├── PLAN.md                        # este documento
     ├── ARQUITECTURA.md
-    ├── BUENAS_PRACTICAS.md            # HEREDADO + secciones nuevas
     ├── EVENTOS.md                     # catálogo generado desde contracts/
     ├── PRIVACIDAD.md                  # Ley 29733: bases, derechos, retención, incidentes
     ├── RECOLECCION.md                 # protocolo y guía de batería por marca
