@@ -334,16 +334,16 @@ Regla heredada del proyecto anterior, ampliada: **el celular nunca es autoridad 
 | `0003_catalogo_apps.sql` | `catalogo_apps` (paquete → categoría), `preferencias_app` (correcciones del usuario) | La app solo lee; Realtime con agrupado de ráfagas de 300 ms |
 | `0004_recursos.sql` | `recursos_usuario` (accesos configurados por categoría) | Cada usuario gestiona solo los suyos |
 | `0005_outbox.sql` | `eventos_entrada` (PK = `id` del evento; `seq` para el orden; `recibido_en` con la hora del servidor; `publicado_en` nula hasta que el relay confirma) y `fn_publicar_evento` | Toma el `subject` de `auth.uid()`, fija `recibidoen` con `now()`, valida el `type` contra una lista blanca y **rechaza el evento si el consentimiento de ese tipo de dato está revocado** |
-| `0006_recomendaciones.sql` | `recomendaciones` con Realtime filtrado por RLS | Solo el relay (con la `service_role`) escribe |
-| `0007_politica.sql` | `politica_usuario` | El usuario la lee (transparencia); solo los servicios escriben |
-| `0008_privacidad.sql` | `fn_eliminar_historial` (registra la marca de borrado, §10.1), `fn_exportar_datos` | Derechos ARCO y portabilidad |
-| `0009_actualizaciones.sql` | `app_config` | **Heredado sin cambios** |
+| `0006_actualizaciones.sql` | `app_config` | **Heredado**; solo agrega el `grant` a `service_role` y renueva `actualizado_en` en cada aviso. La clave pública solo lee |
+| `0007_recomendaciones.sql` | `recomendaciones` con Realtime filtrado por RLS | Solo el relay (con la `service_role`) escribe |
+| `0008_politica.sql` | `politica_usuario` | El usuario la lee (transparencia); solo los servicios escriben |
+| `0009_privacidad.sql` | `fn_eliminar_historial` (registra la marca de borrado, §10.1), `fn_exportar_datos` | Derechos ARCO y portabilidad |
 
 **Dos proyectos, las mismas migraciones.** `contextapp` guarda el dataset y lo usa el *flavor* de recolección; `contextapp-dev` lo usa el *flavor* `dev`. Las migraciones se aplican a ambos (`supabase link` + `supabase db push` en cada uno) y `supabase-keepalive.yml` mantiene activos los dos, porque el plan gratuito pausa los proyectos inactivos.
 
 La suite `supabase/tests/05_seguridad.sql` debe **fallar** si:
 
-- la clave pública puede escribir en `recomendaciones`, `politica_usuario` o `catalogo_apps`;
+- la clave pública puede escribir en `recomendaciones`, `politica_usuario`, `catalogo_apps` o `app_config`;
 - un usuario puede publicar eventos a nombre de otro;
 - se acepta un evento de un tipo cuyo consentimiento fue revocado.
 

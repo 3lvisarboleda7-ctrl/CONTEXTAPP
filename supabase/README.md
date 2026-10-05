@@ -5,7 +5,7 @@
 ```
 supabase/
 ├── migrations/      # 0001…0009, en orden
-└── tests/           # 01…06_*.sql + ejecutar.sh (heredado: cada suite corre dentro de ROLLBACK)
+└── tests/           # 01…07_*.sql + ejecutar.sh (heredado: cada suite corre dentro de ROLLBACK)
 ```
 
 `config.toml` ya está generado (`supabase init`).
@@ -75,10 +75,12 @@ supabase db push                                   # aplica supabase/migrations/
 | `0003_catalogo_apps.sql` | `catalogo_apps` (con Realtime), `preferencias_app` | Lista |
 | `0004_recursos.sql` | `recursos_usuario` | Lista |
 | `0005_outbox.sql` | `eventos_entrada` (PK = `id` del evento), lista blanca `tipos_evento` y `campos_con_consentimiento`, `fn_publicar_evento` | Lista |
-| `0006_recomendaciones.sql` | `recomendaciones` con Realtime filtrado por RLS; solo escribe el relay | Pendiente |
-| `0007_politica.sql` | `politica_usuario` | Pendiente |
-| `0008_privacidad.sql` | `fn_eliminar_historial` (registra la marca de borrado), `fn_exportar_datos` | Pendiente |
-| `0009_actualizaciones.sql` | `app_config` (heredado) | Pendiente |
+| `0006_actualizaciones.sql` | `app_config` (heredado): la escribe `apk.yml` con `service_role`; la app la lee, con sesión o sin ella | Lista |
+| `0007_recomendaciones.sql` | `recomendaciones` con Realtime filtrado por RLS; solo escribe el relay | Pendiente |
+| `0008_politica.sql` | `politica_usuario` | Pendiente |
+| `0009_privacidad.sql` | `fn_eliminar_historial` (registra la marca de borrado), `fn_exportar_datos` | Pendiente |
+
+Los números siguen el orden en que se crean, no un plan fijo. La CLI no aplica una migración con un número menor que la última que ya está en el proyecto: si una nueva necesita ir antes, se renumeran las pendientes.
 
 Los valores fijos, que deben coincidir con `contracts/`:
 
@@ -120,7 +122,7 @@ Si `fn_publicar_evento` rechaza un evento, el `hint` del error dice qué hacer c
 - Publica la columna `sobre` tal cual: ya trae el `subject` de la sesión y el `recibidoen` de Supabase (igual a `recibido_en`), que sirve para el corte de 120 s, la marca de borrado y la latencia en el servidor.
 - Marca `publicado_en` cuando RabbitMQ confirma la publicación.
 
-### Notas para `0008_privacidad.sql`
+### Notas para `0009_privacidad.sql`
 
 - `fn_eliminar_historial` borra también las filas del outbox aún sin publicar, registra `borrado_en = now()` y publica `historial.eliminado` con ese instante. Los servicios descartan los eventos con `recibidoen` ≤ `borrado_en` (PLAN §10.1).
 
@@ -149,6 +151,7 @@ Levanta una base desechable con la imagen `supabase/postgres` de la misma versi�
 | `04_recursos.sql` | Recursos propios: app o enlace https |
 | `05_seguridad.sql` | La suite de seguridad del PLAN (abajo) |
 | `06_outbox.sql` | `fn_publicar_evento`: reintentos, orden, `recibidoen` y validación del sobre |
+| `07_actualizaciones.sql` | El aviso del CI reemplaza la versión de su rama; la app la lee |
 
 Las ayudas están en `tests/00_ayudas.sql`: `test_igual`, `test_cierto`, `test_falla` y `test_ok`, heredadas, más tres de ContextApp. `test_usuario(uid)` da de alta un usuario en Auth. `test_sobre(tipo, data, id)` arma un sobre válido. `test_como(rol, uid)` simula la sesión que PostgREST arma con el JWT:
 
@@ -163,7 +166,7 @@ rollback;
 
 ## Suite de seguridad (`tests/05_seguridad.sql`)
 
-Debe fallar si la clave pública puede escribir en `recomendaciones`, `politica_usuario` o `catalogo_apps`; si un usuario puede publicar eventos a nombre de otro; o si se acepta un evento cuyo consentimiento fue revocado. Por ahora cubre `catalogo_apps`; `recomendaciones` y `politica_usuario` se suman con 0006 y 0007.
+Debe fallar si la clave pública puede escribir en `recomendaciones`, `politica_usuario`, `catalogo_apps` o `app_config`; si un usuario puede publicar eventos a nombre de otro; o si se acepta un evento cuyo consentimiento fue revocado. Por ahora cubre `catalogo_apps` y `app_config`; `recomendaciones` y `politica_usuario` se suman con 0007 y 0008.
 
 Además revisa cuatro reglas que valen para cualquier tabla o función nueva de `public`:
 - Todas las tablas tienen RLS.

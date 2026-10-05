@@ -281,6 +281,6 @@ jobs:
 
           case "$codigo" in
             2??) echo "Aviso publicado en app_config (HTTP $codigo)." ;;
-            404) echo "::warning::app_config todavía no existe en este proyecto (migración 0009_actualizaciones.sql). La APK se publicó, pero la app no avisará." ;;
+            404) echo "::warning::app_config todavía no existe en este proyecto (migración 0006_actualizaciones.sql). La APK se publicó, pero la app no avisará." ;;
             *)   echo "::error::app_config respondió HTTP $codigo"; cat respuesta.json; exit 1 ;;
           esac
