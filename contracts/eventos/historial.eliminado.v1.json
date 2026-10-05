@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/historial.eliminado.v1.json",
+  "title": "historial.eliminado.v1",
+  "description": "Lo publica Supabase (fn_eliminar_historial) cuando un usuario borra su historial. Cada servicio borra sus propios datos de ese usuario y guarda borradoEn como marca de borrado: desde entonces descarta, sin procesarlo, todo evento del usuario con recibidoen <= borradoEn (PLAN §10.1). Va con source /contextapp/supabase.",
+  "type": "object",
+  "required": ["borradoEn"],
+  "properties": {
+    "borradoEn": {
+      "description": "Hora de Supabase en que se borró el historial. Se compara con recibidoen, que viene del mismo reloj.",
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false
+}

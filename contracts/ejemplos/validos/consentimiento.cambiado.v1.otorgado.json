@@ -1,0 +1,18 @@
+{
+  "specversion": "1.0",
+  "id": "0f1e2d3c-4b5a-4968-8776-655443322110",
+  "source": "/contextapp/supabase",
+  "type": "pe.uni.contextapp.consentimiento.cambiado.v1",
+  "time": "2026-10-06T08:00:00.000-05:00",
+  "subject": "5b1d3c2a-8e4f-4a6b-9c7d-1e2f3a4b5c6d",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts/eventos/consentimiento.cambiado.v1.json",
+  "correlationid": "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c9d",
+  "origen": "real",
+  "recibidoen": "2026-10-06T08:00:00.000-05:00",
+  "data": {
+    "tipo": "ubicacion",
+    "vigente": true,
+    "versionTexto": "2026-10"
+  }
+}

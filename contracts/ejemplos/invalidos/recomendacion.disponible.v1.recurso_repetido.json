@@ -1,0 +1,29 @@
+{
+  "specversion": "1.0",
+  "id": "3f4e5d6c-7b8a-4998-aaa9-988776655443",
+  "source": "/contextapp/recomendaciones",
+  "type": "pe.uni.contextapp.recomendacion.disponible.v1",
+  "time": "2026-10-12T08:00:01.512-05:00",
+  "subject": "5b1d3c2a-8e4f-4a6b-9c7d-1e2f3a4b5c6d",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts/eventos/recomendacion.disponible.v1.json",
+  "correlationid": "9e4c7a1b-2d3f-4e5a-8b6c-7d8e9f0a1b2c",
+  "origen": "real",
+  "recibidoen": "2026-10-12T08:00:01.204-05:00",
+  "data": {
+    "recomendacionId": "c7a2e9d4-1b3f-4c5e-a6d7-8e9f0a1b2c3d",
+    "abstencion": false,
+    "categoria": "educacion",
+    "probabilidad": 0.72,
+    "recursos": [
+      {
+        "recursoId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+      },
+      {
+        "recursoId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+      }
+    ],
+    "explicacion": "Sueles usar Educación los lunes a esta hora en UNI",
+    "expiraEn": "2026-10-12T08:10:01.512-05:00"
+  }
+}

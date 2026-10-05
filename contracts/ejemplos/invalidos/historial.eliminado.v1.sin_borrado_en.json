@@ -1,0 +1,14 @@
+{
+  "specversion": "1.0",
+  "id": "2f3e4d5c-6b7a-4988-9998-877665544332",
+  "source": "/contextapp/supabase",
+  "type": "pe.uni.contextapp.historial.eliminado.v1",
+  "time": "2026-11-20T21:15:03.482-05:00",
+  "subject": "5b1d3c2a-8e4f-4a6b-9c7d-1e2f3a4b5c6d",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts/eventos/historial.eliminado.v1.json",
+  "correlationid": "8c9d0e1f-2a3b-4c4d-9e5f-6a7b8c9d0e1f",
+  "origen": "real",
+  "recibidoen": "2026-11-20T21:15:03.482-05:00",
+  "data": {}
+}

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/recomendacion.disponible.v1.json",
+  "title": "recomendacion.disponible.v1",
+  "description": "Lo publica recomendaciones al decidir qué mostrar para un contexto. El relay lo copia a la tabla recomendaciones de Supabase y la app lo recibe por Realtime. Con abstencion: true no se muestra ningún recurso (PLAN §8, regla 1). El correlationid es el del contexto.actualizado que pidió la recomendación.",
+  "type": "object",
+  "required": ["recomendacionId", "abstencion"],
+  "properties": {
+    "recomendacionId": {
+      "description": "Id de la recomendación. La app lo cita en recomendacion.mostrada, aceptada y descartada, y el barrido en recomendacion.expirada.",
+      "$ref": "#/$defs/uuid"
+    },
+    "abstencion": {
+      "description": "true: la probabilidad calibrada no superó el umbral del usuario y no se recomienda nada.",
+      "type": "boolean"
+    },
+    "categoria": {
+      "description": "Categoría predicha. Los mismos valores que el dominio categoria_app de supabase/.",
+      "enum": ["educacion", "productividad", "comunicacion", "entretenimiento"]
+    },
+    "probabilidad": {
+      "description": "Probabilidad calibrada de esa categoría.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "recursos": {
+      "description": "Hasta 3 recursos del usuario (recursos_usuario), sin repetir, en el orden en que se muestran. El orden lo decide el bandit (PLAN §8, regla 3).",
+      "type": "array",
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": ["recursoId"],
+        "properties": {
+          "recursoId": { "$ref": "#/$defs/uuid" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "explicacion": {
+      "description": "Una línea para el usuario, p. ej. \"Sueles usar Educación los lunes a esta hora en UNI\" (PLAN §8, regla 4).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 140
+    },
+    "expiraEn": {
+      "description": "Si llega este instante sin respuesta del usuario, el barrido publica recomendacion.expirada.",
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false,
+  "if": {
+    "properties": { "abstencion": { "const": true } }
+  },
+  "then": {
+    "properties": { "recursos": { "maxItems": 0 } }
+  },
+  "else": {
+    "required": ["categoria", "probabilidad", "recursos", "explicacion", "expiraEn"],
+    "properties": { "recursos": { "minItems": 1 } }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}

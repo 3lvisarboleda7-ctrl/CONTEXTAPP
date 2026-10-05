@@ -1,0 +1,18 @@
+{
+  "specversion": "1.0",
+  "id": "7f8e9dac-bccd-4dd8-aeed-dccbbaa99887",
+  "source": "/contextapp/recomendaciones",
+  "type": "pe.uni.contextapp.politica.ajustada.v1",
+  "time": "2026-10-14T20:30:00.000-05:00",
+  "subject": "5b1d3c2a-8e4f-4a6b-9c7d-1e2f3a4b5c6d",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts/eventos/politica.ajustada.v1.json",
+  "correlationid": "9e4c7a1b-2d3f-4e5a-8b6c-7d8e9f0a1b2c",
+  "origen": "real",
+  "recibidoen": "2026-10-12T08:00:01.204-05:00",
+  "data": {
+    "motivo": "umbral",
+    "umbral": 1.5,
+    "enfriamientos": []
+  }
+}

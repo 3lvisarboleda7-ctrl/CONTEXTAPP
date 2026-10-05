@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/recomendacion.expirada.v1.json",
+  "title": "recomendacion.expirada.v1",
+  "description": "Lo publica el barrido periódico de recomendaciones cuando una recomendación mostrada pasó su expiraEn sin que el usuario la aceptara ni la descartara (PLAN §6.3). Cuenta como ignorada: recompensa 0 para el bandit y no aceptada en la tasa de aceptación.",
+  "type": "object",
+  "required": ["recomendacionId"],
+  "properties": {
+    "recomendacionId": {
+      "description": "La recomendación que venció, la misma de recomendacion.disponible.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  },
+  "additionalProperties": false
+}

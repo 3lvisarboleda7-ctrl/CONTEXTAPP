@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/politica.ajustada.v1.json",
+  "title": "politica.ajustada.v1",
+  "description": "Lo publica recomendaciones cada vez que cambia la política adaptativa de un usuario (PLAN §8). Trae el estado completo después del cambio, no solo la diferencia: el relay lo copia tal cual a politica_usuario, que el usuario puede ver, y Grafana muestra cada ajuste.",
+  "type": "object",
+  "required": ["motivo", "umbral", "enfriamientos"],
+  "properties": {
+    "motivo": {
+      "description": "Qué provocó el ajuste: el umbral se movió por la tasa de aceptación, o empezó una pausa nueva.",
+      "enum": ["umbral", "enfriamiento"]
+    },
+    "umbral": {
+      "description": "Umbral τ vigente del usuario (PLAN §8, regla 1). Sus límites (al inicio, entre 0,40 y 0,80) son configuración del servicio, no parte del contrato.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "enfriamientos": {
+      "description": "Pausas vigentes (PLAN §8, regla 2). Una pausa ya vencida puede seguir en la lista hasta el próximo ajuste: quien la lea compara hasta con la hora actual.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["categoria", "zonaId", "franja", "hasta"],
+        "properties": {
+          "categoria": {
+            "enum": ["educacion", "productividad", "comunicacion", "entretenimiento"]
+          },
+          "zonaId": {
+            "description": "Zona de la pausa. Nulo: vale en cualquier zona (p. ej. sin consentimiento de ubicación).",
+            "type": ["string", "null"],
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "franja": {
+            "description": "Franja horaria, con el mismo formato que contexto.preparado.v1.",
+            "type": "string",
+            "minLength": 1
+          },
+          "hasta": {
+            "description": "Fin de la pausa.",
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

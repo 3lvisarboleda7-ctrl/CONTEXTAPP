@@ -28,23 +28,25 @@ contracts/
 
 Los ejemplos son **sobres completos** (no solo `data`), para que cada prueba valide las dos capas.
 
-## Schemas pendientes para la v1 (hito de la semana 1)
+## Schemas de la v1 (hito de la semana 1)
 
-| Schema | Productor | Responsable de redactarlo |
-|---|---|---|
-| `contexto.actualizado.v1` | App | Steven |
-| `uso.registrado.v1` | App | Steven |
-| `contexto.preparado.v1` | contexto | Juan |
-| `categoria.predicha.v1` | prediccion | Juan |
-| `recomendacion.disponible.v1` | recomendaciones | Elvis |
-| `recomendacion.mostrada.v1` | App | Steven |
-| `recomendacion.aceptada.v1` | App | Steven |
-| `recomendacion.descartada.v1` | App | Steven |
-| `recomendacion.expirada.v1` | recomendaciones | Elvis |
-| `politica.ajustada.v1` | recomendaciones | Elvis |
-| `modelo.actualizado.v1` | pipeline ML | Juan |
-| `consentimiento.cambiado.v1` | Supabase | Elvis |
-| `historial.eliminado.v1` | Supabase | Elvis |
+| Schema | Productor | Responsable de redactarlo | Estado |
+|---|---|---|---|
+| `contexto.actualizado.v1` | App | Steven | Pendiente. Los campos `zonaId`, `velocidad` y `actividad` exigen consentimiento en `fn_publicar_evento` (ver [supabase/README.md](../supabase/README.md#cómo-la-usa-la-app)) |
+| `uso.registrado.v1` | App | Steven | Pendiente |
+| `contexto.preparado.v1` | contexto | Juan | Pendiente. Define el formato de la franja que usa `politica.ajustada.v1` |
+| `categoria.predicha.v1` | prediccion | Juan | Pendiente |
+| `recomendacion.disponible.v1` | recomendaciones | Elvis | Listo |
+| `recomendacion.mostrada.v1` | App | Steven | Pendiente. Cita el `recomendacionId` de `recomendacion.disponible.v1` |
+| `recomendacion.aceptada.v1` | App | Steven | Pendiente. Ídem |
+| `recomendacion.descartada.v1` | App | Steven | Pendiente. Ídem |
+| `recomendacion.expirada.v1` | recomendaciones | Elvis | Listo |
+| `politica.ajustada.v1` | recomendaciones | Elvis | Listo |
+| `modelo.actualizado.v1` | pipeline ML | Juan | Pendiente |
+| `consentimiento.cambiado.v1` | Supabase | Elvis | Listo |
+| `historial.eliminado.v1` | Supabase | Elvis | Listo |
+
+Las categorías (`educacion`, `productividad`, `comunicacion`, `entretenimiento`) y los tipos de consentimiento (`uso_apps`, `ubicacion`, `movimiento`) son los mismos que los dominios de `supabase/`. Cada schema los repite en su `enum` para no depender de referencias entre archivos.
 
 ## Reglas de versionado
 

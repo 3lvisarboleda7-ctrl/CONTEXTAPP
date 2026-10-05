@@ -1,0 +1,16 @@
+{
+  "specversion": "1.0",
+  "id": "5f6e7d8c-9bab-4bb8-8ccb-baa998877665",
+  "source": "/contextapp/recomendaciones",
+  "type": "pe.uni.contextapp.recomendacion.expirada.v1",
+  "time": "2026-10-12T08:16:00.000-05:00",
+  "subject": "5b1d3c2a-8e4f-4a6b-9c7d-1e2f3a4b5c6d",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts/eventos/recomendacion.expirada.v1.json",
+  "correlationid": "9e4c7a1b-2d3f-4e5a-8b6c-7d8e9f0a1b2c",
+  "origen": "real",
+  "recibidoen": "2026-10-12T08:00:01.204-05:00",
+  "data": {
+    "recomendacionId": "recomendacion-123"
+  }
+}
