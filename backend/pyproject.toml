@@ -5,12 +5,12 @@ description = "Servicios de ContextApp. Fase 1: los consumidores en un proceso; 
 requires-python = ">=3.12"
 dependencies = [
     "contextapp-comun",
-    "contextapp-features",
     "relay-svc",
-    "contexto-svc",
-    "prediccion-svc",
-    "recomendaciones-svc",
-    "historial-svc",
+    "ingesta-svc",
+    "calidad-svc",
+    "paradas-svc",
+    "registro-svc",
+    "adaptacion-svc",
 ]
 
 [dependency-groups]
@@ -26,22 +26,22 @@ package = false
 [tool.uv.workspace]
 members = [
     "comun",
-    "features",
     "relay",
-    "contexto",
-    "prediccion",
-    "recomendaciones",
-    "historial",
+    "ingesta",
+    "calidad",
+    "paradas",
+    "registro_modelos",
+    "adaptacion",
 ]
 
 [tool.uv.sources]
 contextapp-comun = { workspace = true }
-contextapp-features = { workspace = true }
 relay-svc = { workspace = true }
-contexto-svc = { workspace = true }
-prediccion-svc = { workspace = true }
-recomendaciones-svc = { workspace = true }
-historial-svc = { workspace = true }
+ingesta-svc = { workspace = true }
+calidad-svc = { workspace = true }
+paradas-svc = { workspace = true }
+registro-svc = { workspace = true }
+adaptacion-svc = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -54,11 +54,11 @@ select = ["E", "F", "W", "I", "B", "UP", "ASYNC"]
 asyncio_mode = "auto"
 testpaths = [
     "comun/tests",
-    "features/tests",
     "relay/tests",
-    "contexto/tests",
-    "prediccion/tests",
-    "recomendaciones/tests",
-    "historial/tests",
+    "ingesta/tests",
+    "calidad/tests",
+    "paradas/tests",
+    "registro_modelos/tests",
+    "adaptacion/tests",
     "tests_integracion",
 ]

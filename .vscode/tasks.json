@@ -76,9 +76,9 @@
       "problemMatcher": []
     },
     {
-      "label": "ML: entrenar",
+      "label": "ML: entrenar modelos",
       "type": "shell",
-      "command": "uv run python -m contextapp_ml.entrenar",
+      "command": "uv run python -m contextapp_ml.modelos",
       "options": { "cwd": "${workspaceFolder}/ml" },
       "problemMatcher": []
     }

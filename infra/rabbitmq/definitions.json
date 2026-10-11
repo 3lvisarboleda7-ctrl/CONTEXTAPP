@@ -21,7 +21,7 @@
   ],
   "queues": [
     {
-      "name": "contexto.q",
+      "name": "ingesta.q",
       "vhost": "contextapp",
       "durable": true,
       "auto_delete": false,
@@ -30,7 +30,7 @@
       }
     },
     {
-      "name": "contexto.dlq",
+      "name": "ingesta.dlq",
       "vhost": "contextapp",
       "durable": true,
       "auto_delete": false,
@@ -39,7 +39,7 @@
       }
     },
     {
-      "name": "prediccion.q",
+      "name": "calidad.q",
       "vhost": "contextapp",
       "durable": true,
       "auto_delete": false,
@@ -48,7 +48,7 @@
       }
     },
     {
-      "name": "prediccion.dlq",
+      "name": "calidad.dlq",
       "vhost": "contextapp",
       "durable": true,
       "auto_delete": false,
@@ -57,7 +57,7 @@
       }
     },
     {
-      "name": "recomendaciones.q",
+      "name": "paradas.q",
       "vhost": "contextapp",
       "durable": true,
       "auto_delete": false,
@@ -66,7 +66,7 @@
       }
     },
     {
-      "name": "recomendaciones.dlq",
+      "name": "paradas.dlq",
       "vhost": "contextapp",
       "durable": true,
       "auto_delete": false,
@@ -75,7 +75,7 @@
       }
     },
     {
-      "name": "historial.q",
+      "name": "registro.q",
       "vhost": "contextapp",
       "durable": true,
       "auto_delete": false,
@@ -84,7 +84,25 @@
       }
     },
     {
-      "name": "historial.dlq",
+      "name": "registro.dlq",
+      "vhost": "contextapp",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "adaptacion.q",
+      "vhost": "contextapp",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "adaptacion.dlq",
       "vhost": "contextapp",
       "durable": true,
       "auto_delete": false,
@@ -115,15 +133,23 @@
     {
       "source": "contextapp.eventos",
       "vhost": "contextapp",
-      "destination": "contexto.q",
+      "destination": "ingesta.q",
       "destination_type": "queue",
-      "routing_key": "contexto.actualizado",
+      "routing_key": "sesion.iniciada",
       "arguments": {}
     },
     {
       "source": "contextapp.eventos",
       "vhost": "contextapp",
-      "destination": "contexto.q",
+      "destination": "ingesta.q",
+      "destination_type": "queue",
+      "routing_key": "sesion.terminada",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "ingesta.q",
       "destination_type": "queue",
       "routing_key": "uso.registrado",
       "arguments": {}
@@ -131,7 +157,39 @@
     {
       "source": "contextapp.eventos",
       "vhost": "contextapp",
-      "destination": "contexto.q",
+      "destination": "ingesta.q",
+      "destination_type": "queue",
+      "routing_key": "ubicacion.muestreada",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "ingesta.q",
+      "destination_type": "queue",
+      "routing_key": "movimiento.cambiado",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "ingesta.q",
+      "destination_type": "queue",
+      "routing_key": "simulacro.iniciado",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "ingesta.q",
+      "destination_type": "queue",
+      "routing_key": "simulacro.terminado",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "ingesta.q",
       "destination_type": "queue",
       "routing_key": "consentimiento.cambiado",
       "arguments": {}
@@ -139,79 +197,47 @@
     {
       "source": "contextapp.eventos",
       "vhost": "contextapp",
-      "destination": "contexto.q",
+      "destination": "ingesta.q",
       "destination_type": "queue",
-      "routing_key": "historial.eliminado",
+      "routing_key": "participante.retirado",
       "arguments": {}
     },
     {
       "source": "contextapp.dlx",
       "vhost": "contextapp",
-      "destination": "contexto.dlq",
+      "destination": "ingesta.dlq",
       "destination_type": "queue",
-      "routing_key": "contexto",
+      "routing_key": "ingesta",
       "arguments": {}
     },
     {
       "source": "contextapp.eventos",
       "vhost": "contextapp",
-      "destination": "prediccion.q",
+      "destination": "calidad.q",
       "destination_type": "queue",
-      "routing_key": "contexto.preparado",
+      "routing_key": "uso.registrado",
       "arguments": {}
     },
     {
       "source": "contextapp.eventos",
       "vhost": "contextapp",
-      "destination": "prediccion.q",
+      "destination": "calidad.q",
       "destination_type": "queue",
-      "routing_key": "modelo.actualizado",
-      "arguments": {}
-    },
-    {
-      "source": "contextapp.dlx",
-      "vhost": "contextapp",
-      "destination": "prediccion.dlq",
-      "destination_type": "queue",
-      "routing_key": "prediccion",
+      "routing_key": "sesion.iniciada",
       "arguments": {}
     },
     {
       "source": "contextapp.eventos",
       "vhost": "contextapp",
-      "destination": "recomendaciones.q",
+      "destination": "calidad.q",
       "destination_type": "queue",
-      "routing_key": "categoria.predicha",
+      "routing_key": "sesion.terminada",
       "arguments": {}
     },
     {
       "source": "contextapp.eventos",
       "vhost": "contextapp",
-      "destination": "recomendaciones.q",
-      "destination_type": "queue",
-      "routing_key": "recomendacion.mostrada",
-      "arguments": {}
-    },
-    {
-      "source": "contextapp.eventos",
-      "vhost": "contextapp",
-      "destination": "recomendaciones.q",
-      "destination_type": "queue",
-      "routing_key": "recomendacion.aceptada",
-      "arguments": {}
-    },
-    {
-      "source": "contextapp.eventos",
-      "vhost": "contextapp",
-      "destination": "recomendaciones.q",
-      "destination_type": "queue",
-      "routing_key": "recomendacion.descartada",
-      "arguments": {}
-    },
-    {
-      "source": "contextapp.eventos",
-      "vhost": "contextapp",
-      "destination": "recomendaciones.q",
+      "destination": "calidad.q",
       "destination_type": "queue",
       "routing_key": "consentimiento.cambiado",
       "arguments": {}
@@ -219,33 +245,113 @@
     {
       "source": "contextapp.eventos",
       "vhost": "contextapp",
-      "destination": "recomendaciones.q",
+      "destination": "calidad.q",
       "destination_type": "queue",
-      "routing_key": "historial.eliminado",
+      "routing_key": "participante.retirado",
       "arguments": {}
     },
     {
       "source": "contextapp.dlx",
       "vhost": "contextapp",
-      "destination": "recomendaciones.dlq",
+      "destination": "calidad.dlq",
       "destination_type": "queue",
-      "routing_key": "recomendaciones",
+      "routing_key": "calidad",
       "arguments": {}
     },
     {
       "source": "contextapp.eventos",
       "vhost": "contextapp",
-      "destination": "historial.q",
+      "destination": "paradas.q",
       "destination_type": "queue",
-      "routing_key": "#",
+      "routing_key": "ubicacion.muestreada",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "paradas.q",
+      "destination_type": "queue",
+      "routing_key": "consentimiento.cambiado",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "paradas.q",
+      "destination_type": "queue",
+      "routing_key": "participante.retirado",
       "arguments": {}
     },
     {
       "source": "contextapp.dlx",
       "vhost": "contextapp",
-      "destination": "historial.dlq",
+      "destination": "paradas.dlq",
       "destination_type": "queue",
-      "routing_key": "historial",
+      "routing_key": "paradas",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "registro.q",
+      "destination_type": "queue",
+      "routing_key": "consentimiento.cambiado",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "registro.q",
+      "destination_type": "queue",
+      "routing_key": "participante.retirado",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.dlx",
+      "vhost": "contextapp",
+      "destination": "registro.dlq",
+      "destination_type": "queue",
+      "routing_key": "registro",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "adaptacion.q",
+      "destination_type": "queue",
+      "routing_key": "riesgo.evaluado",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "adaptacion.q",
+      "destination_type": "queue",
+      "routing_key": "riesgo.confirmado",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "adaptacion.q",
+      "destination_type": "queue",
+      "routing_key": "consentimiento.cambiado",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "adaptacion.q",
+      "destination_type": "queue",
+      "routing_key": "participante.retirado",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.dlx",
+      "vhost": "contextapp",
+      "destination": "adaptacion.dlq",
+      "destination_type": "queue",
+      "routing_key": "adaptacion",
       "arguments": {}
     },
     {
@@ -253,7 +359,7 @@
       "vhost": "contextapp",
       "destination": "relay.salida.q",
       "destination_type": "queue",
-      "routing_key": "recomendacion.disponible",
+      "routing_key": "modelo.publicado",
       "arguments": {}
     },
     {
@@ -261,7 +367,7 @@
       "vhost": "contextapp",
       "destination": "relay.salida.q",
       "destination_type": "queue",
-      "routing_key": "politica.ajustada",
+      "routing_key": "calidad.alerta",
       "arguments": {}
     },
     {
@@ -276,56 +382,70 @@
   "policies": [
     {
       "vhost": "contextapp",
-      "name": "reintentos-contexto",
-      "pattern": "^contexto\\.q$",
+      "name": "reintentos-ingesta",
+      "pattern": "^ingesta\\.q$",
       "apply-to": "queues",
       "priority": 10,
       "definition": {
         "delivery-limit": 5,
         "dead-letter-exchange": "contextapp.dlx",
-        "dead-letter-routing-key": "contexto",
+        "dead-letter-routing-key": "ingesta",
         "dead-letter-strategy": "at-least-once",
         "overflow": "reject-publish"
       }
     },
     {
       "vhost": "contextapp",
-      "name": "reintentos-prediccion",
-      "pattern": "^prediccion\\.q$",
+      "name": "reintentos-calidad",
+      "pattern": "^calidad\\.q$",
       "apply-to": "queues",
       "priority": 10,
       "definition": {
         "delivery-limit": 5,
         "dead-letter-exchange": "contextapp.dlx",
-        "dead-letter-routing-key": "prediccion",
+        "dead-letter-routing-key": "calidad",
         "dead-letter-strategy": "at-least-once",
         "overflow": "reject-publish"
       }
     },
     {
       "vhost": "contextapp",
-      "name": "reintentos-recomendaciones",
-      "pattern": "^recomendaciones\\.q$",
+      "name": "reintentos-paradas",
+      "pattern": "^paradas\\.q$",
       "apply-to": "queues",
       "priority": 10,
       "definition": {
         "delivery-limit": 5,
         "dead-letter-exchange": "contextapp.dlx",
-        "dead-letter-routing-key": "recomendaciones",
+        "dead-letter-routing-key": "paradas",
         "dead-letter-strategy": "at-least-once",
         "overflow": "reject-publish"
       }
     },
     {
       "vhost": "contextapp",
-      "name": "reintentos-historial",
-      "pattern": "^historial\\.q$",
+      "name": "reintentos-registro",
+      "pattern": "^registro\\.q$",
       "apply-to": "queues",
       "priority": 10,
       "definition": {
         "delivery-limit": 5,
         "dead-letter-exchange": "contextapp.dlx",
-        "dead-letter-routing-key": "historial",
+        "dead-letter-routing-key": "registro",
+        "dead-letter-strategy": "at-least-once",
+        "overflow": "reject-publish"
+      }
+    },
+    {
+      "vhost": "contextapp",
+      "name": "reintentos-adaptacion",
+      "pattern": "^adaptacion\\.q$",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "delivery-limit": 5,
+        "dead-letter-exchange": "contextapp.dlx",
+        "dead-letter-routing-key": "adaptacion",
         "dead-letter-strategy": "at-least-once",
         "overflow": "reject-publish"
       }

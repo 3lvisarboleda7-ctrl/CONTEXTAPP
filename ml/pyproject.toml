@@ -1,16 +1,23 @@
 [project]
 name = "contextapp-ml"
 version = "0.1.0"
-description = "Extracción, etiquetado, entrenamiento y evaluación del modelo de ContextApp"
+description = "Limpieza, paradas, variables, entrenamiento, evaluación y exportación a ONNX del modelo de seguridad de ContextApp"
 requires-python = ">=3.12"
 dependencies = [
-    "contextapp-features",
     "scikit-learn>=1.6",
     "pandas>=2.2",
+    "numpy>=2.1",
+    "scipy>=1.14",
     "pyarrow>=18",
     "psycopg[binary]>=3.2",
     "matplotlib>=3.9",
     "joblib>=1.4",
+    # Exportación e inferencia local (PLAN §9.8)
+    "skl2onnx>=1.17",
+    "onnx>=1.17",
+    "onnxruntime>=1.20",
+    # Autoencoder de una clase (PLAN §9.3)
+    "torch>=2.5",
 ]
 
 [dependency-groups]
@@ -19,9 +26,6 @@ dev = [
     "ruff>=0.8",
     "ipykernel>=6.29",
 ]
-
-[tool.uv.sources]
-contextapp-features = { path = "../backend/features", editable = true }
 
 [build-system]
 requires = ["hatchling"]

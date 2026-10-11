@@ -1,965 +1,922 @@
-# ContextApp — Plan y guía del proyecto
+# ContextApp — Plan y hoja de ruta (v2)
 
-**Asistente de recomendaciones digitales basado en ubicación y hábitos de uso**
+**Modelo predictivo de seguridad móvil basado en el patrón de uso del dueño: ubicación, tiempo y aplicación**
 
 | | |
 |---|---|
 | **Curso** | Desarrollo Adaptativo e Integración con Software |
 | **Universidad** | Universidad Nacional de Ingeniería — FIIS |
 | **Equipo** | Elvis Arboleda · Steven Cadillo · Juan Medina |
-| **Plataforma** | Android (Flutter + Kotlin nativo), desarrollado en VS Code |
-| **Arquitectura** | Fase 1: orientada a eventos (EDA) → Fase 2: microservicios |
-| **Versión del documento** | 1.1 — fase de planeación, revisada en la semana 1 |
+| **Plataforma** | Android 10+ (Flutter + Kotlin nativo), desarrollado en VS Code |
+| **Arquitectura** | Orientada a eventos en la captura e ingesta → microservicios mínimos (por confirmar) |
+| **Versión** | 2.0 — 11/10/2026. Reemplaza a la v1.1 (recomendador de apps), tras la revisión del profesor del 06/10/2026 |
 
-> Los cambios respecto de la v1.0 están en la [sección 20](#20-historial-de-cambios). Los diagramas usan Mermaid, que GitHub renderiza de forma nativa.
+> Los diagramas usan Mermaid, que GitHub muestra de forma nativa.
 
 ---
 
 ## Índice
 
-1. [Resumen ejecutivo](#1-resumen-ejecutivo)
-2. [Objetivo y alcance](#2-objetivo-y-alcance)
-3. [Alineación con el curso](#3-alineación-con-el-curso)
-4. [Decisiones técnicas y su respaldo](#4-decisiones-técnicas-y-su-respaldo)
-5. [Arquitectura integrada](#5-arquitectura-integrada)
-6. [Diseño de eventos](#6-diseño-de-eventos)
-7. [Supabase: la autoridad del sistema](#7-supabase-la-autoridad-del-sistema)
-8. [Lógica adaptativa](#8-lógica-adaptativa)
-9. [Datos, modelo y evaluación](#9-datos-modelo-y-evaluación)
-10. [Privacidad y cumplimiento legal](#10-privacidad-y-cumplimiento-legal)
-11. [Estructura del monorepo](#11-estructura-del-monorepo)
-12. [Entorno de desarrollo en VS Code](#12-entorno-de-desarrollo-en-vs-code)
-13. [Buenas prácticas heredadas y nuevas](#13-buenas-prácticas-heredadas-y-nuevas)
-14. [Equipo, responsabilidades e interfaces](#14-equipo-responsabilidades-e-interfaces)
-15. [Cronograma](#15-cronograma)
-16. [Criterios de éxito](#16-criterios-de-éxito)
-17. [Riesgos y mitigaciones](#17-riesgos-y-mitigaciones)
-18. [Trazabilidad: decisión → fuente](#18-trazabilidad-decisión--fuente)
-19. [Referencias](#19-referencias)
-20. [Historial de cambios](#20-historial-de-cambios)
+1. [Qué cambió respecto a la v1](#1-qué-cambió-respecto-a-la-v1)
+2. [Problema, objetivos y beneficios](#2-problema-objetivos-y-beneficios)
+3. [Preguntas de investigación e hipótesis](#3-preguntas-de-investigación-e-hipótesis)
+4. [Alcance, supuestos y límites](#4-alcance-supuestos-y-límites)
+5. [Requisitos del profesor y alineación con el curso](#5-requisitos-del-profesor-y-alineación-con-el-curso)
+6. [Diseño del estudio](#6-diseño-del-estudio)
+7. [Datos: qué se captura y cómo se protege](#7-datos-qué-se-captura-y-cómo-se-protege)
+8. [Arquitectura](#8-arquitectura)
+9. [Modelo predictivo y evaluación](#9-modelo-predictivo-y-evaluación)
+10. [Capa adaptativa: política de protección](#10-capa-adaptativa-política-de-protección)
+11. [La APK: versiones y requisitos](#11-la-apk-versiones-y-requisitos)
+12. [Equipo y responsabilidades](#12-equipo-y-responsabilidades)
+13. [Hoja de ruta](#13-hoja-de-ruta)
+14. [Entregables para el martes 13 de octubre](#14-entregables-para-el-martes-13-de-octubre)
+15. [Criterios de éxito medibles](#15-criterios-de-éxito-medibles)
+16. [Riesgos y mitigaciones](#16-riesgos-y-mitigaciones)
+17. [Estructura del repositorio](#17-estructura-del-repositorio)
+18. [Buenas prácticas](#18-buenas-prácticas)
+19. [Trazabilidad: decisión → fuente](#19-trazabilidad-decisión--fuente)
+20. [Bibliografía verificada](#20-bibliografía-verificada)
+21. [Pendientes por confirmar con el profesor](#21-pendientes-por-confirmar-con-el-profesor)
 
 ---
 
-## 1. Resumen ejecutivo
+## 1. Qué cambió respecto a la v1
 
-ContextApp predice qué **categoría de aplicación** (educación, productividad, comunicación o entretenimiento) usará el estudiante en los **próximos 15 minutos**, a partir de su zona, horario, estado de movimiento e historial de uso, y le muestra **hasta tres accesos** pertinentes. El sistema aprende de la retroalimentación del usuario (aceptar, ignorar o marcar como poco útil) y ajusta qué recomienda, cuándo y con qué confianza.
+| Aspecto | v1 (recomendador) | v2 (seguridad) |
+|---|---|---|
+| Núcleo del proyecto | App que recomienda accesos | **Modelo predictivo** que detecta si el uso corresponde al dueño. La APK es solo el instrumento de recolección |
+| Pregunta | ¿Qué categoría usará en 15 min? | ¿Este uso (lugar, hora, app) es del dueño o de otra persona? |
+| Muestra | Los 3 integrantes | **15 a 20+ participantes** de distintas edades durante **al menos 1 mes** |
+| Clasificación de apps | 4 categorías | **Crítica / no crítica** como eje principal; la categoría queda como atributo |
+| Variables de control | — | Edad, estado civil y rango de ingresos (en tabla separada y protegida) |
+| Algoritmos | Gradient boosting | **Regresión logística, árboles de decisión, redes neuronales** (exigidos) + modelos de una clase |
+| Etiquetas | Categoría usada después | No hay robos reales: **impostores cruzados + simulacros controlados** |
+| Inferencia | En el servidor | **En el celular** (ONNX), al tocar una app crítica |
+| Acción adaptativa | Reordenar sugerencias | **Pedir PIN u ocultar apps críticas** en un launcher opcional |
+| Arquitectura | EDA completa + microservicios | EDA en la captura e ingesta; microservicios en versión mínima |
+| Entregable académico | Informe del curso | Informe + **borrador de artículo científico** |
 
-Tres ideas ordenan todo el plan:
+**Lo que se conserva sin cambios:** Supabase como autoridad, CI/CD con actualización automática en cada push, *flavors* `recoleccion`/`dev`, captura nativa en Kotlin, pruebas SQL con `ROLLBACK`, contratos de eventos y el reparto de roles.
 
-1. **El camino crítico son los datos, no el código.** La evaluación exige observaciones reales, y estas tardan semanas en acumularse. Por eso la app recolectora debe estar instalada en los tres celulares del equipo desde la **semana 2**, mientras el resto de la arquitectura se construye en paralelo.
-2. **Se reutiliza lo que ya funcionó** en el proyecto anterior: Supabase como autoridad, CI/CD con auto-actualización de la APK en cada push, Realtime y pruebas SQL con `ROLLBACK`. A eso se le añade **RabbitMQ** como bus de eventos entre servicios, que es lo que exige el curso.
-3. **La ubicación es una hipótesis, no una certeza.** La literatura muestra que el historial y la hora explican la mayor parte del comportamiento; la ubicación suele aportar poco en promedio. La ablación del proyecto se diseña para medir esa diferencia con honestidad, usuario por usuario.
+Qué se conserva en el repositorio, carpeta por carpeta, está en [§17](#17-estructura-del-repositorio).
 
 ---
 
-## 2. Objetivo y alcance
+## 2. Problema, objetivos y beneficios
 
-### 2.1 Objetivo
+### 2.1 Problema
 
-Reducir el tiempo que el usuario dedica a buscar aplicaciones o recursos, anticipando su necesidad digital según el contexto y adaptando las recomendaciones a medida que cambian sus hábitos.
+En los robos al paso y secuestros express, el delincuente obliga a la víctima a desbloquear el celular y abrir sus apps bancarias, que están a la vista en la pantalla. El bloqueo de pantalla de Android es **binario**: una vez desbloqueado, todo queda accesible (Mayrhofer et al.). No existe una segunda capa que considere *dónde*, *cuándo* y *cómo* se está usando el teléfono.
 
-### 2.2 Alcance mínimo (versión del trabajo final)
+### 2.2 Objetivo general
+
+Desarrollar y evaluar un modelo predictivo que, a partir de la correlación entre **ubicación, tiempo y aplicación**, estime si el uso actual del celular corresponde al patrón habitual de su dueño, y que active protecciones graduales sobre las apps críticas cuando el riesgo es alto.
+
+### 2.3 Objetivos específicos
+
+1. Construir una APK ligera que capture en segundo plano el uso de apps, la ubicación y el estado de movimiento, y los envíe a un servidor centralizado y confidencial.
+2. Recolectar datos reales de **al menos 15 a 20 participantes** durante **al menos 30 días**, con su perfil de control (edad, estado civil, rango de ingresos).
+3. Comparar **regresión logística, árboles de decisión, redes neuronales** y modelos de una clase, con métricas propias de la autenticación (FAR, FRR, EER, AUC).
+4. Medir cuánto aporta la ubicación (H1) y explorar diferencias por perfil (H2).
+5. Ejecutar el modelo **en el celular** y demostrar la política de protección en un launcher prototipo.
+6. Redactar un **borrador de artículo científico** con los resultados.
+
+### 2.4 Beneficios
+
+| Para | Beneficio |
+|---|---|
+| Usuario | Una capa de protección para sus apps financieras que no estorba en el uso diario |
+| Investigación | Un dataset local (Lima) de uso de apps con ubicación, y una evaluación honesta de un problema poco estudiado |
+| Curso | Un sistema adaptativo real: aprende el patrón del dueño y ajusta su respuesta |
+| Equipo | Un artículo publicable, si se mantiene el rigor metodológico |
+
+---
+
+## 3. Preguntas de investigación e hipótesis
+
+**Pregunta principal.** ¿Puede un modelo que correlaciona ubicación, tiempo y aplicación distinguir el uso del dueño del uso de otra persona, con tasas de error aceptables para proteger apps críticas?
+
+| Hipótesis | Enunciado | Cómo se prueba |
+|---|---|---|
+| **H1** | Añadir la ubicación al modelo de tiempo + app mejora la detección de uso ajeno | Ablación: modelo T (tiempo + app) vs. LT (+ ubicación) vs. LTM (+ movimiento), por participante, con intervalos de confianza por *bootstrap* |
+| **H2** (exploratoria) | El error del modelo varía según la edad, el estado civil y el nivel de ingresos | Análisis descriptivo por grupo. Con n ≈ 20 **no se harán afirmaciones causales ni generalizaciones** |
+
+**Antecedente directo de H1:** Fridman et al. (2017), con 200 personas durante al menos 30 días, encontraron que la ubicación fue la señal que más ayudó a identificar al dueño. Esto no contradice que la ubicación aporte poco para *predecir qué app se usará* (el supuesto de la v1, recogido en [ADR 0003](adr/0003-ubicacion-como-hipotesis.md)): son problemas distintos.
+
+### 3.1 Dos escenarios de amenaza (se reportan por separado)
+
+| Escenario | Situación | Señales disponibles | Expectativa |
+|---|---|---|---|
+| **A. Uso por otra persona en otro contexto** | Robo con uso posterior del teléfono, en otro lugar u horario | Lugar no habitual, hora atípica, secuencia distinta | Detección alta |
+| **B. Coacción en la ruta habitual** | Asalto en el trayecto diario, a la hora de siempre | Solo la secuencia: banca abierta justo tras desbloquear, varias apps críticas seguidas, "en vehículo" | Detección baja; **se declara como limitación** |
+
+---
+
+## 4. Alcance, supuestos y límites
+
+### 4.1 Dentro del alcance
+
+- APK recolectora para Android 10+ (versión mínima por el evento `ACTIVITY_RESUMED`).
+- Servidor centralizado en Supabase y procesamiento por eventos.
+- Entorno de experimentación en Python con los algoritmos exigidos.
+- Inferencia en el celular y launcher prototipo con PIN propio y ocultamiento de íconos.
+- Informe del curso y borrador de artículo.
+
+### 4.2 Fuera del alcance
+
+- iOS (no permite leer el uso de otras apps).
+- Bloquear o modificar otras apps o imponer 2FA dentro de la app de un banco: una app normal **no puede hacerlo**. Solo el launcher decide qué íconos muestra y puede pedir su propio PIN.
+- Publicación en Google Play.
+- Transacciones reales durante los simulacros.
+
+### 4.3 Supuestos
+
+| Supuesto | Si no se cumple |
+|---|---|
+| Quedan ~3 meses de ciclo desde el 06/10/2026 y la presentación final es a fines de diciembre o inicios de enero | Se comprimen las semanas S8–S10 |
+| La migración a microservicios sigue siendo requisito, pero en versión mínima | Se elimina S8-b y ese tiempo pasa al modelo |
+| Se consiguen 20+ instalaciones en la clase del 13/10 y la semana siguiente | Se recluta entre familiares (cada integrante, hasta 6 personas) |
+
+---
+
+## 5. Requisitos del profesor y alineación con el curso
+
+### 5.1 Requisitos del profesor (06/10/2026)
+
+| Requisito | Cómo se cumple | Dónde |
+|---|---|---|
+| El núcleo es el modelo predictivo; la APK es un anexo | Todo el plan prioriza la calidad de los datos y la evaluación | §9 |
+| Correlacionar ubicación, tiempo y aplicación | Variables de las tres dimensiones + ablación H1 | §9.2, §9.5 |
+| Apps críticas y no críticas | Catálogo curado con la marca `es_critica` | §7.4 |
+| 15 a 20+ usuarios de distintas edades, al menos 1 mes | Reclutamiento del 13 al 26/10; recolección del 20/10 al 22/11 (34 días) | §6, §13 |
+| Identificador anónimo (el profesor sugirió el IMEI) | **UUID aleatorio + código de participante.** Android 10+ no permite leer el IMEI a apps normales, y el IMEI es un dato personal permanente | §7.3 |
+| Variables de control: edad, estado civil, ingresos | Tabla separada con RLS estricta; ingresos en rangos con "prefiero no responder" | §6.4 |
+| APK ligera, en segundo plano, sin agotar la batería | WorkManager cada 15 min + eventos; meta ≤ 3 % de batería al día | §11 |
+| Servidor centralizado confidencial | Supabase con RLS y pruebas de seguridad | §7, §8 |
+| Redes neuronales, regresión logística, árboles de decisión | Los tres, más modelos de una clase | §9.3 |
+| Parte del modelo se ejecuta en el celular | Exportación a ONNX y ejecución en el launcher | §9.8 |
+| No descuidar la *accuracy* | Se reporta, junto con FAR, FRR, EER y AUC, que son las métricas correctas con clases desbalanceadas | §9.6 |
+| Posible artículo científico | Borrador desde S9 | §13 |
+
+### 5.2 Pipeline adaptativo del curso
+
+| Etapa | Componente | Archivo principal |
+|---|---|---|
+| **Contexto** | Captura nativa: uso de apps, desbloqueos, ubicación, movimiento | `UsoAppsCollector.kt`, `UbicacionCollector.kt`, `MovimientoCollector.kt` |
+| **Procesamiento** | Limpieza de GPS, paradas, lugares habituales, variables de la sesión | `ml/contextapp_ml/features.py` (entrenamiento) y `inferencia/Features.kt` (celular) |
+| **Decisión** | Puntaje de riesgo del modelo y nivel (bajo, medio, alto) | `inferencia/EvaluadorRiesgo.kt` |
+| **Adaptación** | Launcher: uso normal, PIN u ocultar; recalibración con "fui yo" | `launcher/PoliticaProteccion.kt`, `backend/adaptacion/` |
+
+**Tipo de software adaptativo (Sesión 1):** contextual (lugar, hora, conducta) y basado en modelos (un modelo aprendido decide la configuración).
+
+### 5.3 Arquitectura orientada a eventos (Sesión 3.1)
+
+| Etapa del curso | Cómo se cubre |
+|---|---|
+| 1. Eventos y componentes | Catálogo de eventos (§8.3) |
+| 2. Bus de eventos | RabbitMQ, exchange *topic* `contextapp.eventos` |
+| 3. Productores y consumidores | App, relay y 5 consumidores idempotentes |
+| 4. Procesamiento de eventos | Materialización diaria de paradas y cobertura |
+| 5. Coreografía | `participante.retirado` → cada servicio borra lo suyo |
+| 6. Estado y persistencia | Supabase como fuente de verdad; outbox |
+| 7. Errores y resiliencia | Reintentos, DLQ, buffer en el celular |
+| 8. Monitorización | Grafana: cobertura por participante y salud del bus |
+| 9. Pruebas | Contratos, integración y resiliencia en CI |
+
+---
+
+## 6. Diseño del estudio
+
+### 6.1 Muestra
 
 | Elemento | Definición |
 |---|---|
-| Categorías | Educación, productividad, comunicación, entretenimiento |
-| Zonas frecuentes | 3 o 4 por usuario (p. ej. casa, UNI, trabajo) |
-| Ventana de predicción | Fija, 15 minutos |
-| Superficie | Recomendaciones dentro de la aplicación (las notificaciones son opcionales) |
-| Historial | Recomendaciones mostradas y respuesta del usuario |
-| Modelo | Clasificador básico comparado contra reglas de referencia |
-| Panel | Precisión, recomendaciones aceptadas y eventos procesados |
-| Usuarios | Los tres integrantes del equipo (no existen datasets de Lima para este problema) |
+| Tamaño | Meta: **25 instalaciones** para terminar con **≥ 18 participantes válidos** (se espera abandono) |
+| Perfil | Compañeros de clase, familiares y conocidos, buscando variedad de edades |
+| Inclusión | Mayor de 18 años; celular Android 10 o superior propio y de uso personal; que use al menos una app bancaria o de billetera (Yape, Plin, apps de banco) |
+| Exclusión | Celular compartido con otra persona; Android sin Google Play Services (por ejemplo, Huawei recientes) **salvo** que se use el modo de ubicación alternativo |
+| Participante válido | ≥ 28 días con datos y cobertura ≥ 70 % de las ventanas de 15 min esperadas |
+| Muestreo | Por conveniencia (no probabilístico). **Se declara como limitación** |
 
-La apertura de una aplicación recomendada **siempre depende de una acción del usuario**. El sistema no controla otras aplicaciones.
+### 6.2 Fechas de recolección
 
-### 2.3 Fuera de alcance
+| Fase | Fechas | Qué ocurre |
+|---|---|---|
+| Piloto | 11–19/10 | Los 3 integrantes y los primeros compañeros instalados en clase |
+| Reclutamiento | 13–26/10 | Instalación, consentimiento y perfil |
+| **Recolección oficial** | **20/10 – 22/11** (34 días) | Uso normal del celular, sin intervención |
+| Simulacros | 09/11 – 22/11 | Dentro del periodo de prueba del modelo |
+| Congelamiento del dataset | 23/11 | Ya no se agregan datos al análisis principal |
 
-- Soporte para iOS (la plataforma no permite leer el uso de otras apps).
-- Publicación en Google Play.
-- Predicción de apps individuales (se predice la categoría; los accesos concretos los configura el usuario).
+### 6.3 Consentimiento informado (una página, firmado)
+
+Contenido mínimo, según la Ley 29733 y su Reglamento (D.S. 016-2024-JUS):
+
+1. Quiénes son los responsables y cómo contactarlos.
+2. Qué datos se recogen: uso de apps (categoría y tiempo), ubicación aproximada, estado de movimiento, perfil de control.
+3. Para qué: un estudio académico sobre seguridad. **Se informa que habrá elaboración de perfiles de comportamiento.**
+4. Qué **no** se recoge: contenido de mensajes, contraseñas, montos, nombres, IMEI ni contactos.
+5. Dónde se guardan y por cuánto tiempo: coordenadas detalladas hasta 30 días después del fin de la recolección; datos derivados hasta el fin del curso.
+6. Derechos: pausar, revocar, pedir copia y pedir borrado, sin justificar y sin costo.
+7. Consentimiento **por separado** para: uso de apps, ubicación, movimiento, perfil (el rango de ingresos se trata como dato sensible) y simulacros.
+
+El texto va en `docs/CONSENTIMIENTO.md` y su versión se registra en la tabla `consentimientos` (§7.5).
+
+### 6.4 Variables de control (perfil del participante)
+
+| Variable | Valores | Uso |
+|---|---|---|
+| Rango de edad | 18–24, 25–34, 35–49, 50–64, 65+ | H2 descriptiva |
+| Estado civil | Soltero/a, casado/a o conviviente, divorciado/a o separado/a, viudo/a, prefiero no responder | H2 descriptiva |
+| Rango de ingresos mensuales | Rangos en soles + "prefiero no responder" | H2 descriptiva |
+| Ocupación principal | Estudiante, trabaja, ambos, otro | Contexto |
+
+**Regla:** estas variables **nunca** son entrada del modelo. Son constantes por persona, así que no ayudan a distinguir un uso normal de uno anómalo del mismo dueño. Solo se usan para analizar si el modelo rinde distinto por grupo.
+
+### 6.5 Protocolo de simulacros
+
+Los simulacros generan anomalías reales y etiquetadas. Diseño adaptado de Hu et al. (2025); el detalle operativo va en `docs/PROTOCOLO_SIMULACROS.md`.
+
+1. **Quiénes:** solo participantes que firmaron el consentimiento de simulacros. El "impostor" es otra persona del estudio o del equipo, en presencia del dueño.
+2. **Cómo se marca:** el dueño activa "Modo simulacro" en la APK. Todo lo capturado mientras está activo queda con `origen: simulacro` y el escenario.
+3. **Qué hace el impostor:** desbloquea con ayuda del dueño, abre 1 o 2 apps no críticas y **una app crítica hasta la pantalla de inicio de sesión**. **Nunca** inicia sesión ni hace operaciones.
+4. **Escenarios por participante:** al menos 2 del escenario A (lugar u hora inusual) y 2 del escenario B (ruta y hora habituales).
+5. **Rondas:** como en Hu et al., cada integrante del equipo hace de dueño en una ronda y los demás de impostores.
+6. **Seguridad:** nunca en la vía pública de noche ni en zonas de riesgo. No se simula violencia.
 
 ---
 
-## 3. Alineación con el curso
+## 7. Datos: qué se captura y cómo se protege
 
-### 3.1 Pipeline adaptativo obligatorio
+### 7.1 Qué se captura
 
-El proyecto implementa el pipeline **CONTEXTO → PROCESAMIENTO → DECISIÓN → ADAPTACIÓN**, y cada etapa se comunica con la siguiente mediante eventos.
-
-| Etapa | Componente | Eventos que produce | Archivo / clase principal |
+| Dato | Fuente en Android | Frecuencia | Notas |
 |---|---|---|---|
-| **Contexto** | Capa nativa Kotlin del celular | `ContextoActualizado`, `UsoRegistrado` | `UsoAppsCollector.kt`, `UbicacionCollector.kt`, `MovimientoCollector.kt` |
-| **Procesamiento** | Servicio de contexto | `ContextoPreparado` | `backend/contexto/contexto_svc/preparador.py` |
-| **Decisión** | Servicios de predicción y recomendaciones | `CategoriaPredicha`, `RecomendacionDisponible` | `prediccion_svc/predictor.py`, `recomendaciones_svc/selector.py` |
-| **Adaptación** | Motor de reglas adaptativo + interfaz | `PoliticaAjustada` (a partir de `RecomendacionAceptada/Descartada`) | `recomendaciones_svc/politica_adaptativa.py`, `mobile/lib/ui/inicio/` |
+| Apertura y cierre de apps | `UsageStatsManager.queryEvents` (`ACTIVITY_RESUMED`/`PAUSED`) | Cada 15 min (lotes) | Permiso especial concedido en Ajustes |
+| Desbloqueo y bloqueo | Eventos `KEYGUARD_HIDDEN` y `SCREEN_NON_INTERACTIVE` | Igual | Define la **sesión**: desde el desbloqueo hasta el bloqueo |
+| Ubicación | Fused Location, precisión equilibrada | Cada 15 min y al cambiar de actividad | En el launcher (v2) se toma **en el momento** de tocar la app crítica |
+| Movimiento | Activity Transition API (quieto, a pie, en vehículo) | Al cambiar | Permiso `ACTIVITY_RECOGNITION` |
+| Batería y tipo de red | APIs del sistema | Cada 15 min | Calidad de datos y consumo |
 
-### 3.2 Tipo de software adaptativo (Sesión 1)
+**Limitación conocida:** en la fase recolectora, la ubicación de cada apertura de app se aproxima con la muestra más cercana (máximo 15 min de diferencia) o con la parada en curso. En el launcher (v2) es exacta.
 
-ContextApp es a la vez:
+### 7.2 Qué se envía al servidor (minimización)
 
-- **Contextual**: adapta su comportamiento según ubicación, hora y conducta del usuario.
-- **Proactivo**: usa un modelo predictivo para anticipar la necesidad de los próximos 15 minutos.
+| Dato | Se envía como | Por qué |
+|---|---|---|
+| Identidad | UUID aleatorio de Supabase Auth (anónimo) + código P01, P02… | Seudónimo; no se puede vincular al aparato ni a la persona |
+| Nombre de la app | **Solo si está en el catálogo público** (bancos, billeteras, apps comunes). Si no, un *hash* con sal por participante | Evita revelar apps sensibles (salud, religión, citas) |
+| Categoría y `es_critica` | Siempre | Son las variables del modelo |
+| Coordenadas | 4 decimales (~11 m), en una tabla restringida; se reducen a 3 decimales al terminar el estudio | Las paradas necesitan ~65 m de resolución; luego se minimiza |
+| Lugares sensibles | No se etiquetan tipos de lugar; casa y trabajo se infieren por reglas horarias y se guardan como etiqueta | Girardini et al. |
+| Perfil de control | Tabla separada, solo lectura para el servicio de análisis | Dato sensible (ingresos) |
 
-### 3.3 Etapas de desarrollo con EDA (Sesión 3.1)
+Que las coordenadas ahora sí lleguen al servidor **invierte** la decisión de la v1, en la que solo viajaba el `zonaId`. El motivo y sus consecuencias están en [ADR 0004](adr/0004-coordenadas-en-el-servidor.md).
 
-| Etapa del curso | Cómo se cubre en ContextApp |
+### 7.3 Por qué no se usa el IMEI
+
+1. Desde **Android 10**, las apps normales no pueden leerlo; solo las apps del sistema (documentación oficial *Privacy changes in Android 10*).
+2. El IMEI es un identificador **permanente** del aparato. Permite cruzar datos con otras fuentes, incluida la ubicación (Mayrhofer et al., amenaza T.D1). Legalmente no es anónimo.
+3. El UUID aleatorio + código de participante cumple lo que busca el profesor: **identificar sin nombres**.
+
+Ver [ADR 0005](adr/0005-identificador-sin-imei.md), que es también la respuesta preparada para la clase del 13/10 (§14.2).
+
+### 7.4 Catálogo de apps críticas (inicial)
+
+| Tipo | Ejemplos |
 |---|---|
-| 1. Identificación de eventos y componentes | Catálogo de eventos (sección 6) |
-| 2. Diseño del bus de eventos | RabbitMQ, exchange *topic* `contextapp.eventos` |
-| 3. Productores y consumidores | Un consumidor por servicio, idempotente |
-| 4. Procesamiento de eventos | Servicio de contexto: agregación de ventanas de 15 min |
-| 5. Orquestación y coreografía | Coreografía: cada servicio reacciona solo a lo que le interesa (p. ej. `HistorialEliminado`) |
-| 6. Estado y persistencia | Event store en `historial/` y outbox en Supabase |
-| 7. Errores y resiliencia | Reintentos, *dead letter queues*, vencimiento de contextos, referencia local |
-| 8. Monitorización | Prometheus + Grafana |
-| 9. Pruebas y calidad | Pruebas unitarias, de contrato, de integración y de resiliencia en CI |
+| Bancos | BCP, Interbank, BBVA, Scotiabank, BanBif, Banco de la Nación, cajas municipales |
+| Billeteras | Yape, Plin, Tunki, Bim |
+| Pagos y finanzas | Apps de tarjetas, PayPal, Mercado Pago |
+| Correo y autenticadores | Gmail, Outlook, Google Authenticator (permiten recuperar cuentas) |
 
-### 3.4 Granularidad de microservicios (Sesión 3.2)
+Lo mantiene el equipo en Supabase; cada participante puede marcar apps adicionales como críticas.
 
-Cada servicio cumple el checklist del curso: describe una capacidad de negocio, puede desplegarse solo, posee su propia base de datos en la Fase 2, publica eventos y no tiene más de una dependencia síncrona. Además, **cada servicio tiene un único dueño de punta a punta** (sección 14).
+### 7.5 Modelo de datos en Supabase
+
+| Tabla | Contenido | Quién lee / escribe |
+|---|---|---|
+| `participantes` | UUID, código, versión de consentimiento, modelo de celular, versión de Android, *flavor* | El propio participante; el servicio de análisis |
+| `perfil_participante` | Variables de control (§6.4) | El participante escribe una vez; **solo** el servicio de análisis lee |
+| `consentimientos` | Un registro por tipo de dato, con versión, fecha y `revocado_en` | El participante |
+| `eventos_entrada` | Outbox con los eventos CloudEvents (PK = `id` del evento) | Solo `fn_publicar_evento` escribe |
+| `ubicaciones` | Coordenadas a 4 decimales, precisión, fuente | Restringida; se reduce al terminar |
+| `catalogo_apps` | Paquete → categoría, `es_critica` | Lectura pública |
+| `simulacros` | Participante, escenario, inicio, fin | El participante; el equipo |
+| `modelos` | Versión, participante, archivo ONNX (Storage), umbrales, métricas | El participante lee el suyo |
+| `eventos_riesgo` | Decisiones del launcher y confirmaciones "fui yo" | El participante escribe; el servicio lee |
+| `app_config` | **Heredada**: versión publicada por rama | CI escribe |
+
+`fn_publicar_evento` toma la identidad de `auth.uid()`, valida el tipo contra una lista blanca y **rechaza el evento si el consentimiento de ese tipo de dato está revocado**. Es la pieza que se conserva íntegra de la v1: solo cambian las filas de la lista blanca.
 
 ---
 
-## 4. Decisiones técnicas y su respaldo
+## 8. Arquitectura
 
-| Decisión | Elección | Respaldo |
-|---|---|---|
-| Plataforma | Solo Android (Flutter + Kotlin nativo) | iOS no expone a terceros el uso por app de otras aplicaciones |
-| IDE | VS Code; Android SDK por *command-line tools* | No se requiere el IDE Android Studio; Gradle compila mediante `flutter run` |
-| Captura de uso | `UsageStatsManager.queryEvents` en Kotlin (`ACTIVITY_RESUMED/PAUSED`) | Referencia oficial de Android |
-| Persistencia de la captura | Buffer nativo propio, extraído cada 15 min y antes de cada recomendación | El sistema conserva pocos días de eventos y devuelve `null` antes del primer desbloqueo tras reiniciar el celular (Android 11+) |
-| Zonas | Geofences de radio ≥ 150 m con *dwell*; 3–4 por usuario | Guía oficial de Geofencing (límite de 100; radio mínimo recomendado 100–150 m) |
-| Reinicio del celular | Re-registrar geofences en `BOOT_COMPLETED` | Las geofences se pierden al reiniciar el dispositivo |
-| Movimiento | Activity Transition API (STILL, WALKING, IN_VEHICLE) | Vía preferida por precisión y consumo de batería |
-| Frecuencia | WorkManager cada 15 min **más disparadores por evento** | 15 min es el mínimo oficial de `PeriodicWorkRequest`; Doze puede diferir tareas |
-| Visibilidad de apps | `<queries>` con intent `LAUNCHER`, **sin** `QUERY_ALL_PACKAGES` | Package visibility (Android 11+) y política de Google Play |
-| Categoría de cada app | Tabla propia en Supabase; `ApplicationInfo.category` solo como respaldo | `ApplicationInfo.category` no tiene categoría "educación" |
-| Entrada del celular | Supabase (Auth, RLS, RPC, Realtime) | Patrón probado en el proyecto anterior; hace de API Gateway/BFF |
-| Entornos de Supabase | Dos proyectos: uno de recolección (el dataset) y otro de desarrollo para el *flavor* `dev` | El plan gratuito admite 2 proyectos activos; un bug en desarrollo no contamina el dataset |
-| Bus entre servicios | RabbitMQ con *quorum queues*, `delivery-limit` y DLX | Documentación de RabbitMQ; Sesión 3.1 |
-| Del celular al bus | *Transactional Outbox*: Supabase → relay → RabbitMQ. `NOTIFY` solo despierta al relay; la fuente de verdad son las filas sin publicar | Richardson (microservices.io); documentación de Supabase (*pooler* en modo sesión) |
-| Formato de eventos | CloudEvents 1.0 + extensiones `correlationid`, `origen` y `recibidoen` | Especificación CNCF; Hohpe y Woolf |
-| Hora de referencia | `recibidoen` (reloj de Supabase) para vigencia, borrados y latencia en el servidor; la latencia de punta a punta se mide en el celular | Los relojes del celular y de la PC no tienen por qué coincidir (Kleppmann, 2017) |
-| Consumidores | Idempotentes, deduplicados por `id` | Patrón *Idempotent Consumer* |
-| Backend | Python con `uv`; `aio-pika`, `pydantic`, `psycopg`, FastAPI solo para salud y métricas | Mismo lenguaje que el ML |
-| Modelo | `HistGradientBoostingClassifier` calibrado con un tramo temporal reservado, global, con el usuario como feature | DeepApp: compartir patrones entre usuarios mitiga la escasez de datos; la calibración por *k-fold* usaría datos del futuro |
-| Referencias de comparación | MFU global, MRU (última categoría), MFU por zona y franja | PREPP, STAP, MISApp |
-| Observabilidad | Prometheus + Grafana | Etapa 8 de la Sesión 3.1 |
-| Migración | Paquetes separados desde el día 1 → *strangler fig* → una BD por servicio | Fowler (2004, 2015); Newman (2019) |
-| Infraestructura | Docker Compose en la PC (Docker Desktop + WSL2) | Facilita el paso a la Fase 2 |
-
----
-
-## 5. Arquitectura integrada
-
-### 5.1 Roles de cada pieza
-
-| Pieza | Rol | Por qué |
-|---|---|---|
-| **Supabase** | Puerta de entrada del celular y fuente de verdad: Auth, RLS, outbox, recomendaciones, Realtime | El celular nunca es autoridad; reutiliza lo que ya funcionó |
-| **RabbitMQ** | Columna vertebral entre servicios: pub/sub, reintentos, DLQ | Desacopla servicios y cumple la arquitectura orientada a eventos |
-| **Relay** | Puente bidireccional: outbox de Supabase → RabbitMQ, y resultados → tabla `recomendaciones`. Se conecta por el *pooler* de Supabase en modo sesión | El celular **nunca** conoce RabbitMQ ni sus credenciales |
-| **PC del equipo** | Ejecuta RabbitMQ, los servicios y Grafana con Docker Compose | Solo hace conexiones de salida: **no necesita ser alcanzable desde internet** |
-
-Con este diseño los tres celulares pueden capturar datos en cualquier punto de Lima: escriben en Supabase (en la nube), y la PC procesa los eventos cuando está encendida.
-
-### 5.2 Diagrama de la Fase 1 (orientada a eventos)
+### 8.1 Diagrama
 
 ```mermaid
 flowchart LR
-  subgraph CEL[Celular - Flutter + Kotlin]
-    K[Capa nativa Kotlin<br/>UsageStats, Geofence,<br/>ActivityTransition, Worker]
-    BN[(Buffer nativo)]
-    D[Dominio Dart<br/>+ outbox drift]
-    UI[UI: tarjetas, feedback,<br/>controles de privacidad]
-    LB[Referencia local<br/>MFU zona x franja]
+  subgraph CEL[Celular del participante]
+    CAP[Captura nativa Kotlin<br/>uso, desbloqueos,<br/>ubicación, movimiento]
+    BUF[(Buffer local)]
+    LAU[Launcher opcional v2<br/>modelo ONNX + política]
   end
-  subgraph SB[Supabase - fuente de verdad]
-    RPC[fn_publicar_evento<br/>valida identidad y consentimiento]
-    OUT[(eventos_entrada<br/>outbox)]
-    REC[(recomendaciones)]
-    RT[Realtime]
+  subgraph SB[Supabase - servidor confidencial]
+    RPC[fn_publicar_evento<br/>identidad + consentimiento]
+    OUT[(eventos_entrada)]
+    DAT[(tablas de datos)]
+    STO[(Storage: modelos ONNX)]
   end
-  subgraph PC[PC del equipo - Docker Compose]
+  subgraph PC[Servidor local - Docker Compose]
     RL[Relay]
     BUS{{RabbitMQ<br/>contextapp.eventos}}
-    CTX[contexto]
-    PRE[prediccion]
-    RCM[recomendaciones<br/>+ motor de reglas]
-    HIS[historial]
-    PG[(Postgres de servicios)]
-    GRA[Prometheus + Grafana]
+    ING[ingesta<br/>valida y normaliza]
+    CAL[calidad<br/>cobertura y alertas]
+    FEA[paradas<br/>lugares habituales]
+    REG[registro de modelos]
+    ADA[adaptacion<br/>fui yo, recalibración]
+    GRA[Grafana]
   end
-  K --> BN --> D
-  D -->|RPC| RPC --> OUT
-  OUT -->|LISTEN/NOTIFY + barrido| RL --> BUS
-  BUS --> CTX --> BUS
-  BUS --> PRE --> BUS
-  BUS --> RCM --> BUS
-  BUS --> HIS --> PG
-  BUS -->|RecomendacionDisponible| RL --> REC --> RT --> UI
-  D -.sin respuesta en 3 s.-> LB --> UI
-  PG --> GRA
+  subgraph ML[Entorno Python - Juan]
+    PIPE[Limpieza, features,<br/>entrenamiento, evaluación,<br/>exportación ONNX]
+  end
+  CAP --> BUF --> RPC --> OUT
+  OUT --> RL --> BUS
+  BUS --> ING --> DAT
+  BUS --> CAL --> GRA
+  BUS --> FEA --> DAT
+  DAT --> PIPE --> REG
+  REG --> STO --> LAU
+  LAU -->|riesgo.evaluado / fui yo| RPC
+  BUS --> ADA --> DAT
 ```
 
-**Cómo el relay no pierde eventos.** `NOTIFY` solo despierta al relay: si la PC está apagada, las notificaciones se pierden. Por eso la fuente de verdad es la columna `publicado_en` del outbox. Al arrancar, y luego cada minuto, el relay publica las filas con `publicado_en IS NULL` en el orden de llegada (`seq`) y las marca solo cuando RabbitMQ confirma la publicación (*publisher confirms*). Si el relay se cae entre publicar y marcar, la fila se publica de nuevo y los consumidores la descartan por su `id`.
+### 8.2 Decisiones
 
-La conexión directa a Postgres de Supabase es solo IPv6 en el plan gratuito, así que el relay usa el *pooler* en **modo sesión** (IPv4, puerto 5432), que mantiene una conexión dedicada y admite `LISTEN`. El modo transacción (puerto 6543) no lo admite.
-
-### 5.3 Dos disparadores, dos propósitos
-
-| Disparador | Cuándo | Propósito | Exigencia de latencia |
-|---|---|---|---|
-| **Captura en segundo plano** | Cada 15 min, al entrar o salir de una zona, al cambiar de actividad | Alimentar el dataset | Ninguna: puede sincronizarse más tarde |
-| **Recomendación en vivo** | Al abrir la app o volver a ella | Mostrar los 3 accesos. Antes de pedirla, la app publica el uso pendiente (§9.5) | p95 < 2 s de punta a punta, medido en el celular |
-
-### 5.4 Comportamiento ante fallas
-
-| Situación | Respuesta del sistema |
+| Decisión | Razón |
 |---|---|
-| Sin conexión o la PC apagada | Pasados 3 s sin respuesta, la app muestra la **referencia local** (MFU por zona y franja), etiquetada como "sugerencia local" |
-| La PC vuelve con eventos acumulados | El relay publica todo lo pendiente del outbox y se procesa (entrega al menos una vez); `prediccion` **descarta contextos con más de 120 s desde `recibidoen`** y solo registra la métrica |
-| Un servicio cae | Su cola retiene los mensajes; al volver los procesa sin pérdida |
-| Un mensaje falla repetidamente | Tras 5 entregas pasa a la DLQ del servicio, visible en Grafana |
-| Evento duplicado | El consumidor lo ignora por su `id` |
-| Recomendación mostrada sin respuesta | Un barrido periódico en `recomendaciones` publica `RecomendacionExpirada` (§6.3) |
-| El usuario borra su historial con eventos aún en las colas | Cada servicio ignora los eventos anteriores a la marca de borrado del usuario (§10.1) |
+| Supabase es la puerta de entrada y la fuente de verdad | El celular nunca conoce RabbitMQ ni la `service_role`. Patrón heredado ([ADR 0001](adr/0001-supabase-entrada-rabbitmq-bus.md)) |
+| La PC solo hace conexiones de salida | Los participantes capturan en cualquier parte de Lima; la PC procesa cuando está encendida |
+| El entrenamiento es por lotes, fuera del bus | El modelo es el núcleo y necesita reproducibilidad, no tiempo real |
+| La inferencia ocurre en el celular | Responde sin red y no envía la decisión antes de actuar |
+| Consumidores independientes desde el día 1 | La Fase 2 (microservicios) consiste en separar despliegues |
 
-### 5.5 Evolución a la Fase 2 (microservicios)
+### 8.3 Catálogo de eventos (CloudEvents 1.0, prefijo `pe.uni.contextapp.`)
 
-| Aspecto | Fase 1 (EDA) | Fase 2 (microservicios) |
+Sobre común: `id`, `source`, `type`, `time`, `subject` (UUID del participante), `dataschema`, `data`, más `correlationid` y `origen` (`real | simulacro | prueba`). El esquema está en [contracts/sobre.schema.json](../contracts/sobre.schema.json) ([ADR 0002](adr/0002-cloudevents.md)).
+
+| `type` | Productor | Consumidores | Contenido |
+|---|---|---|---|
+| `sesion.iniciada.v1` / `sesion.terminada.v1` | APK | ingesta, calidad | `sesionId`, hora |
+| `uso.registrado.v1` | APK | ingesta, calidad | `sesionId`, app (paquete o *hash*), categoría, `es_critica`, inicio, duración, posición en la sesión |
+| `ubicacion.muestreada.v1` | APK | ingesta, paradas | Coordenadas, precisión, fuente |
+| `movimiento.cambiado.v1` | APK | ingesta | Actividad y transición |
+| `simulacro.iniciado.v1` / `.terminado.v1` | APK | ingesta | Escenario A o B |
+| `consentimiento.cambiado.v1` | Supabase | todos | Tipo de dato y estado |
+| `participante.retirado.v1` | Supabase | todos | Coreografía: cada servicio borra lo suyo |
+| `calidad.alerta.v1` | calidad | equipo (relay → Supabase) | Participante con cobertura baja (para contactarlo) |
+| `modelo.publicado.v1` | registro | APK (vía `modelos`) | Versión, umbrales, métricas |
+| `riesgo.evaluado.v1` | Launcher | adaptacion | Puntaje, nivel, acción, versión del modelo |
+| `riesgo.confirmado.v1` | Launcher | adaptacion | "Fui yo" o "no fui yo" |
+
+La topología que materializa esta tabla está en [infra/rabbitmq/definitions.json](../infra/rabbitmq/definitions.json): una *quorum queue* por consumidor, con su DLQ y su política de reintentos. `registro` no se suscribe a `modelo.publicado`, porque es quien lo produce.
+
+### 8.4 De eventos a microservicios
+
+| Aspecto | Fase 1 (eventos) | Fase 2 (microservicios mínimos) |
 |---|---|---|
-| Despliegue | Los 4 servicios en un proceso (`lanzador_fase1.py`) | Un contenedor por servicio |
-| Base de datos de servicios | Compartida | **Una por servicio** |
-| Contratos | Eventos CloudEvents | Los **mismos** eventos (sin cambios) |
-| Entrada del celular | Supabase | Supabase (sin cambios) |
-| Resiliencia | Reintentos, DLQ, idempotencia | Lo anterior + health checks y varias réplicas de `prediccion`, cada una con su propia cola para `modelo.actualizado` (§6.3) |
-| Migración | — | Cada dueño migra sus servicios sobre la plantilla que entrega Elvis |
-
-Como los servicios **nunca se importan entre sí** y se comunican solo por eventos, la Fase 2 consiste en separar despliegues y bases de datos; el código de dominio no cambia. Es el patrón *strangler fig* aplicado en la práctica.
+| Consumidores | 5 en un proceso (`lanzador_fase1.py`) | 5 contenedores |
+| Base de datos de los servicios | Compartida, un esquema por servicio | Un esquema por servicio, en su propia base |
+| Contratos | CloudEvents | Los mismos |
+| Cuándo | S2–S4 | S8 (si el profesor lo mantiene) |
 
 ---
 
-## 6. Diseño de eventos
+## 9. Modelo predictivo y evaluación
 
-### 6.1 Sobre estándar (CloudEvents 1.0)
+### 9.1 Unidad de análisis
 
-```json
-{
-  "specversion": "1.0",
-  "id": "8d3f1c2a-...-uuid",
-  "source": "/contextapp/mobile",
-  "type": "pe.uni.contextapp.contexto.actualizado.v1",
-  "time": "2026-10-05T08:00:00-05:00",
-  "subject": "auth-uid-seudonimo",
-  "datacontenttype": "application/json",
-  "dataschema": "contracts/eventos/contexto.actualizado.v1.json",
-  "correlationid": "uuid-de-la-cadena",
-  "origen": "real",
-  "recibidoen": "2026-10-05T08:00:01-05:00",
-  "data": { }
-}
+- **Evento:** cada apertura de una app, enriquecida con su contexto.
+- **Sesión:** desde un desbloqueo hasta el siguiente bloqueo. **La decisión de riesgo se toma por sesión**, con los eventos recientes, no con un evento aislado. Detectar anomalías evento por evento es muy difícil (en USTAD, AUPR de ~0,02–0,03); al agregar por sesión el rendimiento sube (Wen et al.; Hu, He y Lee).
+
+### 9.2 Variables
+
+**Regla de oro: no usar la identidad de la app (paquete o *hash*) como variable.** Si se usara, un impostor cruzado se delataría solo por tener apps distintas, y el modelo aprendería a reconocer *otro celular*, no *otra persona* (MobileB2C). Todas las variables de la app son de **categoría y criticidad**.
+
+| Grupo | Variables | Modelo |
+|---|---|---|
+| **Tiempo (T)** | Hora (seno y coseno), día de la semana, día hábil o fin de semana | T, LT, LTM |
+| **Aplicación (T)** | Categoría, `es_critica`, posición en la sesión, segundos desde el desbloqueo, categoría anterior, apps críticas abiertas en la sesión, duración | T, LT, LTM |
+| **Ubicación (L)** | ¿Está en un lugar habitual?, distancia al lugar habitual más cercano, frecuencia de ese lugar en esa franja horaria, distancia a los *k* vecinos más cercanos del historial del dueño | LT, LTM |
+| **Movimiento (M)** | Estado (quieto, a pie, en vehículo), velocidad aproximada | LTM |
+
+**Lugares habituales:** se filtran los puntos atípicos del GPS (Pereira y Sofia), se detectan paradas con radio de 65 m y permanencia mínima de 5 min, se descartan paradas de menos de 120 s, y se agrupan con DBSCAN (Girardini et al.; Wang et al.). Casa = lugar con más tiempo entre 20:00 y 04:00 en días hábiles; trabajo o estudio = más tiempo entre 09:00 y 17:00.
+
+### 9.3 Algoritmos
+
+| Familia | Algoritmo | Entrena con | Papel |
+|---|---|---|---|
+| **Supervisado** (exigido) | Regresión logística | Dueño vs. impostores cruzados | Línea base interpretable |
+| **Supervisado** (exigido) | Árbol de decisión y Random Forest | Igual | Interpretabilidad (importancia de variables) |
+| **Supervisado** (exigido) | Red neuronal MLP | Igual | Comparación no lineal |
+| **Una clase** | Distancia a *k* vecinos | Solo el dueño | Línea base simple de novedad |
+| **Una clase** | Isolation Forest | Solo el dueño | Detección de anomalías clásica |
+| **Una clase** (red neuronal) | Autoencoder | Solo el dueño | Escenario realista: en producción no hay datos del impostor |
+
+Los modelos de una clase son los realistas para un producto, y los supervisados son los que pidió el profesor. Se reportan ambos: la brecha entre ellos es en sí un hallazgo (Hu, He y Lee).
+
+### 9.4 Etiquetas y conjuntos de prueba
+
+| Conjunto | Clase "dueño" | Clase "otra persona" |
+|---|---|---|
+| **Impostores cruzados** | Eventos del participante en sus días de prueba | Eventos de **otros** participantes en los mismos días, **descartando** los de categorías que el dueño nunca usa |
+| **Simulacros A** | Igual | Eventos marcados como simulacro, escenario A |
+| **Simulacros B** | Igual | Eventos marcados como simulacro, escenario B |
+
+Los tres se reportan **por separado**. Los impostores cruzados tienden a inflar el resultado; los simulacros son la prueba que realmente valida el sistema (MobileB2C; Hu et al., 2025).
+
+### 9.5 Protocolo de evaluación
+
+| Elemento | Definición |
+|---|---|
+| División | **Temporal y por participante**: semanas 1–3 para entrenar, semana 4 para validar y fijar umbrales, semana 5 para probar. Nunca aleatoria |
+| Escala de variables | Ajustada **solo** con los datos de entrenamiento |
+| Remuestreo (si se usa) | Solo dentro de los datos de entrenamiento |
+| H1 (ablación) | T vs. LT vs. LTM, por participante; diferencia de AUC con intervalo de confianza del 95 % por *bootstrap* |
+| H2 (exploratoria) | Métricas por grupo de edad, estado civil e ingresos; solo descriptiva |
+| Variabilidad | Media ± desviación entre participantes, además del promedio |
+
+### 9.6 Métricas
+
+| Métrica | Por qué |
+|---|---|
+| **FAR** (impostores aceptados) y **FRR** (dueño rechazado) en los umbrales elegidos | Son las que importan para la seguridad y la usabilidad |
+| **EER** | Comparable con la literatura |
+| **AUC-ROC** y **AUC-PR** | La curva precisión-*recall* es más honesta con clases desbalanceadas (Thivaios et al.) |
+| *Accuracy* | La pide el profesor; se reporta, **pero no se usa para elegir el modelo**. Puede ser alta aunque el modelo falle (Cheng et al.: 95,87 % de *accuracy* con 15,48 % de F1) |
+| Latencia y tamaño del modelo en el celular | Viabilidad de la inferencia local |
+
+**Expectativas realistas:** en condiciones reales, varias sesiones y sin supervisión, los mejores sistemas de MobileB2C lograron un AUC de 0,58–0,66. Un AUC ≥ 0,75 en impostores cruzados sería un buen resultado.
+
+### 9.7 Umbrales
+
+Se fijan **por participante, con sus días de validación**:
+
+| Nivel | Umbral | Efecto esperado para el dueño |
+|---|---|---|
+| Bajo | Debajo del percentil 95 de sus propios puntajes | Uso normal |
+| Medio | Entre los percentiles 95 y 99 | PIN en ~5 % de las aperturas de apps críticas |
+| Alto | Sobre el percentil 99 | Apps críticas ocultas en ~1 % de los casos |
+
+Así el FRR queda controlado **por diseño** (AbouGrad y Sankuru; Hu et al. fijan aceptar al dueño ≥ 97 %).
+
+### 9.8 Inferencia en el celular
+
+1. El mejor modelo de cada participante se exporta a ONNX (`skl2onnx` para scikit-learn; `torch.onnx` para el autoencoder).
+2. El launcher lo ejecuta con ONNX Runtime para Android.
+3. **Paridad Python–Kotlin:** un conjunto fijo de 200 vectores de prueba debe dar el mismo puntaje en ambos lados (diferencia < 1e-4). Es una prueba de CI (`ml.yml`), con los vectores en [ml/paridad/](../ml/paridad/).
+4. Meta: < 100 ms por evaluación en un celular de gama media; modelo < 5 MB.
+
+---
+
+## 10. Capa adaptativa: política de protección
+
+| Mecanismo | Comportamiento | Respaldo |
+|---|---|---|
+| **Niveles de protección** | Bajo: normal. Medio: PIN propio del launcher. Alto: apps críticas ocultas hasta ingresar el PIN | Mayrhofer et al.: añadir fricción, no reemplazar el desbloqueo |
+| **Umbral por contexto de movimiento** | Umbrales separados para "quieto" y "en movimiento" | Lee y Lee (2017) |
+| **Confirmación "fui yo"** | Tras un PIN correcto, ese evento pasa al historial normal del dueño | Adaptación al dueño |
+| **Detección de cambio de hábitos** | Si el PIN aparece en más del 10 % de las aperturas críticas durante 3 días, se recalibran los umbrales y se reentrena | Wen et al. (cambios sostenidos vs. anomalías puntuales) |
+| **Recalibración semanal** | Con los datos de la última semana | Xie et al.; Hu, Zhang, You y Tu |
+| **Degradación elegante** | Sin permiso de ubicación o sin GPS → se usa el modelo T. Con batería baja → menos muestreo | Diseño adaptativo |
+| **Explicación** | "Lugar no habitual a esta hora" al pedir el PIN | Transparencia (Mollik y Majeed; Podapati et al.) |
+
+El motor vive en [backend/adaptacion/](../backend/adaptacion/) en Python, para poder probarlo con pytest, y su especificación se implementa en `launcher/PoliticaProteccion.kt`.
+
+---
+
+## 11. La APK: versiones y requisitos
+
+| Versión | Fecha | Para quién | Contenido |
+|---|---|---|---|
+| **v0 recolectora** | **13/10** | Todos los participantes | Consentimiento por tipo de dato, perfil, código de participante, captura en segundo plano, sincronización, pausar y retirarse, pantalla de estado ("todo funciona") |
+| **v1** | 03/11 | Todos | Modo simulacro, marcar apps críticas propias, aviso de cobertura baja |
+| **v2 launcher** | 07/12 | Equipo y voluntarios | Launcher opcional con modelo ONNX, niveles de protección, "fui yo", registro de decisiones |
+
+### 11.1 Requisitos de "APK ligera"
+
+| Requisito | Meta | Cómo se verifica |
+|---|---|---|
+| Batería | ≤ 3 % diario atribuible a la app | Estadísticas de batería de Android en los 3 celulares del equipo durante el piloto |
+| Sin notificación permanente | No usa servicio en primer plano | WorkManager + receptores de eventos |
+| Tamaño | ≤ 30 MB (APK arm64) | Artefacto de CI |
+| Datos móviles | ≤ 5 MB al día | Lotes comprimidos |
+| Estabilidad | 0 cierres inesperados en el piloto | Registro de errores |
+
+### 11.2 Permisos (congelados antes de reclutar)
+
+`PACKAGE_USAGE_STATS` (en Ajustes), `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`, `ACTIVITY_RECOGNITION`, `RECEIVE_BOOT_COMPLETED`, `INTERNET`. Sin `QUERY_ALL_PACKAGES` (se usa `<queries>` con el intent `LAUNCHER`).
+
+**El manifiesto de la rama `recoleccion` se congela el 13/10.** Un paso de CI (`permisos.yml`) falla si cambian los permisos. Si un cambio es inevitable, la app muestra un nuevo consentimiento ligado a la versión (Akanji et al.: los permisos pueden ampliarse en silencio con una actualización).
+
+### 11.3 Guía de instalación (media página)
+
+Va en `docs/GUIA_INSTALACION.md`:
+
+1. Escanear el QR y permitir la instalación desde esa fuente.
+2. Aceptar el consentimiento y completar el perfil.
+3. Conceder "Acceso a datos de uso" en Ajustes.
+4. Permitir la ubicación **"Todo el tiempo"**.
+5. Quitar la optimización de batería para la app (con pasos por marca: Xiaomi, Samsung, Motorola, Huawei).
+6. Desactivar **"Pausar actividad si no se usa"**: Android revoca permisos de apps que no se abren en un tiempo.
+7. Comprobar en la pantalla de estado que todo esté en verde.
+
+---
+
+## 12. Equipo y responsabilidades
+
+| Integrante | Rol | A cargo de |
+|---|---|---|
+| **Elvis** | Plataforma, datos y políticas | Supabase (esquema, RLS, pruebas SQL, consentimientos), CI/CD con *flavors* y congelamiento de permisos, relay y consumidores, registro y distribución de modelos, **motor de la política de protección** (umbrales, niveles, recalibración), privacidad y documentos de consentimiento |
+| **Steven** | Celular | APK recolectora (captura nativa en Kotlin, onboarding, perfil, sincronización, modo simulacro, pantalla de estado), guía de instalación, launcher v2 con ONNX Runtime y la interfaz de PIN y ocultamiento |
+| **Juan** | Modelo y análisis | Limpieza de GPS, paradas y lugares habituales, variables, construcción de conjuntos de prueba, los 6 algoritmos, evaluación, ablación H1, análisis H2, exportación ONNX y vectores de paridad, sección de resultados del artículo |
+| **Los tres** | Estudio | Reclutar (~7 personas cada uno), dar soporte a sus participantes, ejecutar simulacros, redactar el artículo |
+
+La hoja de ruta semana a semana de cada uno está en el README de su carpeta: [Steven en mobile/README.md](../mobile/README.md#hoja-de-ruta-steven) y [Juan en ml/README.md](../ml/README.md#hoja-de-ruta-juan).
+
+### 12.1 Interfaces entre integrantes
+
+| De → A | Qué | Contrato |
+|---|---|---|
+| Steven → Elvis | Eventos de captura | `contracts/eventos/*.json` |
+| Elvis → Juan | Datos limpios y cobertura | Vistas de Supabase + exportación a parquet |
+| Juan → Elvis | Modelo ONNX, umbrales y métricas | `modelo.publicado.v1` + tabla `modelos` |
+| Elvis → Steven | Modelo y política por participante | Tabla `modelos` + Storage |
+| Juan → Steven | Cálculo de variables idéntico en el celular | Vectores de paridad en `ml/paridad/` |
+
+---
+
+## 13. Hoja de ruta
+
+### 13.1 Vista general
+
+```mermaid
+gantt
+  title Hoja de ruta ContextApp v2
+  dateFormat YYYY-MM-DD
+  axisFormat %d/%m
+  section Estudio
+  APK v0 y servidor listos          :crit, e0, 2026-10-11, 2d
+  Piloto con el equipo              :e1, 2026-10-11, 9d
+  Reclutamiento                     :e2, 2026-10-13, 14d
+  Recoleccion oficial               :crit, e3, 2026-10-20, 34d
+  Simulacros A y B                  :e4, 2026-11-09, 14d
+  Dataset congelado                 :milestone, m1, 2026-11-23, 0d
+  section Plataforma - Elvis
+  Supabase, RLS y CI con flavors    :p1, 2026-10-11, 3d
+  Relay, bus, ingesta y calidad     :p2, 2026-10-13, 14d
+  Registro de modelos               :p3, 2026-10-27, 7d
+  Motor de politica y adaptacion    :p4, 2026-11-03, 14d
+  Microservicios minimos            :p5, 2026-12-01, 7d
+  section Celular - Steven
+  APK v0 recolectora                :crit, c1, 2026-10-11, 3d
+  APK v1 con modo simulacro         :c2, 2026-10-20, 14d
+  Launcher e inferencia ONNX        :c3, 2026-11-03, 35d
+  Prueba de campo del launcher      :c4, 2026-12-08, 7d
+  section Modelo - Juan
+  Pipeline con datos piloto         :m2, 2026-10-13, 14d
+  Modelos preliminares              :m3, 2026-10-27, 14d
+  Exportacion ONNX y paridad        :m4, 2026-11-10, 14d
+  Evaluacion final, H1 y H2         :crit, m5, 2026-11-24, 14d
+  section Cierre
+  Articulo e informe                :f1, 2026-12-08, 14d
+  Ensayo y reto en vivo             :f2, 2026-12-15, 7d
 ```
 
-| Campo | Uso |
+### 13.2 Detalle semanal
+
+| Semana | Fechas | Elvis | Steven | Juan | Hito |
+|---|---|---|---|---|---|
+| **S0** | 11–12/10 | Migraciones (participantes, perfil, consentimientos, outbox, catálogo, `app_config`) y pruebas de seguridad; CI con *flavors* y QR de descarga; texto del consentimiento | APK v0: captura, onboarding, perfil, sincronización, pantalla de estado | Documento de alcance; guía de instalación; entorno de Python | **APK v0 instalable** |
+| **S1** | 13–19/10 | Relay, RabbitMQ, consumidores de ingesta y calidad; panel de cobertura | Corregir errores del piloto; medir batería; pasos por marca | Limpieza de GPS y paradas con los datos del piloto | **13/10: instalación en clase** |
+| **S2** | 20–26/10 | Consumidor de paradas; exportación a parquet; alertas de cobertura | APK v1 (modo simulacro, marcar apps críticas) | Variables T, L y M; armado de conjuntos de prueba | **20/10: inicia la recolección.** 26/10: ≥ 20 instalaciones |
+| **S3** | 27/10–02/11 | Registro de modelos (Storage + tabla `modelos`) | Publicar v1 (03/11) | Regresión logística, árbol y *k* vecinos con 1 semana de datos | Pipeline de punta a punta |
+| **S4** | 03–09/11 | Motor de política en Python (percentiles, niveles) y especificación para Kotlin | Esqueleto del launcher | Los 6 algoritmos con 2 semanas de datos (preliminar); protocolo de simulacros | **Demo de la arquitectura de eventos** |
+| **S5** | 10–16/11 | Consumidor de adaptación ("fui yo", recalibración) | ONNX Runtime en el launcher con un modelo de prueba | Exportación ONNX y vectores de paridad | **Simulacros A.** Resultados preliminares al profesor |
+| **S6** | 17–23/11 | Informe de calidad de datos | Interfaz de PIN y ocultamiento | Pipeline final listo | **Simulacros B. 22/11: fin de la recolección** |
+| **S7** | 24–30/11 | Publicar los modelos finales por participante | Integrar los modelos reales | **Evaluación final**: 3 conjuntos de prueba, ablación H1, análisis H2 | Dataset congelado (23/11) |
+| **S8** | 01–07/12 | Microservicios mínimos (si se mantienen) | Launcher v2 completo y probado | Selección del modelo, interpretabilidad, figuras | **Resultados del modelo al profesor** |
+| **S9** | 08–14/12 | Monitoreo de la prueba de campo | Prueba de campo (5 días): FRR real, latencia, batería | Redacción de métodos y resultados | **Borrador del artículo** |
+| **S10** | 15–21/12 | Informe técnico y arquitectura | Demo y modo simulacro para el aula | Discusión y limitaciones | Ensayo general; preparación del reto en vivo |
+| **S11** | 22/12 → | Reducir coordenadas a 3 decimales (22/12) | — | — | **Presentación final** (fecha por confirmar) |
+
+### 13.3 Puntos de control con el profesor (martes)
+
+| Fecha | Qué se presenta |
 |---|---|
-| `id` | Idempotencia: un consumidor ignora un `id` ya procesado |
-| `time` | Instante del hecho según el reloj de quien lo produce (el celular, en los eventos de la app). Sirve para las features, no para comparar con el reloj de la PC |
-| `subject` | Usuario seudónimo (`auth.uid`); nunca nombres |
-| `correlationid` | Nace en `ContextoActualizado` y viaja por toda la cadena; enlaza los tramos de la latencia contexto → recomendación |
-| `origen` | `real`, `manual` o `simulado`. Los eventos simulados **se excluyen de la evaluación** |
-| `recibidoen` | Hora de Supabase al recibir el evento. La fija `fn_publicar_evento` (el celular nunca la envía) y los eventos derivados la heredan, igual que `correlationid`. Se usa para el corte de 120 s, la marca de borrado y la latencia en el servidor |
+| 13/10 | APK v0, servidor, consentimiento, alcance y criterios medibles |
+| 20/10 | Resultado del piloto (batería, cobertura) y reclutamiento |
+| 03/11 | APK v1 y cobertura de la primera quincena |
+| 10/11 | Demo de la arquitectura de eventos y modelos preliminares |
+| 24/11 | Dataset congelado: participantes válidos y estadísticas |
+| 01/12 | Resultados: comparación de algoritmos, H1 y H2 |
+| 15/12 | Launcher funcionando y borrador del artículo |
 
-### 6.2 Catálogo
+---
 
-Todos los `type` llevan el prefijo `pe.uni.contextapp.`
+## 14. Entregables para el martes 13 de octubre
 
-| `type` | Productor | Consumidores | Contenido / nota |
+Quedan **2 días de trabajo**: domingo 11 y lunes 12. Esta es la lista que se entrega; el orden de ejecución por persona está en §14.1.
+
+| # | Entregable | Responsable | Listo cuando |
 |---|---|---|---|
-| `contexto.actualizado.v1` | App | contexto, historial | `zonaId`, velocidad, actividad; **nunca coordenadas crudas** |
-| `uso.registrado.v1` | App | contexto, historial | Categoría y segundos en primer plano por ventana. `contexto` lo necesita para la última categoría y los minutos desde el último uso |
-| `contexto.preparado.v1` | contexto | prediccion, historial | Franja, día, movimiento, tiempo en zona, última categoría |
-| `categoria.predicha.v1` | prediccion | recomendaciones, historial | Probabilidades del modelo **y** de las referencias (modo sombra), versión del modelo |
-| `recomendacion.disponible.v1` | recomendaciones | relay, historial | Hasta 3 recursos, explicación, `expiraEn`, o `abstencion: true` |
-| `recomendacion.mostrada.v1` | App | recomendaciones, historial | Exposición: denominador de la tasa de aceptación y del bandit. Lleva `latenciaMs`, medida con el reloj del celular (§9.7) |
-| `recomendacion.aceptada.v1` | App | recomendaciones, historial | Recurso elegido |
-| `recomendacion.descartada.v1` | App | recomendaciones, historial | Motivo: `poco_util` o `cerrada` |
-| `recomendacion.expirada.v1` | recomendaciones | historial | Mostrada sin acción al vencer `expiraEn`: se cuenta como ignorada. La publica un barrido periódico (§6.3) |
-| `politica.ajustada.v1` | recomendaciones | relay, historial | Umbral y enfriamientos; visible para el usuario |
-| `modelo.actualizado.v1` | pipeline ML | prediccion | Versión y métricas; recarga en caliente |
-| `consentimiento.cambiado.v1` | Supabase | todos | Revocación granular |
-| `historial.eliminado.v1` | Supabase | todos | Coreografía: cada servicio borra sus propios datos y guarda la marca de borrado (§10.1) |
+| 1 | APK v0 recolectora publicada por CI en la rama `recoleccion` | Steven + Elvis | Se instala desde el QR y la pantalla de estado muestra "todo en verde" |
+| 2 | Supabase con tablas, RLS y pruebas de seguridad | Elvis | Las pruebas SQL pasan en CI |
+| 3 | Consentimiento informado (1 página) | Elvis | Revisado por los tres e impreso o en PDF |
+| 4 | Guía de instalación (media página) | Juan | Probada en los 3 celulares del equipo |
+| 5 | Documento de alcance: objetivos, beneficios, alcance y criterios medibles (§2, §4, §15) | Juan | Una página para el profesor |
+| 6 | QR o enlace corto de descarga | Elvis | Proyectable en clase |
+| 7 | Hoja de registro de participantes (código ↔ contacto, **fuera** de Supabase) | Elvis | Solo el equipo tiene acceso |
 
-### 6.3 Topología en RabbitMQ
+### 14.1 Orden de ejecución: domingo 11 y lunes 12
 
-| Elemento | Configuración |
-|---|---|
-| Exchange principal | `contextapp.eventos`, tipo *topic*. La *routing key* es el `type` sin prefijo (p. ej. `contexto.actualizado`) |
-| Colas | Una *quorum queue* por consumidor |
-| Reintentos | `delivery-limit: 5` y DLX definidos por **política** (`reintentos-<servicio>`), no por argumentos de cola: se cambian sin recrear colas |
-| Mensajes fallidos | Exchange `contextapp.dlx` → cola `<servicio>.dlq` |
-| Definición | Declarativa en `infra/rabbitmq/definitions.json` (versionada en git) |
+El camino crítico es **migraciones → APK v0 → rama `recoleccion` → QR**. Lo demás va en paralelo.
 
-| Cola | Enlaces (*bindings*) |
-|---|---|
-| `contexto.q` | `contexto.actualizado`, `uso.registrado`, `consentimiento.cambiado`, `historial.eliminado` |
-| `prediccion.q` | `contexto.preparado`, `modelo.actualizado` (Fase 1) |
-| `recomendaciones.q` | `categoria.predicha`, `recomendacion.mostrada`, `recomendacion.aceptada`, `recomendacion.descartada`, `consentimiento.cambiado`, `historial.eliminado` |
-| `historial.q` | `#` (todos los eventos) |
-| `relay.salida.q` | `recomendacion.disponible`, `politica.ajustada` |
+#### Elvis — plataforma (bloquea a Steven, va primero)
 
-- **`recomendaciones.q` enlaza las tres interacciones por nombre.** El comodín `recomendacion.*` también capturaría `recomendacion.disponible` y `recomendacion.expirada`, que publica el propio servicio, y este consumiría sus propios eventos.
-- **`contexto.q` recibe `uso.registrado`.** Sin el uso, `contexto` no puede calcular la última categoría ni los minutos desde el último uso sin una llamada síncrona a `historial`.
-- **Expiración por barrido.** RabbitMQ no tiene mensajes diferidos de forma nativa (solo con un *plugin* aparte), así que `recomendacion.expirada` no se dispara sola. `recomendaciones` revisa cada minuto su tabla y expira las recomendaciones mostradas, sin respuesta y vencidas hace más de un margen (p. ej. 5 min). Al arrancar, hace el primer barrido después de vaciar el atraso de su cola, para no expirar algo cuya aceptación todavía estaba en camino.
-- **Fase 2: una cola por réplica para `modelo.actualizado`.** Con varias réplicas de `prediccion`, una cola compartida reparte los mensajes y solo una réplica recargaría el modelo. Cada réplica declara su propia cola exclusiva (*auto-delete*) enlazada a `modelo.actualizado`; `contexto.preparado` sigue en la cola compartida. Como esa cola no guarda mensajes mientras la réplica está apagada, al arrancar cada réplica carga la versión vigente desde el registro de modelos.
-
-### 6.4 Reglas de versionado de contratos
-
-- Los JSON Schema en `contracts/` son la **fuente única**. La app y el backend validan contra ellos.
-- Cambio compatible (campo opcional nuevo): se mantiene la versión.
-- Cambio incompatible: nuevo `type` con sufijo `.v2`; ambos conviven hasta migrar a todos los consumidores.
-- Todo cambio en `contracts/` requiere la aprobación de al menos otro integrante en el *pull request*.
-
----
-
-## 7. Supabase: la autoridad del sistema
-
-Regla heredada del proyecto anterior, ampliada: **el celular nunca es autoridad sobre nada que afecte el modelo, la privacidad o la identidad.**
-
-| Migración | Contenido | Regla de autoridad |
-|---|---|---|
-| `0001_perfiles.sql` | `perfiles`, `consentimientos` (granular por tipo de dato, versión, fecha, `revocado_en`) | Solo el propio usuario lee y revoca lo suyo |
-| `0002_zonas.sql` | `zonas` (id, tipo, nombre), **sin coordenadas** | Las coordenadas viven solo en el celular (minimización) |
-| `0003_catalogo_apps.sql` | `catalogo_apps` (paquete → categoría), `preferencias_app` (correcciones del usuario) | La app solo lee; Realtime con agrupado de ráfagas de 300 ms |
-| `0004_recursos.sql` | `recursos_usuario` (accesos configurados por categoría) | Cada usuario gestiona solo los suyos |
-| `0005_outbox.sql` | `eventos_entrada` (PK = `id` del evento; `seq` para el orden; `recibido_en` con la hora del servidor; `publicado_en` nula hasta que el relay confirma) y `fn_publicar_evento` | Toma el `subject` de `auth.uid()`, fija `recibidoen` con `now()`, valida el `type` contra una lista blanca y **rechaza el evento si el consentimiento de ese tipo de dato está revocado** |
-| `0006_actualizaciones.sql` | `app_config` | **Heredado**; solo agrega el `grant` a `service_role` y renueva `actualizado_en` en cada aviso. La clave pública solo lee |
-| `0007_recomendaciones.sql` | `recomendaciones` con Realtime filtrado por RLS | Solo el relay (con la `service_role`) escribe |
-| `0008_politica.sql` | `politica_usuario` | El usuario la lee (transparencia); solo los servicios escriben |
-| `0009_privacidad.sql` | `fn_eliminar_historial` (registra la marca de borrado, §10.1), `fn_exportar_datos` | Derechos ARCO y portabilidad |
-
-**Dos proyectos, las mismas migraciones.** `contextapp` guarda el dataset y lo usa el *flavor* de recolección; `contextapp-dev` lo usa el *flavor* `dev`. Las migraciones se aplican a ambos (`supabase link` + `supabase db push` en cada uno) y `supabase-keepalive.yml` mantiene activos los dos, porque el plan gratuito pausa los proyectos inactivos.
-
-La suite `supabase/tests/05_seguridad.sql` debe **fallar** si:
-
-- la clave pública puede escribir en `recomendaciones`, `politica_usuario`, `catalogo_apps` o `app_config`;
-- un usuario puede publicar eventos a nombre de otro;
-- se acepta un evento de un tipo cuyo consentimiento fue revocado.
-
----
-
-## 8. Lógica adaptativa
-
-Vive en `backend/recomendaciones/` y funciona como un **motor de reglas alimentado por eventos**.
-
-| # | Regla | Comportamiento | Respaldo |
+| # | Tarea | Dónde | Listo cuando |
 |---|---|---|---|
-| 1 | **Abstención calibrada** | Se recomienda solo si la probabilidad calibrada supera τ. τ es por usuario y se ajusta según la tasa de aceptación, dentro de [0,40; 0,80]. Por debajo, se muestra un menú general o nada | Chow (1970); Geifman y El-Yaniv (2017); Amershi G10 |
-| 2 | **Enfriamiento** | 2 descartes o 1 "poco útil" en la misma (categoría, zona, franja) pausan esa combinación 2 h; si se repite en días distintos, la pausa se duplica | Pielot (2014); Mehrotra (2016); Amershi G12 |
-| 3 | **Thompson sampling** | Una distribución Beta por (usuario, recurso) decide el **orden** de los 3 accesos de la categoría predicha. Se pasa a (usuario, franja, recurso), y luego a la zona, solo cuando esa combinación acumula suficientes exposiciones (p. ej. ≥ 20); mientras tanto se usa la Beta del nivel anterior. Recompensas: aceptar = 1; expirar = 0; "poco útil" = 2 fallos | Li et al. (2010); Chapelle y Li (2011) |
-| 4 | **Explicación** | Una línea por sugerencia: "Sueles usar Educación los lunes a esta hora en UNI" | Frappe (2015); Amershi G11 |
-| 5 | **Controles del usuario** | "No sugerir esta categoría", "Pausar sugerencias", "Borrar mi historial" | Pixel Launcher; Amershi G8; Reglamento de la Ley 29733 |
-| 6 | **Recarga del modelo en caliente** | Al recibir `ModeloActualizado`, `prediccion` carga la nueva versión sin reiniciar | Diseño adaptativo |
-| 7 | **Degradación elegante** | Sin respuesta del backend, la app usa la referencia local | Sesión 3.1, etapa 7 |
-| 8 | **Momento oportuno** | Por defecto, recomendaciones al abrir la app; notificaciones solo con *opt-in* y al desbloquear | Fischer et al. (2011); Parate et al. (2013) |
+| E1 | Reescribir las migraciones `0001`–`0006` al esquema v2 y agregar `perfil_participante`, `ubicaciones`, `simulacros`, `modelos` y `eventos_riesgo` | `supabase/migrations/` | `bash supabase/tests/ejecutar.sh` pasa en verde |
+| E2 | Actualizar las pruebas SQL: perfil con RLS estricta, coordenadas restringidas, outbox con `origen: simulacro`, suite de seguridad | `supabase/tests/` | Romper a propósito cada regla hace fallar su prueba |
+| E3 | `supabase db reset` en **dev** y `db push`: dev tiene las 0001–0006 de la v1 y **no hay datos de participantes**, así que se puede rehacer limpio en vez de arrastrar migraciones de parche | CLI enlazada a `lkuetwpkobgjukeekkyq` | `supabase migration list` muestra solo las nuevas |
+| E4 | Aplicar las mismas migraciones al proyecto **real** (`yjzbktkovfjwdsxdmhst`), que todavía no tiene ninguna | CLI | Las tablas aparecen en el dashboard con RLS activa |
+| E5 | Contratos v2: los 11 `type` de §8.3, con ejemplos válidos e inválidos | `contracts/eventos/` | `contratos.yml` valida en verde |
+| E6 | Cerrar el PR `arbol1/contratos-v1` rescatando `consentimiento.cambiado.v1`; los tres del recomendador se descartan | GitHub | El PR queda cerrado con una nota del motivo |
+| E7 | Texto del consentimiento informado, versión `2026-10` | `docs/CONSENTIMIENTO.md` | Los tres lo leyeron; hay PDF para firmar |
+| E8 | Congelar el manifiesto y agregar `permisos.yml` | `.github/workflows/` | Cambiar un permiso en una rama de prueba hace fallar el CI |
+| E9 | Crear la rama `recoleccion` desde `main` y generar el QR de `recoleccion-latest` | GitHub | El QR abre la descarga desde un celular ajeno al repo |
+| E10 | Hoja de registro `código ↔ contacto`, fuera de Supabase | Hoja de cálculo privada | Solo los tres tienen acceso |
 
-Cada ajuste publica `PoliticaAjustada`, de modo que la adaptación es **visible en Grafana** durante la exposición.
+#### Steven — APK v0 (camino crítico)
 
-> **Por qué el bandit empieza grueso:** el bandit solo aprende de las recomendaciones mostradas, que serán muchas menos que las ≈ 10 700 ventanas de la recolección (§9.2), porque solo ocurren al abrir la app. Repartidas entre 3 usuarios, 3–4 zonas, varias franjas y varios recursos por categoría, una Beta por cada (usuario, zona, franja, recurso) tendría casi siempre 0–2 observaciones y ordenaría al azar. Empezar por (usuario, recurso) aprende rápido; el contexto ya entra por la categoría que eligió el modelo.
+| # | Tarea | Dónde | Listo cuando |
+|---|---|---|---|
+| S1 | Permisos de §11.2 y `<queries>` con el intent `LAUNCHER` | `mobile/android/.../AndroidManifest.xml` | La app los pide y no incluye `QUERY_ALL_PACKAGES` |
+| S2 | Captura de uso y sesiones: `UsageStatsManager.queryEvents`, `KEYGUARD_HIDDEN`, `SCREEN_NON_INTERACTIVE` | `captura/UsoAppsCollector.kt` | 24 h en el propio celular sin huecos mayores a 30 min |
+| S3 | Ubicación (Fused Location) y movimiento (Activity Transition) | `captura/UbicacionCollector.kt`, `MovimientoCollector.kt` | Llegan muestras cada 15 min y al cambiar de actividad |
+| S4 | `CapturaPeriodicaWorker` cada 15 min + buffer SQLite nativo | `trabajo/`, `buffer/` | Sobrevive a reiniciar el celular |
+| S5 | Onboarding: login, consentimiento por tipo de dato, perfil (§6.4) y código de participante | `lib/ui/onboarding/`, `consentimiento/`, `perfil/` | Las filas aparecen en `consentimientos` y `perfil_participante` |
+| S6 | Envío con `fn_publicar_evento`, de a uno y en orden, con reintentos | `lib/datos/remoto/` | Reenviar un evento ya recibido no es error (`id` repetido) |
+| S7 | Pantalla de estado: "todo en verde", último envío, eventos de hoy | `lib/ui/estado/` | Detecta permiso faltante, optimización de batería activa y falta de red |
+| S8 | Pausar y retirarse | `lib/ui/privacidad/` | Retirarse dispara `participante.retirado` |
+| S9 | Aviso de actualización (servicio heredado + `app_config`) | `lib/datos/remoto/` | La APK nueva se instala encima de la anterior |
 
----
+**Si no alcanza el tiempo:** primero S1, S2, S4, S5, S6, S7 y S9, solo con uso de apps y sesiones. Eso ya captura la señal principal. Ubicación y movimiento (S3) pueden llegar el 15/10 como actualización, antes del inicio oficial del 20/10.
 
-## 9. Datos, modelo y evaluación
+#### Juan — alcance, guía y entorno
 
-### 9.1 Fuente de datos
+| # | Tarea | Dónde | Listo cuando |
+|---|---|---|---|
+| J1 | Documento de alcance de una página: objetivos, beneficios, alcance, límites y criterios medibles | `docs/ALCANCE.md` | Cabe en una página y lo entiende alguien ajeno al proyecto |
+| J2 | Guía de instalación con pasos por marca (Xiaomi, Samsung, Motorola, Huawei) | `docs/GUIA_INSTALACION.md` | Probada en los 3 celulares del equipo |
+| J3 | Catálogo inicial de apps críticas: bancos y billeteras peruanas con su paquete real y `es_critica` | migración en `supabase/migrations/` | `adb shell pm list packages -3` confirma cada paquete |
+| J4 | Entorno de Python: `uv sync` en `ml/` | `ml/` | `uv run pytest` corre, aunque todavía no haya pruebas |
+| J5 | Bibliografía ordenada con las fuentes verificadas de §20 | `docs/BIBLIOGRAFIA.md` | Cada entrada tiene DOI o arXiv comprobable |
 
-No existen datasets públicos de uso de apps en Lima, así que **los datos provienen de los tres integrantes del equipo** (Elvis, Steven y Juan). Los datasets públicos se usan solo como apoyo:
+#### Los tres, el lunes 12 por la noche
 
-| Dataset | Uso en el proyecto | Uso en la evaluación final |
-|---|---|---|
-| **LSApp** (Aliannejadi et al., 2021) | Construir y depurar el pipeline de etiquetado, división temporal y referencias antes de tener datos propios | **No** |
-| **Tsinghua App Usage** (Yu et al., 2018) | Opcional: única fuente grande con ubicación, para practicar la ablación | **No** |
-| **Datos propios** | Entrenamiento y evaluación | **Sí** (la propuesta exige observaciones reales) |
+1. Instalar `recoleccion-latest` en los 3 celulares y dejarla capturando toda la noche.
+2. Revisar la mañana del 13 que los tres aparezcan con datos:
 
-### 9.2 Volumen esperado
+```sql
+select p.codigo, count(*) as eventos, max(e.recibido_en) as ultimo
+from eventos_entrada e
+join participantes p on p.id = e.usuario_id
+group by 1 order by 3 desc;
+```
 
-Unas 16 horas despiertas al día dan **64 ventanas** de 15 minutos por persona y día. Con 3 personas durante las 8 semanas de recolección (semanas 2 a 9) resultan **≈ 10 700 ventanas**, de las cuales quizás la mitad tenga uso (≈ 5 400 con etiqueta). Para el modelo v1 de la semana 5 habrá unas 4 000 ventanas (semanas 2 a 4). Es suficiente para un modelo tabular **siempre que la recolección empiece en la semana 2**.
+3. Ensayar la presentación: 5 minutos, en este orden — problema, por qué el modelo es el núcleo, qué se captura y qué no, cómo se protege, y la instalación en vivo.
+4. Llevar impreso: el consentimiento, la guía de instalación y el documento de alcance.
 
-### 9.3 Protocolo de recolección
+### 14.2 Qué responder en los dos puntos sensibles
 
-| Regla | Detalle |
+| Punto | Respuesta de 30 segundos |
 |---|---|
-| **Dos apps en el mismo celular** | *Flavors* de Android con `applicationIdSuffix`: `pe.uni.contextapp` (rama `recoleccion`, estable, captura datos) y `pe.uni.contextapp.dev` (desarrollo, captura apagada por defecto). Un bug en desarrollo **nunca rompe el dataset** |
-| **Dos proyectos de Supabase** | El *flavor* `dev` escribe en `contextapp-dev`, nunca en el proyecto del dataset (§7). Para probar el flujo completo contra dev, la PC levanta el backend con un `.env` aparte, con su propio vhost de RabbitMQ y su propia base de servicios |
-| **Batería** | Optimización de batería desactivada en los tres celulares; guía por marca en `docs/RECOLECCION.md` |
-| **Consentimiento** | Firmado en el onboarding, aunque los usuarios sean el propio equipo |
-| **Calidad visible** | Panel "Cobertura de captura" en Grafana: ventanas por usuario y día, huecos. Se revisa en cada reunión |
-| **Categorías ambiguas** | Tabla `paquete → categoría` con corrección por usuario (p. ej. YouTube: educación o entretenimiento). La regla queda documentada |
-| **Datos simulados** | Solo desde el modo demo, marcados `origen: simulado` y excluidos de la evaluación |
-
-### 9.4 Definición de la etiqueta
-
-Para cada instante *t*, la etiqueta es **la categoría con mayor tiempo en primer plano** dentro de [*t*, *t* + 15 min).
-
-- Las ventanas sin uso de ninguna categoría se **excluyen del entrenamiento**; esos casos se resuelven mediante la abstención.
-- Los registros repetidos de la misma app con menos de 1 min de diferencia se agrupan (criterio de LSApp).
-- Desempate: la categoría abierta primero dentro de la ventana.
-
-### 9.5 Features
-
-Todas se calculan en el paquete compartido `backend/features/contextapp_features/`, importado **tanto por `ml/` como por `contexto/`**, para que el entrenamiento y la producción usen exactamente la misma lógica (evita el *training-serving skew*).
-
-**La misma lógica no basta: también deben ver los mismos datos.** El uso se sincroniza cada 15 min, así que en vivo `contexto` podría conocer la "última categoría" con más de 15 min de atraso, mientras que al entrenar se conoce exacta. Para que coincidan:
-
-1. Antes de pedir una recomendación (al abrir la app o volver a ella), la app drena el buffer nativo y publica el `UsoRegistrado` pendiente **antes** del `ContextoActualizado`. El relay publica en el orden del outbox (`seq`) y `contexto` procesa su cola en orden, así que el uso llega primero.
-2. `ContextoPreparado` indica hasta qué instante se conocía el uso (`usoConocidoHasta`) y Grafana muestra el desfase respecto de *t*. Si en la práctica supera unos pocos minutos, el entrenamiento pasa a calcular las features solo con lo que el servidor conocía en cada instante (según `recibidoen`), en lugar del valor exacto.
-
-| Grupo | Features | Modelo |
-|---|---|---|
-| Tiempo | Franja horaria, día de la semana, fin de semana | A y B |
-| Historial | Última categoría usada (**antes** de *t*), minutos desde el último uso por categoría, frecuencia histórica por franja | A y B |
-| Usuario | Identificador seudónimo | A y B |
-| Contexto físico | Zona, tiempo en la zona, estado de movimiento | Solo B |
-
-### 9.6 Modelos y referencias
-
-| Tipo | Nombre | Descripción |
-|---|---|---|
-| Referencia | MFU global | Categoría más usada por el usuario |
-| Referencia | MRU | Última categoría usada |
-| Referencia | MFU zona × franja | La referencia básica que pide la propuesta |
-| Modelo A | Hora + historial + secuencia | `HistGradientBoostingClassifier` + calibración sigmoide con un tramo temporal reservado |
-| Modelo B | A + zona + movimiento | Mismo algoritmo |
-| Control | Regresión logística | Línea base lineal para contrastar |
-
-Todas las referencias se calculan en **modo sombra**: `prediccion` publica sus probabilidades junto a las del modelo en cada `CategoriaPredicha`, así que la comparación también existe con datos de uso real.
-
-**Calibración sin datos del futuro.** `CalibratedClassifierCV` con su `cv` por defecto (*k-fold* estratificado) calibra cada fold con un modelo entrenado con días posteriores, así que la calibración sale optimista. En su lugar, dentro del 70 % de entrenamiento de cada usuario, los últimos días (≈ 20 %) se reservan para calibrar: se entrena con los primeros, se congela el modelo con `FrozenEstimator` (scikit-learn ≥ 1.6) y se calibra con ese tramo. El valor inicial de τ (§8) se elige en el mismo tramo, nunca en el de prueba. La parada temprana de `HistGradientBoostingClassifier` también separa su validación al azar, así que se deja apagada (es el valor por defecto con menos de 10 000 muestras).
-
-### 9.7 Protocolo de evaluación
-
-| Pregunta | Método | Métricas |
-|---|---|---|
-| ¿El modelo supera a las referencias? | Por usuario: primer 70 % de días para entrenar, 30 % final para probar | F1 macro, F1 por clase, matriz de confusión, **acierto top-2** |
-| ¿Funciona con un usuario nuevo? | *Leave-one-user-out*: entrenar con 2, probar con el tercero | Las mismas |
-| ¿El GPS aporta? | Modelo A vs. Modelo B, **por persona**, relacionado con su movilidad | Diferencia de F1 macro |
-| ¿Las recomendaciones sirven? | Datos de uso real | Tasa de aceptación, HR@3 a nivel de recurso, curva cobertura–acierto, encuesta final |
-| ¿El sistema responde a tiempo? | De punta a punta, con el reloj del celular: desde que publica `ContextoActualizado` hasta que la recomendación llega por Realtime (`latenciaMs` en `RecomendacionMostrada`; si vence el plazo de 3 s, se reporta igual para no sesgar el p95). En el servidor, por tramos con `correlationid` y `recibidoen` | Latencia p50 y p95 de punta a punta; tiempo de cada tramo en el servidor |
-
-> **Por qué top-2 y no top-3 en categorías:** con solo 4 categorías, el top-3 acertaría el 75 % de las veces por azar. HR@3 solo tiene sentido a nivel de recurso (¿la app usada estaba entre los 3 accesos mostrados?).
-
-> **Limitación declarada:** con n = 3 usuarios no se pueden hacer afirmaciones generales sobre la población. Los resultados se reportan por persona.
-
-### 9.8 Ciclo de reentrenamiento
-
-1. `ml/contextapp_ml/extraccion.py` lee el event store de `historial/` y genera *parquet* (fuera de git).
-2. `entrenar.py` entrena, calibra y evalúa; guarda el artefacto versionado.
-3. Si el nuevo modelo supera al vigente en el conjunto de validación temporal, se publica `ModeloActualizado`.
-4. `prediccion` recarga el modelo en caliente.
-
-Frecuencia sugerida: semanal durante la recolección.
+| "¿Por qué no el IMEI?" | Desde Android 10 una app normal no puede leerlo; solo las del sistema. Y como es permanente, legalmente no es anónimo: permitiría cruzar la ubicación con otras fuentes. El UUID aleatorio más el código P01, P02… identifica sin nombres, que es lo que se pedía (§7.3, [ADR 0005](adr/0005-identificador-sin-imei.md)) |
+| "¿Y el 95 % de *accuracy*?" | Se reporta la *accuracy*, pero no sirve para elegir el modelo: con clases desbalanceadas puede dar 95 % y fallar casi todos los casos de impostor. Por eso se eligen FAR, FRR, EER y AUC, que son las métricas estándar en autenticación (§9.6) |
 
 ---
 
-## 10. Privacidad y cumplimiento legal
+## 15. Criterios de éxito medibles
 
-Aunque los usuarios sean el propio equipo, el piloto trata datos personales en Perú y está sujeto a la **Ley N.° 29733** y su **Reglamento (D.S. N.° 016-2024-JUS)**. Además, el proyecto hace exactamente lo que la norma define como elaboración de perfiles: predecir hábitos a partir de ubicación y movimientos.
-
-| Obligación | Fuente | Implementación en ContextApp |
+| Dimensión | Criterio | Meta |
 |---|---|---|
-| Consentimiento previo, informado, expreso e inequívoco | Ley, arts. 5 y 13.5; Reglamento, art. 2 | Onboarding con consentimiento **granular** (uso de apps, ubicación, movimiento), registrado con versión y fecha |
-| Informar sobre elaboración de perfiles y decisiones automatizadas | Reglamento, arts. III.11 y 6.1 | Texto explícito en el onboarding |
-| Revocación en cualquier momento, sencilla y gratuita | Reglamento, art. 10 | Botón en `ui/privacidad/`; `fn_publicar_evento` rechaza eventos sin consentimiento vigente |
-| Derechos de acceso, cancelación y portabilidad | Reglamento, arts. 69, 76 y 82 | `fn_exportar_datos`, `fn_eliminar_historial` → `HistorialEliminado` |
-| Oposición a perfiles y decisiones automatizadas | Reglamento, arts. 86.4 y 87 | "Pausar sugerencias" y desactivar personalización |
-| Proporcionalidad y calidad (minimización) | Ley, arts. 7 y 8 | Coordenadas solo en el celular; al servidor viaja `zonaId` y categoría, no nombres de paquete |
-| Disociación (seudonimización) | Ley, art. 2.15; Reglamento, art. 41 | Los servicios solo ven `auth.uid` |
-| Notificación de incidentes | Reglamento, art. 34 | Procedimiento documentado en `docs/PRIVACIDAD.md` |
-
-Referencia complementaria: RGPD (arts. 4(5), 5(1)(c), 7, 17, 22 y 25).
-
-### 10.1 Borrado del historial con eventos en tránsito
-
-`fn_eliminar_historial` borra los datos del usuario en Supabase (incluidas las filas del outbox aún sin publicar), registra `borrado_en = now()` y publica `HistorialEliminado` con ese instante. Pero puede haber eventos de ese usuario todavía en las colas o en reintento, y al procesarse volverían a crear sus datos. Por eso:
-
-- Cada servicio guarda la **marca de borrado** por usuario y descarta (confirma sin procesar) todo evento con `recibidoen` ≤ `borrado_en`. Las dos horas vienen del mismo reloj, el de Supabase.
-- La app, al pedir el borrado, vacía también su buffer nativo y su outbox local.
-- Los *parquet* de `ml/datos/` se regeneran después de cada borrado.
+| Muestra | Participantes válidos (§6.1) | ≥ 18 |
+| Muestra | Diversidad de edades | Al menos 3 rangos de edad con ≥ 2 personas |
+| APK | Batería atribuible | ≤ 3 % al día |
+| APK | Cobertura media de captura | ≥ 70 % de las ventanas esperadas |
+| Modelo | AUC-ROC en impostores cruzados (media entre participantes) | ≥ 0,75 |
+| Modelo | FRR en el nivel medio (por diseño) | ≈ 5 %, verificado en prueba |
+| Modelo | FAR en simulacros A | Reportado con intervalo de confianza |
+| H1 | Diferencia de AUC (LT − T) | Reportada con IC 95 %, sea positiva o no |
+| Celular | Latencia de la inferencia | < 100 ms en gama media |
+| Celular | Paridad Python–Kotlin | Diferencia < 1e-4 en los 200 vectores |
+| Académico | Borrador del artículo | Completo (introducción, métodos, resultados, discusión) al 15/12 |
 
 ---
 
-## 11. Estructura del monorepo
+## 16. Riesgos y mitigaciones
+
+| Riesgo | Prob. | Impacto | Mitigación |
+|---|---|---|---|
+| Pocos participantes o abandono | Media | Alto | Meta de 25 instalaciones; cada integrante recluta ~7; alertas de cobertura para contactar a tiempo |
+| El fabricante mata procesos en segundo plano | Alta | Alto | Guía por marca; pantalla de estado; alertas de cobertura |
+| Android revoca permisos por inactividad de la app | Media | Alto | Paso 6 de la guía; la pantalla de estado lo detecta |
+| Celulares sin Google Play Services | Baja | Medio | Ubicación con `LocationManager`; sin movimiento → modelo LT |
+| Un error de desarrollo rompe la captura | Media | Alto | *Flavors* separados; rama `recoleccion` protegida |
+| Cambio de permisos en una actualización | Baja | Alto | Manifiesto congelado; prueba de CI (`permisos.yml`) |
+| Rendimiento bajo del modelo | Media | Medio | Expectativas acordadas; reportar con honestidad por escenario |
+| La ubicación no aporta en el escenario B | Alta | Medio | Se declara como limitación; se reporta por escenario |
+| Brecha de datos | Baja | Alto | RLS, pruebas de seguridad, procedimiento de notificación en 48 h (D.S. 016-2024-JUS, art. 34) |
+| Accidente o mal uso en un simulacro | Baja | Alto | Nunca iniciar sesión; nunca de noche en la vía pública; presencia del dueño |
+| El profesor espera "95 % de *accuracy*" | Media | Medio | Explicarlo desde el 13/10 con la respuesta de §14.2; reportar también la *accuracy* |
+| Reto técnico en vivo | Alta | Medio | Umbrales, niveles, ventanas y catálogo **parametrizados** |
+
+---
+
+## 17. Estructura del repositorio
+
+La columna de comentarios dice qué se conserva de la v1 sin cambios, qué se reencuadra y qué nace con la v2.
 
 ```
 contextapp/
 ├── contextapp.code-workspace          # VS Code multi-root
-├── README.md                          # puesta en marcha e instalación
-├── .vscode/
-│   ├── extensions.json                # extensiones recomendadas al equipo
-│   ├── settings.json                  # formateo al guardar, ruff, longitud de línea de Dart
-│   ├── tasks.json                     # "Fase 1: levantar", "Pruebas: todo", "Flutter: run dev", "ML: entrenar"
-│   └── launch.json                    # depurar Flutter y cada servicio Python
-├── .github/
-│   ├── CODEOWNERS                     # revisor por carpeta según la sección 14.2
-│   └── workflows/
-│       ├── apk.yml                    # HEREDADO: analyze + test → APK por flavor → release → app_config
-│       ├── backend.yml                # ruff + pytest + integración con RabbitMQ y Postgres reales
-│       ├── contratos.yml              # valida los ejemplos contra los JSON Schema (Dart y Python)
-│       ├── supabase-sql.yml           # HEREDADO: suites SQL con ROLLBACK
-│       └── supabase-keepalive.yml     # HEREDADO; mantiene activos los dos proyectos
-│
-├── contracts/                         # FUENTE ÚNICA de los eventos
-│   ├── sobre.schema.json              # CloudEvents + correlationid + origen + recibidoen
-│   ├── eventos/                       # un schema por type (contexto.actualizado.v1.json, …)
-│   ├── ejemplos/
-│   │   ├── validos/                   # fixtures que usan ambos lados en sus pruebas
-│   │   └── invalidos/
-│   └── CHANGELOG.md
-│
-├── mobile/                            # Flutter
-│   ├── pubspec.yaml
-│   ├── android/app/
-│   │   ├── build.gradle.kts           # flavors: recoleccion / dev
-│   │   └── src/main/
-│   │       ├── AndroidManifest.xml    # permisos, <queries>, receivers
-│   │       └── kotlin/pe/uni/contextapp/
-│   │           ├── MainActivity.kt
-│   │           ├── canal/CapturaChannel.kt          # MethodChannel hacia Dart
-│   │           ├── captura/UsoAppsCollector.kt      # CONTEXTO: UsageStats
-│   │           ├── captura/UbicacionCollector.kt    # CONTEXTO: ubicación → zonaId
-│   │           ├── captura/MovimientoCollector.kt   # CONTEXTO: Activity Transition
-│   │           ├── receptores/GeofenceReceiver.kt
-│   │           ├── receptores/TransicionReceiver.kt
-│   │           ├── receptores/ArranqueReceiver.kt   # re-registra geofences tras reiniciar
-│   │           ├── trabajo/CapturaPeriodicaWorker.kt
-│   │           └── buffer/BufferNativo.kt           # SQLite nativo; Dart lo drena
-│   ├── lib/
-│   │   ├── main.dart / main_dev.dart  # entrada por flavor
-│   │   ├── app/                       # router, tema, inyección de dependencias
-│   │   ├── core/                      # config, reloj, errores, BUILD_SHA
-│   │   ├── dominio/
-│   │   │   ├── modelos/               # Zona, Categoria, Recurso, Recomendacion
-│   │   │   ├── eventos/               # sobre + payloads (validados contra contracts/)
-│   │   │   └── referencia_local.dart  # MFU zona × franja sin conexión
-│   │   ├── datos/
-│   │   │   ├── local/                 # drift: outbox, historial, caché
-│   │   │   ├── nativo/captura_channel.dart
-│   │   │   └── remoto/
-│   │   │       ├── publicador_eventos.dart          # outbox → fn_publicar_evento
-│   │   │       ├── recomendaciones_stream.dart      # Realtime filtrado por usuario
-│   │   │       ├── catalogo_apps_repository.dart    # Realtime + agrupado de ráfagas de 300 ms
-│   │   │       ├── actualizacion_service.dart       # HEREDADO
-│   │   │       └── descarga_apk.dart                # HEREDADO
-│   │   ├── servicios/                 # sincronizador, ciclo de vida, referencia local
-│   │   └── ui/
-│   │       ├── onboarding/            # consentimiento granular, permisos guiados
-│   │       ├── zonas/                 # "guardar zona aquí" + radio
-│   │       ├── inicio/                # ADAPTACIÓN visible: 3 tarjetas, explicación, feedback
-│   │       ├── historial/
-│   │       ├── privacidad/            # pausar, revocar, borrar, exportar
-│   │       └── demo/                  # inyector de contexto (origen: simulado)
-│   └── test/                          # unidad, widget, contratos
-│
-├── backend/                           # Python, workspace de uv
-│   ├── pyproject.toml
-│   ├── comun/contextapp_comun/        # compartido (no es un servicio)
-│   │   ├── sobre.py                   # CloudEvents + validación contra contracts/
-│   │   ├── bus.py                     # aio-pika: publicar/consumir, reintentos, DLQ
-│   │   ├── idempotencia.py            # registro de ids ya procesados
-│   │   ├── observabilidad.py          # logs con correlationid + métricas Prometheus
-│   │   └── salud.py                   # /salud y /metricas
-│   ├── features/contextapp_features/  # COMPARTIDO por ml/ y contexto/ (evita training-serving skew)
-│   ├── relay/                         # outbox de Supabase ↔ RabbitMQ (bidireccional)
-│   ├── contexto/                      # PROCESAMIENTO
-│   │   ├── contexto_svc/{consumidor.py, preparador.py, franjas.py}
-│   │   ├── tests/
-│   │   └── Dockerfile
-│   ├── prediccion/                    # DECISIÓN (1/2)
-│   │   └── prediccion_svc/{consumidor.py, predictor.py, referencias.py, registro_modelos.py}
-│   ├── recomendaciones/               # DECISIÓN (2/2) + ADAPTACIÓN
-│   │   └── recomendaciones_svc/{consumidor.py, selector.py, politica_adaptativa.py,
-│   │                            bandit.py, enfriamiento.py, explicador.py}
-│   ├── historial/                     # event store + métricas operativas y predictivas
-│   ├── lanzador_fase1.py              # Fase 1: los 4 consumidores en un proceso
-│   └── tests_integracion/             # flujo completo + resiliencia (apagar un servicio)
-│
+├── .vscode/                           # extensiones, tareas (levantar servidor, pruebas, entrenar)
+├── .github/workflows/
+│   ├── apk.yml                        # HEREDADO sin cambios: pruebas → APK por flavor → release → app_config
+│   ├── permisos.yml                   # NUEVO: falla si cambian los permisos en `recoleccion`
+│   ├── backend.yml                    # ruff + pytest + integración con RabbitMQ y Postgres
+│   ├── ml.yml                         # NUEVO: pruebas del pipeline + paridad Python–Kotlin
+│   ├── contratos.yml                  # valida ejemplos contra los JSON Schema
+│   ├── supabase-sql.yml               # HEREDADO sin cambios: suites SQL con ROLLBACK
+│   └── supabase-keepalive.yml         # HEREDADO sin cambios
+├── contracts/                         # CONSERVADO: el sobre se mantiene; cambian los eventos de `data`
+├── mobile/
+│   ├── android/app/src/main/kotlin/pe/uni/contextapp/
+│   │   ├── captura/                   # CONTEXTO: UsoAppsCollector, UbicacionCollector, MovimientoCollector
+│   │   ├── receptores/                # arranque, transición de actividad
+│   │   ├── trabajo/                   # CapturaPeriodicaWorker (15 min)
+│   │   ├── buffer/                    # SQLite nativo
+│   │   ├── canal/                     # MethodChannel hacia Dart
+│   │   ├── inferencia/                # NUEVO · PROCESAMIENTO + DECISIÓN: Features.kt, EvaluadorRiesgo.kt (ONNX)
+│   │   └── launcher/                  # NUEVO · ADAPTACIÓN: PoliticaProteccion.kt, LauncherActivity.kt
+│   └── lib/ui/                        # onboarding, consentimiento, perfil, estado, simulacro, privacidad, launcher
+├── backend/
+│   ├── comun/                         # CONSERVADO: sobre CloudEvents, bus, idempotencia, observabilidad
+│   ├── relay/                         # CONSERVADO: outbox de Supabase ↔ RabbitMQ
+│   ├── ingesta/                       # antes `historial/`: valida, normaliza y persiste
+│   ├── calidad/                       # NUEVO: cobertura por participante y alertas
+│   ├── paradas/                       # antes `contexto/`: paradas y lugares habituales diarios
+│   ├── registro_modelos/              # antes `prediccion/`: publica ONNX + umbrales
+│   ├── adaptacion/                    # antes `recomendaciones/`: "fui yo", recalibración, cambio de hábitos
+│   └── lanzador_fase1.py
 ├── ml/
 │   ├── contextapp_ml/
-│   │   ├── extraccion.py              # event store → parquet (datos fuera de git)
-│   │   ├── etiquetado.py              # categoría dominante en [t, t+15)
-│   │   ├── referencias.py             # MFU, MRU, MFU zona × franja
-│   │   ├── entrenar.py                # HGB + calibración → publica ModeloActualizado
-│   │   ├── evaluar.py                 # F1 macro, por clase, top-2, leave-one-user-out
-│   │   └── ablacion.py                # A vs B por usuario
-│   ├── lsapp/                         # validación del pipeline con datos públicos
-│   ├── notebooks/                     # exploración (no producción)
+│   │   ├── extraccion.py              # Supabase → parquet (fuera de git)
+│   │   ├── limpieza.py                # puntos atípicos de GPS
+│   │   ├── paradas.py                 # paradas, DBSCAN, casa y trabajo
+│   │   ├── features.py                # variables T, L, M (sin identidad de app)
+│   │   ├── conjuntos.py               # impostores cruzados filtrados y simulacros
+│   │   ├── modelos.py                 # LR, árbol/RF, MLP, kNN, IForest, autoencoder
+│   │   ├── evaluar.py                 # FAR, FRR, EER, AUC-ROC, AUC-PR, accuracy, por participante
+│   │   ├── ablacion_h1.py             # T vs LT vs LTM con bootstrap
+│   │   ├── analisis_h2.py             # descriptivo por perfil
+│   │   └── exportar_onnx.py
+│   ├── paridad/                       # NUEVO: 200 vectores de prueba compartidos con Kotlin
 │   └── reportes/                      # métricas y figuras versionadas
-│
-├── supabase/
-│   ├── migrations/0001…0009_*.sql
-│   ├── tests/01…05_*.sql + ejecutar.sh   # HEREDADO: ROLLBACK
-│   └── README.md
-│
-├── infra/
-│   ├── docker-compose.fase1.yml       # rabbitmq, postgres-servicios, relay, backend, prometheus, grafana
-│   ├── docker-compose.fase2.yml       # un contenedor + una BD por servicio
-│   ├── rabbitmq/definitions.json      # exchange, colas quorum, DLX
-│   ├── prometheus/prometheus.yml
-│   └── grafana/provisioning/          # paneles: operativo, predictivo, captura
-│
+├── supabase/migrations/ y tests/      # el arnés de pruebas se conserva; el esquema se rehace
+├── infra/                             # CONSERVADO: docker-compose, RabbitMQ, Prometheus, Grafana
+├── paper/                             # NUEVO: borrador del artículo
 └── docs/
     ├── PLAN.md                        # este documento
-    ├── ARQUITECTURA.md
-    ├── EVENTOS.md                     # catálogo generado desde contracts/
-    ├── PRIVACIDAD.md                  # Ley 29733: bases, derechos, retención, incidentes
-    ├── RECOLECCION.md                 # protocolo y guía de batería por marca
-    └── adr/                           # una decisión por archivo, con su fuente
-        ├── 0001-supabase-entrada-rabbitmq-bus.md
-        ├── 0002-cloudevents.md
-        ├── 0003-ubicacion-como-hipotesis.md
-        └── …
+    ├── ALCANCE.md                     # una página para el profesor
+    ├── CONSENTIMIENTO.md
+    ├── GUIA_INSTALACION.md
+    ├── PROTOCOLO_SIMULACROS.md
+    ├── PRIVACIDAD.md                  # Ley 29733, retención, ARCO, incidentes
+    ├── BIBLIOGRAFIA.md
+    └── adr/
 ```
 
----
-
-## 12. Entorno de desarrollo en VS Code
-
-### 12.1 Instalación en Windows
-
-| Componente | Detalle |
-|---|---|
-| Flutter | Flutter SDK (canal estable) |
-| Android | JDK 17 + Android SDK *command-line tools* (sin el IDE Android Studio); `adb` por USB o Wi-Fi |
-| Contenedores | Docker Desktop con WSL2 |
-| Python | `uv` (gestiona versiones de Python y el workspace) |
-| Base de datos | Supabase CLI |
-| Control de versiones | Git + GitHub CLI (opcional) |
-| Espacio en disco | La caché de Gradle supera los 4 GB. Si `C:` tiene poco espacio, llevar las cachés a otro disco con las variables de usuario `GRADLE_USER_HOME`, `PUB_CACHE`, `UV_CACHE_DIR` y `UV_PYTHON_INSTALL_DIR`, y la imagen de Docker Desktop con *Settings → Resources → Advanced → Disk image location* |
-
-### 12.2 Extensiones recomendadas (`.vscode/extensions.json`)
-
-Dart · Flutter · Kotlin (fwcd) · Python · Pylance · Ruff · Docker · YAML · GitHub Actions · PostgreSQL (Microsoft) · Markdown Preview Mermaid Support · REST Client
-
-> **Limitación conocida:** el soporte de Kotlin en VS Code es básico (autocompletado limitado). Se compensa manteniendo la capa nativa pequeña y con responsabilidades claras; la compilación la hace Gradle a través de `flutter run`.
-
-### 12.3 Workspace multi-root
-
-`contextapp.code-workspace` declara como carpetas raíz `mobile`, `backend`, `ml`, `supabase`, `infra`, `contracts` y `docs`, de modo que cada una use su propio SDK o intérprete sin conflictos.
-
-### 12.4 Tareas (`.vscode/tasks.json`)
-
-| Tarea | Acción |
-|---|---|
-| `Fase 1: levantar` | `docker compose -f infra/docker-compose.fase1.yml up -d` |
-| `Fase 2: levantar` | `docker compose -f infra/docker-compose.fase2.yml up -d` |
-| `Flutter: run dev` | `flutter run --flavor dev -t lib/main_dev.dart` |
-| `Pruebas: todo` | `flutter test` + `uv run pytest` + `supabase/tests/ejecutar.sh` |
-| `ML: entrenar` | `uv run python -m contextapp_ml.entrenar` |
+**Lo que se eliminó con el giro:** `backend/features/` (las variables pasan a `ml/contextapp_ml/features.py` y a Kotlin), el *bandit* de recomendaciones, `ml/lsapp/` (validación con un dataset público de uso de apps), la tabla `recursos_usuario` y las cuatro categorías como eje. Casi todo eran archivos de una línea: el giro no destruyó trabajo hecho.
 
 ---
 
-## 13. Buenas prácticas heredadas y nuevas
+## 18. Buenas prácticas
 
-### 13.1 Heredadas del proyecto anterior
+**Heredadas (sin cambios):** cada push es una actualización; firma fija; Supabase manda; Realtime con agrupado de ráfagas; el celular nunca es autoridad; cada regla SQL con su prueba; *keepalive*. Dónde está documentada cada una: [README → Ramas y flujo de trabajo](../README.md#ramas-y-flujo-de-trabajo), [supabase/README.md](../supabase/README.md) y [contracts/README.md](../contracts/README.md).
 
-| Práctica | Aplicación en ContextApp |
-|---|---|
-| **Cada push es una actualización** | `apk.yml` compila por rama y *flavor*, publica la *release* y avisa en `app_config`; los celulares muestran "Actualizar" al abrir o volver de segundo plano |
-| **Firma fija** | Keystore fuera de git; todas las APK de una rama comparten firma |
-| **Supabase es la fuente de verdad** | Catálogo de apps, recomendaciones, política y consentimientos viven en Supabase |
-| **Realtime con agrupado de ráfagas** | `catalogo_apps` y `recomendaciones`; ventana de 300 ms antes de releer |
-| **El celular nunca es autoridad** | La identidad sale de `auth.uid()`; la `service_role` solo existe en el runner de CI y en el `.env` de la PC |
-| **Pruebas SQL con ROLLBACK** | Cada regla de negocio en SQL entra con su prueba en `supabase/tests/` |
-| **Keepalive** | `supabase-keepalive.yml` se mantiene aunque la recolección genere tráfico diario |
-
-### 13.2 Nuevas
+**Nuevas:**
 
 | Práctica | Por qué |
 |---|---|
-| **Contratos primero** | Ningún productor o consumidor se implementa sin su JSON Schema y sus ejemplos en `contracts/` |
-| **Servicios que no se importan entre sí** | Solo se comunican por eventos; es lo que hace barata la Fase 2 |
-| **Consumidores idempotentes** | RabbitMQ entrega al menos una vez |
-| **Features en un solo paquete** | Entrenamiento y producción calculan lo mismo |
-| **Pruebas contra infraestructura real** | La integración en CI levanta RabbitMQ y Postgres reales, no *mocks* |
-| **Prueba de resiliencia** | Apagar `prediccion`, publicar eventos, reiniciarlo y verificar que no se perdió ninguno |
-| **Rama `recoleccion` intocable** | Solo recibe *merges* revisados; protege el dataset |
-| **ADR por decisión** | Cada decisión relevante queda documentada con su fuente |
-
-### 13.3 Checklist antes de cada *pull request*
-
-- [ ] ¿La función nueva que escribe en Supabase confía en algo que mandó el celular? Si sí, recalcularlo o validarlo en el servidor.
-- [ ] ¿El evento nuevo tiene su JSON Schema y ejemplos válidos e inválidos en `contracts/`?
-- [ ] ¿El consumidor nuevo es idempotente, respeta la marca de borrado (§10.1) y tiene su cola con DLQ en `definitions.json`?
-- [ ] ¿La regla de negocio nueva en SQL tiene su prueba en `supabase/tests/`?
-- [ ] ¿La feature nueva vive en `contextapp_features` y no duplicada en dos lugares?
-- [ ] ¿El cambio puede romper la rama `recoleccion`? Si sí, probarlo primero en el *flavor* `dev`.
-- [ ] ¿Faltan secretos en GitHub? Ver la tabla del README.
+| Permisos congelados en `recoleccion` y prueba de CI | Los participantes no deben recibir permisos nuevos sin consentimiento |
+| Ninguna variable del modelo usa la identidad de la app | Evita que el modelo reconozca *otro celular* en vez de *otra persona* |
+| División temporal siempre; escalas y remuestreo solo con entrenamiento | Evita fugas de información y resultados inflados |
+| Cada resultado se reporta por escenario y por participante | Honestidad metodológica; exigencia para publicar |
+| Paridad Python–Kotlin en CI | El modelo del celular debe comportarse igual que el evaluado |
+| Los datos crudos nunca entran a git | Privacidad; solo parquet local o Supabase |
+| Toda decisión relevante tiene su ADR con fuente | Trazabilidad para el informe y el artículo |
 
 ---
 
-## 14. Equipo, responsabilidades e interfaces
+## 19. Trazabilidad: decisión → fuente
 
-### 14.1 Correspondencia con el entregable anterior
-
-| Integrante | Rol en el entregable anterior | Rol en ContextApp |
+| # | Decisión o regla | Fuente verificada |
 |---|---|---|
-| **Elvis Arboleda** | Base de datos, motor de reglas, autenticación; backend, Supabase, keepalive, CI/CD de APK | Plataforma, eventos y DevOps + **motor de reglas adaptativo** |
-| **Steven Cadillo** | Frontend e integración con la cámara | App Flutter y **captura nativa en Kotlin** (permisos sensibles, APIs de Android) |
-| **Juan Medina** | Modelo de emociones | Modelo de predicción, features compartidas, contexto y evaluación |
-
-### 14.2 Responsabilidades (un dueño de punta a punta por servicio)
-
-| Integrante | Carpetas y servicios a cargo | Entregables clave |
-|---|---|---|
-| **Elvis** | `supabase/` (Auth, RLS, migraciones, pruebas SQL), `relay/`, `recomendaciones/` (política adaptativa, bandit, enfriamiento, explicador), `backend/comun/`, `infra/`, `.github/workflows/` | Outbox → RabbitMQ funcionando; CI con *flavors*; motor de reglas; plantilla de la Fase 2 |
-| **Steven** | `mobile/` completo: Kotlin (`captura/`, `receptores/`, `trabajo/`, `buffer/`) y Dart (dominio, outbox local, Realtime, UI, onboarding, privacidad, modo demo) | App recolectora estable en la semana 2; tarjetas con retroalimentación; controles de privacidad |
-| **Juan** | `ml/`, `backend/features/`, `contexto/`, `prediccion/`, `historial/`, paneles predictivos y de cobertura en Grafana, `docs/PRIVACIDAD.md` | Pipeline validado con LSApp; modelos A y B; informe de evaluación y ablación |
-| **Compartido** | `contracts/` (cambios con aprobación de otro integrante), `docs/adr/` | Contratos v1 en la semana 1 |
-
-**Razones de la asignación:**
-
-- `recomendaciones/` es en esencia un motor de reglas alimentado por eventos, el mismo tipo de trabajo que Elvis hizo antes.
-- `contexto/` y `historial/` van con Juan porque calculan y guardan lo que el modelo usa: las features de producción y el event store del que salen los datos de entrenamiento.
-- Steven queda dedicado al móvil, que es el **camino crítico** del proyecto.
-- En la Fase 2, **cada dueño migra sus propios servicios** sobre la plantilla de Elvis, para que la migración no recaiga en una sola persona.
-
-### 14.3 Interfaces entre integrantes
-
-| De → A | Qué se entrega | Contrato |
-|---|---|---|
-| Steven → Juan | Contexto y uso capturados | `contexto.actualizado.v1`, `uso.registrado.v1` |
-| Juan → Elvis | Categoría con probabilidades calibradas y referencias en modo sombra | `categoria.predicha.v1` |
-| Elvis → Steven | Hasta 3 recursos, explicación y vencimiento | `recomendacion.disponible.v1` (tabla `recomendaciones` + Realtime) |
-| Steven → Elvis | Interacción del usuario | `recomendacion.mostrada/aceptada/descartada.v1` |
-| Elvis → todos | Identidad, consentimiento y revocación | `fn_publicar_evento`, `consentimiento.cambiado.v1` |
-
-Con los contratos acordados, cada uno avanza en paralelo usando los *fixtures* de `contracts/ejemplos/`, sin esperar a que el otro termine.
-
-### 14.4 Dependencias críticas
-
-1. **La recolección de la semana 2 depende de Elvis y Steven a la vez.** Steven entrega la captura; Elvis, los *flavors* en el CI y `fn_publicar_evento`. Para no bloquearse, el buffer nativo y el outbox local guardan todo aunque Supabase no esté listo, y se sincroniza en cuanto lo esté. Lo único que no puede retrasarse es que la app esté instalada y capturando en los tres celulares.
-2. **Concentración de conocimiento en la plataforma.** Mitigación: un ADR por decisión, la tarea `Fase 1: levantar` para arrancar el backend con un clic, y una sesión en la semana 6 en la que Steven o Juan levantan todo el entorno desde cero siguiendo solo el README.
+| 1 | Motivación: el bloqueo es binario y no protege tras un desbloqueo forzado | Mayrhofer et al. |
+| 2 | ContextApp añade fricción; no reemplaza el desbloqueo | Mayrhofer et al. (requisitos de FAR y FRR para biometría) |
+| 3 | Marco de autenticación continua y adaptativa | Podapati et al. 2025; Gali et al. 2026 |
+| 4 | H1: ubicación + uso de apps identifican al dueño | Fridman et al. 2017; Gali et al. 2026 |
+| 5 | Modelos de una clase entrenados solo con el dueño | Hu et al. 2025; Hu, He y Lee 2021; Oza y Patel 2019 |
+| 6 | Empezar simple y agregar complejidad solo si aporta | Hu, Zhang, You y Tu |
+| 7 | Decidir por sesión, no por evento | Hu, He y Lee 2021; Wen et al. 2025 |
+| 8 | Paradas y distancia a *k* vecinos como novedad | Wen et al. 2025; Girardini et al. 2026 |
+| 9 | Limpieza de GPS y paradas cortas | Pereira y Sofia 2023; Wang et al. 2026; Girardini et al. 2026 |
+| 10 | Umbrales según el estado de movimiento | Lee y Lee 2017 |
+| 11 | Impostores cruzados y simulacros por separado; sin identidad de app | Stragapede et al. 2022; Hu et al. 2025; Hu, Zhang, You y Tu |
+| 12 | Simulacros por rondas con acuerdo firmado | Hu et al. 2025; Xie et al. 2024 |
+| 13 | División temporal | Fridman et al. 2017; Wen et al. 2025; Thivaios et al. 2026 |
+| 14 | FAR, FRR, EER, AUC-ROC y AUC-PR; no elegir por *accuracy* | Hu et al. 2025; Thivaios et al. 2026; Cheng et al. 2026 |
+| 15 | Umbral por percentil del dueño | AbouGrad y Sankuru 2025; Hu et al. 2025 |
+| 16 | Expectativas realistas | Stragapede et al. 2022; Oza y Patel 2019 |
+| 17 | Adaptación ante cambios de hábito | Wen et al. 2025; Xie et al. 2024 |
+| 18 | Inferencia local viable | Hu et al. 2025; Hu, Zhang, You y Tu |
+| 19 | No usar el IMEI | Android: *Privacy changes in Android 10*; Mayrhofer et al. |
+| 20 | Congelar permisos y pedir nuevo consentimiento | Akanji et al. 2026 |
+| 21 | Excluir lugares sensibles; minimizar coordenadas | Girardini et al. 2026; Ley 29733; D.S. 016-2024-JUS |
+| 22 | Consentimiento granular, revocable, con aviso de perfilado | Ley 29733 (arts. 5, 13); D.S. 016-2024-JUS (arts. 2–10, 86–87) |
+| 23 | Transparencia y explicación al pedir PIN | Mollik y Majeed 2025; Podapati et al. 2025 |
+| 24 | Antecedente en banca móvil | Estrela et al. 2021 |
+| 25 | Aprendizaje federado como trabajo futuro | Rahman 2025; Xu et al. 2026 |
 
 ---
 
-## 15. Cronograma
+## 20. Bibliografía verificada
 
-Supuesto: 10 semanas hasta la presentación final. La **recolección de datos corre de forma continua desde la semana 2 hasta la 9**.
+### Núcleo
 
-| Semana | Elvis | Steven | Juan | Hito |
-|---|---|---|---|---|
-| 1 | Repo, workspace, CODEOWNERS, CI heredado con *flavors*, proyecto `contextapp-dev`, migraciones 0001–0005 | Spike de captura en los 3 celulares (UsageStats, geofence, transición, batería por marca) | Pipeline con LSApp: etiquetado y referencias | Contratos v1; informe de factibilidad |
-| 2 | `fn_publicar_evento` con consentimiento y `recibidoen`, `app_config`, keepalive de ambos proyectos | **App recolectora en la rama `recoleccion`** | `contextapp_features` sin fuga; esquema de `historial/` | **Arranca la recolección** |
-| 3 | Relay bidireccional (*pooler* en modo sesión, barrido del outbox); RabbitMQ con DLQ | Outbox local, sincronizador; uso publicado antes de pedir recomendación | `contexto/` con `usoConocidoHasta` | Primera revisión de cobertura |
-| 4 | Esqueleto de `recomendaciones/` | UI de tarjetas, Realtime, referencia local; `latenciaMs` | `prediccion/` en modo sombra; `historial/` | **Flujo completo con referencias** |
-| 5 | Motor de reglas: abstención y enfriamiento; barrido de expiración | Retroalimentación y controles al estilo Pixel | Modelo v1 con calibración temporal, evaluación temporal | Primer informe de métricas |
-| 6 | Bandit por (usuario, recurso), explicador; prueba de resiliencia; Grafana operativo | Pulido de UX; sesión de levantamiento desde cero | Ablación A vs. B por usuario | **Entrega de la Fase 1 (EDA)** |
-| 7 | Plantilla de la Fase 2; migración de `relay/` y `recomendaciones/`; marca de borrado en los servicios | Privacidad: revocar, borrar, exportar | Migración de `contexto/`, `prediccion/`, `historial/` | — |
-| 8 | Health checks, réplicas de `prediccion` con cola propia para `modelo.actualizado`; pruebas de integración | Modo demo (`origen: simulado`) | *Leave-one-user-out*; recarga en caliente | **Entrega de la Fase 2** |
-| 9 | Pruebas de carga | Encuesta de utilidad a los tres usuarios | Reentrenamiento final; métricas de uso real | Fin de la recolección |
-| 10 | Documentación de arquitectura | Ensayo de la demo y del reto en vivo | Informe final de métricas | **Presentación final** |
+- Fridman, L., Weber, S., Greenstadt, R. y Kam, M. (2017). Active authentication on mobile devices via stylometry, application usage, web browsing, and GPS location. *IEEE Systems Journal*. arXiv:1503.08479.
+- Hu, M., Wang, D., Li, C., Xu, Y. y Tu, B. (2025). Behavioral biometrics-based continuous authentication using a lightweight latent representation masked one-class autoencoder. *IEEE Transactions on Dependable and Secure Computing*, 22(3). doi:10.1109/TDSC.2024.3472631.
+- Hu, G., He, Z. y Lee, R. B. (2021). Smartphone impostor detection with behavioral data privacy and minimalist hardware support. arXiv:2103.06453.
+- Hu, M., Zhang, K., You, R. y Tu, B. Relative attention-based one-class adversarial autoencoder for continuous authentication of smartphone users. arXiv:2210.16819.
+- Wen, H., Cao, S., Rasheed, Z., Shafique, K. H. y Akoglu, L. (2025). Modeling aleatoric and epistemic uncertainty for human mobility and anomaly detection. arXiv:2410.01281.
+- Stragapede, G. et al. (2022). IJCB 2022 Mobile Behavioral Biometrics Competition (MobileB2C). *IJCB 2022*. arXiv:2210.03072.
+- Mayrhofer, R., Vander Stoep, J., Brubaker, C., Hackborn, D., Bonné, B., Tuncay, G. S., Piqueras Jover, R. y Specter, M. A. The Android platform security model. *ACM Transactions on Privacy and Security* (2021); versión actualizada arXiv:1904.05572v3.
+- Podapati, V. H., Nigam, D. y Das, S. (2025). SoK: A systematic review of context- and behavior-aware adaptive authentication in mobile environments. arXiv:2507.21101.
+- Gali, M., Kassenkhan, A., Chinibayev, Y., Abshukirova, A. y Serbin, V. (2026). Behavioral biometric continuous authentication for mobile devices with an intelligent personal agent: A systematic review. *Technologies*, 14(7), 451. doi:10.3390/technologies14070451.
+- Thivaios, S., Kostopoulos, G., Stefani, A. y Kotsiantis, S. (2026). A survey of machine learning and deep learning for financial fraud detection. *Algorithms*, 19(5), 354. doi:10.3390/a19050354.
 
-### Actividades previas exigidas por la propuesta
+### Complementarias
 
-| Actividad de la propuesta | Cuándo | Responsable | Evidencia |
-|---|---|---|---|
-| 1. Entrevistar a los usuarios | Semana 1 | Todos | Notas en `docs/` sobre qué recomendaciones son útiles y cuándo molestan |
-| 2. Definir las categorías | Semana 1 | Juan | Tabla `catalogo_apps` + regla para apps de doble uso |
-| 3. Verificar la captura | Semana 1 | Steven | Informe de factibilidad por marca de celular |
-| 4. Diseñar las etiquetas | Semana 1–2 | Juan | `etiquetado.py` + sección 9.4 |
-| 5. Recoger un piloto | Semana 2–3 | Todos | Panel de cobertura de captura |
-| 6. Crear la referencia básica | Semana 1–4 | Juan | `referencias.py` (MFU, MRU, MFU zona × franja) |
-| 7. Prototipos de interfaz | Semana 3–4 | Steven | Tarjetas fáciles de entender y de rechazar |
+- Girardini, N. A., Kan, U., López, E., Lepri, B., Lucchini, L. y Centellegher, S. (2026). Behavioral calibration of mobile-phone GPS data for population-representative analyses. arXiv:2609.01042.
+- Wang, X., Liu, J., Dong, G., Zeng, Z., Law, S., Haworth, J. y Cheng, T. (2026). Modelling daily activity patterns from mobile phone location data via deep representation learning. arXiv:2609.22121.
+- Pereira, F. M. y Sofia, R. C. (2023). An analysis of ML-based outlier detection from mobile phone trajectories. *Future Internet*, 15(1), 4. doi:10.3390/fi15010004.
+- Lee, W.-H. y Lee, R. B. (2017). Implicit smartphone user authentication with sensors and contextual machine learning. arXiv:1708.09754.
+- Estrela, P. M. A. B., Albuquerque, R. d. O., Amaral, D. M., Giozza, W. F. y de Sousa Júnior, R. T. (2021). A framework for continuous authentication based on touch dynamics biometrics for mobile banking applications. *Sensors*, 21(12), 4212. doi:10.3390/s21124212.
+- AbouGrad, H. y Sankuru, L. (2025). Online banking fraud detection model: Decentralized machine learning framework. *Mathematics*, 13(13), 2110. doi:10.3390/math13132110.
+- Cheng, C.-S., Chang, K.-C., Chen, H.-C. y Chou, C.-L. (2026). Continuous smartphone authentication via multimodal biometrics and optimized ensemble learning. *Mathematics*, 14(2), 311. doi:10.3390/math14020311.
+- Akanji, O. A., Egele, M. y Stringhini, G. (2026). Silent consent, persistent risk: Android permission groups and custom permissions. arXiv:2605.27667.
+- Xie, Li y Wang (2024). FingerSlid: Continuous authentication. *IEEE Transactions on Mobile Computing*, 23(5).
+- Oza, P. y Patel, V. M. (2019). Active authentication using an autoencoder regularized CNN-based one-class classifier. arXiv:1903.01031.
+- Mollik, E. y Majeed, F. (2025). AI-driven cybersecurity in mobile financial services. *Journal of Cybersecurity and Privacy*, 5(3), 77. doi:10.3390/jcp5030077.
+- Ayeswarya, S. y Singh, K. J. (2024). A comprehensive review on secure biometric-based continuous authentication and user profiling. *IEEE Access*, 12, 82996–83021. doi:10.1109/ACCESS.2024.3411783.
 
----
+### Trabajo futuro
 
-## 16. Criterios de éxito
+- Rahman, R. (2025). Federated learning: A survey on privacy-preserving collaborative intelligence. arXiv:2504.17703.
+- Xu, D. et al. (2026). Privacy-preserving federated deep learning for robust anomaly detection in distributed security sensing systems. *Sensors*, 26, 3901. doi:10.3390/s26123901.
 
-| Métrica | Meta |
-|---|---|
-| F1 macro del modelo | Superar a las tres referencias (idealmente por 5 puntos o más), con resultado por categoría |
-| Ablación del GPS | Reportar la diferencia A vs. B por usuario, sea positiva o no |
-| Tasa de aceptación | ≥ 30 % |
-| Utilidad percibida | ≥ 3,5 / 5 en la encuesta final |
-| Latencia contexto → recomendación | p95 < 2 s medido en el celular (referencia de la Sesión 2) |
-| Eventos perdidos al caer un servicio | 0 |
-| Cobertura de captura | ≥ 80 % de ventanas esperadas por usuario y día |
+### Normativa y documentación oficial
 
----
+- Ley N.° 29733, Ley de Protección de Datos Personales (Perú).
+- Decreto Supremo N.° 016-2024-JUS, Reglamento de la Ley N.° 29733 (vigente desde el 30/03/2025; deroga el D.S. 003-2013-JUS).
+- Android Developers: `UsageStatsManager`, `UsageEvents.Event`, *Privacy changes in Android 10*, *Access location in the background*, *Activity Recognition Transition API*, *WorkManager*, *Package visibility filtering*.
+- ONNX Runtime para Android; `skl2onnx`.
 
-## 17. Riesgos y mitigaciones
+### Descartadas como sustento
 
-| Riesgo | Probabilidad | Impacto | Mitigación |
-|---|---|---|---|
-| Pocos datos reales | Media | Alto | Recolección desde la semana 2; rama `recoleccion` protegida; panel de cobertura |
-| El fabricante del celular mata procesos en segundo plano | Alta | Alto | Guía por marca; geofence y transición como disparadores; buffer nativo |
-| Un bug de desarrollo rompe la captura o ensucia el dataset | Media | Alto | *Flavors* `recoleccion`/`dev` con apps separadas y proyectos de Supabase separados |
-| Desbalance de clases (mucha "comunicación") | Alta | Medio | F1 macro, `class_weight="balanced"`, reporte por clase |
-| La ubicación no aporta | Alta | Bajo | Se plantea como hipótesis; el resultado negativo también es un hallazgo |
-| Arranque en frío | Media | Medio | Referencias hasta tener N días; modelo global con el usuario como feature |
-| La PC no está encendida | Media | Medio | Referencia local en el celular; el relay publica lo pendiente del outbox al volver; vencimiento de contextos al procesar el atraso |
-| Divergencia entre features de entrenamiento y producción | Media | Alto | Paquete único `contextapp_features`; uso publicado antes de cada recomendación; desfase visible en Grafana |
-| Relojes del celular y de la PC desfasados | Media | Medio | Cortes y borrados con `recibidoen`; latencia de punta a punta medida en el celular |
-| Eventos en tránsito recrean datos borrados | Baja | Alto | Marca de borrado por usuario en cada servicio (§10.1) |
-| Reto técnico del profesor en la presentación | Alta | Medio | Ventana, categorías, umbral y enfriamiento **parametrizados** en configuración |
-| La demo en el aula no tiene contexto variado | Alta | Medio | Modo demo que inyecta contextos marcados `origen: simulado` |
-| Ausencia del dueño de la plataforma | Baja | Alto | ADRs, tarea de un clic, sesión de levantamiento desde cero |
+Solanki et al. (2026), Alotaibi y Alotaibi (2025), Qiao et al. (2025), Konsta et al. (2026), Chittimalla (2025, no localizada), Blaise et al. (2022, no verificada), Uttekar (2026), y las entradas de la guía con autores "por confirmar".
 
 ---
 
-## 18. Trazabilidad: decisión → fuente
+## 21. Pendientes por confirmar con el profesor
 
-| # | Regla de negocio / decisión | Fuente principal | Tipo |
-|---|---|---|---|
-| 1 | Capturar uso con UsageStatsManager y `ACTIVITY_RESUMED/PAUSED`, con permiso concedido en Ajustes | Android: `UsageStatsManager`, `UsageEvents.Event` | Oficial |
-| 2 | Persistir eventos propios (el sistema guarda poco historial y devuelve `null` antes del primer desbloqueo tras reiniciar) | Referencia de `UsageStatsManager.queryEvents` | Oficial |
-| 3 | No pedir `QUERY_ALL_PACKAGES`; usar `<queries>` | Android *Package visibility filtering*; Play Console Help 10158779 | Oficial y política |
-| 4 | Tabla propia paquete → categoría | Android: `ApplicationInfo`, `android:appCategory` | Oficial |
-| 5 | Pocas zonas, radio ≥ 100–150 m, *dwell*; latencia de minutos | Android *Create and monitor geofences* | Oficial |
-| 6 | `ACCESS_BACKGROUND_LOCATION` con divulgación destacada | Guía de geofencing; política de ubicación de Google Play | Oficial y política |
-| 7 | Movimiento con Activity Transition API | Android *Detect when users start or end an activity* | Oficial |
-| 8 | Disparar por eventos y no por *polling* < 15 min | `PeriodicWorkRequest.MIN_PERIODIC_INTERVAL_MILLIS`; Doze/App Standby | Oficial |
-| 9 | Solo Android | Documentación del plugin `usage_stats`; Screen Time de Apple | Oficial / técnica |
-| 10 | Etiqueta: categoría dominante en 15 min; agrupar eventos < 1 min | Aliannejadi et al. (2021); arXiv 2303.04744 | Precedente (decisión de diseño) |
-| 11 | División temporal por usuario; evitar fuga de datos | TGT (arXiv 2502.16957); Kaufman et al. (2012); Bergmeir y Benítez (2012) | Académico |
-| 12 | F1 macro y por clase | Sokolova y Lapalme (2009); Zhang et al. (2024) | Académico |
-| 13 | Referencias MFU, MRU, MFU zona × franja | Parate et al. (2013); STAP (2026); MISApp (2026) | Académico |
-| 14 | Ubicación como hipótesis de ganancia pequeña | Parate et al. (2013); Liao et al. (2013); Huang et al. (2012) | Académico |
-| 15 | Modelo global con el usuario como feature | Xia et al., DeepApp (2020) | Académico |
-| 16 | Abstención bajo un umbral de confianza | Chow (1970); Geifman y El-Yaniv (2017); Amershi et al. (2019) G10 | Académico / HCI |
-| 17 | Enfriamiento y límite de frecuencia | Pielot et al. (2014); Mehrotra et al. (2016); Amershi G12 | HCI |
-| 18 | Momento oportuno (apertura, desbloqueo) | Fischer et al. (2011); Parate et al. (2013) | HCI |
-| 19 | Máximo 3 sugerencias, rechazo fácil, "no sugerir" | Pixel Launcher; Amershi G8 | Industria / HCI (decisión de diseño) |
-| 20 | Explicación breve por sugerencia | Baltrunas et al., Frappe (2015); Amershi G11 | Académico / HCI |
-| 21 | Thompson sampling para ordenar recursos | Li et al. (2010); literatura de *bandits* contextuales | Académico |
-| 22 | Consentimiento granular, registrado y revocable | Ley 29733, arts. 5 y 13.5; D.S. 016-2024-JUS, arts. 2–10 | Normativo |
-| 23 | Informar sobre perfiles y decisiones automatizadas | D.S. 016-2024-JUS, arts. III.11, 6.1, 86.4 y 87 | Normativo |
-| 24 | Borrar historial, exportar, desactivar personalización | D.S. 016-2024-JUS, arts. 69, 76 y 82; RGPD arts. 17 y 22 | Normativo |
-| 25 | Seudonimización y minimización | Ley 29733, arts. 2.15, 7 y 8; Reglamento art. 41; RGPD arts. 4(5), 5(1)(c), 25 | Normativo |
-| 26 | Procedimiento de incidentes | D.S. 016-2024-JUS, art. 34 | Normativo |
-| 27 | Eventos CloudEvents con `correlationid` | CloudEvents 1.0 (CNCF); Hohpe y Woolf (2003) | Estándar |
-| 28 | Outbox y consumidores idempotentes | Richardson, microservices.io | Patrón |
-| 29 | DLQ en RabbitMQ | Documentación de RabbitMQ, *Dead Letter Exchanges* | Oficial |
-| 30 | Event store como fuente de verdad del historial | Fowler, *Event Sourcing* (2005) | Patrón |
-| 31 | Monolito modular → *strangler fig* → BD por servicio | Fowler (2004, 2015); Newman (2019); Richardson | Patrón |
-| 32 | Pipeline, tipos de adaptación, etapas EDA, granularidad | Material del curso: Sesiones 1, 2, 3.1 y 3.2 | Curso |
-| 33 | Relay con barrido del outbox; *pooler* en modo sesión (IPv4, admite `LISTEN`) | Supabase: *Connect to your database* (Supavisor); PostgreSQL: `LISTEN`/`NOTIFY` | Oficial |
-| 34 | Dos proyectos de Supabase (recolección y desarrollo) | Supabase: límites del plan gratuito | Oficial (decisión de diseño) |
-| 35 | Hora del servidor (`recibidoen`) en lugar del reloj del celular | Kleppmann (2017), cap. 8: relojes no confiables | Académico |
-| 36 | Uso publicado antes de pedir la recomendación; desfase medido | Zinkevich, *Rules of Machine Learning*, reglas 32 y 37 | Industria |
-| 37 | Calibración con un tramo temporal reservado | scikit-learn: `CalibratedClassifierCV`, `FrozenEstimator`; Bergmeir y Benítez (2012) | Oficial / Académico |
-| 38 | Bandit que empieza por (usuario, recurso) | Chapelle y Li (2011); Li et al. (2010) | Académico (decisión de diseño) |
-| 39 | Expiración por barrido periódico | RabbitMQ: *Time-To-Live* y mensajes diferidos (solo con *plugin*) | Oficial |
-| 40 | Cola exclusiva por réplica para `modelo.actualizado` | RabbitMQ: *Queues* (exclusivas, *auto-delete*); Hohpe y Woolf: *Publish-Subscribe Channel* | Oficial / Patrón |
-| 41 | Marca de borrado contra eventos en tránsito | D.S. 016-2024-JUS, arts. 69 y 76; RGPD art. 17 | Normativo (decisión de diseño) |
-
----
-
-## 19. Referencias
-
-### Predicción de uso de apps y recomendación contextual
-
-- Aliannejadi, M., Zamani, H., Crestani, F. y Croft, W. B. (2021). Context-aware target apps selection and recommendation for enhancing personal mobile assistants. *ACM Transactions on Information Systems*. (Dataset LSApp.)
-- Baltrunas, L., Church, K., Karatzoglou, A. y Oliver, N. (2015). Frappe: Understanding the usage and perception of mobile app recommendations in-the-wild. arXiv:1505.03014.
-- Huang, K., Zhang, C., Ma, X. y Chen, G. (2012). Predicting mobile application usage using contextual information. *UbiComp '12*, 1059–1065. doi:10.1145/2370216.2370442
-- Keshet, J. et al. (2015). Context-based prediction of app usage. arXiv:1512.07851.
-- Liao, Z.-X., Li, S.-C., Peng, W.-C. y Yu, P. S. (2013). On the feature discovery for app usage prediction in smartphones. *IEEE ICDM*.
-- Parate, A., Böhmer, M., Chu, D., Ganesan, D. y Marlin, B. M. (2013). Practical prediction and prefetch for faster access to applications on mobile phones. *UbiComp '13*, 275–284. doi:10.1145/2493432.2493490
-- Shin, C., Hong, J.-H. y Dey, A. K. (2012). Understanding and prediction of mobile application usage for smart phones. *UbiComp '12*, 173–182.
-- Xia, T. et al. (2020). DeepApp: Predicting personalized smartphone app usage via context-aware multi-task learning. *ACM TIST*, 11(6). doi:10.1145/3408325
-- Yan, T., Chu, D., Ganesan, D., Kansal, A. y Liu, J. (2012). Fast app launching for mobile devices using predictive user context (FALCON). *MobiSys '12*, 113–126.
-- Yu, D., Li, Y., Xu, F., Zhang, P. y Kostakos, V. (2018). Smartphone app usage prediction using points of interest. *Proc. ACM IMWUT*, 1(4), art. 174.
-- Zhang, Y. et al. (2024). Optimizing smartphone app usage prediction: A click-through rate ranking approach. *KDD '24*, 6281–6290. doi:10.1145/3637528.3671567
-- Zhao, S. et al. (2019). AppUsage2Vec: Modeling smartphone app usage for prediction. *IEEE ICDE*, 1322–1333.
-- STAP: A shuffle-tokenized app predictor with ultra-long context for mobile app prediction (2026). *Expert Systems with Applications*.
-- MISApp: Multi-hop intent-aware session graph learning for next app prediction (2026). arXiv:2603.21653.
-- Atten-Transformer / TGT (2025). arXiv:2502.16957.
-
-### Evaluación y aprendizaje automático
-
-- Bergmeir, C. y Benítez, J. M. (2012). On the use of cross-validation for time series predictor evaluation. *Information Sciences*.
-- Chapelle, O. y Li, L. (2011). An empirical evaluation of Thompson sampling. *NeurIPS*.
-- Chow, C. K. (1970). On optimum recognition error and reject tradeoff. *IEEE Transactions on Information Theory*.
-- Geifman, Y. y El-Yaniv, R. (2017). Selective classification for deep neural networks. *NeurIPS*.
-- Kaufman, S., Rosset, S., Perlich, C. y Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM TKDD*.
-- Li, L., Chu, W., Langford, J. y Schapire, R. E. (2010). A contextual-bandit approach to personalized news article recommendation. *WWW '10*.
-- Sokolova, M. y Lapalme, G. (2009). A systematic analysis of performance measures for classification tasks. *Information Processing & Management*.
-- scikit-learn. *Probability calibration* (`CalibratedClassifierCV`) y `sklearn.frozen.FrozenEstimator`.
-- Zinkevich, M. *Rules of Machine Learning: Best Practices for ML Engineering*. Google.
-
-### Interacción humano–computadora y notificaciones
-
-- Amershi, S. et al. (2019). Guidelines for human-AI interaction. *CHI '19*.
-- Fischer, J. E. et al. (2011). Investigating episodes of mobile phone activity as indicators of opportune moments to deliver notifications. *MobileHCI '11*.
-- Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI '99*.
-- Mehrotra, A., Pejovic, V., Vermeulen, J., Hendley, R. y Musolesi, M. (2016). My phone and me: Understanding people's receptivity to mobile notifications. *CHI '16*. doi:10.1145/2858036.2858566
-- Pielot, M., Church, K. y de Oliveira, R. (2014). An in-situ study of mobile phone notifications. *MobileHCI '14*.
-- Pielot, M., Vradi, A. y Park, S. (2018). Dismissed! A detailed exploration of how mobile phone users handle push notifications. *MobileHCI '18*. doi:10.1145/3229434.3229445
-
-### Documentación oficial de Android y Google Play
-
-- Android Developers. `UsageStatsManager` y `UsageEvents.Event`.
-- Android Developers. *Package visibility filtering on Android*.
-- Android Developers. `ApplicationInfo` y elemento `<application>` (`android:appCategory`).
-- Android Developers. *Create and monitor geofences*.
-- Android Developers. *Detect when users start or end an activity* (Activity Recognition Transition API).
-- Android Developers. WorkManager: `PeriodicWorkRequest`.
-- Google Play Console Help. *Use of the broad package (App) visibility (QUERY_ALL_PACKAGES) permission* (respuesta 10158779).
-
-### Normativa
-
-- Congreso de la República del Perú. Ley N.° 29733, Ley de Protección de Datos Personales.
-- Ministerio de Justicia y Derechos Humanos. Decreto Supremo N.° 016-2024-JUS, Reglamento de la Ley N.° 29733 (publicado el 30/11/2024; vigente desde el 30/03/2025).
-- Unión Europea. Reglamento (UE) 2016/679, Reglamento General de Protección de Datos.
-
-### Arquitectura
-
-- CNCF. *CloudEvents Specification* v1.0.
-- Fowler, M. (2004). *StranglerFigApplication*.
-- Fowler, M. (2005). *Event Sourcing*.
-- Fowler, M. (2015). *MonolithFirst*.
-- Hohpe, G. y Woolf, B. (2003). *Enterprise Integration Patterns*. Addison-Wesley.
-- Kleppmann, M. (2017). *Designing Data-Intensive Applications*. O'Reilly.
-- Newman, S. (2019). *Monolith to Microservices*. O'Reilly.
-- RabbitMQ. *Dead Letter Exchanges*, *Quorum Queues*, *Queues* y *Time-To-Live and Expiration*.
-- Richardson, C. *microservices.io*: Transactional Outbox, Idempotent Consumer, Database per Service.
-- Supabase. *Connect to your database* (Supavisor: modos sesión y transacción) y *Pricing* (plan gratuito).
-
-### Material del curso
-
-- Sesión 1: Sistemas y software adaptativo.
-- Sesión 2: Arquitectura de software y sistemas integrados.
-- Sesión 3.1: Arquitectura orientada a eventos.
-- Sesión 3.2: Arquitectura orientada a servicios y microservicios.
-- Taller 0001: Pipeline adaptativo obligatorio.
-
----
-
-## 20. Historial de cambios
-
-### v1.1 — revisión de la semana 1 (2026-10-03)
-
-Propuesta por Elvis tras armar la estructura del repositorio. Los cambios que tocan las áreas de Steven y Juan requieren su visto bueno en el *pull request*.
-
-| # | Problema en la v1.0 | Cambio | Secciones | Afecta a |
-|---|---|---|---|---|
-| 1 | El relay dependía solo de `LISTEN/NOTIFY`; con la PC apagada, las notificaciones se pierden. La conexión directa a Supabase es solo IPv6 en el plan gratuito | Barrido de `publicado_en IS NULL` al arrancar y cada minuto; conexión por el *pooler* en modo sesión | 4, 5.1, 5.2, 7 | Elvis |
-| 2 | `contexto.q` no recibía `uso.registrado`, necesario para la última categoría y los minutos desde el último uso | Agregado a sus *bindings* | 6.2, 6.3 | Juan |
-| 3 | `recomendacion.*` hacía que `recomendaciones` consumiera sus propios eventos | Las tres interacciones enlazadas por nombre | 6.3 | Elvis |
-| 4 | Desfase de datos entre entrenamiento y producción: en vivo, el uso puede llegar con más de 15 min de atraso | La app publica el uso pendiente antes de pedir la recomendación; `usoConocidoHasta` y desfase en Grafana; plan B: features según `recibidoen` | 5.3, 9.5 | Steven, Juan |
-| 5 | El *flavor* `dev` escribía en el mismo Supabase que el dataset | Segundo proyecto `contextapp-dev` | 4, 7, 9.3 | Elvis, Steven |
-| 6 | El corte de 120 s y la latencia comparaban el reloj del celular con el de la PC | Extensión `recibidoen` (hora de Supabase); latencia de punta a punta medida en el celular (`latenciaMs`) | 4, 5.4, 6.1, 9.7, 16 | Todos |
-| 7 | En la Fase 2, con varias réplicas, solo una recibiría `modelo.actualizado` | Cola exclusiva por réplica y carga del modelo vigente al arrancar | 5.5, 6.3 | Juan |
-| 8 | Una Beta por (usuario, zona, franja, recurso) tendría muy pocos datos | Empezar por (usuario, recurso) y refinar con un mínimo de exposiciones | 8 | Elvis |
-| 9 | `CalibratedClassifierCV` por defecto no respeta el orden temporal | Calibrar con un tramo temporal reservado (`FrozenEstimator`) | 4, 9.6 | Juan |
-| 10 | RabbitMQ no tiene mensajes diferidos nativos: `recomendacion.expirada` no se dispara sola | Barrido periódico en `recomendaciones` | 5.4, 6.2, 6.3 | Elvis |
-| 11 | Tras borrar el historial, los eventos aún en las colas podían recrear los datos | Marca de borrado por usuario en cada servicio | 6.2, 7, 10.1 | Todos |
-| 12 | Decía que UsageStats devuelve `null` con cada bloqueo de pantalla | Solo antes del primer desbloqueo tras reiniciar | 4, 18 | Steven |
-| 13 | El volumen se calculaba con 4 semanas, pero la recolección dura 8 | ≈ 10 700 ventanas (≈ 5 400 con etiqueta) | 9.2 | Juan |
-
-También se agregaron `.github/CODEOWNERS` (§11), la nota sobre espacio en disco (§12.1), los riesgos nuevos (§17) y las fuentes 33–41 (§18).
-
-### v1.0
-
-Versión inicial de planeación.
+1. **Microservicios:** ¿se mantiene la migración como requisito o el foco pasa por completo al modelo? (Este plan la deja en versión mínima en S8.)
+2. **Fecha de la presentación final.**
+3. **IMEI:** presentar la sustitución por UUID + código de participante (§7.3).
+4. **Métricas:** acordar que la *accuracy* se reporta, pero que el modelo se elige por FAR, FRR y AUC (§9.6).
+5. **Edad mínima:** el plan exige mayores de 18 para simplificar el consentimiento.
+6. **Simulacros:** validar el protocolo (§6.5), en especial que nunca se inicie sesión en las apps bancarias.

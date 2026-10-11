@@ -1,1 +1,1 @@
-"""Event store de historial/ -> parquet en ml/datos/ (fuera de git)."""
+"""Supabase -> parquet local (fuera de git). Un parquet por participante y tipo de dato."""

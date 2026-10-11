@@ -1,1 +1,2 @@
-"""F1 macro, F1 por clase, matriz de confusión, acierto top-2 y leave-one-user-out."""
+"""FAR, FRR, EER, AUC-ROC, AUC-PR y accuracy, por participante y por escenario.
+La accuracy se reporta pero NO elige el modelo (PLAN §9.6)."""
