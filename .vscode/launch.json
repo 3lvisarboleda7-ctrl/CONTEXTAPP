@@ -38,10 +38,10 @@
       "justMyCode": true
     },
     {
-      "name": "ML: entrenar",
+      "name": "ML: entrenar modelos",
       "type": "debugpy",
       "request": "launch",
-      "module": "contextapp_ml.entrenar",
+      "module": "contextapp_ml.modelos",
       "cwd": "${workspaceFolder}/ml",
       "python": "${workspaceFolder}/ml/.venv/Scripts/python.exe",
       "justMyCode": true

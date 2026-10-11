@@ -1,11 +1,13 @@
 # ContextApp
 
-Asistente de recomendaciones digitales basado en ubicación y hábitos de uso.
+Modelo predictivo de seguridad móvil basado en el patrón de uso del dueño: **ubicación, tiempo y aplicación**.
 Curso *Desarrollo Adaptativo e Integración con Software* — Universidad Nacional de Ingeniería, FIIS.
 
-Predice qué categoría de aplicación (educación, productividad, comunicación o entretenimiento) usará el estudiante en los próximos 15 minutos y le muestra hasta tres accesos pertinentes. Aprende de la retroalimentación del usuario. El plan completo está en [docs/PLAN.md](docs/PLAN.md).
+Cuando el delincuente obliga a la víctima a desbloquear el celular, el bloqueo de pantalla de Android ya no protege nada: es binario. ContextApp aprende cuándo, dónde y cómo usa cada persona su teléfono, y cuando el uso no se parece al del dueño pide un PIN u oculta las apps críticas. El núcleo del proyecto es **el modelo**; la APK es el instrumento que recolecta los datos. El plan completo está en [docs/PLAN.md](docs/PLAN.md).
 
 **Equipo:** Elvis Arboleda · Steven Cadillo · Juan Medina
+
+> **Versión 2 (11/10/2026).** Hasta el 06/10/2026 el proyecto era un recomendador de apps por categoría. Tras la revisión del profesor pasó a ser un modelo de seguridad. Qué cambió y qué se conservó: [PLAN §1](docs/PLAN.md#1-qué-cambió-respecto-a-la-v1) y [PLAN §17](docs/PLAN.md#17-estructura-del-repositorio).
 
 ## Arquitectura
 
@@ -13,28 +15,32 @@ Predice qué categoría de aplicación (educación, productividad, comunicación
 Celular (Flutter + Kotlin) ──RPC──▶ Supabase (fuente de verdad, outbox)
                                         │ LISTEN/NOTIFY + barrido del outbox
                                         ▼
-                     PC del equipo: relay ──▶ RabbitMQ ──▶ contexto → prediccion → recomendaciones
-                                        │                  └──▶ historial ──▶ Postgres ──▶ Grafana
+    PC del equipo: relay ──▶ RabbitMQ ──▶ ingesta · calidad · paradas
+                                        │             └──▶ Postgres ──▶ Grafana
                                         ▼
-Celular ◀──Realtime── Supabase (recomendaciones)
+                      ml/ (entrenamiento por lotes) ──▶ registro de modelos
+                                        │
+                                        ▼
+Celular ◀── ONNX + umbrales ── Supabase Storage        (launcher: PIN u ocultar)
 ```
 
-Pipeline del curso: **CONTEXTO → PROCESAMIENTO → DECISIÓN → ADAPTACIÓN**, cada etapa conectada por eventos CloudEvents. Detalle en [PLAN §5](docs/PLAN.md#5-arquitectura-integrada).
+Pipeline del curso: **CONTEXTO → PROCESAMIENTO → DECISIÓN → ADAPTACIÓN**. La captura y la ingesta van por eventos CloudEvents; el entrenamiento es por lotes, porque el modelo necesita reproducibilidad y no tiempo real; **la inferencia corre en el celular**. Detalle en [PLAN §8](docs/PLAN.md#8-arquitectura).
 
 ## Estructura del repositorio
 
 | Carpeta | Contenido | Dueño |
 |---|---|---|
 | [contracts/](contracts/) | JSON Schema de los eventos: la fuente única | Compartido |
-| [mobile/](mobile/) | App Flutter y captura nativa en Kotlin | Steven |
-| [backend/](backend/) | Workspace de uv: `comun`, `features`, `relay`, `contexto`, `prediccion`, `recomendaciones`, `historial` | Elvis y Juan |
-| [ml/](ml/) | Extracción, etiquetado, entrenamiento y evaluación | Juan |
+| [mobile/](mobile/) | App recolectora Flutter, captura nativa en Kotlin y launcher con ONNX | Steven |
+| [backend/](backend/) | Workspace de uv: `comun`, `relay`, `ingesta`, `calidad`, `paradas`, `registro_modelos`, `adaptacion` | Elvis y Juan |
+| [ml/](ml/) | Limpieza, paradas, variables, los 6 algoritmos, evaluación y exportación a ONNX | Juan |
 | [supabase/](supabase/) | Migraciones, RLS y pruebas SQL con `ROLLBACK` | Elvis |
 | [infra/](infra/) | Docker Compose, RabbitMQ, Postgres de servicios, Prometheus y Grafana | Elvis |
-| [docs/](docs/) | Plan, ADRs, privacidad y protocolo de recolección | Todos |
+| [paper/](paper/) | Borrador del artículo científico | Todos |
+| [docs/](docs/) | Plan, ADRs, consentimiento, privacidad y protocolos | Todos |
 | [.github/](.github/) | CI/CD y plantilla de pull request | Elvis |
 
-Cada carpeta tiene su propio README. Las hojas de ruta semana a semana están en el de cada dueño: [Steven en mobile/README.md](mobile/README.md#hoja-de-ruta-steven) y [Juan en ml/README.md](ml/README.md#hoja-de-ruta-juan), que también cubre sus servicios de `backend/`. Las actividades de todos, como las entrevistas de la semana 1, están en [PLAN §15](docs/PLAN.md#15-cronograma).
+Cada carpeta tiene su propio README. Las hojas de ruta semana a semana están en el de cada dueño: [Steven en mobile/README.md](mobile/README.md#hoja-de-ruta-steven) y [Juan en ml/README.md](ml/README.md#hoja-de-ruta-juan). Lo que hay que tener listo para el martes 13/10, tarea por tarea y por persona, está en [PLAN §14.1](docs/PLAN.md#141-orden-de-ejecución-domingo-11-y-lunes-12).
 
 ## Requisitos (Windows)
 
@@ -61,12 +67,14 @@ Cada carpeta tiene su propio README. Las hojas de ruta semana a semana están en
 
 | Rama | Para qué | Cómo entra el código | Qué pasa con cada merge |
 |---|---|---|---|
-| `<nombre>/<tema>` | Trabajo diario, una rama por tema (p. ej. `steven/captura-uso`, `juan/etiquetado`) | Commits de su autor | Nada: en el PR, el CI analiza y prueba |
+| `<nombre>/<tema>` | Trabajo diario, una rama por tema (p. ej. `steven/captura-uso`, `juan/paradas`) | Commits de su autor | Nada: en el PR, el CI analiza y prueba |
 | `main` | Integración | Solo por *pull request* aprobado | Si el cambio toca `mobile/` o `contracts/`: se publica la APK **dev** y "ContextApp Dev" muestra "Actualizar" en los celulares |
-| `recoleccion` | La app que captura el dataset (desde la semana 2) | Solo por *pull request* desde `main` (o un arreglo urgente) | Si el cambio toca `mobile/` o `contracts/`: se publica la APK **recoleccion** y "ContextApp" muestra "Actualizar" en los tres celulares |
+| `recoleccion` | La app que captura el dataset (desde el 13/10) | Solo por *pull request* desde `main` (o un arreglo urgente) | Si el cambio toca `mobile/` o `contracts/`: se publica la APK **recoleccion** y "ContextApp" muestra "Actualizar" en los celulares de **todos los participantes** |
 | `fix/<tema>` | Arreglo urgente de la app de recolección | Sale de `recoleccion` | Nada: en el PR, el CI analiza y prueba |
 
-El merge de un *pull request* **es un push** a la rama de destino, así que dispara el workflow igual que un push directo. En el proyecto anterior `apk.yml` solo escuchaba `steven1.1` y `arbol5-modelo-ofertas`: un merge a `main` no generaba APK porque `main` no estaba en la lista. Aquí sí están `main` y `recoleccion` ([.github/workflows/README.md](.github/workflows/README.md)). Para ahorrar minutos de Actions, la APK solo se compila si el cambio toca `mobile/`, `contracts/` o el propio `apk.yml`: un *pull request* que solo cambia `backend/` no publica APK, y eso es lo esperado.
+**Con 20+ participantes, `recoleccion` deja de ser una rama del equipo y pasa a ser producción.** Cada merge actualiza el celular de gente que no está en el proyecto, y un error ahí no se nota hasta que falta un día de datos. Por eso el manifiesto se congela el 13/10 ([PLAN §11.2](docs/PLAN.md#112-permisos-congelados-antes-de-reclutar)) y `permisos.yml` falla si alguien cambia un permiso: un permiso nuevo invalidaría el consentimiento que ya firmaron.
+
+El merge de un *pull request* **es un push** a la rama de destino, así que dispara el workflow igual que un push directo. Aquí están `main` y `recoleccion` en la lista ([.github/workflows/README.md](.github/workflows/README.md)). Para ahorrar minutos de Actions, la APK solo se compila si el cambio toca `mobile/`, `contracts/` o el propio `apk.yml`: un *pull request* que solo cambia `backend/` no publica APK, y eso es lo esperado.
 
 ```mermaid
 gitGraph
@@ -77,10 +85,10 @@ gitGraph
   merge steven/captura-uso id: "PR 1: APK dev"
   branch recoleccion
   checkout main
-  branch juan/etiquetado
-  commit id: "etiquetado"
+  branch juan/paradas
+  commit id: "paradas"
   checkout main
-  merge juan/etiquetado id: "PR 2: APK dev"
+  merge juan/paradas id: "PR 2: APK dev"
   checkout recoleccion
   merge main id: "PR 3: APK recolección"
   branch fix/permiso-uso
@@ -100,23 +108,24 @@ gitGraph
 5. Otro integrante aprueba → **Squash and merge** → borrar la rama.
 6. Para probar una APK **antes** del merge: *Actions → APK → Run workflow* y elegir la rama. Publica `<rama>-latest` para instalarla a mano, sin avisar a la app.
 
-### Pasar a recolección (desde la semana 2)
+### Pasar a recolección
 
-**Crear la rama (una sola vez):** Elvis la crea desde `main` cuando la app recolectora de Steven ya esté en `main` y probada en ContextApp Dev: `git switch main`, `git pull` y `git push origin main:recoleccion`. Es el único push directo a `recoleccion`. Si después no aparece una ejecución de APK en `recoleccion`, lanzarla a mano (*Actions → APK → Run workflow*, rama `recoleccion`): publica `recoleccion-latest`, la primera versión que se instala en los tres celulares.
+**Crear la rama (una sola vez, el 12 o 13/10):** Elvis la crea desde `main` cuando la app recolectora de Steven ya esté en `main` y probada en ContextApp Dev: `git switch main`, `git pull` y `git push origin main:recoleccion`. Es el único push directo a `recoleccion`. Si después no aparece una ejecución de APK en `recoleccion`, lanzarla a mano (*Actions → APK → Run workflow*, rama `recoleccion`): publica `recoleccion-latest`, la versión que se instala desde el QR en clase.
 
 1. Cuando `main` lleva unos días funcionando bien en ContextApp Dev: *pull request* de `main` → `recoleccion`, titulado "Versión AAAA-MM-DD".
 2. Lo aprueba al menos otro integrante y se integra con **Create a merge commit**, no con *squash*. Así las dos ramas comparten historial y el siguiente *pull request* no repite cambios ya pasados. Se elige en la flechita ▾ del botón de merge: GitHub recuerda el último método usado, y en `main` siempre es *squash*.
-3. Cada merge actualiza la app de los tres celulares. Hacerlo cuando los tres puedan actualizar ese día.
+3. Durante la recolección oficial (20/10 – 22/11), **no se publica una versión nueva sin avisar antes al grupo de participantes**: una actualización que no se instala deja al participante con la versión vieja, y una que falla le corta los datos.
 
 **Arreglo urgente en recolección:** rama `fix/<tema>` desde `recoleccion` → *pull request* a `recoleccion` → después un *pull request* de `recoleccion` → `main`, para que `main` no pierda el arreglo. Ese último también va con **Create a merge commit**: con *squash*, el siguiente *pull request* de `main` → `recoleccion` vuelve a mostrar el arreglo como cambio nuevo y puede dar conflictos.
 
 ### Reglas
 
 - Nadie hace push directo a `main` ni a `recoleccion`.
-- Una rama por tema, no por persona. Las ramas largas (`steven1`, `arbol1`…`arbol5` en el proyecto anterior) acumulan conflictos. Si una rama pasa de una semana, dividirla.
+- Una rama por tema, no por persona. Si una rama pasa de una semana, dividirla.
 - Antes de pedir revisión, traer lo último de `main` a la rama (`git pull origin main`) y resolver los conflictos ahí.
 - No se hace merge con el CI en rojo.
 - Los cambios en `contracts/` necesitan la aprobación de otro integrante y una línea en `contracts/CHANGELOG.md`.
+- **Los datos de los participantes nunca entran a git.** Ni parquet, ni exportaciones, ni capturas con coordenadas. Van en `ml/datos/`, que git ignora.
 
 GitHub solo **obliga** a cumplir estas reglas (protección de ramas) en repos privados con GitHub Pro. Es gratis para estudiantes con el [GitHub Student Developer Pack](https://education.github.com/pack) y el correo de la UNI. Con Pro: *Settings → Rules → Rulesets* para `main` y `recoleccion`, con *pull request* obligatorio (1 aprobación) y sin *force push* ni borrado. No marcar los checks del CI como obligatorios: solo corren cuando el cambio toca su carpeta, y un check que no corre deja el *pull request* bloqueado. Sin Pro, las reglas quedan como acuerdo del equipo.
 

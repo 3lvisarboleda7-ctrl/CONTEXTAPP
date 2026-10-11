@@ -1,4 +1,4 @@
-# Revisor por carpeta según PLAN §14.2. GitHub pide la revisión del dueño
+# Revisor por carpeta según PLAN §12. GitHub pide la revisión del dueño
 # cuando otro integrante toca su carpeta. Si una ruta tiene varios dueños,
 # basta la aprobación de cualquiera de ellos. Gana la última regla que coincide.
 #
@@ -10,30 +10,36 @@
 # Por defecto: plataforma (Elvis)
 *                               @3lvisarboleda7-ctrl
 
-# Elvis: plataforma, eventos, DevOps y motor de reglas
+# Elvis: plataforma, eventos, DevOps y motor de la política de protección
 /supabase/                      @3lvisarboleda7-ctrl
 /infra/                         @3lvisarboleda7-ctrl
 /.github/                       @3lvisarboleda7-ctrl
 /backend/                       @3lvisarboleda7-ctrl
 /backend/comun/                 @3lvisarboleda7-ctrl
 /backend/relay/                 @3lvisarboleda7-ctrl
-/backend/recomendaciones/       @3lvisarboleda7-ctrl
+/backend/ingesta/               @3lvisarboleda7-ctrl
+/backend/calidad/               @3lvisarboleda7-ctrl
+/backend/adaptacion/            @3lvisarboleda7-ctrl
+/backend/registro_modelos/      @3lvisarboleda7-ctrl
+/docs/CONSENTIMIENTO.md         @3lvisarboleda7-ctrl
+/docs/PRIVACIDAD.md             @3lvisarboleda7-ctrl
 
-# Steven: app Flutter y captura nativa
+# Steven: app recolectora, captura nativa y launcher
 /mobile/                        @StevenCadilloS
-/docs/RECOLECCION.md            @StevenCadilloS
+/docs/GUIA_INSTALACION.md       @StevenCadilloS
 
-# Juan: modelo, features, contexto, predicción e historial
+# Juan: modelo, variables, paradas y evaluación
 /ml/                            @jc2709
-/backend/features/              @jc2709
-/backend/contexto/              @jc2709
-/backend/prediccion/            @jc2709
-/backend/historial/             @jc2709
-/docs/PRIVACIDAD.md             @jc2709
+/backend/paradas/               @jc2709
+/docs/ALCANCE.md                @jc2709
+/docs/BIBLIOGRAFIA.md           @jc2709
 
 # Compartido
 /backend/tests_integracion/     @3lvisarboleda7-ctrl @StevenCadilloS @jc2709
 /infra/grafana/dashboards/      @3lvisarboleda7-ctrl @jc2709
 /contracts/                     @3lvisarboleda7-ctrl @StevenCadilloS @jc2709
+/ml/paridad/                    @StevenCadilloS @jc2709
+/paper/                         @3lvisarboleda7-ctrl @StevenCadilloS @jc2709
 /docs/adr/                      @3lvisarboleda7-ctrl @StevenCadilloS @jc2709
 /docs/PLAN.md                   @3lvisarboleda7-ctrl @StevenCadilloS @jc2709
+/docs/PROTOCOLO_SIMULACROS.md   @3lvisarboleda7-ctrl @StevenCadilloS @jc2709

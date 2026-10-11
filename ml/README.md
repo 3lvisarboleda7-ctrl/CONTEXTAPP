@@ -1,120 +1,130 @@
 # ml/ — datos, modelo y evaluación
 
-**Dueño:** Juan. Detalle en [PLAN §9](../docs/PLAN.md#9-datos-modelo-y-evaluación).
+**Dueño:** Juan. Detalle en [PLAN §9](../docs/PLAN.md#9-modelo-predictivo-y-evaluación).
 
 ```
 ml/
 ├── contextapp_ml/
-│   ├── extraccion.py    # event store de historial/ → parquet
-│   ├── etiquetado.py    # categoría dominante en [t, t+15)
-│   ├── referencias.py   # MFU, MRU, MFU zona × franja
-│   ├── entrenar.py      # HGB + calibración → publica ModeloActualizado
-│   ├── evaluar.py       # F1 macro, por clase, top-2, leave-one-user-out
-│   └── ablacion.py      # Modelo A vs. B por usuario
-├── lsapp/               # validación del pipeline con el dataset público LSApp
-├── notebooks/           # exploración (no producción)
-├── reportes/            # métricas y figuras versionadas
+│   ├── extraccion.py      # Supabase → parquet (un archivo por participante)
+│   ├── limpieza.py        # puntos atípicos del GPS, saneamiento de sesiones
+│   ├── paradas.py         # paradas (65 m, ≥ 5 min), DBSCAN, casa y trabajo
+│   ├── features.py        # variables T, L, M — NUNCA la identidad de la app
+│   ├── conjuntos.py       # impostores cruzados filtrados, simulacros A y B
+│   ├── modelos.py         # LR, árbol/RF, MLP, kNN, IForest, autoencoder
+│   ├── evaluar.py         # FAR, FRR, EER, AUC-ROC, AUC-PR, accuracy
+│   ├── ablacion_h1.py     # T vs. LT vs. LTM con bootstrap
+│   ├── analisis_h2.py     # descriptivo por perfil
+│   └── exportar_onnx.py   # ONNX + los 200 vectores de paridad
+├── paridad/               # vectores de prueba compartidos con Kotlin
+├── notebooks/             # exploración (no producción)
+├── reportes/              # métricas y figuras versionadas
 ├── tests/
-├── datos/               # parquet y datasets — IGNORADO por git (datos personales)
-└── modelos/             # artefactos entrenados — IGNORADO por git
+├── datos/                 # parquet y exportaciones — IGNORADO por git (datos personales)
+└── modelos/               # artefactos entrenados — IGNORADO por git
 ```
-
-Las features **no** se calculan aquí: se importan de `contextapp_features` (`backend/features/`), el mismo paquete que usa el servicio `contexto` en producción.
 
 ## Uso
 
 ```powershell
 cd ml
 uv sync
-uv run python -m contextapp_ml.entrenar
+uv run python -m contextapp_ml.modelos
 ```
 
 ## Reglas
 
-- Los datos reales (parquet, exportaciones) nunca entran a git: van en `ml/datos/`.
-- Eventos con `origen: simulado` se excluyen de la evaluación.
-- División temporal por usuario (70 % / 30 % de días); la calibración también debe usar un tramo temporal, no *k-fold* aleatorio.
+- **Los datos reales nunca entran a git.** Van en `ml/datos/`. Con 20+ participantes y coordenadas, un parquet subido por error es una brecha de datos personales (Ley 29733), no un descuido.
+- **Ninguna variable usa la identidad de la app** (paquete ni *hash*). Si se usara, un impostor cruzado se delataría solo por tener apps distintas y el modelo aprendería a reconocer *otro celular*, no *otra persona* ([PLAN §9.2](../docs/PLAN.md#92-variables)).
+- **División temporal, nunca aleatoria:** semanas 1–3 entrenar, semana 4 validar y fijar umbrales, semana 5 probar. La escala de variables y el remuestreo se ajustan **solo** con los datos de entrenamiento.
+- Los eventos con `origen: prueba` se excluyen. Los de `origen: simulacro` **no**: son los conjuntos de prueba A y B.
+- Todo resultado se reporta **por participante y por escenario**, con media ± desviación entre participantes. Nunca solo el promedio.
+- La *accuracy* se reporta porque la pide el profesor, pero **no elige el modelo** ([PLAN §9.6](../docs/PLAN.md#96-métricas)).
+
+---
 
 ## Hoja de ruta (Juan)
 
-Sigue el cronograma del [PLAN §15](../docs/PLAN.md#15-cronograma). Además de `ml/`, incluye tus servicios de `backend/` (`features/`, `contexto/`, `prediccion/`, `historial/`), el catálogo de apps y `docs/PRIVACIDAD.md`, para que tengas todo en un solo lugar. Cada semana dice qué hacer, en qué carpeta y cómo saber que está listo.
+Sigue el cronograma del [PLAN §13.2](../docs/PLAN.md#132-detalle-semanal). Además de `ml/`, incluye `backend/paradas/` y los documentos que te tocan, para que tengas todo en un lugar.
 
-**Cómo trabajar.** Una rama por tema (`juan/<tema>`) y *pull request* a `main` ([README → Ramas](../README.md#ramas-y-flujo-de-trabajo)).
-
-Para preparar el entorno, en `ml/` y en `backend/`: `uv sync`. Hoy los archivos de `contextapp_ml/` y de tus servicios solo tienen su descripción: el código empieza contigo.
+**Cómo trabajar.** Una rama por tema (`juan/<tema>`) y *pull request* a `main` ([README → Ramas](../README.md#ramas-y-flujo-de-trabajo)). Para preparar el entorno: `uv sync` en `ml/` y en `backend/`. Hoy los archivos de `contextapp_ml/` solo tienen su descripción: el código empieza contigo.
 
 **Lo que ya existe:**
-- En RabbitMQ (`infra/rabbitmq/definitions.json`) ya están tus colas, cada una con su DLQ: `contexto.q` (recibe `contexto.actualizado`, `uso.registrado`, `consentimiento.cambiado` e `historial.eliminado`), `prediccion.q` (recibe `contexto.preparado` y `modelo.actualizado`) e `historial.q` (recibe todos los eventos).
-- En Postgres de servicios (`infra/postgres/init/01_esquemas.sql`) ya están creados, vacíos, los esquemas `contexto`, `prediccion` e `historial`.
-- Elvis ya escribió `consentimiento.cambiado.v1` e `historial.eliminado.v1`, que tus servicios consumen. Están en su PR de contratos, que te toca revisar; después del merge quedan en `contracts/eventos/`.
+- En RabbitMQ ([infra/rabbitmq/definitions.json](../infra/rabbitmq/definitions.json)) está tu cola `paradas.q` con su DLQ, suscrita a `ubicacion.muestreada` (más `consentimiento.cambiado` y `participante.retirado`).
+- En Postgres de servicios ([infra/postgres/init/01_esquemas.sql](../infra/postgres/init/01_esquemas.sql)) está creado, vacío, el esquema `paradas`.
+- El arnés de pruebas SQL de Elvis y `fn_publicar_evento`, que garantiza que ningún evento entra sin consentimiento vigente.
 
-### Semana 1: pipeline con LSApp, categorías y contratos
+> **Lo que cambió para ti con la v2.** Tu trabajo es el que cambió más, porque el problema es otro.
+>
+> | v1 | v2 |
+> |---|---|
+> | Predecir **qué categoría** usará en 15 min (clasificación multiclase) | Decidir si el uso **es del dueño o no** (detección de anomalías por persona) |
+> | Un modelo para los 3 integrantes | **Un modelo por participante**, ~18 modelos |
+> | Etiqueta: la categoría dominante en la ventana siguiente | Etiqueta: impostores cruzados y simulacros. **No hay robos reales** |
+> | F1 macro, top-2 | FAR, FRR, EER, AUC-ROC, AUC-PR |
+> | Zonas declaradas por el usuario, solo el `zonaId` en el servidor | **Coordenadas en el servidor**: tú detectas paradas y lugares habituales con DBSCAN ([ADR 0004](../docs/adr/0004-coordenadas-en-el-servidor.md)) |
+> | Gradient boosting | 3 supervisados exigidos + 3 de una clase |
+> | El modelo corre en el servidor | **Exportas a ONNX** y tu `features.py` debe coincidir con el Kotlin de Steven |
+>
+> `ml/lsapp/` se eliminó: LSApp es un dataset de uso de apps sin identidad de usuario atacante, así que no sirve para validar un pipeline de detección de impostores.
 
-**Hito:** contratos v1. **Actividades de la propuesta:** 2 (definir las categorías), 4 (diseñar las etiquetas) y 6 (crear la referencia básica).
+### Para el martes 13/10 (domingo 11 y lunes 12)
 
-1. Crea la rama `juan/lsapp`.
-2. Descarga [LSApp](https://github.com/aliannejadi/LSApp) en `ml/datos/`, que git ignora.
-3. En `ml/lsapp/`, convierte LSApp al formato del proyecto: ventanas de 15 min por usuario, con la categoría de cada app. Así el resto del pipeline no depende de LSApp.
-4. **Etiquetado** (`contextapp_ml/etiquetado.py`, PLAN §9.4):
-   - La etiqueta de cada ventana es la categoría con más segundos en [*t*, *t* + 15 min).
-   - Si la misma app se repite con menos de 1 min de diferencia, cuenta como un solo uso.
-   - Si hay empate, gana la categoría que se abrió primero.
-   - Las ventanas sin uso se excluyen.
-   - Escribe pruebas en `ml/tests/` con casos hechos a mano: un empate, una ventana vacía y repeticiones de menos de 1 min.
-5. **Referencias** (`contextapp_ml/referencias.py`): la categoría más usada en general, la última usada y la más usada en cada zona y franja.
-6. **Evaluación de las referencias**: divide los datos de cada usuario por tiempo, con el 70 % de los días para entrenar y el 30 % final para probar. Calcula F1 macro y acierto top-2, y guarda los resultados en `ml/reportes/`.
-7. **Categorías** (actividad 2): llena `catalogo_apps` con las apps que usan los tres.
-   - Para listar las apps de un celular conectado por USB: `adb shell pm list packages -3`. Esa lista personal no se sube al repo; solo sirve para armar el catálogo.
-   - Los datos van como una migración, `supabase/migrations/NNNN_catalogo_inicial.sql`, con `insert … on conflict (paquete) do update`. Así dev y el proyecto real quedan con el mismo catálogo. El número es el siguiente libre. Elvis la revisa y la aplica.
-   - Marca `doble_uso = true` en las apps ambiguas y documenta la regla. Por ejemplo, YouTube es entretenimiento por defecto, y cada usuario lo corrige en `preferencias_app`.
-8. **Contratos** (rama `juan/contratos-v1`): toma como modelo los contratos de Elvis (por ejemplo, `recomendacion.disponible.v1.json`), con ejemplos válidos e inválidos y una línea en `contracts/CHANGELOG.md`. Necesita la aprobación de otro integrante.
-   - `contexto.preparado.v1`: franja, día, fin de semana, movimiento, tiempo en zona, última categoría y `usoConocidoHasta` (PLAN §9.5). **Aquí se define el formato de la franja**, que también usa `politica.ajustada.v1`.
-   - `categoria.predicha.v1`: las probabilidades por categoría del modelo **y** de las referencias (modo sombra), más la versión del modelo.
-   - `modelo.actualizado.v1`: la versión y las métricas.
-9. Revisa con Steven `uso.registrado.v1`, porque tu etiquetado depende de él. Su propuesta está en la hoja de ruta de [mobile/README.md](../mobile/README.md#hoja-de-ruta-steven).
+No estás en el camino crítico, pero sí tienes tres entregables ([PLAN §14.1](../docs/PLAN.md#141-orden-de-ejecución-domingo-11-y-lunes-12)):
 
-**Listo cuando:** el pipeline corre sobre LSApp de punta a punta y deja las métricas de las referencias en `ml/reportes/`, y el catálogo y los contratos están en sus PR.
+1. **`docs/ALCANCE.md`** — una página para el profesor: objetivos, beneficios, qué está dentro y fuera del alcance, y los criterios medibles ([PLAN §2](../docs/PLAN.md#2-problema-objetivos-y-beneficios), [§4](../docs/PLAN.md#4-alcance-supuestos-y-límites), [§15](../docs/PLAN.md#15-criterios-de-éxito-medibles)). Que lo entienda alguien ajeno al proyecto.
+2. **`docs/GUIA_INSTALACION.md`** — media página, los 7 pasos de [PLAN §11.3](../docs/PLAN.md#113-guía-de-instalación-media-página) con capturas y los pasos de batería por marca (Xiaomi, Samsung, Motorola, Huawei) que Steven anote. Se reparte impresa y por QR el 13/10: es lo que decide si las 20 instalaciones capturan datos o no.
+3. **Catálogo inicial de apps críticas** — una migración con los bancos y billeteras peruanas, su paquete real y `es_critica = true`. Para confirmar cada paquete: `adb shell pm list packages -3` en un celular con esas apps. Esa lista personal no se sube al repo; solo sirve para armar el catálogo. Elvis revisa y aplica la migración.
+4. **`docs/BIBLIOGRAFIA.md`** con las fuentes de [PLAN §20](../docs/PLAN.md#20-bibliografía-verificada), cada una con DOI o arXiv comprobable.
+5. **Entorno:** `uv sync` en `ml/`. Ojo: ahora instala `torch` y `onnxruntime`, así que la primera vez descarga bastante.
 
-### Semana 2: features sin fuga, esquema de `historial/` y privacidad
+### S1 (13–19/10): limpieza y paradas con los datos del piloto
 
-**Hito:** arranca la recolección. Tus partes no la bloquean, pero el catálogo de la semana 1 sí: sin él, la app no sabe la categoría de cada app.
+1. Rama `juan/paradas`.
+2. **`extraccion.py`**: Supabase → parquet en `ml/datos/`, un archivo por participante y tipo de dato. Nada de esto entra a git.
+3. **`limpieza.py`** (Pereira y Sofia 2023): descartar muestras con precisión mala, saltos imposibles (velocidad implícita absurda entre dos puntos) y duplicados. Pruebas con casos hechos a mano en `ml/tests/`.
+4. **`paradas.py`**: paradas con radio de 65 m y permanencia mínima de 5 min, descartando las de menos de 120 s; agrupamiento con DBSCAN. Casa = lugar con más tiempo entre 20:00 y 04:00 en días hábiles; trabajo o estudio = más tiempo entre 09:00 y 17:00.
+5. Validarlo con **tus propios datos del piloto**, donde sabes dónde estuviste: si el algoritmo no encuentra tu casa, está mal.
 
-1. **Features** (`backend/features/contextapp_features/`): funciones que reciben los eventos de un usuario y un instante *t*, y devuelven las features del PLAN §9.5. Solo pueden usar eventos anteriores a *t*.
-2. **Prueba "sin fuga"** (`backend/features/tests/`): agregar eventos posteriores a *t* no cambia las features calculadas en *t*.
-3. `ml/` importa `contextapp_features`; nunca copia ese código (PLAN §9.5).
-4. **Esquema de `historial`**: en el esquema `historial` de Postgres de servicios van dos tablas.
-   - La de eventos: `id` como clave primaria (para la idempotencia), `type`, `subject`, `time`, `recibidoen`, `correlationid`, `origen` y `data`.
-   - La de marcas de borrado: `subject` y `borrado_en`.
-   - Acuerda con Elvis cómo se aplica. Lo más simple es que el servicio lo cree al arrancar, con `create table if not exists`.
-5. **`docs/PRIVACIDAD.md`**: la Ley 29733 aplicada al proyecto (bases de tratamiento, derechos de acceso, rectificación, cancelación y oposición, retención) y el procedimiento ante incidentes (Reglamento, art. 34). La tabla del PLAN §10 es el punto de partida.
+**Listo cuando:** sobre los datos de los 3 celulares, las paradas detectadas coinciden con los lugares que los tres reconocen, y las pruebas pasan.
 
-**Listo cuando:** las features tienen sus pruebas sin fuga, el esquema existe en tu Postgres local y `PRIVACIDAD.md` está en su PR.
+### S2 (20–26/10): variables y conjuntos de prueba
 
-### Semana 3: `contexto/` con `usoConocidoHasta`
+1. **`features.py`** — las cuatro familias de [PLAN §9.2](../docs/PLAN.md#92-variables): T (hora en seno y coseno, día de la semana, hábil o fin de semana), app (categoría, `es_critica`, posición en la sesión, segundos desde el desbloqueo, categoría anterior, críticas abiertas en la sesión, duración), L (en lugar habitual, distancia al más cercano, frecuencia en esa franja, distancia a los *k* vecinos) y M (estado, velocidad aproximada).
+   - **Prueba de no-fuga:** agregar eventos posteriores a *t* no cambia las variables calculadas en *t*. Escríbela antes del resto.
+   - Escribe `features.py` pensando en que Steven tiene que reimplementarlo en Kotlin: funciones puras, sin dependencias raras, sin pandas en el cálculo por fila.
+2. **`conjuntos.py`** — los tres conjuntos, separados:
+   - *Impostores cruzados*: eventos de otros participantes en los mismos días, **descartando las categorías que el dueño nunca usa**. Sin ese filtro el resultado sale inflado.
+   - *Simulacros A* y *Simulacros B*, por separado. Nunca se promedian.
 
-**Hito:** primera revisión de cobertura. **Actividad 5 de la propuesta:** recoger un piloto (semanas 2 y 3).
-
-- `backend/contexto/contexto_svc/`: consume `contexto.q` y publica `contexto.preparado.v1` usando `contextapp_features`. Las franjas van en `franjas.py`.
-- Requisitos del consumidor:
-  - Es **idempotente**: descarta un `id` ya procesado.
-  - Respeta la **marca de borrado**: descarta los eventos con `recibidoen` ≤ `borradoEn` (PLAN §10.1).
-  - Deja de usar un tipo de dato cuando llega `consentimiento.cambiado` con `vigente: false`.
-- **Panel de cobertura** en Grafana (`infra/grafana/dashboards/`, compartido con Elvis): ventanas por usuario y día, y los huecos. Meta: 80 % o más (PLAN §16).
-
-### Semana 4: `prediccion/` en modo sombra y `historial/`
-
-**Hito:** flujo completo con referencias.
-
-- `backend/prediccion/prediccion_svc/`: consume `contexto.preparado` y publica `categoria.predicha` con las probabilidades de las referencias. Las del modelo se suman cuando exista.
-- `backend/historial/historial_svc/`: consume todos los eventos y los guarda en su esquema. De ahí sale lo que `extraccion.py` convierte a parquet.
-
-### Semanas 5 a 10
+### S3–S4 (27/10–09/11): los 6 algoritmos
 
 | Semana | Qué | Dónde |
 |---|---|---|
-| 5 | Modelo v1: `HistGradientBoostingClassifier`, calibrado con el último ≈ 20 % de los días de entrenamiento (`FrozenEstimator`, nunca *k-fold*). El umbral inicial se elige en ese mismo tramo. Primer informe de métricas | `entrenar.py`, `evaluar.py`, `ml/reportes/` |
-| 6 | Ablación A vs. B por usuario (PLAN §9.7). **Entrega de la Fase 1** | `ablacion.py` |
-| 7 | Migración de `contexto/`, `prediccion/` e `historial/` a la Fase 2, sobre la plantilla de Elvis | `backend/` |
-| 8 | Evaluación *leave-one-user-out*; recarga del modelo en caliente con `modelo.actualizado`. **Entrega de la Fase 2** | `evaluar.py`, `prediccion/` |
-| 9 | Reentrenamiento final y métricas de uso real | `ml/` |
-| 10 | Informe final de métricas | `ml/reportes/` |
+| S3 | Con 1 semana de datos: regresión logística, árbol de decisión y *k* vecinos. Primeras métricas, aunque sean malas | `modelos.py`, `evaluar.py` |
+| S4 | Los 6 completos con 2 semanas (preliminar): + Random Forest, MLP, Isolation Forest y autoencoder. Reportar la **brecha entre supervisados y de una clase**: es un hallazgo en sí | `modelos.py` |
+| S4 | Revisar con el equipo el protocolo de simulacros antes de que empiecen el 09/11 | `docs/PROTOCOLO_SIMULACROS.md` |
+
+**`evaluar.py` desde el primer día** calcula FAR, FRR, EER, AUC-ROC, AUC-PR y *accuracy*, por participante y por escenario, y guarda en `ml/reportes/`. No dejes las métricas para el final: si eliges mal la métrica, eliges mal el modelo.
+
+### S5–S6 (10–23/11): ONNX y paridad
+
+1. **`exportar_onnx.py`**: `skl2onnx` para los de scikit-learn, `torch.onnx` para el autoencoder.
+2. **Los 200 vectores de paridad** en `ml/paridad/`: entrada y puntaje esperado, en un formato que Kotlin pueda leer (JSON o CSV). Es el contrato con Steven ([PLAN §12.1](../docs/PLAN.md#121-interfaces-entre-integrantes)) y una prueba de `ml.yml`. Tolerancia < 1e-4.
+3. Pipeline final cerrado antes del **23/11**, para que la evaluación final no sea también depuración.
+
+### S7 (24–30/11): evaluación final
+
+Es tu semana más importante. El dataset se congela el 23/11.
+
+1. Los tres conjuntos de prueba, reportados **por separado**.
+2. **Ablación H1**: T vs. LT vs. LTM por participante, con la diferencia de AUC y su intervalo de confianza del 95 % por *bootstrap*. **Se reporta sea positiva o no**: un resultado negativo es un hallazgo válido ([ADR 0003](../docs/adr/0003-ubicacion-como-hipotesis.md)).
+3. **Análisis H2**: métricas por rango de edad, estado civil e ingresos. Solo descriptivo, sin afirmaciones causales: con n ≈ 20 no alcanza.
+4. Esperable: AUC de 0,58–0,66 en condiciones reales según MobileB2C; ≥ 0,75 en impostores cruzados sería buen resultado. Y detección baja en el escenario B, que se **declara como limitación**.
+
+### S8–S10 (01–21/12)
+
+| Semana | Qué | Dónde |
+|---|---|---|
+| S8 | Selección del modelo (por FAR, FRR y AUC, no por *accuracy*), interpretabilidad (importancia de variables del Random Forest) y figuras | `reportes/`, `paper/` |
+| S9 | Redacción de métodos y resultados del artículo | `paper/` |
+| S10 | Discusión y limitaciones: muestreo por conveniencia, n pequeño, escenario B, impostores cruzados como aproximación | `paper/` |

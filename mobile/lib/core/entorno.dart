@@ -1,4 +1,4 @@
-/// Entorno de la app según el flavor de Android (PLAN §9.3).
+/// Entorno de la app según el flavor de Android (PLAN §11).
 enum Entorno {
   /// `pe.uni.contextapp`: sale de la rama `recoleccion` y captura el dataset.
   recoleccion(capturaPorDefecto: true),
