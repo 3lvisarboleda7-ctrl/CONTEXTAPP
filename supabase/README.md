@@ -106,6 +106,16 @@ Los valores fijos, que deben coincidir con `contracts/`:
 | Escenario de simulacro | `A` (lugar u hora inusual), `B` (ruta y hora habituales) |
 | Nivel de riesgo | `bajo`, `medio`, `alto` |
 
+### La tarea con fecha del 22/12
+
+`0004_ubicaciones.sql` deja `fn_reducir_precision_ubicaciones()`, que baja las coordenadas de 4 a 3 decimales (~110 m). Es el compromiso de [ADR 0004](../docs/adr/0004-coordenadas-en-el-servidor.md) y del cronograma (PLAN §13.2, S11). **Es irreversible y no la puede ejecutar nadie desde fuera**: ni `anon`, ni `authenticated`, ni `service_role`. Se corre desde el SQL Editor del dashboard, una sola vez, con el análisis terminado:
+
+```sql
+select fn_reducir_precision_ubicaciones();   -- devuelve cuántas filas cambió
+```
+
+Si esto no se ejecuta, la decisión de ADR 0004 queda incumplida. `tests/05_seguridad.sql` comprueba que la función siga sin permisos para todos los roles.
+
 ### Cómo la usa la app
 
 | Para qué | Cómo |
@@ -114,11 +124,13 @@ Los valores fijos, que deben coincidir con `contracts/`:
 | Revocar | `rpc('fn_revocar_consentimiento', {tipo})` |
 | Ver consentimientos | `select` en `consentimientos`; vigente = `revocado_en` nulo |
 | Perfil | `insert` en `perfil_participante`, una vez. El participante **no puede volver a leerlo**: es solo para el análisis |
+| ¿Ya envió el perfil? | `rpc('fn_tiene_perfil')`. Devuelve solo un booleano: la app sabe que no debe volver a pedirlo, sin poder ver qué respondió |
 | Publicar un evento | `rpc('fn_publicar_evento', {evento})` con el sobre completo **sin** `subject` ni `recibidoen`: los pone Supabase. Reenviar un evento que ya llegó (mismo `id`) no es error |
 | Apps críticas propias | *Upsert* en `apps_criticas_participante` sobre (`participante_id`, `paquete`) |
 | Catálogo | `select` en `catalogo_apps` y suscripción por Realtime, agrupando ráfagas de 300 ms |
 | Simulacro | `insert` en `simulacros` al activar el modo, `update` del fin al desactivarlo |
 | Su modelo | `select` en `modelos` (solo el propio) + descarga del ONNX desde Storage |
+| Pedir copia | `rpc('fn_exportar_datos')`. Incluye el perfil, que por RLS la app no puede leer: el derecho de acceso de la Ley 29733 está por encima de esa restricción. Las coordenadas salen a 3 decimales |
 | Retirarse | `rpc('fn_retirar_participante')` |
 
 `participante_id` toma `auth.uid()` por defecto: la app no lo envía.

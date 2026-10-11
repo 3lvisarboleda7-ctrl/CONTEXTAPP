@@ -1,5 +1,10 @@
 -- ============================================================================
--- 0005 · Outbox de eventos y fn_publicar_evento (PLAN §5.2, §6.1 y §7)
+-- 0005 · Outbox de eventos y fn_publicar_evento (PLAN §8.3)
+--
+-- Esta es la pieza que la v2 CONSERVA ÍNTEGRA de la v1. La estructura, las
+-- validaciones y los hints son los mismos; lo único que cambia son las filas
+-- de la lista blanca, el vocabulario de `origen` y el rechazo a un
+-- participante retirado.
 --
 -- La app nunca escribe en eventos_entrada: llama a fn_publicar_evento, que
 --   - toma el subject de auth.uid() y rechaza un subject ajeno;
@@ -7,17 +12,19 @@
 --   - valida el sobre (contracts/sobre.schema.json) y el type contra la lista
 --     blanca tipos_evento;
 --   - rechaza el evento si falta el consentimiento que exige su tipo, o el de
---     algún campo sensible que trae (campos_con_consentimiento).
+--     algún campo sensible que trae (campos_con_consentimiento);
+--   - rechaza el evento si el participante se retiró del estudio.
 --
 -- Cada error lleva un hint estable para que la app decida qué hacer:
 --   no_autenticado       renovar la sesión y reintentar
 --   sobre_invalido       error de la app: descartar el evento y registrarlo
 --   tipo_no_permitido    ídem
 --   subject_ajeno        ídem (p. ej. quedó en el outbox local de otra sesión)
---   id_repetido          ídem: ese id ya es de otro usuario
---   sin_consentimiento   descartar: el usuario no autorizó ese dato
--- Reenviar un evento ya recibido (mismo id, mismo usuario) no es error, así
--- la app puede reintentar cuando no sabe si llegó.
+--   id_repetido          ídem: ese id ya es de otro participante
+--   sin_consentimiento   descartar: el participante no autorizó ese dato
+--   participante_retirado descartar todo y dejar de capturar
+-- Reenviar un evento ya recibido (mismo id, mismo participante) no es error,
+-- así la app puede reintentar cuando no sabe si llegó.
 --
 -- El relay se conecta como postgres por el pooler en modo sesión: escucha el
 -- canal 'eventos_entrada', publica las filas con publicado_en nulo en orden de
@@ -25,7 +32,7 @@
 -- PC estaba apagada, el barrido de publicado_en nulo recupera lo pendiente.
 -- ============================================================================
 
--- Lista blanca --------------------------------------------------------------
+-- Lista blanca ----------------------------------------------------------------
 
 create table public.tipos_evento (
   tipo           text primary key
@@ -50,34 +57,47 @@ comment on table public.campos_con_consentimiento is
 alter table public.tipos_evento enable row level security;
 alter table public.campos_con_consentimiento enable row level security;
 
--- Los cinco eventos que produce la app (PLAN §6.2). Los que produce Supabase
--- (consentimiento.cambiado, historial.eliminado) se agregan con sus contratos.
+-- Los eventos que produce la app y el launcher (PLAN §8.3). Los que produce
+-- Supabase van con desde_app = false: los emite fn_emitir_evento_servidor.
 insert into public.tipos_evento (tipo, desde_app, consentimiento) values
-  ('pe.uni.contextapp.contexto.actualizado.v1',      true, null),
-  ('pe.uni.contextapp.uso.registrado.v1',            true, 'uso_apps'),
-  ('pe.uni.contextapp.recomendacion.mostrada.v1',    true, null),
-  ('pe.uni.contextapp.recomendacion.aceptada.v1',    true, null),
-  ('pe.uni.contextapp.recomendacion.descartada.v1',  true, null);
+  -- APK recolectora
+  ('pe.uni.contextapp.sesion.iniciada.v1',       true,  'uso_apps'),
+  ('pe.uni.contextapp.sesion.terminada.v1',      true,  'uso_apps'),
+  ('pe.uni.contextapp.uso.registrado.v1',        true,  'uso_apps'),
+  ('pe.uni.contextapp.ubicacion.muestreada.v1',  true,  'ubicacion'),
+  ('pe.uni.contextapp.movimiento.cambiado.v1',   true,  'movimiento'),
+  ('pe.uni.contextapp.simulacro.iniciado.v1',    true,  'simulacros'),
+  ('pe.uni.contextapp.simulacro.terminado.v1',   true,  'simulacros'),
+  -- Launcher v2. No exigen consentimiento propio: son la decisión del
+  -- launcher sobre el propio celular, no un dato capturado.
+  ('pe.uni.contextapp.riesgo.evaluado.v1',       true,  null),
+  ('pe.uni.contextapp.riesgo.confirmado.v1',     true,  null),
+  -- Producidos por Supabase
+  ('pe.uni.contextapp.consentimiento.cambiado.v1', false, null),
+  ('pe.uni.contextapp.participante.retirado.v1',   false, null);
 
--- contexto.actualizado no exige nada como evento completo: sin ubicación ni
--- movimiento, el contexto con la hora sigue sirviendo para pedir una
--- recomendación (modelo A). Lo que exige consentimiento es cada campo. Los
--- nombres deben coincidir con contracts/eventos/contexto.actualizado.v1.json.
+-- uso.registrado exige uso_apps como evento completo, pero se acepta sin el
+-- consentimiento de ubicación: el modelo T (tiempo + app) funciona sin ella.
+-- Es la degradación elegante del PLAN §10. Lo que exige consentimiento aparte
+-- son los campos opcionales que lo enriquecen. Los nombres deben coincidir con
+-- contracts/eventos/uso.registrado.v1.json.
 insert into public.campos_con_consentimiento (tipo, campo, consentimiento) values
-  ('pe.uni.contextapp.contexto.actualizado.v1', 'zonaId',    'ubicacion'),
-  ('pe.uni.contextapp.contexto.actualizado.v1', 'velocidad', 'ubicacion'),
-  ('pe.uni.contextapp.contexto.actualizado.v1', 'actividad', 'movimiento');
+  ('pe.uni.contextapp.uso.registrado.v1',  'latitud',   'ubicacion'),
+  ('pe.uni.contextapp.uso.registrado.v1',  'longitud',  'ubicacion'),
+  ('pe.uni.contextapp.uso.registrado.v1',  'actividad', 'movimiento'),
+  ('pe.uni.contextapp.riesgo.evaluado.v1', 'latitud',   'ubicacion'),
+  ('pe.uni.contextapp.riesgo.evaluado.v1', 'longitud',  'ubicacion');
 
--- Outbox ---------------------------------------------------------------------
+-- Outbox ----------------------------------------------------------------------
 
 create table public.eventos_entrada (
-  id           uuid primary key,
-  seq          bigint generated always as identity unique,
-  usuario_id   uuid not null references public.perfiles (id) on delete cascade,
-  tipo         text not null references public.tipos_evento (tipo),
-  sobre        jsonb not null,
-  recibido_en  timestamptz not null default now(),
-  publicado_en timestamptz
+  id              uuid primary key,
+  seq             bigint generated always as identity unique,
+  participante_id uuid not null references public.participantes (id) on delete cascade,
+  tipo            text not null references public.tipos_evento (tipo),
+  sobre           jsonb not null,
+  recibido_en     timestamptz not null default now(),
+  publicado_en    timestamptz
 );
 
 comment on table public.eventos_entrada is
@@ -87,8 +107,8 @@ create index eventos_entrada_pendientes
   on public.eventos_entrada (seq)
   where publicado_en is null;
 
-create index eventos_entrada_usuario
-  on public.eventos_entrada (usuario_id);
+create index eventos_entrada_participante
+  on public.eventos_entrada (participante_id);
 
 -- Sin políticas ni grants: la app no lee ni escribe aquí directamente, y el
 -- relay entra como postgres, dueño de la tabla.
@@ -112,7 +132,7 @@ create trigger avisar_relay
   after insert on public.eventos_entrada
   for each statement execute function public.fn_avisar_relay();
 
--- fn_publicar_evento ---------------------------------------------------------
+-- fn_publicar_evento -----------------------------------------------------------
 
 create function public.fn_publicar_evento(evento jsonb)
 returns void
@@ -126,16 +146,27 @@ declare
     'specversion', 'id', 'source', 'type', 'time', 'subject', 'datacontenttype',
     'dataschema', 'correlationid', 'origen', 'recibidoen', 'data'
   ];
-  v_uid    uuid := auth.uid();
-  v_ahora  timestamptz := now();
-  v_id     uuid;
-  v_dueno  uuid;
-  v_tipo   public.tipos_evento;
-  v_extra  text;
-  v_campo  record;
+  v_uid      uuid := auth.uid();
+  v_ahora    timestamptz := now();
+  v_id       uuid;
+  v_dueno    uuid;
+  v_tipo     public.tipos_evento;
+  v_extra    text;
+  v_campo    record;
+  v_retirado timestamptz;
 begin
   if v_uid is null then
     raise exception 'fn_publicar_evento necesita una sesión iniciada' using hint = 'no_autenticado';
+  end if;
+
+  -- Un participante retirado no manda más datos. Se comprueba antes que nada
+  -- para que su app deje de capturar en el primer envío.
+  select p.retirado_en into v_retirado
+  from public.participantes p
+  where p.id = v_uid;
+  if v_retirado is not null then
+    raise exception 'El participante se retiró del estudio el %', v_retirado
+      using hint = 'participante_retirado';
   end if;
 
   if jsonb_typeof(evento) is distinct from 'object' then
@@ -152,7 +183,7 @@ begin
   v_id := (evento ->> 'id')::uuid;
 
   -- Reintento de la app: si ya llegó, no se valida de nuevo.
-  select e.usuario_id into v_dueno from public.eventos_entrada e where e.id = v_id;
+  select e.participante_id into v_dueno from public.eventos_entrada e where e.id = v_id;
   if found then
     if v_dueno = v_uid then
       return;
@@ -183,17 +214,20 @@ begin
     raise exception 'correlationid debe ser un UUID en minúsculas' using hint = 'sobre_invalido';
   end if;
 
+  -- v2: 'simulado' pasa a 'simulacro' y 'manual' a 'prueba'. El cambio de
+  -- nombre es a propósito: los eventos de simulacro NO se filtran, son los
+  -- conjuntos de prueba A y B (PLAN §9.4).
   if jsonb_typeof(evento -> 'origen') is distinct from 'string'
-     or evento ->> 'origen' not in ('real', 'manual', 'simulado') then
-    raise exception 'origen debe ser real, manual o simulado' using hint = 'sobre_invalido';
+     or evento ->> 'origen' not in ('real', 'simulacro', 'prueba') then
+    raise exception 'origen debe ser real, simulacro o prueba' using hint = 'sobre_invalido';
   end if;
 
   if jsonb_typeof(evento -> 'data') is distinct from 'object' then
     raise exception 'data debe ser un objeto JSON' using hint = 'sobre_invalido';
   end if;
 
-  -- RFC 3339 con zona horaria: sin ella, la hora se leería como UTC y las
-  -- franjas horarias saldrían corridas cinco horas.
+  -- RFC 3339 con zona horaria: sin ella, la hora se leería como UTC y la hora
+  -- del día, que es una variable del modelo, saldría corrida cinco horas.
   if jsonb_typeof(evento -> 'time') is distinct from 'string'
      or evento ->> 'time' !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$' then
     raise exception 'time debe ser RFC 3339 con zona horaria' using hint = 'sobre_invalido';
@@ -223,7 +257,7 @@ begin
   -- Identidad -----------------------------------------------------------------
 
   if evento ? 'subject' and evento ->> 'subject' is distinct from v_uid::text then
-    raise exception 'subject no coincide con el usuario de la sesión' using hint = 'subject_ajeno';
+    raise exception 'subject no coincide con el participante de la sesión' using hint = 'subject_ajeno';
   end if;
 
   -- Consentimiento ------------------------------------------------------------
@@ -246,7 +280,7 @@ begin
     end if;
   end loop;
 
-  insert into public.eventos_entrada (id, usuario_id, tipo, sobre, recibido_en)
+  insert into public.eventos_entrada (id, participante_id, tipo, sobre, recibido_en)
   values (
     v_id,
     v_uid,
@@ -259,3 +293,56 @@ $$;
 
 revoke execute on function public.fn_publicar_evento(jsonb) from public, anon;
 grant execute on function public.fn_publicar_evento(jsonb) to authenticated;
+
+-- Eventos que produce Supabase -------------------------------------------------
+
+-- Los usan fn_otorgar/fn_revocar_consentimiento y fn_retirar_participante
+-- (0010). No valida el sobre porque lo arma ella misma: el `source` es
+-- /contextapp/supabase y no hay nada que venga del celular.
+create function public.fn_emitir_evento_servidor(
+  p_tipo text,
+  p_participante uuid,
+  p_data jsonb
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_ahora timestamptz := now();
+  v_id    uuid := gen_random_uuid();
+begin
+  if not exists (
+    select 1 from public.tipos_evento t where t.tipo = p_tipo and not t.desde_app
+  ) then
+    raise exception 'El servidor no produce eventos de tipo %', p_tipo;
+  end if;
+
+  insert into public.eventos_entrada (id, participante_id, tipo, sobre, recibido_en)
+  values (
+    v_id,
+    p_participante,
+    p_tipo,
+    jsonb_build_object(
+      'specversion', '1.0',
+      'id', v_id,
+      'source', '/contextapp/supabase',
+      'type', p_tipo,
+      'time', to_char(v_ahora at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+      'subject', p_participante,
+      'datacontenttype', 'application/json',
+      'dataschema', 'contracts/eventos/'
+        || substr(p_tipo, length('pe.uni.contextapp.') + 1) || '.json',
+      'correlationid', v_id,
+      'origen', 'real',
+      'recibidoen', v_ahora,
+      'data', p_data
+    ),
+    v_ahora
+  );
+end;
+$$;
+
+revoke execute on function public.fn_emitir_evento_servidor(text, uuid, jsonb)
+  from public, anon, authenticated, service_role;
