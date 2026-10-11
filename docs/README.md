@@ -5,7 +5,7 @@
 | [PLAN.md](PLAN.md) | **v2.0** (11/10/2026) | Todos | — |
 | [adr/](adr/) | 0001–0005 | Quien toma la decisión | Una por decisión relevante |
 | `ALCANCE.md` | Pendiente: una página para el profesor (PLAN §2, §4, §15) | Juan | **13/10** |
-| `CONSENTIMIENTO.md` | Pendiente: el texto que firman los participantes, versión `2026-10` (PLAN §6.3) | Elvis | **13/10** |
+| [CONSENTIMIENTO.md](CONSENTIMIENTO.md) | **Redactado**, versión `2026-10`. Falta reemplazar el correo de contacto y el responsable del tratamiento, y pasarlo a PDF | Elvis | **13/10** |
 | `GUIA_INSTALACION.md` | Pendiente: media página, con pasos de batería por marca (PLAN §11.3) | Juan | **13/10** |
 | `BIBLIOGRAFIA.md` | Pendiente: las fuentes verificadas de PLAN §20, con DOI o arXiv | Juan | **13/10** |
 | `PRIVACIDAD.md` | Pendiente: Ley 29733, bases de tratamiento, derechos ARCO, retención, incidentes en 48 h | Elvis | S2 (26/10) |

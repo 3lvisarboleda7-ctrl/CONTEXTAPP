@@ -221,7 +221,7 @@ Contenido mínimo, según la Ley 29733 y su Reglamento (D.S. 016-2024-JUS):
 6. Derechos: pausar, revocar, pedir copia y pedir borrado, sin justificar y sin costo.
 7. Consentimiento **por separado** para: uso de apps, ubicación, movimiento, perfil (el rango de ingresos se trata como dato sensible) y simulacros.
 
-El texto va en `docs/CONSENTIMIENTO.md` y su versión se registra en la tabla `consentimientos` (§7.5).
+El texto está en [CONSENTIMIENTO.md](CONSENTIMIENTO.md), versión `2026-10`, y esa versión se registra en la tabla `consentimientos` (§7.5). **Cambiar el texto obliga a subir la versión**, y entonces la app vuelve a pedir el consentimiento a quien ya lo dio: `fn_otorgar_consentimiento` cierra el anterior y abre uno nuevo, así queda constancia de qué texto aceptó cada participante y cuándo.
 
 ### 6.4 Variables de control (perfil del participante)
 
@@ -657,7 +657,7 @@ Lo marcado **[hecho]** ya está en la rama `arbol1/reestructura-v2`. Lo que qued
 | E5 | Contratos v2: 13 schemas, 19 ejemplos válidos, 18 inválidos, `validar.py` y `contratos.yml` | **[hecho]** |
 | E8 | Permisos declarados y congelados en el manifiesto + `permisos.yml` | **[hecho]** |
 | **E6** | **Cerrar el PR `arbol1/contratos-v1`** | A mano, en GitHub |
-| **E7** | **Texto del consentimiento informado, versión `2026-10`** | Falta redactarlo |
+| E7 | Texto del consentimiento informado, versión `2026-10` | **[hecho]** — falta rellenar el contacto e imprimirlo |
 | **E9** | **Crear la rama `recoleccion` y generar el QR** | A mano |
 | **E10** | **Hoja de registro `código ↔ contacto`, fuera de Supabase** | A mano |
 | **E11** | **Cerrar el registro público de Supabase Auth** | A mano, en el dashboard |
@@ -735,11 +735,18 @@ En este orden. Cada paso es una sola acción.
 26. **Abrir ese enlace desde un celular SIN sesión de GitHub.** Si pide iniciar sesión, el QR no va a funcionar en clase: el repo es privado. En ese caso, subir la APK a Drive con enlace público y usar ese.
 27. Generar el QR del enlace que sí funcionó y pegarlo en la diapositiva.
 
-**F. Cosas de papel (E10)**
+**F. Cerrar el consentimiento (E7)**
 
-28. Crear una hoja de cálculo privada con dos columnas: `codigo` y `contacto`. **No va en Supabase ni en el repo.**
-29. Compartirla solo con Steven y Juan.
-30. Imprimir el consentimiento (E7), la guía de instalación y el documento de alcance.
+28. Abrir [CONSENTIMIENTO.md](CONSENTIMIENTO.md) y reemplazar `[nombre del responsable / FIIS–UNI]` y `[correo de contacto]`. Usar un correo institucional de la UNI, no uno personal.
+29. Borrar la nota en bloque del principio, la que dice «Para el equipo, no para el participante».
+30. Que Steven y Juan lo lean enteros. Es lo único del martes que tiene consecuencias legales si está mal.
+31. Exportarlo a PDF y imprimir unas 25 copias, a doble cara si entra.
+
+**G. Cosas de papel (E10)**
+
+32. Crear una hoja de cálculo privada con dos columnas: `codigo` y `contacto`. **No va en Supabase ni en el repo.**
+33. Compartirla solo con Steven y Juan.
+34. Llevar impresos: el consentimiento, la guía de instalación y el documento de alcance.
 
 #### Los tres, el lunes 12 por la noche
 
