@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/modelo.publicado.v1.json",
+  "title": "modelo.publicado.v1",
+  "description": "Lo publica el registro de modelos cuando hay una version nueva para un participante. El relay la deja en la tabla modelos y el launcher descarga su ONNX de Storage (PLAN 9.8). Va con source /contextapp/registro.",
+  "type": "object",
+  "required": [
+    "modeloId",
+    "version",
+    "familia",
+    "grupoVariables",
+    "rutaOnnx",
+    "umbralMedio",
+    "umbralAlto"
+  ],
+  "properties": {
+    "modeloId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "El id de la fila en la tabla modelos."
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "familia": {
+      "description": "Los seis algoritmos del PLAN 9.3 (el arbol y el random forest van por separado).",
+      "enum": [
+        "regresion_logistica",
+        "arbol",
+        "random_forest",
+        "mlp",
+        "knn",
+        "isolation_forest",
+        "autoencoder"
+      ]
+    },
+    "grupoVariables": {
+      "description": "T (tiempo + app), LT (+ ubicacion) o LTM (+ movimiento). Es la ablacion de H1.",
+      "enum": [
+        "T",
+        "LT",
+        "LTM"
+      ]
+    },
+    "rutaOnnx": {
+      "description": "Ruta dentro del bucket de Storage, no una URL: la firma se pide al descargar.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "umbralMedio": {
+      "description": "Percentil 95 de los puntajes del propio participante: pide PIN.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "umbralAlto": {
+      "description": "Percentil 99: oculta las apps criticas.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "metricas": {
+      "description": "FAR, FRR, EER, AUC-ROC y AUC-PR por escenario, como las deja evaluar.py. La accuracy se reporta pero no elige el modelo (PLAN 9.6).",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

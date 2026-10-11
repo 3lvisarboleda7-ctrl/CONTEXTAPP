@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/riesgo.confirmado.v1.json",
+  "title": "riesgo.confirmado.v1",
+  "description": "La respuesta del dueno tras un PIN. 'fui yo' hace que ese evento pase a su historial normal; si se repite en mas del 10 % de las aperturas criticas durante 3 dias, se recalibran los umbrales (PLAN 10).",
+  "type": "object",
+  "required": [
+    "eventoRiesgoId",
+    "fuiYo"
+  ],
+  "properties": {
+    "eventoRiesgoId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "El eventoRiesgoId del riesgo.evaluado que se esta respondiendo."
+    },
+    "fuiYo": {
+      "description": "true: el dueno confirmo que era el. false: no fue el.",
+      "type": "boolean"
+    },
+    "segundosHastaResponder": {
+      "description": "Cuanto tardo en responder.",
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false
+}

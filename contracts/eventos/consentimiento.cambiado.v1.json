@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/consentimiento.cambiado.v1.json",
+  "title": "consentimiento.cambiado.v1",
+  "description": "Lo publica Supabase cuando un participante otorga o revoca el consentimiento de un tipo de dato. Mientras vigente sea false, los servicios no usan ese tipo de dato de ese participante. Va con source /contextapp/supabase.",
+  "type": "object",
+  "required": [
+    "tipo",
+    "vigente"
+  ],
+  "properties": {
+    "tipo": {
+      "description": "Los mismos valores que el dominio tipo_consentimiento de supabase/.",
+      "enum": [
+        "uso_apps",
+        "ubicacion",
+        "movimiento",
+        "perfil",
+        "simulacros"
+      ]
+    },
+    "vigente": {
+      "description": "true: lo otorgo; false: lo revoco.",
+      "type": "boolean"
+    },
+    "versionTexto": {
+      "description": "Version del texto aceptado. Solo viene al otorgar: al revocar no aplica.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    }
+  },
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "vigente": {
+        "const": true
+      }
+    },
+    "required": [
+      "vigente"
+    ]
+  },
+  "then": {
+    "required": [
+      "versionTexto"
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/movimiento.cambiado.v1.json",
+  "title": "movimiento.cambiado.v1",
+  "description": "Transicion de la Activity Transition API. Los valores son los del modelo, no los de Android: STILL -> quieto; WALKING y RUNNING -> a_pie; ON_BICYCLE e IN_VEHICLE -> en_vehiculo. Tienen que coincidir con el check de eventos_riesgo en 0009.",
+  "type": "object",
+  "required": [
+    "actividad",
+    "transicion"
+  ],
+  "properties": {
+    "actividad": {
+      "enum": [
+        "quieto",
+        "a_pie",
+        "en_vehiculo",
+        "desconocida"
+      ]
+    },
+    "transicion": {
+      "description": "Si entro o salio de esa actividad.",
+      "enum": [
+        "entro",
+        "salio"
+      ]
+    },
+    "velocidadMs": {
+      "description": "Velocidad aproximada en m/s, si Android la informa.",
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false
+}

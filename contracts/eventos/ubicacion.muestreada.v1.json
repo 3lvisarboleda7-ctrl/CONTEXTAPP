@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/ubicacion.muestreada.v1.json",
+  "title": "ubicacion.muestreada.v1",
+  "description": "Una muestra de ubicacion. Exige el consentimiento de ubicacion como evento completo: sin coordenadas no tiene contenido. De estas muestras salen las paradas y los lugares habituales (PLAN 9.2, ADR 0004).",
+  "type": "object",
+  "required": [
+    "latitud",
+    "longitud",
+    "fuente"
+  ],
+  "properties": {
+    "latitud": {
+      "description": "Latitud. El servidor la guarda con 4 decimales exactos (~11 m) y REDONDEA lo que sobre, sin avisar: mandar mas decimales no es un error, pero tampoco sirve de nada (ADR 0004). JSON Schema no puede exigirlo de forma fiable, asi que lo impone numeric(6,4) en 0004_ubicaciones.sql.",
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+    },
+    "longitud": {
+      "description": "Longitud. Mismo trato que la latitud: 4 decimales exactos, el resto se redondea en el servidor (ADR 0004).",
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+    },
+    "precisionM": {
+      "description": "Radio de precision que informa Android, en metros.",
+      "type": "number",
+      "minimum": 0
+    },
+    "fuente": {
+      "description": "De donde salio. 'red' y 'desconocida' se usan en celulares sin Google Play Services.",
+      "enum": [
+        "fused",
+        "gps",
+        "red",
+        "desconocida"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/riesgo.evaluado.v1.json",
+  "title": "riesgo.evaluado.v1",
+  "description": "El launcher evaluo una apertura de app critica y actuo. Lleva la version del modelo a proposito: sin ella el puntaje no se puede reproducir. latitud y longitud son opcionales y exigen el consentimiento de ubicacion.",
+  "type": "object",
+  "required": [
+    "eventoRiesgoId",
+    "modeloVersion",
+    "puntaje",
+    "nivel",
+    "accion"
+  ],
+  "properties": {
+    "eventoRiesgoId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "Lo genera el launcher. riesgo.confirmado lo cita."
+    },
+    "modeloVersion": {
+      "description": "La version de la tabla modelos que produjo el puntaje.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "puntaje": {
+      "description": "Puntaje de riesgo del modelo.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "nivel": {
+      "description": "Nivel segun los umbrales del propio participante (PLAN 9.7).",
+      "enum": [
+        "bajo",
+        "medio",
+        "alto"
+      ]
+    },
+    "accion": {
+      "description": "Lo que hizo el launcher. 'permitio' con nivel bajo; 'pidio_pin' con medio; 'oculto' con alto.",
+      "enum": [
+        "permitio",
+        "pidio_pin",
+        "oculto"
+      ]
+    },
+    "esCritica": {
+      "description": "Siempre true en la v2: el launcher solo evalua apps criticas. Se deja explicito por si eso cambia.",
+      "type": "boolean"
+    },
+    "categoria": {
+      "enum": [
+        "banca",
+        "billetera",
+        "pagos",
+        "correo",
+        "autenticador",
+        "mensajeria",
+        "redes",
+        "entretenimiento",
+        "productividad",
+        "navegador",
+        "compras",
+        "transporte",
+        "utilidades",
+        "otro"
+      ]
+    },
+    "actividad": {
+      "description": "Estado de movimiento al evaluar: los umbrales son distintos quieto y en movimiento (Lee y Lee 2017).",
+      "enum": [
+        "quieto",
+        "a_pie",
+        "en_vehiculo",
+        "desconocida"
+      ]
+    },
+    "latenciaMs": {
+      "description": "Cuanto tardo la inferencia en el celular. Meta: menos de 100 ms (PLAN 9.8).",
+      "type": "integer",
+      "minimum": 0
+    },
+    "latitud": {
+      "description": "Latitud. El servidor la guarda con 4 decimales exactos (~11 m) y REDONDEA lo que sobre, sin avisar: mandar mas decimales no es un error, pero tampoco sirve de nada (ADR 0004). JSON Schema no puede exigirlo de forma fiable, asi que lo impone numeric(6,4) en 0004_ubicaciones.sql.",
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+    },
+    "longitud": {
+      "description": "Longitud. Mismo trato que la latitud: 4 decimales exactos, el resto se redondea en el servidor (ADR 0004).",
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+    }
+  },
+  "additionalProperties": false,
+  "dependentRequired": {
+    "latitud": [
+      "longitud"
+    ],
+    "longitud": [
+      "latitud"
+    ]
+  }
+}

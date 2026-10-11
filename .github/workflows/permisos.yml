@@ -1,0 +1,116 @@
+name: Permisos congelados
+
+# Desde el 13/10 la rama `recoleccion` se instala en celulares de 20+ personas
+# que firmaron un consentimiento por un conjunto CONCRETO de permisos.
+#
+# Android permite que una actualización amplíe permisos SIN volver a preguntar
+# si pertenecen a un grupo ya concedido (Akanji et al. 2026). Un
+# ACCESS_FINE_LOCATION que aparece en una actualización, sin consentimiento
+# nuevo, es un problema legal (Ley 29733), no un descuido técnico. Este
+# workflow existe para que eso no pueda pasar sin que alguien lo decida.
+#
+# Si un permiso nuevo es realmente inevitable, el procedimiento es cambiar
+# `esperados` aquí Y el texto del consentimiento con una versión nueva, en el
+# MISMO pull request, para que la app vuelva a pedirlo.
+#
+# PLAN §11.2.
+
+on:
+  push:
+    branches: [main, recoleccion]
+    paths:
+      - "mobile/android/**"
+      - ".github/workflows/permisos.yml"
+  pull_request:
+    paths:
+      - "mobile/android/**"
+      - ".github/workflows/permisos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  permisos:
+    name: Comparar el manifiesto con la lista congelada
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Comparar
+        run: |
+          set -uo pipefail
+          MANIFIESTO=mobile/android/app/src/main/AndroidManifest.xml
+          # Para poder correr este mismo script a mano, fuera de Actions,
+          # donde GITHUB_STEP_SUMMARY no existe y set -u lo rechazaria.
+          : "${GITHUB_STEP_SUMMARY:=/dev/null}"
+
+          # Congelada el 13/10/2026 (PLAN §11.2). Cambiarla exige cambiar
+          # también docs/CONSENTIMIENTO.md con una versión nueva.
+          esperados=$(cat <<'FIN'
+          android.permission.ACCESS_BACKGROUND_LOCATION
+          android.permission.ACCESS_FINE_LOCATION
+          android.permission.ACTIVITY_RECOGNITION
+          android.permission.INTERNET
+          android.permission.PACKAGE_USAGE_STATS
+          android.permission.RECEIVE_BOOT_COMPLETED
+          FIN
+          )
+
+          # Se leen del manifiesto tanto uses-permission como
+          # uses-permission-sdk-23, que concede igual en Android 10+.
+          actuales=$(grep -oE '<uses-permission(-sdk-23)?[^>]*android:name="[^"]+"' "$MANIFIESTO" \
+                      | grep -oE 'android:name="[^"]+"' \
+                      | cut -d'"' -f2 | sort -u)
+
+          esperados=$(printf '%s\n' "$esperados" | sed 's/^[[:space:]]*//' | grep . | sort -u)
+
+          echo "## Permisos del manifiesto" >> "$GITHUB_STEP_SUMMARY"
+
+          nuevos=$(comm -13 <(printf '%s\n' "$esperados") <(printf '%s\n' "$actuales"))
+          quitados=$(comm -23 <(printf '%s\n' "$esperados") <(printf '%s\n' "$actuales"))
+
+          estado=0
+          if [ -n "$nuevos" ]; then
+            estado=1
+            echo "### Permisos NUEVOS (no consentidos)" >> "$GITHUB_STEP_SUMMARY"
+            while read -r p; do
+              [ -z "$p" ] && continue
+              echo "::error file=$MANIFIESTO::Permiso nuevo sin consentimiento: $p. Si es inevitable, actualizar la lista de permisos.yml Y docs/CONSENTIMIENTO.md con una versión nueva, en este mismo PR."
+              echo "- \`$p\`" >> "$GITHUB_STEP_SUMMARY"
+            done <<< "$nuevos"
+          fi
+
+          # Quitar un permiso no invalida el consentimiento, pero sí rompe la
+          # captura en silencio: el worker deja de recibir ese dato y el hueco
+          # recién se ve en el panel de cobertura, días después.
+          if [ -n "$quitados" ]; then
+            estado=1
+            echo "### Permisos QUITADOS (romperían la captura)" >> "$GITHUB_STEP_SUMMARY"
+            while read -r p; do
+              [ -z "$p" ] && continue
+              echo "::error file=$MANIFIESTO::Falta un permiso congelado: $p. Sin él se pierde ese tipo de dato y el hueco recién aparece en el panel de cobertura."
+              echo "- \`$p\`" >> "$GITHUB_STEP_SUMMARY"
+            done <<< "$quitados"
+          fi
+
+          if [ "$estado" -eq 0 ]; then
+            echo "Coinciden con la lista congelada:" >> "$GITHUB_STEP_SUMMARY"
+            printf '%s\n' "$actuales" | sed 's/^/- `/; s/$/`/' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          # QUERY_ALL_PACKAGES nunca: Google lo trata como permiso sensible y
+          # no hace falta, porque se usa <queries> con el intent LAUNCHER
+          # (PLAN §11.2). Se busca en la lista de permisos DECLARADOS y no con
+          # un grep del archivo: el manifiesto nombra el permiso en un
+          # comentario para explicar por qué no se usa, y un grep a secas lo
+          # tomaría por una declaración.
+          if printf '%s\n' "$actuales" | grep -qx "android.permission.QUERY_ALL_PACKAGES"; then
+            echo "::error file=$MANIFIESTO::QUERY_ALL_PACKAGES no se usa en este proyecto: va <queries> con el intent LAUNCHER."
+            estado=1
+          fi
+
+          exit "$estado"

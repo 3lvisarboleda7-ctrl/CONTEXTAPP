@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/uso.registrado.v1.json",
+  "title": "uso.registrado.v1",
+  "description": "Una apertura de app con su contexto. Es el evento central del dataset. El nombre del paquete viaja en claro SOLO si esta en catalogo_apps; si no, va como hash con sal por participante (PLAN 7.2). latitud, longitud y actividad son opcionales y cada uno exige su propio consentimiento: sin ellos el modelo T (tiempo + app) sigue funcionando, que es la degradacion elegante del PLAN 10.",
+  "type": "object",
+  "required": [
+    "sesionId",
+    "categoria",
+    "esCritica",
+    "abiertaEn",
+    "duracionS",
+    "posicionEnSesion",
+    "segundosDesdeDesbloqueo"
+  ],
+  "properties": {
+    "sesionId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "La sesion a la que pertenece."
+    },
+    "paquete": {
+      "description": "Nombre del paquete, SOLO si esta en catalogo_apps.",
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"
+    },
+    "paqueteHash": {
+      "description": "Hash con sal por participante, para las apps que no estan en el catalogo. Nunca se puede revertir a un nombre.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "categoria": {
+      "description": "Categoria de la app. En la v2 es un atributo, no la etiqueta a predecir.",
+      "enum": [
+        "banca",
+        "billetera",
+        "pagos",
+        "correo",
+        "autenticador",
+        "mensajeria",
+        "redes",
+        "entretenimiento",
+        "productividad",
+        "navegador",
+        "compras",
+        "transporte",
+        "utilidades",
+        "otro"
+      ]
+    },
+    "esCritica": {
+      "description": "Eje principal del modelo. Sale del catalogo o de apps_criticas_participante.",
+      "type": "boolean"
+    },
+    "abiertaEn": {
+      "description": "Cuando se abrio, RFC 3339 con zona horaria.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "duracionS": {
+      "description": "Segundos en primer plano.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "posicionEnSesion": {
+      "description": "1 = la primera app tras desbloquear. Variable del modelo: la banca abierta en la posicion 1 es senal del escenario B.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "segundosDesdeDesbloqueo": {
+      "description": "Variable del modelo (PLAN 9.2).",
+      "type": "integer",
+      "minimum": 0
+    },
+    "categoriaAnterior": {
+      "description": "Categoria de la app anterior en la sesion. Nulo en la posicion 1.",
+      "oneOf": [
+        {
+          "enum": [
+            "banca",
+            "billetera",
+            "pagos",
+            "correo",
+            "autenticador",
+            "mensajeria",
+            "redes",
+            "entretenimiento",
+            "productividad",
+            "navegador",
+            "compras",
+            "transporte",
+            "utilidades",
+            "otro"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "latitud": {
+      "description": "Latitud. El servidor la guarda con 4 decimales exactos (~11 m) y REDONDEA lo que sobre, sin avisar: mandar mas decimales no es un error, pero tampoco sirve de nada (ADR 0004). JSON Schema no puede exigirlo de forma fiable, asi que lo impone numeric(6,4) en 0004_ubicaciones.sql.",
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+    },
+    "longitud": {
+      "description": "Longitud. Mismo trato que la latitud: 4 decimales exactos, el resto se redondea en el servidor (ADR 0004).",
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+    },
+    "actividad": {
+      "description": "Estado de movimiento al abrirla. Exige el consentimiento de movimiento.",
+      "enum": [
+        "quieto",
+        "a_pie",
+        "en_vehiculo",
+        "desconocida"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "paquete"
+      ],
+      "not": {
+        "required": [
+          "paqueteHash"
+        ]
+      }
+    },
+    {
+      "required": [
+        "paqueteHash"
+      ],
+      "not": {
+        "required": [
+          "paquete"
+        ]
+      }
+    }
+  ],
+  "dependentRequired": {
+    "latitud": [
+      "longitud"
+    ],
+    "longitud": [
+      "latitud"
+    ]
+  }
+}

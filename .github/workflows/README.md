@@ -7,8 +7,8 @@
 | `apk.yml` | Heredado, adaptado a flavors. **Sin cambios en la v2** | PR, merge a `main` o `recoleccion` que toque `mobile/` o `contracts/`; manual | PR: `flutter analyze` + `flutter test`. Merge a `main`: APK **dev**. Merge a `recoleccion`: APK **recoleccion**. Publica la release `<rama>-latest` y avisa en `app_config` del proyecto que corresponde |
 | `supabase-sql.yml` | Heredado. **Sin cambios** | PR, merge que toque `supabase/`; manual | Aplica las migraciones sobre una base limpia (`supabase/postgres`, la misma versión que los proyectos) y corre `supabase/tests/` con `ROLLBACK`. No usa secretos |
 | `supabase-keepalive.yml` | Heredado. **Sin cambios** | Todos los días a las 07:00 (Lima); manual | `select now()` en cada proyecto para que el plan gratuito no los pause |
-| `permisos.yml` | **Nuevo (13/10)** | PR y push a `recoleccion` que toque `mobile/android/` | Compara los permisos del manifiesto con una lista congelada y **falla** si cambiaron |
-| `contratos.yml` | Nuevo (13/10) | PR que toque `contracts/` | Valida los ejemplos de `contracts/ejemplos/` contra los JSON Schema |
+| `permisos.yml` | Nuevo, **hecho** | PR y push a `main` o `recoleccion` que toque `mobile/android/` | Compara los permisos del manifiesto con la lista congelada y **falla** si se agregó, se quitó uno o apareció `QUERY_ALL_PACKAGES` |
+| `contratos.yml` | Nuevo, **hecho** | PR y push que toque `contracts/` | Valida los ejemplos contra los JSON Schema en las dos capas, exige que cada schema tenga ejemplos, que los inválidos sigan siendo rechazados y que cada tipo del outbox tenga su schema |
 | `backend.yml` | Nuevo (S1) | PR que toque `backend/` | `ruff` + `pytest` + integración con RabbitMQ y Postgres reales |
 | `ml.yml` | **Nuevo (S5)** | PR que toque `ml/` o `mobile/android/**/inferencia/` | Pruebas del pipeline + **paridad Python–Kotlin** sobre los 200 vectores de `ml/paridad/`, con tolerancia < 1e-4 |
 

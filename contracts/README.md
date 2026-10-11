@@ -32,25 +32,51 @@ Los ejemplos son **sobres completos** (no solo `data`), para que cada prueba val
 
 ## Schemas de la v2 ([PLAN §8.3](../docs/PLAN.md#83-catálogo-de-eventos-cloudevents-10-prefijo-peunicontextapp))
 
-| Schema | Productor | Responsable | Estado |
+Los 13 están escritos, con 19 ejemplos válidos y 18 inválidos.
+
+| Schema | Productor | `source` | Pasa por `fn_publicar_evento` |
 |---|---|---|---|
-| `sesion.iniciada.v1` / `sesion.terminada.v1` | App | Steven | Pendiente |
-| `uso.registrado.v1` | App | Steven | Pendiente |
-| `ubicacion.muestreada.v1` | App | Steven | Pendiente |
-| `movimiento.cambiado.v1` | App | Steven | Pendiente |
-| `simulacro.iniciado.v1` / `.terminado.v1` | App | Steven | Pendiente |
-| `consentimiento.cambiado.v1` | Supabase | Elvis | **Rescatado** del PR `arbol1/contratos-v1` |
-| `participante.retirado.v1` | Supabase | Elvis | Pendiente |
-| `calidad.alerta.v1` | calidad | Elvis | Pendiente |
-| `modelo.publicado.v1` | registro | Elvis + Juan | Pendiente |
-| `riesgo.evaluado.v1` | Launcher | Steven + Elvis | Pendiente |
-| `riesgo.confirmado.v1` | Launcher | Steven + Elvis | Pendiente |
+| `sesion.iniciada.v1` / `sesion.terminada.v1` | APK | `/contextapp/mobile` | Sí |
+| `uso.registrado.v1` | APK | `/contextapp/mobile` | Sí |
+| `ubicacion.muestreada.v1` | APK | `/contextapp/mobile` | Sí |
+| `movimiento.cambiado.v1` | APK | `/contextapp/mobile` | Sí |
+| `simulacro.iniciado.v1` / `.terminado.v1` | APK | `/contextapp/mobile` | Sí |
+| `riesgo.evaluado.v1` / `riesgo.confirmado.v1` | Launcher | `/contextapp/mobile` | Sí |
+| `consentimiento.cambiado.v1` | Supabase | `/contextapp/supabase` | No: lo emite `fn_emitir_evento_servidor` |
+| `participante.retirado.v1` | Supabase | `/contextapp/supabase` | No: ídem |
+| `calidad.alerta.v1` | calidad | `/contextapp/calidad` | No: va directo al bus |
+| `modelo.publicado.v1` | registro | `/contextapp/registro` | No: ídem |
+
+Los dos últimos no están en `tipos_evento`: nacen en la PC y el relay los devuelve a Supabase.
+
+## Cómo se validan
+
+```powershell
+uv run --with jsonschema --with rfc3339-validator contracts/validar.py
+```
+
+Cada ejemplo es un sobre completo, así que se valida en las dos capas: el sobre contra `sobre.schema.json` y su `data` contra el schema que cita su propio `dataschema`. Lo corre `contratos.yml` en cada *pull request* que toque esta carpeta.
+
+Tres cosas que el validador hace a propósito y conviene no deshacer:
+
+- **Un ejemplo inválido que pasa es un fallo.** Si deja de ser rechazado, el schema dejó de cubrir la regla que ese archivo dice romper. Es la parte que de verdad prueba los contratos.
+- **Un schema sin ejemplos es un fallo.** Si nadie lo ejercita, nadie se daría cuenta cuando cambie.
+- **`rfc3339-validator` no es opcional.** Sin él, `jsonschema` trata `format` como documentación y un `time` sin zona horaria pasaría como válido — exactamente el error que corre la hora del día cinco horas y arruina la variable principal del modelo. `validar.py` se niega a arrancar si falta, para no pasar en verde comprobando menos de lo que dice.
+
+### Por qué los 4 decimales no se exigen aquí
+
+[ADR 0004](../docs/adr/0004-coordenadas-en-el-servidor.md) fija las coordenadas en 4 decimales. El intento natural es `"multipleOf": 0.0001` en el schema, y **no funciona**: con aritmética de punto flotante, `-12.1` no es múltiplo exacto de `0.0001` y el validador rechaza una coordenada perfectamente válida. JSON Schema no tiene forma fiable de limitar decimales.
+
+Así que la regla vive donde se puede hacer cumplir: el tipo `numeric(6,4)` / `numeric(7,4)` de [`0004_ubicaciones.sql`](../supabase/migrations/0004_ubicaciones.sql), y la prueba está en [`04_ubicaciones.sql`](../supabase/tests/04_ubicaciones.sql) («guardar 8 decimales deja 4»). Los schemas solo lo documentan en la descripción del campo, avisando de que el servidor redondea sin decir nada.
 
 ### Reglas propias de la v2
 
-- **Ningún campo lleva la identidad de la app en claro si no está en el catálogo público.** Fuera del catálogo va un *hash* con sal por participante ([PLAN §7.2](../docs/PLAN.md#72-qué-se-envía-al-servidor-minimización)).
-- Los nombres de los campos que exigen consentimiento (`latitud`, `longitud`, `actividad`…) tienen que coincidir **exactamente** con las filas de `campos_con_consentimiento` en Supabase: `fn_publicar_evento` los busca por nombre y rechaza el evento si falta ese consentimiento. Si el schema cambia un nombre, hay que cambiar la tabla con una migración.
-- `riesgo.evaluado.v1` lleva la **versión del modelo** que produjo el puntaje. Sin ella, un resultado no se puede reproducir.
+- **`uso.registrado.v1` lleva `paquete` o `paqueteHash`, nunca los dos ni ninguno** (`oneOf`). El nombre en claro solo si la app está en `catalogo_apps`; fuera del catálogo va el *hash* con sal por participante, para no revelar apps de salud, religión o citas ([PLAN §7.2](../docs/PLAN.md#72-qué-se-envía-al-servidor-minimización)).
+- **`latitud` y `longitud` van juntas o no van** (`dependentRequired`). Una sola no sirve para nada y delataría una app con un error.
+- Los nombres de los campos que exigen consentimiento (`latitud`, `longitud`, `actividad`) tienen que coincidir **exactamente** con las filas de `campos_con_consentimiento` en Supabase: `fn_publicar_evento` los busca por nombre. Si el schema cambia un nombre, hay que cambiar la tabla con una migración.
+- `riesgo.evaluado.v1` lleva la **versión del modelo**. Sin ella, un puntaje no se puede reproducir.
+- `consentimiento.cambiado.v1` exige `versionTexto` solo cuando `vigente` es `true` (`if`/`then`): al revocar no aplica.
+- Los valores de `actividad` son los del modelo, no los de Android: `STILL` → `quieto`, `WALKING` y `RUNNING` → `a_pie`, `ON_BICYCLE` e `IN_VEHICLE` → `en_vehiculo`. El mapeo lo hace la app.
 
 ## Reglas de versionado
 

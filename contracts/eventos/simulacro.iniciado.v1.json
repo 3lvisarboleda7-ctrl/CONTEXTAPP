@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/simulacro.iniciado.v1.json",
+  "title": "simulacro.iniciado.v1",
+  "description": "El dueno activa 'Modo simulacro'. Desde aqui y hasta simulacro.terminado, todo lo capturado va con origen 'simulacro' en el sobre. Estos periodos delimitan los conjuntos de prueba A y B (PLAN 9.4).",
+  "type": "object",
+  "required": [
+    "simulacroId",
+    "escenario"
+  ],
+  "properties": {
+    "simulacroId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "El id de la fila en la tabla simulacros."
+    },
+    "escenario": {
+      "description": "A: lugar u hora inusual. B: ruta y hora habituales, donde se espera deteccion baja (PLAN 3.1).",
+      "enum": [
+        "A",
+        "B"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

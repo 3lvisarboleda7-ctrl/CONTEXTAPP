@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/sesion.terminada.v1.json",
+  "title": "sesion.terminada.v1",
+  "description": "Bloqueo del celular (SCREEN_NON_INTERACTIVE). Cierra la sesion y trae sus agregados, que son variables del modelo (PLAN 9.2).",
+  "type": "object",
+  "required": [
+    "sesionId",
+    "duracionS",
+    "appsAbiertas",
+    "appsCriticasAbiertas"
+  ],
+  "properties": {
+    "sesionId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "El mismo de sesion.iniciada."
+    },
+    "duracionS": {
+      "description": "Segundos entre el desbloqueo y el bloqueo.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "appsAbiertas": {
+      "description": "Cuantas aperturas de app hubo en la sesion.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "appsCriticasAbiertas": {
+      "description": "De esas, cuantas eran criticas. Variable del modelo.",
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false
+}

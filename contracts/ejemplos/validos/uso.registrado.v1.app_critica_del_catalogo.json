@@ -1,0 +1,27 @@
+{
+  "specversion": "1.0",
+  "id": "1a2b3c4d-0000-4000-8000-000000000001",
+  "source": "/contextapp/mobile",
+  "type": "pe.uni.contextapp.uso.registrado.v1",
+  "time": "2026-10-20T08:15:00-05:00",
+  "subject": "11111111-1111-1111-1111-111111111111",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts/eventos/uso.registrado.v1.json",
+  "correlationid": "7f3a1c20-0000-4000-8000-000000000001",
+  "origen": "real",
+  "recibidoen": "2026-10-20T13:15:02.418Z",
+  "data": {
+    "sesionId": "7f3a1c20-0000-4000-8000-000000000001",
+    "paquete": "com.bcp.innovacxion.yapeapp",
+    "categoria": "billetera",
+    "esCritica": true,
+    "abiertaEn": "2026-10-20T08:15:04-05:00",
+    "duracionS": 73,
+    "posicionEnSesion": 2,
+    "segundosDesdeDesbloqueo": 4,
+    "categoriaAnterior": "mensajeria",
+    "latitud": -12.0464,
+    "longitud": -77.0428,
+    "actividad": "quieto"
+  }
+}

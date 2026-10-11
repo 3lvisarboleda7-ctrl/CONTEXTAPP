@@ -628,7 +628,7 @@ gantt
 
 ## 14. Entregables para el martes 13 de octubre
 
-Quedan **2 días de trabajo**: domingo 11 y lunes 12. Esta es la lista que se entrega; el orden de ejecución por persona está en §14.1.
+Quedan **2 días de trabajo**: domingo 11 y lunes 12. Esta es la lista que se entrega; el orden de ejecución por persona está en §14.1, y **los pasos que Elvis tiene que hacer a mano, numerados uno por uno, en [§14.1 → Elvis, los pasos a mano](#elvis--los-pasos-a-mano-uno-por-uno)**.
 
 | # | Entregable | Responsable | Listo cuando |
 |---|---|---|---|
@@ -644,20 +644,24 @@ Quedan **2 días de trabajo**: domingo 11 y lunes 12. Esta es la lista que se en
 
 El camino crítico es **migraciones → APK v0 → rama `recoleccion` → QR**. Lo demás va en paralelo.
 
-#### Elvis — plataforma (bloquea a Steven, va primero)
+#### Elvis — plataforma
 
-| # | Tarea | Dónde | Listo cuando |
-|---|---|---|---|
-| E1 | Reescribir las migraciones `0001`–`0006` al esquema v2 y agregar `perfil_participante`, `ubicaciones`, `simulacros`, `modelos` y `eventos_riesgo` | `supabase/migrations/` | `bash supabase/tests/ejecutar.sh` pasa en verde |
-| E2 | Actualizar las pruebas SQL: perfil con RLS estricta, coordenadas restringidas, outbox con `origen: simulacro`, suite de seguridad | `supabase/tests/` | Romper a propósito cada regla hace fallar su prueba |
-| E3 | `supabase db reset` en **dev** y `db push`: dev tiene las 0001–0006 de la v1 y **no hay datos de participantes**, así que se puede rehacer limpio en vez de arrastrar migraciones de parche | CLI enlazada a `lkuetwpkobgjukeekkyq` | `supabase migration list` muestra solo las nuevas |
-| E4 | Aplicar las mismas migraciones al proyecto **real** (`yjzbktkovfjwdsxdmhst`), que todavía no tiene ninguna | CLI | Las tablas aparecen en el dashboard con RLS activa |
-| E5 | Contratos v2: los 11 `type` de §8.3, con ejemplos válidos e inválidos | `contracts/eventos/` | `contratos.yml` valida en verde |
-| E6 | Cerrar el PR `arbol1/contratos-v1` rescatando `consentimiento.cambiado.v1`; los tres del recomendador se descartan | GitHub | El PR queda cerrado con una nota del motivo |
-| E7 | Texto del consentimiento informado, versión `2026-10` | `docs/CONSENTIMIENTO.md` | Los tres lo leyeron; hay PDF para firmar |
-| E8 | Congelar el manifiesto y agregar `permisos.yml` | `.github/workflows/` | Cambiar un permiso en una rama de prueba hace fallar el CI |
-| E9 | Crear la rama `recoleccion` desde `main` y generar el QR de `recoleccion-latest` | GitHub | El QR abre la descarga desde un celular ajeno al repo |
-| E10 | Hoja de registro `código ↔ contacto`, fuera de Supabase | Hoja de cálculo privada | Solo los tres tienen acceso |
+Lo marcado **[hecho]** ya está en la rama `arbol1/reestructura-v2`. Lo que queda son, casi todo, acciones que solo se pueden hacer a mano desde un navegador o una impresora.
+
+| # | Tarea | Estado |
+|---|---|---|
+| E1 | Migraciones `0001`–`0010` con el esquema v2 | **[hecho]** |
+| E2 | Pruebas SQL: 10 suites, verificadas por mutación | **[hecho]** |
+| E3 | `supabase db reset` en **dev** | **[hecho]** |
+| E4 | Migraciones aplicadas al proyecto **real** | **[hecho]** |
+| E5 | Contratos v2: 13 schemas, 19 ejemplos válidos, 18 inválidos, `validar.py` y `contratos.yml` | **[hecho]** |
+| E8 | Permisos declarados y congelados en el manifiesto + `permisos.yml` | **[hecho]** |
+| **E6** | **Cerrar el PR `arbol1/contratos-v1`** | A mano, en GitHub |
+| **E7** | **Texto del consentimiento informado, versión `2026-10`** | Falta redactarlo |
+| **E9** | **Crear la rama `recoleccion` y generar el QR** | A mano |
+| **E10** | **Hoja de registro `código ↔ contacto`, fuera de Supabase** | A mano |
+| **E11** | **Cerrar el registro público de Supabase Auth** | A mano, en el dashboard |
+| **E12** | **Revisar en el dashboard que la RLS quedó bien** | A mano |
 
 #### Steven — APK v0 (camino crítico)
 
@@ -684,6 +688,58 @@ El camino crítico es **migraciones → APK v0 → rama `recoleccion` → QR**. 
 | J3 | Catálogo inicial de apps críticas: bancos y billeteras peruanas con su paquete real y `es_critica` | migración en `supabase/migrations/` | `adb shell pm list packages -3` confirma cada paquete |
 | J4 | Entorno de Python: `uv sync` en `ml/` | `ml/` | `uv run pytest` corre, aunque todavía no haya pruebas |
 | J5 | Bibliografía ordenada con las fuentes verificadas de §20 | `docs/BIBLIOGRAFIA.md` | Cada entrada tiene DOI o arXiv comprobable |
+
+#### Elvis — los pasos a mano, uno por uno
+
+En este orden. Cada paso es una sola acción.
+
+**A. Integrar lo que ya está hecho**
+
+1. Abrir https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/new/arbol1/reestructura-v2
+2. Poner como título: `Reestructura el repo y el esquema al plan v2`.
+3. Pulsar *Create pull request*.
+4. Esperar a que los checks terminen en verde (los de `supabase/` y `contracts/`).
+5. Pulsar la flechita ▾ del botón de merge y elegir **Squash and merge**. Confirmar.
+6. Pulsar *Delete branch*.
+
+**B. Cerrar el PR viejo de contratos (E6)**
+
+7. Abrir la pestaña *Pull requests* del repo y entrar al PR de la rama `arbol1/contratos-v1`.
+8. Escribir un comentario: `Cerrado por el giro a la v2. consentimiento.cambiado.v1 se rescató y está en contracts/eventos/; los tres del recomendador (recomendacion.disponible, recomendacion.expirada, politica.ajustada) se descartan.`
+9. Pulsar *Close pull request*.
+10. Pulsar *Delete branch*.
+
+**C. Comprobar la base de datos (E12)**
+
+11. Entrar a https://supabase.com/dashboard/project/lkuetwpkobgjukeekkyq (dev) → *Table Editor*.
+12. Comprobar que están las 11 tablas: `participantes`, `perfil_participante`, `consentimientos`, `catalogo_apps`, `apps_criticas_participante`, `ubicaciones`, `eventos_entrada`, `tipos_evento`, `campos_con_consentimiento`, `simulacros`, `modelos`, `eventos_riesgo`, `app_config`.
+13. Comprobar que ninguna tiene el aviso rojo *RLS disabled*.
+14. Repetir los pasos 11 a 13 en https://supabase.com/dashboard/project/yjzbktkovfjwdsxdmhst (el real).
+
+**D. Cerrar el registro público de Auth (E11)**
+
+15. En el dashboard de **dev**: *Authentication* → *Sign In / Providers*.
+16. Apagar **Allow new users to sign up**. Guardar.
+17. Repetir los pasos 15 y 16 en el proyecto **real**.
+18. En el real, crear a mano las cuentas de los participantes: *Authentication* → *Users* → *Add user*. Una por participante, con correo y contraseña.
+
+**E. Publicar la APK y el QR (E9)** — después de que Steven tenga la v0 en `main`
+
+19. En la terminal, desde la raíz del repo: `git switch main`
+20. `git pull`
+21. `git push origin main:recoleccion` (es el único push directo a `recoleccion` que se hace nunca)
+22. En GitHub: *Actions* → *APK* → *Run workflow* → elegir la rama `recoleccion` → *Run workflow*.
+23. Esperar los ~10 minutos de la compilación.
+24. Entrar a *Releases* y comprobar que existe `recoleccion-latest` con el archivo `ContextApp-recoleccion-arm64-v8a.apk`.
+25. Copiar el enlace de descarga de ese `.apk`.
+26. **Abrir ese enlace desde un celular SIN sesión de GitHub.** Si pide iniciar sesión, el QR no va a funcionar en clase: el repo es privado. En ese caso, subir la APK a Drive con enlace público y usar ese.
+27. Generar el QR del enlace que sí funcionó y pegarlo en la diapositiva.
+
+**F. Cosas de papel (E10)**
+
+28. Crear una hoja de cálculo privada con dos columnas: `codigo` y `contacto`. **No va en Supabase ni en el repo.**
+29. Compartirla solo con Steven y Juan.
+30. Imprimir el consentimiento (E7), la guía de instalación y el documento de alcance.
 
 #### Los tres, el lunes 12 por la noche
 

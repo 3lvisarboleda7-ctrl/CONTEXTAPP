@@ -1,4 +1,33 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- CONGELADOS el 13/10/2026 (PLAN §11.2). Los participantes firman el
+         consentimiento por ESTA lista: agregar uno sin cambiar también
+         docs/CONSENTIMIENTO.md con una versión nueva invalida lo que firmaron,
+         y Android puede concederlo sin volver a preguntar si pertenece a un
+         grupo ya otorgado. El workflow permisos.yml falla si esta lista cambia.
+
+         Uso de apps. Es un acceso ESPECIAL: no se pide con un diálogo, el
+         participante lo activa a mano en Ajustes (ACTION_USAGE_ACCESS_SETTINGS). -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Ubicación. BACKGROUND se pide APARTE del primero, y el participante
+         tiene que elegir "Permitir todo el tiempo" en los ajustes: sin eso no
+         hay muestras con la pantalla apagada, que es la mayor parte del día. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+
+    <!-- Estado de movimiento (Activity Transition API). -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+
+    <!-- Reprogramar el worker tras reiniciar el celular. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- NO va QUERY_ALL_PACKAGES: es un permiso sensible y no hace falta.
+         Para listar las apps lanzables se usa el <queries> de abajo. -->
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
@@ -40,6 +69,13 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Apps lanzables: lo que el launcher v2 necesita para mostrar íconos
+             y lo que permite resolver el nombre de un paquete, sin pedir
+             QUERY_ALL_PACKAGES (PLAN §11.2). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
     </queries>
 </manifest>

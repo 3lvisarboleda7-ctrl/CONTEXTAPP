@@ -1,0 +1,72 @@
+name: Contratos
+
+# Valida los ejemplos de contracts/ejemplos/ contra los JSON Schema, en las dos
+# capas: el sobre y el contenido de "data".
+#
+# Lo que de verdad protege este workflow son los ejemplos INVÁLIDOS: si uno de
+# ellos empieza a pasar, significa que el schema dejó de cubrir la regla que ese
+# archivo dice romper, y eso también falla. Un schema sin ningún ejemplo falla
+# igual, porque nadie se daría cuenta si cambia.
+#
+# No usa secretos ni toca ningún proyecto de Supabase.
+
+on:
+  push:
+    branches: [main, recoleccion]
+    paths:
+      - "contracts/**"
+      - ".github/workflows/contratos.yml"
+  pull_request:
+    paths:
+      - "contracts/**"
+      - ".github/workflows/contratos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contratos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validar:
+    name: Validar schemas y ejemplos
+    # Fijo, no ubuntu-latest: ese alias pasa a Ubuntu 26 el 2026-10-19, en plena
+    # recolección.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      # rfc3339-validator no es opcional: sin él, jsonschema trata "format"
+      # como documentación y un `time` sin zona horaria pasaría como válido.
+      # validar.py se niega a correr si falta, para que nunca pase en verde
+      # comprobando menos de lo que dice comprobar.
+      - name: Validar
+        run: uv run --with jsonschema --with rfc3339-validator contracts/validar.py
+
+      # Todo type de la lista blanca del outbox tiene que tener su schema. Si
+      # no, fn_publicar_evento aceptaría un evento cuyo contenido nadie valida.
+      - name: Comprobar que cada tipo del outbox tiene su schema
+        run: |
+          faltan=0
+          # Los types salen de la migración; los schemas, de contracts/eventos/.
+          tipos=$(grep -oE "pe\.uni\.contextapp\.[a-z_]+\.[a-z_]+\.v[0-9]+" \
+                    supabase/migrations/0005_outbox.sql | sort -u)
+          for t in $tipos; do
+            schema="contracts/eventos/${t#pe.uni.contextapp.}.json"
+            if [ ! -f "$schema" ]; then
+              echo "::error file=supabase/migrations/0005_outbox.sql::$t está en tipos_evento pero falta $schema"
+              faltan=$((faltan + 1))
+            fi
+          done
+          [ "$faltan" -eq 0 ] && echo "Cada tipo del outbox tiene su schema."
+          exit "$faltan"
