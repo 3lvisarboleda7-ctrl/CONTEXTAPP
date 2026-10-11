@@ -15,4 +15,4 @@
 - [ ] ¿El cambio puede romper la rama `recoleccion`? Si sí, se probó primero en el flavor `dev` y se avisó al grupo de participantes.
 - [ ] Si cambia un permiso del manifiesto: ¿se actualizó también el texto del consentimiento con una versión nueva, en este mismo PR?
 - [ ] ¿Se necesitan secretos nuevos en GitHub? Ver la tabla del README.
-- [ ] Si toca `contracts/`: lo aprobó al menos otro integrante y se actualizó `contracts/CHANGELOG.md`.
+- [ ] Si toca `contracts/`: se actualizó `contracts/CHANGELOG.md` y se avisó al grupo.

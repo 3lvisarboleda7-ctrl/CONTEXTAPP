@@ -68,7 +68,7 @@ Cada carpeta tiene su propio README. Las hojas de ruta semana a semana están en
 | Rama | Para qué | Cómo entra el código | Qué pasa con cada merge |
 |---|---|---|---|
 | `<nombre>/<tema>` | Trabajo diario, una rama por tema (p. ej. `steven/captura-uso`, `juan/paradas`) | Commits de su autor | Nada: en el PR, el CI analiza y prueba |
-| `main` | Integración | Solo por *pull request* aprobado | Si el cambio toca `mobile/` o `contracts/`: se publica la APK **dev** y "ContextApp Dev" muestra "Actualizar" en los celulares |
+| `main` | Integración | Siempre por *pull request*, aunque lo integre su propio autor | Si el cambio toca `mobile/` o `contracts/`: se publica la APK **dev** y "ContextApp Dev" muestra "Actualizar" en los celulares |
 | `recoleccion` | La app que captura el dataset (desde el 13/10) | Solo por *pull request* desde `main` (o un arreglo urgente) | Si el cambio toca `mobile/` o `contracts/`: se publica la APK **recoleccion** y "ContextApp" muestra "Actualizar" en los celulares de **todos los participantes** |
 | `fix/<tema>` | Arreglo urgente de la app de recolección | Sale de `recoleccion` | Nada: en el PR, el CI analiza y prueba |
 
@@ -104,8 +104,8 @@ gitGraph
 1. Partir de `main` actualizado: `git switch main` y `git pull`.
 2. Crear la rama del tema: `git switch -c steven/captura-uso`.
 3. Commits pequeños y `git push -u origin steven/captura-uso`.
-4. Abrir el *pull request* hacia `main`. CODEOWNERS pide la revisión al dueño de la carpeta. El CI corre `flutter analyze` y `flutter test` si se tocó `mobile/` o `contracts/`, y las pruebas SQL si se tocó `supabase/`.
-5. Otro integrante aprueba → **Squash and merge** → borrar la rama.
+4. Abrir el *pull request* hacia `main`. CODEOWNERS le pide la revisión al dueño de la carpeta, pero **es un aviso, no un requisito**: nadie queda esperando una aprobación. El CI corre `flutter analyze` y `flutter test` si se tocó `mobile/` o `contracts/`, y las pruebas SQL si se tocó `supabase/`.
+5. Con el CI en verde → **Squash and merge** → borrar la rama. Si hay alguien disponible que conozca esa carpeta, mejor que la mire antes; si no, se integra igual.
 6. Para probar una APK **antes** del merge: *Actions → APK → Run workflow* y elegir la rama. Publica `<rama>-latest` para instalarla a mano, sin avisar a la app.
 
 ### Pasar a recolección
@@ -113,7 +113,7 @@ gitGraph
 **Crear la rama (una sola vez, el 12 o 13/10):** Elvis la crea desde `main` cuando la app recolectora de Steven ya esté en `main` y probada en ContextApp Dev: `git switch main`, `git pull` y `git push origin main:recoleccion`. Es el único push directo a `recoleccion`. Si después no aparece una ejecución de APK en `recoleccion`, lanzarla a mano (*Actions → APK → Run workflow*, rama `recoleccion`): publica `recoleccion-latest`, la versión que se instala desde el QR en clase.
 
 1. Cuando `main` lleva unos días funcionando bien en ContextApp Dev: *pull request* de `main` → `recoleccion`, titulado "Versión AAAA-MM-DD".
-2. Lo aprueba al menos otro integrante y se integra con **Create a merge commit**, no con *squash*. Así las dos ramas comparten historial y el siguiente *pull request* no repite cambios ya pasados. Se elige en la flechita ▾ del botón de merge: GitHub recuerda el último método usado, y en `main` siempre es *squash*.
+2. Se integra con **Create a merge commit**, no con *squash*. Así las dos ramas comparten historial y el siguiente *pull request* no repite cambios ya pasados. Se elige en la flechita ▾ del botón de merge: GitHub recuerda el último método usado, y en `main` siempre es *squash*.
 3. Durante la recolección oficial (20/10 – 22/11), **no se publica una versión nueva sin avisar antes al grupo de participantes**: una actualización que no se instala deja al participante con la versión vieja, y una que falla le corta los datos.
 
 **Arreglo urgente en recolección:** rama `fix/<tema>` desde `recoleccion` → *pull request* a `recoleccion` → después un *pull request* de `recoleccion` → `main`, para que `main` no pierda el arreglo. Ese último también va con **Create a merge commit**: con *squash*, el siguiente *pull request* de `main` → `recoleccion` vuelve a mostrar el arreglo como cambio nuevo y puede dar conflictos.
@@ -124,10 +124,10 @@ gitGraph
 - Una rama por tema, no por persona. Si una rama pasa de una semana, dividirla.
 - Antes de pedir revisión, traer lo último de `main` a la rama (`git pull origin main`) y resolver los conflictos ahí.
 - No se hace merge con el CI en rojo.
-- Los cambios en `contracts/` necesitan la aprobación de otro integrante y una línea en `contracts/CHANGELOG.md`.
+- Los cambios en `contracts/` llevan una línea en `contracts/CHANGELOG.md` y se avisan al grupo, porque rompen a los dos lados a la vez.
 - **Los datos de los participantes nunca entran a git.** Ni parquet, ni exportaciones, ni capturas con coordenadas. Van en `ml/datos/`, que git ignora.
 
-GitHub solo **obliga** a cumplir estas reglas (protección de ramas) en repos privados con GitHub Pro. Es gratis para estudiantes con el [GitHub Student Developer Pack](https://education.github.com/pack) y el correo de la UNI. Con Pro: *Settings → Rules → Rulesets* para `main` y `recoleccion`, con *pull request* obligatorio (1 aprobación) y sin *force push* ni borrado. No marcar los checks del CI como obligatorios: solo corren cuando el cambio toca su carpeta, y un check que no corre deja el *pull request* bloqueado. Sin Pro, las reglas quedan como acuerdo del equipo.
+GitHub solo **obliga** a cumplir estas reglas (protección de ramas) en repos privados con GitHub Pro. Es gratis para estudiantes con el [GitHub Student Developer Pack](https://education.github.com/pack) y el correo de la UNI. Con Pro: *Settings → Rules → Rulesets* para `main` y `recoleccion`, con *pull request* obligatorio pero **0 aprobaciones requeridas**, y sin *force push* ni borrado. Exigir una aprobación bloquearía el repo: GitHub no deja que el autor apruebe su propio *pull request*, y hoy el repo lo trabaja una sola persona. No marcar los checks del CI como obligatorios: solo corren cuando el cambio toca su carpeta, y un check que no corre deja el *pull request* bloqueado. Sin Pro, las reglas quedan como acuerdo del equipo.
 
 ## Secretos de GitHub Actions
 

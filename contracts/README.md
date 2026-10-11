@@ -1,6 +1,6 @@
 # contracts/ — fuente única de los eventos
 
-**Dueño:** compartido. Todo cambio aquí necesita la aprobación de al menos otro integrante en el pull request ([PLAN §18](../docs/PLAN.md#18-buenas-prácticas)).
+**Dueño:** compartido. Un cambio aquí rompe la app y el backend a la vez, así que lleva su línea en [CHANGELOG.md](CHANGELOG.md) y se avisa al grupo antes de integrarlo ([PLAN §18](../docs/PLAN.md#18-buenas-prácticas)). No espera aprobación de nadie.
 
 La app (Dart) y el backend (Python) validan contra estos JSON Schema. Ningún productor ni consumidor se implementa sin su schema y sus ejemplos.
 
