@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/participante.retirado.v1.json",
+  "title": "participante.retirado.v1",
+  "description": "El participante ejercio su derecho de cancelacion (Ley 29733). Es la coreografia de borrado del PLAN 8.3: cada servicio borra lo suyo de ese subject al recibirlo. Va con source /contextapp/supabase.",
+  "type": "object",
+  "required": [
+    "retiradoEn"
+  ],
+  "properties": {
+    "retiradoEn": {
+      "description": "Instante del retiro, puesto por el reloj de Supabase.",
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false
+}

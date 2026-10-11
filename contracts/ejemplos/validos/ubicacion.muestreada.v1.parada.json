@@ -1,0 +1,19 @@
+{
+  "specversion": "1.0",
+  "id": "1a2b3c4d-0000-4000-8000-000000000001",
+  "source": "/contextapp/mobile",
+  "type": "pe.uni.contextapp.ubicacion.muestreada.v1",
+  "time": "2026-10-20T08:15:00-05:00",
+  "subject": "11111111-1111-1111-1111-111111111111",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts/eventos/ubicacion.muestreada.v1.json",
+  "correlationid": "7f3a1c20-0000-4000-8000-000000000001",
+  "origen": "real",
+  "recibidoen": "2026-10-20T13:15:02.418Z",
+  "data": {
+    "latitud": -12.0464,
+    "longitud": -77.0428,
+    "precisionM": 12.5,
+    "fuente": "fused"
+  }
+}

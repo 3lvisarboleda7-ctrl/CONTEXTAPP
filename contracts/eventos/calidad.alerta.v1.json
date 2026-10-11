@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/calidad.alerta.v1.json",
+  "title": "calidad.alerta.v1",
+  "description": "Lo publica el servicio de calidad cuando un participante baja del umbral de cobertura, para que el equipo lo contacte antes de perder sus datos (PLAN 6.1). No pasa por fn_publicar_evento. Va con source /contextapp/calidad.",
+  "type": "object",
+  "required": [
+    "codigo",
+    "cobertura",
+    "ventanasEsperadas",
+    "ventanasConDatos",
+    "desde",
+    "hasta"
+  ],
+  "properties": {
+    "codigo": {
+      "description": "Que se detecto.",
+      "enum": [
+        "cobertura_baja",
+        "sin_datos",
+        "permiso_revocado"
+      ]
+    },
+    "cobertura": {
+      "description": "ventanasConDatos / ventanasEsperadas. Participante valido: 0.70 o mas (PLAN 6.1).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "ventanasEsperadas": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ventanasConDatos": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "desde": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "hasta": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false
+}
