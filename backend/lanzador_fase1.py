@@ -77,11 +77,16 @@ async def main() -> None:
     Los consumidores comparten proceso, así que comparten el registro de
     prometheus_client: un solo endpoint expone las métricas de todos, con la
     etiqueta `servicio` distinguiéndolas. Es lo que raspa Prometheus en
-    `backend:9100` (infra/prometheus/prometheus.yml).
+    `backend:9110` (infra/prometheus/prometheus.yml).
 
     Sin esto, en la Fase 1 nadie exponía métricas: cada servicio levanta su
     puerto en su propio `main()`, y el lanzador llama a `correr()` y se los
     saltea. El panel de cobertura habría quedado a medias.
+
+    El puerto es 9110 y **no 9100**: 9100 es el que usa Flutter DevTools por
+    defecto, y la PC del equipo es también donde se desarrolla la app, así que
+    chocaban cada vez que alguien tenía la app corriendo. (9100 es además el
+    puerto convencional de node_exporter, otra razón para no ocuparlo.)
     """
     parar = asyncio.Event()
     bucle_ev = asyncio.get_running_loop()
@@ -92,7 +97,7 @@ async def main() -> None:
     async def sonda() -> tuple[bool, str]:
         return True, "vivo"
 
-    await salud.correr_con_salud("backend", _trabajo(parar), sonda, defecto=9100)
+    await salud.correr_con_salud("backend", _trabajo(parar), sonda, defecto=9110)
 
 
 if __name__ == "__main__":

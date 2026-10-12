@@ -86,6 +86,18 @@ Una sola imagen ([backend/Dockerfile](../backend/Dockerfile)) para el relay y el
 - **`HOST_METRICAS=0.0.0.0` solo en el compose.** Por defecto los servicios escuchan en `127.0.0.1`, porque la PC no debe ser alcanzable desde la red. Dentro de Docker eso no sirve —Prometheus corre en otro contenedor— y ahí es seguro porque esos puertos no se publican al host.
 - **No se hace `chown -R` del venv.** Costaba 394 segundos en Docker Desktop sobre Windows y duplicaba el venv en otra capa. El servicio solo necesita leer, y que los archivos sean de `root` y el proceso no es además mejor: no puede modificar su propio código. Un build limpio tarda ~50 s y la imagen pesa 385 MB.
 
+### Puertos de métricas
+
+| Puerto | Quién |
+|---|---|
+| 9110 | `lanzador_fase1` — los consumidores comparten proceso y registro, así que un solo endpoint los expone a todos |
+| 9101 | relay |
+| 9102–9106 | ingesta, calidad, paradas, registro_modelos, adaptacion (solo en la Fase 2) |
+
+**9100 no se usa a propósito.** Es el puerto por defecto de **Flutter DevTools**, y la PC del equipo es también donde se desarrolla la app: chocaban cada vez que alguien tenía la app corriendo en VS Code. Es además el puerto convencional de `node_exporter` de Prometheus. El mapa vive en [comun/salud.py](../backend/comun/contextapp_comun/salud.py); al agregar un servicio, mirarlo antes.
+
+Si un puerto está ocupado, el servicio **no arranca** y dice por qué. Es a propósito: antes el servidor de métricas moría solo y el servicio seguía corriendo sin exponer nada, así que el panel salía a medias y nada lo explicaba.
+
 ### Fase 2
 
 ```powershell
