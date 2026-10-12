@@ -150,7 +150,8 @@ services:
       # La ingesta normaliza en Supabase, no en el Postgres local: ml/extraccion.py
       # saca el dataset de ahi. Sin esta variable, el servicio no arranca.
       SUPABASE_DB_URL: ${SUPABASE_DB_URL}
-      PUERTO_METRICAS: "9100"
+      # 9110 y no 9100: ese lo usa Flutter DevTools en la PC del equipo.
+      PUERTO_METRICAS: "9110"
       HOST_METRICAS: "0.0.0.0"
     depends_on:
       rabbitmq-topologia:

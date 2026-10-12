@@ -73,10 +73,12 @@ ENV CONTRACTS_DIR=/app/contracts
 RUN useradd --create-home --uid 10001 contextapp
 USER contextapp
 
-# El puerto lo elige PUERTO_METRICAS (9100 el lanzador, 9101 el relay), así que
-# el healthcheck lo lee del entorno en vez de fijarlo.
-ENV PUERTO_METRICAS=9100
-EXPOSE 9100 9101
+# El puerto lo elige PUERTO_METRICAS (9110 el lanzador, 9101 el relay), así
+# que el healthcheck lo lee del entorno en vez de fijarlo. No se usa 9100:
+# es el de Flutter DevTools, y la PC del equipo es también donde se
+# desarrolla la app.
+ENV PUERTO_METRICAS=9110
+EXPOSE 9101 9102 9103 9110
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD curl -fsS "http://127.0.0.1:${PUERTO_METRICAS}/salud" || exit 1
 

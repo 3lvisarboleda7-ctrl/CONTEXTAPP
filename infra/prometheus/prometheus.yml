@@ -15,9 +15,11 @@ scrape_configs:
   # La ruta es /metrics y no /metricas: es la convención de Prometheus y la que
   # asume prometheus_client. Antes aquí decía /metricas y el código exponía
   # /metrics, así que esto no raspaba nada.
+  # 9110 y no 9100: 9100 lo usa Flutter DevTools, y la PC del equipo es
+  # tambien la maquina donde se desarrolla la app.
   - job_name: backend
     static_configs:
-      - targets: ["backend:9100"]
+      - targets: ["backend:9110"]
 
   - job_name: relay
     static_configs:

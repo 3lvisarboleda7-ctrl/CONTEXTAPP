@@ -9,10 +9,26 @@ desde la red, y estas rutas dicen cuántos eventos entraron y de cuántos
 participantes.
 
 Dentro de Docker eso no sirve: Prometheus corre en otro contenedor y necesita
-llegar a `backend:9100`, así que el compose pone `HOST_METRICAS=0.0.0.0`. Ahí
+llegar a `backend:9110`, así que el compose pone `HOST_METRICAS=0.0.0.0`. Ahí
 es seguro porque esos puertos no se publican al host: solo existen en la red
 interna de Compose. El valor por defecto es el restrictivo a propósito, para
 que correr un servicio a mano no abra nada sin querer.
+
+MAPA DE PUERTOS. Lo fija `PUERTO_METRICAS`; estos son los valores por defecto:
+
+    9110  lanzador_fase1 (los consumidores comparten proceso y registro)
+    9101  relay
+    9102  ingesta          (solo en la Fase 2, con un contenedor por servicio)
+    9103  calidad
+    9104  paradas
+    9105  registro_modelos
+    9106  adaptacion
+
+**9100 no se usa a propósito.** Es el puerto por defecto de Flutter DevTools,
+y la PC del equipo es también donde se desarrolla la app, así que chocaba cada
+vez que alguien tenía la app corriendo. Es además el puerto convencional de
+node_exporter de Prometheus. Al elegir el de un servicio nuevo, mirar antes
+esta lista y `infra/docker-compose.fase2.yml`.
 """
 
 from __future__ import annotations
@@ -91,7 +107,7 @@ def _comprobar_puerto_libre(direccion: str, puerto_: int, servicio: str) -> None
             ) from e
 
 
-async def servir(servicio: str, sonda: Sonda | None = None, *, defecto: int = 9100):
+async def servir(servicio: str, sonda: Sonda | None = None, *, defecto: int = 9109):
     """Levanta el servidor. Se corre como tarea junto al consumidor."""
     _comprobar_puerto_libre(host(), puerto(defecto), servicio)
     config = uvicorn.Config(
@@ -109,7 +125,7 @@ async def correr_con_salud(
     trabajo: Awaitable[None],
     sonda: Sonda | None = None,
     *,
-    defecto: int = 9100,
+    defecto: int = 9109,
 ) -> None:
     """Corre el trabajo del servicio y su puerto de salud a la vez.
 
