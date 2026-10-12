@@ -33,6 +33,21 @@ class Privacidad {
 
   Future<Map<String, Object?>> copiaDeMisDatos() => participantes.exportarDatos();
 
+  /// Solo existe en dev. Lo capturado pertenece a quien tenía la sesión: si
+  /// quedara en el celular, la cuenta siguiente lo enviaría a su nombre y
+  /// mezclaría los datos de dos personas. Se intenta enviar lo pendiente, se
+  /// detiene la captura y se vacía lo local antes de cerrar la sesión.
+  Future<void> cerrarSesion({required Future<void> Function() enviarPendiente}) async {
+    try {
+      await enviarPendiente();
+    } catch (_) {
+      // Sin red, lo pendiente se pierde: es dev y no hay a nombre de quién guardarlo.
+    }
+    await captura.vaciar();
+    await base.vaciar();
+    await participantes.cerrarSesion();
+  }
+
   /// Primero el servidor: si no hay red, falla aquí y no se borra nada local,
   /// para que el participante pueda reintentar. Con el retiro registrado, el
   /// celular se vacía: buffer nativo, outbox y la sal del hash.

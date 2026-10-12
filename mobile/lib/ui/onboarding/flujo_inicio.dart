@@ -115,7 +115,11 @@ class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
             captura: _o.captura,
             sincronizador: widget.sincronizador,
             privacidad: widget.privacidad,
-            alCerrarSesion: _yLuego(_o.participantes.cerrarSesion),
+            alCerrarSesion: _yLuego(
+              () => widget.privacidad.cerrarSesion(
+                enviarPendiente: () => widget.sincronizador.sincronizar(),
+              ),
+            ),
             alRetirarse: _recalcular,
           ),
         };

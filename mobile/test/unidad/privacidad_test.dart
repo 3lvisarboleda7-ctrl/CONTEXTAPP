@@ -64,6 +64,26 @@ void main() {
     expect(p.haySesion, isTrue);
   });
 
+  test('cerrar sesión envía lo pendiente y no le deja nada a la cuenta siguiente', () async {
+    final p = ParticipantesFalsos();
+    await base.escribirAjuste('sal_hash', 'de-p01');
+    var enviado = false;
+
+    await privacidad(p).cerrarSesion(enviarPendiente: () async => enviado = true);
+
+    expect(enviado, isTrue);
+    expect(nativas, contains('vaciar'), reason: 'la captura se detiene y el buffer queda vacío');
+    expect(await base.leerAjuste('sal_hash'), isNull);
+    expect(p.haySesion, isFalse);
+  });
+
+  test('cerrar sesión sin red igual vacía: nada se envía a nombre de otro', () async {
+    final p = ParticipantesFalsos();
+    await privacidad(p).cerrarSesion(enviarPendiente: () async => throw Exception('sin red'));
+    expect(nativas, contains('vaciar'));
+    expect(p.haySesion, isFalse);
+  });
+
   test('el uso de apps no se revoca por separado', () async {
     final p = ParticipantesFalsos();
     expect(
