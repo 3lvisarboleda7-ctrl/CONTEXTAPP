@@ -23,7 +23,7 @@ import contextlib
 import importlib
 import signal
 
-from contextapp_comun import bucle
+from contextapp_comun import bucle, salud
 from contextapp_comun import observabilidad as obs
 
 # (nombre, módulo, función). El relay no va aquí: corre aparte porque es el
@@ -37,15 +37,8 @@ SERVICIOS = [
 ]
 
 
-async def main() -> None:
+async def _trabajo(parar: asyncio.Event) -> None:
     log = obs.configurar_log("lanzador")
-    parar = asyncio.Event()
-
-    b = asyncio.get_running_loop()
-    for s in (signal.SIGINT, signal.SIGTERM):
-        with contextlib.suppress(NotImplementedError):
-            b.add_signal_handler(s, parar.set)
-
     tareas: list[asyncio.Task] = []
     faltan: list[str] = []
 
@@ -76,6 +69,30 @@ async def main() -> None:
             log.error("%s murió: %s: %s", t.get_name(), type(e).__name__, e)
             raise e
         log.info("%s terminó", t.get_name())
+
+
+async def main() -> None:
+    """Levanta los consumidores y UN puerto de métricas para todos.
+
+    Los consumidores comparten proceso, así que comparten el registro de
+    prometheus_client: un solo endpoint expone las métricas de todos, con la
+    etiqueta `servicio` distinguiéndolas. Es lo que raspa Prometheus en
+    `backend:9100` (infra/prometheus/prometheus.yml).
+
+    Sin esto, en la Fase 1 nadie exponía métricas: cada servicio levanta su
+    puerto en su propio `main()`, y el lanzador llama a `correr()` y se los
+    saltea. El panel de cobertura habría quedado a medias.
+    """
+    parar = asyncio.Event()
+    bucle_ev = asyncio.get_running_loop()
+    for s in (signal.SIGINT, signal.SIGTERM):
+        with contextlib.suppress(NotImplementedError):
+            bucle_ev.add_signal_handler(s, parar.set)
+
+    async def sonda() -> tuple[bool, str]:
+        return True, "vivo"
+
+    await salud.correr_con_salud("backend", _trabajo(parar), sonda, defecto=9100)
 
 
 if __name__ == "__main__":

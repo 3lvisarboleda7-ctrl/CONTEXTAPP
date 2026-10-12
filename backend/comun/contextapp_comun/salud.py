@@ -4,8 +4,15 @@ Dos rutas:
   /salud    200 si el servicio está vivo y sus dependencias responden
   /metrics  lo que raspa Prometheus (infra/prometheus/prometheus.yml)
 
-Solo escucha en 127.0.0.1: la PC del equipo no debe ser alcanzable desde la
-red, y estas rutas dicen cuántos eventos entraron y de cuántos participantes.
+Por defecto escucha SOLO en 127.0.0.1: la PC del equipo no debe ser alcanzable
+desde la red, y estas rutas dicen cuántos eventos entraron y de cuántos
+participantes.
+
+Dentro de Docker eso no sirve: Prometheus corre en otro contenedor y necesita
+llegar a `backend:9100`, así que el compose pone `HOST_METRICAS=0.0.0.0`. Ahí
+es seguro porque esos puertos no se publican al host: solo existen en la red
+interna de Compose. El valor por defecto es el restrictivo a propósito, para
+que correr un servicio a mano no abra nada sin querer.
 """
 
 from __future__ import annotations
@@ -56,11 +63,16 @@ def puerto(defecto: int) -> int:
     return int(os.getenv("PUERTO_METRICAS", defecto))
 
 
+def host() -> str:
+    """Dónde escuchar. 127.0.0.1 salvo que el entorno diga otra cosa."""
+    return os.getenv("HOST_METRICAS", "127.0.0.1")
+
+
 async def servir(servicio: str, sonda: Sonda | None = None, *, defecto: int = 9100):
     """Levanta el servidor. Se corre como tarea junto al consumidor."""
     config = uvicorn.Config(
         crear_app(servicio, sonda),
-        host="127.0.0.1",
+        host=host(),
         port=puerto(defecto),
         log_level="warning",
         access_log=False,
