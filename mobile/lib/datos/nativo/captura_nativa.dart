@@ -55,6 +55,11 @@ class EstadoSistema {
     required this.permisoUso,
     required this.sinOptimizacionBateria,
     required this.exentaDePausa,
+    this.permisoUbicacion = false,
+    this.ubicacionSiempre = false,
+    this.permisoActividad = false,
+    this.ubicacionActiva = false,
+    this.movimientoActivo = false,
   });
 
   /// "Acceso a datos de uso" concedido.
@@ -65,6 +70,21 @@ class EstadoSistema {
 
   /// "Pausar actividad si no se usa" desactivado. Nulo antes de Android 11.
   final bool? exentaDePausa;
+
+  /// Ubicación concedida, al menos con la app abierta.
+  final bool permisoUbicacion;
+
+  /// "Permitir todo el tiempo": sin esto no hay muestras con la pantalla apagada.
+  final bool ubicacionSiempre;
+
+  /// Actividad física (quieto, a pie, en vehículo).
+  final bool permisoActividad;
+
+  /// El participante aceptó la ubicación y la captura está activa.
+  final bool ubicacionActiva;
+
+  /// El participante aceptó el movimiento y la captura está activa.
+  final bool movimientoActivo;
 }
 
 /// Pantallas de Ajustes que se pueden abrir desde la app.
@@ -99,8 +119,22 @@ class CapturaNativa {
       permisoUso: mapa['permisoUso'] as bool? ?? false,
       sinOptimizacionBateria: mapa['sinOptimizacionBateria'] as bool? ?? false,
       exentaDePausa: mapa['exentaDePausa'] as bool?,
+      permisoUbicacion: mapa['permisoUbicacion'] as bool? ?? false,
+      ubicacionSiempre: mapa['ubicacionSiempre'] as bool? ?? false,
+      permisoActividad: mapa['permisoActividad'] as bool? ?? false,
+      ubicacionActiva: mapa['ubicacionActiva'] as bool? ?? false,
+      movimientoActivo: mapa['movimientoActivo'] as bool? ?? false,
     );
   }
+
+  /// Qué tipos de dato aceptó el participante, aparte del uso de apps. Sin
+  /// consentimiento, la parte nativa no captura nada de ese tipo.
+  Future<void> configurarTipos({required bool ubicacion, required bool movimiento}) => _canal
+      .invokeMethod<void>('configurarTipos', {'ubicacion': ubicacion, 'movimiento': movimiento});
+
+  /// Toma una muestra de ubicación ya (por ejemplo, al conceder el permiso).
+  Future<bool> muestrearUbicacion() async =>
+      await _canal.invokeMethod<bool>('muestrearUbicacion') ?? false;
 
   /// Abre [url] en el navegador del celular.
   Future<void> abrirEnlace(String url) => _canal.invokeMethod<void>('abrirEnlace', {'url': url});

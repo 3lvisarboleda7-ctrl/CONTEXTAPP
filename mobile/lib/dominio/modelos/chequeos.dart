@@ -3,7 +3,7 @@ import '../../datos/nativo/captura_nativa.dart';
 enum Nivel { ok, aviso, problema }
 
 /// Lo que se puede hacer desde la pantalla de estado para resolver un chequeo.
-enum AccionChequeo { permisoUso, bateria, pausa, reanudar, enviar }
+enum AccionChequeo { permisoUso, ubicacion, actividad, bateria, pausa, reanudar, enviar }
 
 class Chequeo {
   const Chequeo(this.nivel, this.titulo, {this.detalle, this.accion});
@@ -42,6 +42,30 @@ List<Chequeo> evaluarEstado({
       'Falta el acceso a datos de uso',
       detalle: 'Sin él no se puede saber qué tipo de app usas.',
       accion: AccionChequeo.permisoUso,
+    ),
+  // Solo si aceptó ese tipo de dato: sin consentimiento no hace falta el permiso.
+  if (sistema.ubicacionActiva && !sistema.permisoUbicacion)
+    const Chequeo(
+      Nivel.problema,
+      'Falta el permiso de ubicación',
+      detalle: 'Aceptaste compartir tu ubicación, pero Android no lo permite todavía.',
+      accion: AccionChequeo.ubicacion,
+    )
+  else if (sistema.ubicacionActiva && !sistema.ubicacionSiempre)
+    const Chequeo(
+      Nivel.problema,
+      'La ubicación no está en «Permitir todo el tiempo»',
+      detalle:
+          'Sin eso no se toma con la pantalla apagada. En Ajustes → Permisos → Ubicación, '
+          'elige «Permitir todo el tiempo».',
+      accion: AccionChequeo.ubicacion,
+    ),
+  if (sistema.movimientoActivo && !sistema.permisoActividad)
+    const Chequeo(
+      Nivel.aviso,
+      'Falta el permiso de actividad física',
+      detalle: 'Aceptaste compartir si estás quieto o en movimiento, pero Android no lo permite.',
+      accion: AccionChequeo.actividad,
     ),
   if (!sistema.sinOptimizacionBateria)
     const Chequeo(

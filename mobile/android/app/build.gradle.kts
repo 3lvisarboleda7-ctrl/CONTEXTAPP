@@ -105,6 +105,9 @@ dependencies {
     // CapturaPeriodicaWorker (PLAN §11.1): sin servicio en primer plano.
     implementation("androidx.work:work-runtime-ktx:2.10.1")
 
+    // Ubicación (Fused Location) y movimiento (Activity Transition API), PLAN §7.1.
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+
     // Pruebas de ProcesadorUso en la JVM, sin celular.
     testImplementation("junit:junit:4.13.2")
 }

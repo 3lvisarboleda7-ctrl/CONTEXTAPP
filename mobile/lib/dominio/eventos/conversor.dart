@@ -48,15 +48,16 @@ class ConversorEventos {
   /// queda con lo que sigue abierto. Devuelve nulo si el tipo no se conoce.
   EventoArmado? convertir(RegistroCapturado r, Map<String, SesionEnCurso> sesiones) {
     final d = r.datos;
-    final sesionId = d['sesionId']! as String;
+    // Solo los eventos de una sesión lo traen; la ubicación y el movimiento no.
+    final sesionId = d['sesionId'] as String?;
     final Map<String, Object?> data;
 
     switch (r.tipo) {
-      case 'sesion.iniciada':
+      case 'sesion.iniciada' when sesionId != null:
         sesiones[sesionId] = SesionEnCurso();
         data = {'sesionId': sesionId};
 
-      case 'uso.registrado':
+      case 'uso.registrado' when sesionId != null:
         final sesion = sesiones.putIfAbsent(sesionId, SesionEnCurso.new);
         final app = catalogo.resolver(
           d['paquete']! as String,
@@ -78,7 +79,7 @@ class ConversorEventos {
           ..ultimaCategoria = app.categoria
           ..criticas += app.esCritica ? 1 : 0;
 
-      case 'sesion.terminada':
+      case 'sesion.terminada' when sesionId != null:
         final sesion = sesiones.remove(sesionId) ?? SesionEnCurso();
         data = {
           'sesionId': sesionId,
@@ -86,6 +87,19 @@ class ConversorEventos {
           'appsAbiertas': d['appsAbiertas'],
           'appsCriticasAbiertas': sesion.criticas,
         };
+
+      // Ya vienen con los nombres y valores del contrato (redondeo a 4
+      // decimales y traducción de la actividad hechos en Kotlin): pasan tal cual.
+      case 'ubicacion.muestreada':
+        data = {
+          'latitud': d['latitud'],
+          'longitud': d['longitud'],
+          if (d['precisionM'] != null) 'precisionM': d['precisionM'],
+          'fuente': d['fuente'],
+        };
+
+      case 'movimiento.cambiado':
+        data = {'actividad': d['actividad'], 'transicion': d['transicion']};
 
       default:
         return null;
@@ -103,8 +117,10 @@ class ConversorEventos {
         'time': rfc3339(r.instante),
         'datacontenttype': 'application/json',
         'dataschema': 'contracts/eventos/${r.tipo}.v1.json',
-        // Agrupa los eventos de una sesión (contracts/sobre.schema.json).
-        'correlationid': sesionId,
+        // Agrupa los eventos de una sesión (contracts/sobre.schema.json). Una
+        // muestra de ubicación o de movimiento no pertenece a ninguna: lleva
+        // el suyo propio.
+        'correlationid': sesionId ?? id,
         'origen': _origen,
         'data': data,
       },

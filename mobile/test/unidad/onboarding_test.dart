@@ -14,17 +14,25 @@ void main() {
   late ParticipantesFalsos participantes;
   late bool permisoUso;
   late List<String> llamadasNativas;
+  late Map<String, Object?> sistema;
+  late Map<Object?, Object?>? tiposConfigurados;
 
   setUp(() {
     participantes = ParticipantesFalsos();
     permisoUso = true;
     llamadasNativas = [];
+    sistema = {'ubicacionSiempre': false, 'permisoActividad': false};
+    tiposConfigurados = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel(CapturaNativa.nombreCanal),
       (llamada) async {
         llamadasNativas.add(llamada.method);
+        if (llamada.method == 'configurarTipos') {
+          tiposConfigurados = llamada.arguments as Map<Object?, Object?>;
+        }
         return switch (llamada.method) {
           'tienePermisoUso' => permisoUso,
+          'estadoSistema' => sistema,
           'infoCelular' => {'modelo': 'motorola edge 50', 'versionAndroid': 36},
           _ => null,
         };
@@ -74,6 +82,52 @@ void main() {
       aceptarUsoApps();
       permisoUso = false;
       expect(await onboarding().siguientePaso(), PasoOnboarding.permisoUso);
+    });
+  });
+
+  group('permisos de ubicación y movimiento', () {
+    test('no se piden a quien no aceptó ese tipo de dato', () async {
+      aceptarUsoApps();
+      expect(await onboarding().siguientePaso(), PasoOnboarding.listo);
+    });
+
+    test('se piden a quien los aceptó, primero la ubicación', () async {
+      aceptarUsoApps();
+      participantes.vigentes[TipoConsentimiento.ubicacion] = versionConsentimiento;
+      participantes.vigentes[TipoConsentimiento.movimiento] = versionConsentimiento;
+      final o = onboarding();
+
+      expect(await o.siguientePaso(), PasoOnboarding.permisoUbicacion);
+      sistema['ubicacionSiempre'] = true;
+      expect(await o.siguientePaso(), PasoOnboarding.permisoMovimiento);
+      sistema['permisoActividad'] = true;
+      expect(await o.siguientePaso(), PasoOnboarding.listo);
+    });
+
+    test('con solo «mientras se usa» se vuelve a pedir: hace falta «todo el tiempo»', () async {
+      aceptarUsoApps();
+      participantes.vigentes[TipoConsentimiento.ubicacion] = versionConsentimiento;
+      sistema['permisoUbicacion'] = true;
+      expect(await onboarding().siguientePaso(), PasoOnboarding.permisoUbicacion);
+    });
+
+    test('«Ahora no» deja seguir', () async {
+      aceptarUsoApps();
+      participantes.vigentes[TipoConsentimiento.ubicacion] = versionConsentimiento;
+      final o = onboarding()..omitir(PasoOnboarding.permisoUbicacion);
+      expect(await o.siguientePaso(), PasoOnboarding.listo);
+    });
+
+    test('al terminar, la captura sabe qué tipos aceptó', () async {
+      aceptarUsoApps();
+      participantes.vigentes[TipoConsentimiento.movimiento] = versionConsentimiento;
+      sistema['permisoActividad'] = true;
+      final o = onboarding();
+      expect(await o.siguientePaso(), PasoOnboarding.listo);
+
+      await o.alTerminar();
+
+      expect(tiposConfigurados, {'ubicacion': false, 'movimiento': true});
     });
   });
 

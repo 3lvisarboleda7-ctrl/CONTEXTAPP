@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/entorno.dart';
 import '../../datos/nativo/captura_nativa.dart';
+import '../../datos/nativo/permisos_nativos.dart';
 import '../../dominio/modelos/chequeos.dart';
 import '../../servicios/privacidad.dart';
 import '../../servicios/sincronizador.dart';
@@ -106,6 +107,20 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
     switch (accion) {
       case AccionChequeo.permisoUso:
         await widget.captura.abrirAjustes(AjusteSistema.uso);
+      case AccionChequeo.ubicacion:
+        final permisos = PermisosNativos();
+        var r = await permisos.pedir(PermisoSistema.ubicacion);
+        if (r == ResultadoPermiso.concedido) {
+          r = await permisos.pedir(PermisoSistema.ubicacionSiempre);
+        }
+        if (r == ResultadoPermiso.bloqueado) await permisos.abrirAjustesApp();
+        if (r == ResultadoPermiso.concedido) await widget.captura.muestrearUbicacion();
+        _refrescar();
+      case AccionChequeo.actividad:
+        final permisos = PermisosNativos();
+        final r = await permisos.pedir(PermisoSistema.actividad);
+        if (r == ResultadoPermiso.bloqueado) await permisos.abrirAjustesApp();
+        _refrescar();
       case AccionChequeo.bateria:
         await widget.captura.abrirAjustes(AjusteSistema.bateria);
       case AccionChequeo.pausa:
@@ -253,6 +268,7 @@ class _FilaChequeo extends StatelessWidget {
 
   String _textoAccion(AccionChequeo accion) => switch (accion) {
     AccionChequeo.permisoUso || AccionChequeo.bateria || AccionChequeo.pausa => 'Ajustes',
+    AccionChequeo.ubicacion || AccionChequeo.actividad => 'Permitir',
     AccionChequeo.reanudar => 'Reanudar',
     AccionChequeo.enviar => 'Enviar',
   };

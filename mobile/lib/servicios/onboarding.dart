@@ -4,7 +4,16 @@ import '../datos/remoto/participantes.dart';
 import '../dominio/modelos/consentimiento.dart';
 import '../dominio/modelos/perfil.dart';
 
-enum PasoOnboarding { login, retirado, consentimiento, perfil, permisoUso, listo }
+enum PasoOnboarding {
+  login,
+  retirado,
+  consentimiento,
+  perfil,
+  permisoUso,
+  permisoUbicacion,
+  permisoMovimiento,
+  listo,
+}
 
 /// Decide qué le falta al participante y ejecuta cada paso (PLAN §14.1, S5).
 ///
@@ -17,6 +26,14 @@ class Onboarding {
   final Participantes participantes;
   final CapturaNativa captura;
   final Entorno entorno;
+
+  /// Los consentimientos del último cálculo; [alTerminar] los pasa a la captura.
+  Map<TipoConsentimiento, String> _vigentes = const {};
+
+  /// Pasos de permiso que el participante dejó para después ("Ahora no"). Solo
+  /// en esta apertura de la app: la próxima vez se le vuelve a ofrecer, y
+  /// mientras tanto el semáforo de la pantalla de estado lo muestra.
+  final _omitidos = <PasoOnboarding>{};
 
   Future<PasoOnboarding> siguientePaso() async {
     try {
@@ -39,8 +56,30 @@ class Onboarding {
       return PasoOnboarding.perfil;
     }
     if (!await captura.tienePermisoUso()) return PasoOnboarding.permisoUso;
+
+    // Los permisos de ubicación y movimiento se piden solo a quien aceptó ese
+    // tipo de dato: sin consentimiento no hace falta el permiso.
+    final pideUbicacion = vigentes.containsKey(TipoConsentimiento.ubicacion);
+    final pideMovimiento = vigentes.containsKey(TipoConsentimiento.movimiento);
+    if (pideUbicacion || pideMovimiento) {
+      final sistema = await captura.estadoSistema();
+      if (pideUbicacion &&
+          !sistema.ubicacionSiempre &&
+          !_omitidos.contains(PasoOnboarding.permisoUbicacion)) {
+        return PasoOnboarding.permisoUbicacion;
+      }
+      if (pideMovimiento &&
+          !sistema.permisoActividad &&
+          !_omitidos.contains(PasoOnboarding.permisoMovimiento)) {
+        return PasoOnboarding.permisoMovimiento;
+      }
+    }
+    _vigentes = vigentes;
     return PasoOnboarding.listo;
   }
+
+  /// "Ahora no" en un paso de permiso.
+  void omitir(PasoOnboarding paso) => _omitidos.add(paso);
 
   Future<void> iniciarSesion(String correo, String clave) async {
     await participantes.iniciarSesion(correo, clave);
@@ -70,6 +109,10 @@ class Onboarding {
   /// apagada hasta activarla a mano (PLAN §11, `Entorno.capturaPorDefecto`).
   /// Activarla de nuevo no hace nada: no reinicia el tramo pendiente.
   Future<void> alTerminar() async {
+    await captura.configurarTipos(
+      ubicacion: _vigentes.containsKey(TipoConsentimiento.ubicacion),
+      movimiento: _vigentes.containsKey(TipoConsentimiento.movimiento),
+    );
     if (entorno.capturaPorDefecto) await captura.activar();
   }
 }

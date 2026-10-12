@@ -12,6 +12,8 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import pe.uni.contextapp.buffer.BufferNativo
+import pe.uni.contextapp.captura.MovimientoCollector
+import pe.uni.contextapp.captura.UbicacionCollector
 import pe.uni.contextapp.captura.UsoAppsCollector
 import pe.uni.contextapp.trabajo.CapturaPeriodicaWorker
 import java.util.concurrent.Executors
@@ -29,6 +31,8 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
     private val canal = MethodChannel(messenger, NOMBRE)
     private val buffer = BufferNativo.obtener(context)
     private val colector = UsoAppsCollector(context)
+    private val ubicacion = UbicacionCollector(context)
+    private val movimiento = MovimientoCollector(context)
 
     init {
         canal.setMethodCallHandler(::atender)
@@ -64,7 +68,25 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
                         } else {
                             null
                         },
+                        "permisoUbicacion" to ubicacion.tienePermiso(),
+                        "ubicacionSiempre" to ubicacion.tienePermisoSiempre(),
+                        "permisoActividad" to movimiento.tienePermiso(),
+                        "ubicacionActiva" to buffer.tipoActivo(UbicacionCollector.TIPO),
+                        "movimientoActivo" to buffer.tipoActivo(MovimientoCollector.TIPO),
                     )
+                    // Qué tipos de dato aceptó el participante: sin consentimiento
+                    // no se captura nada de ese tipo.
+                    "configurarTipos" -> {
+                        buffer.configurarTipos(
+                            mapOf(
+                                UbicacionCollector.TIPO to (llamada.argument<Boolean>("ubicacion") ?: false),
+                                MovimientoCollector.TIPO to (llamada.argument<Boolean>("movimiento") ?: false),
+                            )
+                        )
+                        movimiento.registrar()
+                        null
+                    }
+                    "muestrearUbicacion" -> ubicacion.muestrear()
                     // Para participantes.modelo_celular y version_android: el
                     // fabricante y el modelo, nunca un identificador del aparato.
                     "infoCelular" -> mapOf(
@@ -75,11 +97,13 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
                     "activar" -> {
                         colector.activar()
                         CapturaPeriodicaWorker.programar(context)
+                        movimiento.registrar()
                         null
                     }
                     "pausar" -> {
                         CapturaPeriodicaWorker.cancelar(context)
                         colector.detener()
+                        movimiento.cancelar()
                         null
                     }
                     "capturarAhora" -> colector.capturar()
@@ -95,6 +119,7 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
                     }
                     "vaciar" -> {
                         CapturaPeriodicaWorker.cancelar(context)
+                        movimiento.cancelar()
                         buffer.vaciar()
                         null
                     }

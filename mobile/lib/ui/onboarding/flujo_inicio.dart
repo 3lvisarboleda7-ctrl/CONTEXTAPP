@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/errores.dart';
+import '../../datos/nativo/permisos_nativos.dart';
 import '../../servicios/onboarding.dart';
 import '../../servicios/privacidad.dart';
 import '../../servicios/sincronizador.dart';
@@ -9,6 +10,7 @@ import '../estado/estado_pantalla.dart';
 import '../perfil/perfil_pantalla.dart';
 import '../privacidad/retirado_pantalla.dart';
 import 'login_pantalla.dart';
+import 'permiso_sistema_pantalla.dart';
 import 'permiso_uso_pantalla.dart';
 
 /// Muestra la pantalla del paso que le falta al participante y, al terminar
@@ -32,6 +34,14 @@ class FlujoInicio extends StatefulWidget {
 class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
   late Future<PasoOnboarding> _paso = _calcular();
   PasoOnboarding? _ultimo;
+  final _permisos = PermisosNativos();
+
+  /// Pasos que dependen de un ajuste que el participante cambia fuera de la app.
+  static const _pasosDeAjustes = {
+    PasoOnboarding.permisoUso,
+    PasoOnboarding.permisoUbicacion,
+    PasoOnboarding.permisoMovimiento,
+  };
 
   Onboarding get _o => widget.onboarding;
 
@@ -51,7 +61,7 @@ class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
   /// paso: en los formularios, recalcular borraría lo que el participante ya marcó.
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
-    if (estado == AppLifecycleState.resumed && _ultimo == PasoOnboarding.permisoUso) {
+    if (estado == AppLifecycleState.resumed && _pasosDeAjustes.contains(_ultimo)) {
       _recalcular();
     }
   }
@@ -71,6 +81,24 @@ class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
     await accion();
     _recalcular();
   };
+
+  Future<ResultadoPermiso> _pedir(PermisoSistema permiso) async {
+    final r = await _permisos.pedir(permiso);
+    if (r == ResultadoPermiso.concedido) _recalcular();
+    return r;
+  }
+
+  /// Primero la de primer plano; con esa, Android deja pedir "todo el tiempo".
+  Future<ResultadoPermiso> _pedirUbicacion() async {
+    final r = await _permisos.pedir(PermisoSistema.ubicacion);
+    if (r != ResultadoPermiso.concedido) return r;
+    return _pedir(PermisoSistema.ubicacionSiempre);
+  }
+
+  void _omitir(PasoOnboarding paso) {
+    _o.omitir(paso);
+    _recalcular();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -109,6 +137,29 @@ class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
             alGuardar: (perfil) => _yLuego(() => _o.guardarPerfil(perfil))(),
           ),
           PasoOnboarding.permisoUso => PermisoUsoPantalla(alAbrirAjustes: _o.abrirAjustesUso),
+          PasoOnboarding.permisoUbicacion => PermisoSistemaPantalla(
+            titulo: 'Ubicación',
+            explicacion:
+                'Aceptaste compartir tu ubicación aproximada. Para tomarla cada 15 minutos, '
+                'también con la pantalla apagada, Android pide permitirla «todo el tiempo».',
+            pasos:
+                '1. Toca «Permitir» y elige «Mientras la app está en uso».\n'
+                '2. Android te lleva a Ajustes: elige «Permitir todo el tiempo».\n'
+                '3. Vuelve a esta app con el botón Atrás.',
+            alPermitir: _pedirUbicacion,
+            alAbrirAjustes: _permisos.abrirAjustesApp,
+            alOmitir: () => _omitir(PasoOnboarding.permisoUbicacion),
+          ),
+          PasoOnboarding.permisoMovimiento => PermisoSistemaPantalla(
+            titulo: 'Movimiento',
+            explicacion:
+                'Aceptaste compartir si estás quieto, caminando o en un vehículo. Android lo '
+                'llama «Actividad física».',
+            pasos: 'Toca «Permitir» y acepta «Actividad física».',
+            alPermitir: () => _pedir(PermisoSistema.actividad),
+            alAbrirAjustes: _permisos.abrirAjustesApp,
+            alOmitir: () => _omitir(PasoOnboarding.permisoMovimiento),
+          ),
           PasoOnboarding.listo => EstadoPantalla(
             entorno: _o.entorno,
             codigo: _o.participantes.codigo(),
