@@ -115,6 +115,39 @@ void main() {
     expect(jsonEncode(citas.sobre), isNot(contains('citas')), reason: 'el nombre no sale');
   });
 
+  test('ubicación y movimiento producen eventos válidos fuera de una sesión', () {
+    RegistroCapturado sinSesion(String tipo, Map<String, Object?> datos) => RegistroCapturado(
+      id: ++siguienteId,
+      tipo: tipo,
+      instante: DateTime.utc(2026, 10, 20, 13, 15, 4),
+      datos: datos,
+    );
+    final sesiones = <String, SesionEnCurso>{};
+    final eventos = [
+      sinSesion('ubicacion.muestreada', {
+        'latitud': -12.0464,
+        'longitud': -77.0428,
+        'precisionM': 35.5,
+        'fuente': 'fused',
+      }),
+      // Sin Play Services no siempre hay precisión.
+      sinSesion('ubicacion.muestreada', {'latitud': -12.1, 'longitud': -77.03, 'fuente': 'red'}),
+      sinSesion('movimiento.cambiado', {'actividad': 'en_vehiculo', 'transicion': 'entro'}),
+    ].map((r) => conversor.convertir(r, sesiones)!).toList();
+
+    eventos.forEach(validar);
+    expect(eventos.map((e) => e.sobre['type']), [
+      'pe.uni.contextapp.ubicacion.muestreada.v1',
+      'pe.uni.contextapp.ubicacion.muestreada.v1',
+      'pe.uni.contextapp.movimiento.cambiado.v1',
+    ]);
+    // Sin sesión, cada uno se agrupa consigo mismo.
+    for (final e in eventos) {
+      expect(e.sobre['correlationid'], e.id);
+    }
+    expect((eventos[1].sobre['data']! as Map).containsKey('precisionM'), isFalse);
+  });
+
   test('en dev los eventos van como prueba', () {
     final dev = ConversorEventos(
       catalogo: const Catalogo(apps: {}),

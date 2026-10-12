@@ -28,7 +28,18 @@ class Privacidad {
     if (tipo.obligatorio) {
       throw ArgumentError('El consentimiento de ${tipo.titulo} no se revoca por separado');
     }
-    return vigente ? participantes.otorgar(tipo) : participantes.revocar(tipo);
+    return _cambiar(tipo, vigente: vigente);
+  }
+
+  /// Quitar la ubicación o el movimiento detiene su captura en el celular en
+  /// el acto, no recién en el próximo arranque.
+  Future<void> _cambiar(TipoConsentimiento tipo, {required bool vigente}) async {
+    vigente ? await participantes.otorgar(tipo) : await participantes.revocar(tipo);
+    final vigentes = await participantes.consentimientosVigentes();
+    await captura.configurarTipos(
+      ubicacion: vigentes.containsKey(TipoConsentimiento.ubicacion),
+      movimiento: vigentes.containsKey(TipoConsentimiento.movimiento),
+    );
   }
 
   Future<Map<String, Object?>> copiaDeMisDatos() => participantes.exportarDatos();

@@ -58,6 +58,43 @@ void main() {
     expect(c.any((x) => x.accion == AccionChequeo.pausa), isFalse);
   });
 
+  test('la ubicación aceptada pero sin «todo el tiempo» es un problema', () {
+    final c = evaluar(
+      sistema: const EstadoSistema(
+        permisoUso: true,
+        sinOptimizacionBateria: true,
+        exentaDePausa: true,
+        ubicacionActiva: true,
+        permisoUbicacion: true,
+        ubicacionSiempre: false,
+      ),
+    );
+    final ubicacion = c.firstWhere((x) => x.accion == AccionChequeo.ubicacion);
+    expect(ubicacion.nivel, Nivel.problema);
+    expect(ubicacion.titulo, contains('todo el tiempo'));
+  });
+
+  test('sin consentimiento de ubicación ni movimiento no se reclama su permiso', () {
+    // EstadoSistema por defecto: no aceptó ninguno de los dos.
+    final c = evaluar();
+    expect(
+      c.any((x) => x.accion == AccionChequeo.ubicacion || x.accion == AccionChequeo.actividad),
+      isFalse,
+    );
+  });
+
+  test('el movimiento aceptado sin permiso de actividad es un aviso', () {
+    final c = evaluar(
+      sistema: const EstadoSistema(
+        permisoUso: true,
+        sinOptimizacionBateria: true,
+        exentaDePausa: true,
+        movimientoActivo: true,
+      ),
+    );
+    expect(c.firstWhere((x) => x.accion == AccionChequeo.actividad).nivel, Nivel.aviso);
+  });
+
   test('la captura en pausa se puede reanudar desde el estado', () {
     expect(evaluar(capturaActiva: false).first.accion, AccionChequeo.reanudar);
   });

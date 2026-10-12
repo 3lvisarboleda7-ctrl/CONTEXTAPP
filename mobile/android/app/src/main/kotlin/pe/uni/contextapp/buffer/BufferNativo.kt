@@ -51,6 +51,52 @@ class BufferNativo private constructor(context: Context) :
     val estadoCaptura: EstadoCaptura get() = leer(CLAVE_ESTADO)?.let(::estadoDesdeJson) ?: EstadoCaptura()
 
     /**
+     * Tipos de dato con consentimiento vigente, aparte del uso de apps. Los
+     * fija Dart (que es quien habla con Supabase): sin consentimiento no se
+     * captura nada de ese tipo, ni siquiera para descartarlo después.
+     */
+    fun tipoActivo(tipo: String): Boolean =
+        capturaActiva && (leer(CLAVE_TIPOS)?.let { JSONObject(it).optBoolean(tipo) } ?: false)
+
+    fun configurarTipos(tipos: Map<String, Boolean>) {
+        writableDatabase.transaction { escribir(this, CLAVE_TIPOS, JSONObject(tipos).toString()) }
+    }
+
+    /** Un registro suelto: una muestra de ubicación o una transición de movimiento. */
+    fun agregar(registro: RegistroGuardado) {
+        writableDatabase.transaction { insertar(this, listOf(registro)) }
+    }
+
+    /**
+     * Agrega [registro] solo si su [firma] no es la misma que la del último que
+     * se guardó con esa [clave]. Comparar y guardar van en la misma transacción:
+     * dos avisos repetidos que llegan a la vez no pasan los dos.
+     */
+    fun agregarSiCambio(registro: RegistroGuardado, clave: String, firma: String): Boolean {
+        var agregado = false
+        writableDatabase.transaction {
+            if (leer(clave, this) == firma) return@transaction
+            insertar(this, listOf(registro))
+            escribir(this, clave, firma)
+            agregado = true
+        }
+        return agregado
+    }
+
+    /** Agrega [registro] solo si es posterior al último guardado con esa [clave]. */
+    fun agregarSiPosterior(registro: RegistroGuardado, clave: String): Boolean {
+        var agregado = false
+        writableDatabase.transaction {
+            val ultimo = leer(clave, this)?.toLongOrNull() ?: Long.MIN_VALUE
+            if (registro.instanteMs <= ultimo) return@transaction
+            insertar(this, listOf(registro))
+            escribir(this, clave, registro.instanteMs.toString())
+            agregado = true
+        }
+        return agregado
+    }
+
+    /**
      * Activa la captura desde [desdeMs] con su estado inicial. Si ya estaba
      * activa no hace nada y devuelve `false`: volver a activarla no debe
      * saltarse el tramo pendiente ni abrir otra sesión.
@@ -162,6 +208,7 @@ class BufferNativo private constructor(context: Context) :
         private const val CLAVE_ACTIVA = "captura_activa"
         private const val CLAVE_HASTA = "consultado_hasta_ms"
         private const val CLAVE_ESTADO = "estado_captura"
+        private const val CLAVE_TIPOS = "tipos_activos"
 
         @Volatile private var instancia: BufferNativo? = null
 

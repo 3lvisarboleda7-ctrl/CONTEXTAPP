@@ -8,6 +8,8 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import pe.uni.contextapp.buffer.BufferNativo
+import pe.uni.contextapp.captura.MovimientoCollector
+import pe.uni.contextapp.captura.UbicacionCollector
 import pe.uni.contextapp.captura.UsoAppsCollector
 import java.util.concurrent.TimeUnit
 
@@ -23,6 +25,9 @@ class CapturaPeriodicaWorker(context: Context, params: WorkerParameters) : Worke
 
     override fun doWork(): Result = try {
         UsoAppsCollector(applicationContext).capturar()
+        UbicacionCollector(applicationContext).muestrear()
+        // El registro de movimiento no sobrevive a reinicios ni actualizaciones.
+        MovimientoCollector(applicationContext).registrar()
         SincronizacionDart(applicationContext).ejecutar()
         Result.success()
     } catch (e: Exception) {
