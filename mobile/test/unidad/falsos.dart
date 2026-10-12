@@ -35,4 +35,32 @@ class ParticipantesFalsos implements Participantes {
   }) async => celular = {'modelo': modelo, 'versionAndroid': versionAndroid, 'flavor': flavor};
   @override
   Future<String> codigo() async => 'P01';
+
+  final revocados = <TipoConsentimiento>[];
+  DateTime? retirado;
+  var exportaciones = 0;
+
+  @override
+  Future<void> revocar(TipoConsentimiento tipo) async {
+    revocados.add(tipo);
+    vigentes.remove(tipo);
+  }
+
+  @override
+  Future<Map<String, Object?>> exportarDatos() async {
+    exportaciones++;
+    return {
+      'participante': {'codigo': 'P01'},
+      'eventosCapturados': {'pe.uni.contextapp.uso.registrado.v1': 3},
+    };
+  }
+
+  @override
+  Future<void> retirarse() async {
+    retirado = DateTime(2026, 10, 12);
+    vigentes.clear();
+  }
+
+  @override
+  Future<DateTime?> retiradoEn() async => retirado;
 }

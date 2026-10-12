@@ -9,6 +9,7 @@ import '../datos/remoto/catalogo_remoto.dart';
 import '../datos/remoto/participantes.dart';
 import '../datos/remoto/publicador_eventos.dart';
 import '../servicios/onboarding.dart';
+import '../servicios/privacidad.dart';
 import '../servicios/sincronizador.dart';
 import '../ui/onboarding/flujo_inicio.dart';
 
@@ -34,12 +35,9 @@ Future<void> arrancar(Entorno entorno) async {
 Widget _flujo(Entorno entorno) {
   final captura = CapturaNativa();
   final base = BaseLocal();
+  final participantes = ParticipantesSupabase();
   return FlujoInicio(
-    onboarding: Onboarding(
-      participantes: ParticipantesSupabase(),
-      captura: captura,
-      entorno: entorno,
-    ),
+    onboarding: Onboarding(participantes: participantes, captura: captura, entorno: entorno),
     sincronizador: Sincronizador(
       base: base,
       captura: captura,
@@ -47,6 +45,7 @@ Widget _flujo(Entorno entorno) {
       descargarCatalogo: descargarCatalogo,
       entorno: entorno,
     ),
+    privacidad: Privacidad(participantes: participantes, captura: captura, base: base),
   );
 }
 

@@ -2,7 +2,9 @@ package pe.uni.contextapp.canal
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -33,10 +35,9 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
     }
 
     private fun atender(llamada: MethodCall, resultado: MethodChannel.Result) {
-        if (llamada.method == "abrirAjustesUso") {
-            context.startActivity(
-                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+        if (llamada.method == "abrirAjustesUso" || llamada.method == "abrirAjustes") {
+            val destino = if (llamada.method == "abrirAjustesUso") "uso" else llamada.argument<String>("destino")
+            context.startActivity(intentAjustes(destino).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             resultado.success(null)
             return
         }
@@ -44,6 +45,18 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
             try {
                 val valor: Any? = when (llamada.method) {
                     "tienePermisoUso" -> colector.tienePermiso()
+                    // Lo que la pantalla de estado revisa (PLAN §11.3, pasos 3, 5 y 6).
+                    "estadoSistema" -> mapOf(
+                        "permisoUso" to colector.tienePermiso(),
+                        "sinOptimizacionBateria" to context.getSystemService(PowerManager::class.java)
+                            .isIgnoringBatteryOptimizations(context.packageName),
+                        // "Pausar actividad si no se usa" existe desde Android 11.
+                        "exentaDePausa" to if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            context.packageManager.isAutoRevokeWhitelisted
+                        } else {
+                            null
+                        },
+                    )
                     // Para participantes.modelo_celular y version_android: el
                     // fabricante y el modelo, nunca un identificador del aparato.
                     "infoCelular" -> mapOf(
@@ -86,6 +99,25 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
             } catch (e: Exception) {
                 principal.post { resultado.error("captura", e.message, null) }
             }
+        }
+    }
+
+    /**
+     * Las pantallas de Ajustes que el participante tiene que tocar. La de batería
+     * es la lista general: pedir la exención directamente exige el permiso
+     * REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, que no está en la lista congelada.
+     */
+    private fun intentAjustes(destino: String?): Intent {
+        val paquete = Uri.parse("package:${context.packageName}")
+        return when (destino) {
+            "uso" -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            "bateria" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            "pausa" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, paquete)
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paquete)
+            }
+            else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paquete)
         }
     }
 

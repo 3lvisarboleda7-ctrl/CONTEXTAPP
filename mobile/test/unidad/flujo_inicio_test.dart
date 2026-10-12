@@ -11,6 +11,7 @@ import 'package:contextapp/datos/remoto/publicador_eventos.dart';
 import 'package:contextapp/dominio/modelos/catalogo.dart';
 import 'package:contextapp/dominio/modelos/consentimiento.dart';
 import 'package:contextapp/servicios/onboarding.dart';
+import 'package:contextapp/servicios/privacidad.dart';
 import 'package:contextapp/servicios/sincronizador.dart';
 import 'package:contextapp/ui/onboarding/flujo_inicio.dart';
 
@@ -30,7 +31,12 @@ void main() {
       (llamada) async => switch (llamada.method) {
         'tienePermisoUso' => true,
         'infoCelular' => {'modelo': 'motorola edge 50', 'versionAndroid': 36},
-        'estado' => {'activa': true, 'pendientes': 3, 'consultadoHastaMs': 1},
+        'estado' => {'activa': true, 'pendientes': 0, 'consultadoHastaMs': 1},
+        'estadoSistema' => {
+          'permisoUso': true,
+          'sinOptimizacionBateria': true,
+          'exentaDePausa': true,
+        },
         'leerPendientes' => <Object?>[],
         'capturarAhora' => 0,
         _ => null,
@@ -55,6 +61,11 @@ void main() {
             publicador: PublicadorEventos(base: base, enviar: (_) async {}),
             descargarCatalogo: () async => const Catalogo(apps: {}),
             entorno: Entorno.dev,
+          ),
+          privacidad: Privacidad(
+            participantes: participantes,
+            captura: CapturaNativa(),
+            base: base,
           ),
         ),
       ),
@@ -83,6 +94,6 @@ void main() {
     // Sin consentimiento de perfil y con el permiso concedido: directo al estado.
     expect(participantes.vigentes.keys, [TipoConsentimiento.usoApps]);
     expect(find.text('Participante P01'), findsOneWidget);
-    expect(find.text('Capturando'), findsOneWidget);
+    expect(find.text('Todo en verde'), findsOneWidget);
   });
 }

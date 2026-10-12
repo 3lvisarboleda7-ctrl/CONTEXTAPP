@@ -49,6 +49,27 @@ class EstadoCapturaNativa {
   final DateTime? consultadoHasta;
 }
 
+/// Lo que el sistema dice de los ajustes que afectan la captura.
+class EstadoSistema {
+  const EstadoSistema({
+    required this.permisoUso,
+    required this.sinOptimizacionBateria,
+    required this.exentaDePausa,
+  });
+
+  /// "Acceso a datos de uso" concedido.
+  final bool permisoUso;
+
+  /// La app está fuera de la optimización de batería: Android no la duerme.
+  final bool sinOptimizacionBateria;
+
+  /// "Pausar actividad si no se usa" desactivado. Nulo antes de Android 11.
+  final bool? exentaDePausa;
+}
+
+/// Pantallas de Ajustes que se pueden abrir desde la app.
+enum AjusteSistema { uso, bateria, pausa }
+
 /// Lado Dart de `canal/CapturaChannel.kt`. Los nombres de los métodos tienen que
 /// coincidir en los dos archivos.
 class CapturaNativa {
@@ -71,6 +92,18 @@ class CapturaNativa {
       flavor: mapa['flavor'] as String? ?? 'recoleccion',
     );
   }
+
+  Future<EstadoSistema> estadoSistema() async {
+    final mapa = await _canal.invokeMapMethod<String, Object?>('estadoSistema') ?? const {};
+    return EstadoSistema(
+      permisoUso: mapa['permisoUso'] as bool? ?? false,
+      sinOptimizacionBateria: mapa['sinOptimizacionBateria'] as bool? ?? false,
+      exentaDePausa: mapa['exentaDePausa'] as bool?,
+    );
+  }
+
+  Future<void> abrirAjustes(AjusteSistema ajuste) =>
+      _canal.invokeMethod<void>('abrirAjustes', {'destino': ajuste.name});
 
   /// Abre la pantalla de Ajustes donde el participante concede el acceso.
   Future<void> abrirAjustesUso() => _canal.invokeMethod<void>('abrirAjustesUso');

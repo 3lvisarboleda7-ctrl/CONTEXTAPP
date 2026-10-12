@@ -44,6 +44,11 @@ void main() {
       expect(await onboarding().siguientePaso(), PasoOnboarding.login);
     });
 
+    test('quien se retiró no vuelve a ver el consentimiento', () async {
+      participantes.retirado = DateTime(2026, 10, 30);
+      expect(await onboarding().siguientePaso(), PasoOnboarding.retirado);
+    });
+
     test('sin el consentimiento de uso de apps pide el consentimiento', () async {
       participantes.vigentes[TipoConsentimiento.ubicacion] = versionConsentimiento;
       expect(await onboarding().siguientePaso(), PasoOnboarding.consentimiento);

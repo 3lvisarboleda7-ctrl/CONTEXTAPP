@@ -2,20 +2,28 @@ import 'package:flutter/material.dart';
 
 import '../../core/errores.dart';
 import '../../servicios/onboarding.dart';
+import '../../servicios/privacidad.dart';
 import '../../servicios/sincronizador.dart';
 import '../consentimiento/consentimiento_pantalla.dart';
 import '../estado/estado_pantalla.dart';
 import '../perfil/perfil_pantalla.dart';
+import '../privacidad/retirado_pantalla.dart';
 import 'login_pantalla.dart';
 import 'permiso_uso_pantalla.dart';
 
 /// Muestra la pantalla del paso que le falta al participante y, al terminar
 /// cada uno, vuelve a preguntar a [Onboarding] cuál sigue.
 class FlujoInicio extends StatefulWidget {
-  const FlujoInicio({super.key, required this.onboarding, required this.sincronizador});
+  const FlujoInicio({
+    super.key,
+    required this.onboarding,
+    required this.sincronizador,
+    required this.privacidad,
+  });
 
   final Onboarding onboarding;
   final Sincronizador sincronizador;
+  final Privacidad privacidad;
 
   @override
   State<FlujoInicio> createState() => _FlujoInicioState();
@@ -91,6 +99,9 @@ class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
           PasoOnboarding.login => LoginPantalla(
             alIngresar: (correo, clave) => _yLuego(() => _o.iniciarSesion(correo, clave))(),
           ),
+          PasoOnboarding.retirado => RetiradoPantalla(
+            alCerrarSesion: _yLuego(_o.participantes.cerrarSesion),
+          ),
           PasoOnboarding.consentimiento => ConsentimientoPantalla(
             alAceptar: (tipos) => _yLuego(() => _o.aceptarConsentimientos(tipos))(),
           ),
@@ -103,7 +114,9 @@ class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
             codigo: _o.participantes.codigo(),
             captura: _o.captura,
             sincronizador: widget.sincronizador,
+            privacidad: widget.privacidad,
             alCerrarSesion: _yLuego(_o.participantes.cerrarSesion),
+            alRetirarse: _recalcular,
           ),
         };
       },
