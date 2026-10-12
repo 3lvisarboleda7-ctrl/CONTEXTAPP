@@ -4,10 +4,12 @@
 |---|---|---|---|
 | [PLAN.md](PLAN.md) | **v2.0** (11/10/2026) | Todos | — |
 | [adr/](adr/) | 0001–0005 | Quien toma la decisión | Una por decisión relevante |
-| `ALCANCE.md` | Pendiente: una página para el profesor (PLAN §2, §4, §15) | Juan | **13/10** |
+| [ALCANCE.md](ALCANCE.md) | Redactado: objetivos, beneficios, límites y metas; PDF verificado de una página | Juan | **13/10** |
 | [CONSENTIMIENTO.md](CONSENTIMIENTO.md) | **Redactado**, versión `2026-10`. Falta reemplazar el correo de contacto y el responsable del tratamiento, y pasarlo a PDF | Elvis | **13/10** |
-| `GUIA_INSTALACION.md` | Pendiente: media página, con pasos de batería por marca (PLAN §11.3) | Juan | **13/10** |
-| `BIBLIOGRAFIA.md` | Pendiente: las fuentes verificadas de PLAN §20, con DOI o arXiv | Juan | **13/10** |
+| [GUIA_INSTALACION.md](GUIA_INSTALACION.md) | Borrador con pasos por marca; PDF A5 (media hoja A4). Faltan capturas y prueba en los tres celulares | Juan | **13/10** |
+| [BIBLIOGRAFIA.md](BIBLIOGRAFIA.md) | 24 referencias académicas cotejadas en arXiv/Crossref; fuentes oficiales y correcciones de metadatos | Juan | **13/10** |
+| [CATALOGO_APPS_CRITICAS.md](CATALOGO_APPS_CRITICAS.md) | SQL y evidencia pública de nueve apps; pendiente ADB y revisión/aplicación de Elvis | Juan + Elvis | **13/10** |
+| [ENTREGA_JUAN.md](ENTREGA_JUAN.md) | Estado y verificaciones de J1-J5 | Juan | **13/10** |
 | `PRIVACIDAD.md` | Pendiente: Ley 29733, bases de tratamiento, derechos ARCO, retención, incidentes en 48 h | Elvis | S2 (26/10) |
 | `PROTOCOLO_SIMULACROS.md` | Pendiente: el detalle operativo de PLAN §6.5 | Todos | S4 (09/11) |
 | `ARQUITECTURA.md` | Pendiente | Elvis | S10 |
