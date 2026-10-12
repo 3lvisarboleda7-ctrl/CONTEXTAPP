@@ -104,20 +104,34 @@ services:
     restart: unless-stopped
 
   # ---------------------------------------------------------------
-  # Servicios propios. Perfil "servicios": no arrancan hasta que
-  # existan sus Dockerfile (semana 3 en adelante).
+  # Servicios propios (perfil "servicios"):
+  #
+  #   docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d
+  #
+  # Las dos usan la MISMA imagen y cambian solo el `command`: en la Fase 1 el
+  # relay y el lanzador son dos procesos del mismo codigo.
+  #
+  # El contexto de build es la RAIZ DEL REPO y no backend/, porque la imagen
+  # necesita tambien contracts/: sobre.py valida cada evento contra esos JSON
+  # Schema y sin ellos el servicio se cae al primer mensaje.
+  #
+  # HOST_METRICAS=0.0.0.0 para que Prometheus, que corre en otro contenedor,
+  # pueda raspar /metrics. Es seguro porque estos puertos NO se publican al
+  # host: solo existen en la red interna de Compose (ver comun/salud.py).
   # ---------------------------------------------------------------
   relay:
     profiles: ["servicios"]
     build:
-      context: ../backend
-      dockerfile: relay/Dockerfile
+      context: ..
+      dockerfile: backend/Dockerfile
+    image: contextapp-backend
+    command: ["python", "-m", "relay_svc"]
     environment:
       AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/contextapp
-      SUPABASE_URL: ${SUPABASE_URL}
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      # El relay es el UNICO que tiene la clave de Supabase (ADR 0001).
       SUPABASE_DB_URL: ${SUPABASE_DB_URL}
       PUERTO_METRICAS: "9101"
+      HOST_METRICAS: "0.0.0.0"
     depends_on:
       rabbitmq-topologia:
         condition: service_completed_successfully
@@ -126,12 +140,18 @@ services:
   backend:
     profiles: ["servicios"]
     build:
-      context: ../backend
-      dockerfile: Dockerfile.fase1
+      context: ..
+      dockerfile: backend/Dockerfile
+    image: contextapp-backend
+    command: ["python", "lanzador_fase1.py"]
     environment:
       AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/contextapp
       SERVICIOS_DB_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-servicios:5432/contextapp_servicios
+      # La ingesta normaliza en Supabase, no en el Postgres local: ml/extraccion.py
+      # saca el dataset de ahi. Sin esta variable, el servicio no arranca.
+      SUPABASE_DB_URL: ${SUPABASE_DB_URL}
       PUERTO_METRICAS: "9100"
+      HOST_METRICAS: "0.0.0.0"
     depends_on:
       rabbitmq-topologia:
         condition: service_completed_successfully

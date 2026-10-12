@@ -16,7 +16,10 @@ infra/
 ├── prometheus/prometheus.yml
 └── grafana/
     ├── provisioning/             # datasources y proveedor de paneles
-    └── dashboards/               # JSON de paneles: salud del bus (Elvis), cobertura por participante (Elvis y Juan)
+    └── dashboards/
+        ├── cobertura.json        # el panel que hay que mirar todos los días
+        ├── verificar.py          # corre las consultas de los paneles de verdad
+        └── verificar.sh
 ```
 
 La infraestructura se conserva de la v1 sin cambios: lo único que cambió con la v2 son los **nombres de las colas y de los esquemas**, porque cambiaron los servicios ([PLAN §17](../docs/PLAN.md#17-estructura-del-repositorio)).
@@ -45,6 +48,53 @@ El contenedor `rabbitmq-topologia` importa `definitions.json` por la API HTTP y 
 > ```
 >
 > Los esquemas viejos (`contexto`, `prediccion`, `recomendaciones`, `historial`) quedan vacíos y se pueden borrar con `drop schema … cascade`. No hay datos de participantes todavía, así que también vale recrear el volumen: `docker compose -f infra/docker-compose.fase1.yml down -v`.
+
+## El panel de cobertura
+
+Es **el** panel del proyecto: dice si los participantes están capturando o no. Entre el 20/10 y el 22/11 hay que abrirlo todos los días, porque un participante cuya captura se rompió no avisa, y enterarse el 23/11 ya es tarde ([PLAN §6.1](../docs/PLAN.md#61-muestra)).
+
+Se abre en http://localhost:3000 → carpeta *ContextApp* → **Cobertura de captura**.
+
+| Fila | Qué mirar |
+|---|---|
+| De un vistazo | Participantes con datos hoy, válidos (≥ 28 días y ≥ 70 %), cobertura media de 7 días, alertas de ayer |
+| A quién llamar | Tabla ordenada de **peor a mejor**: a quien hay que llamar está arriba. «Sin datos (días)» en 2 o más casi siempre es la optimización de batería de su marca |
+| Tendencia | Una línea por participante. Lo que se busca a ojo es una línea que cae a cero **y se queda** |
+| Salud del backend | Outbox pendiente, descartados a la DLQ, y los mensajes de cada cola |
+
+Dos umbrales están puestos a propósito en el número de [PLAN §6.1](../docs/PLAN.md#61-muestra) y no en uno «de aviso temprano»: 70 % de cobertura y 28 días. Avisar antes llena el panel de rojo por un día flojo y la gente deja de mirarlo.
+
+### Verificar los paneles
+
+```powershell
+bash infra/grafana/dashboards/verificar.sh
+```
+
+Un panel con un error de SQL **no falla al provisionarse**: aparece en el tablero con un aspa roja y, si nadie lo abre ese día, nadie se entera. Esto levanta un Postgres desechable, crea el esquema `calidad` con tres participantes sintéticos —uno sano, uno cuya captura se rompió y uno al límite— y ejecuta cada consulta.
+
+También comprueba que cada métrica que citan los paneles de Prometheus **exista con ese nombre exacto**. `prometheus_client` le agrega `_total` al nombre de todo `Counter`, así que una consulta a `contextapp_eventos_procesados` no encuentra nada: la serie se llama `contextapp_eventos_procesados_total`. Un panel así sale vacío y parece «todavía no hay datos». Tres paneles tenían ese error cuando se escribieron.
+
+## Los servicios en Docker
+
+```powershell
+docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --build
+```
+
+Una sola imagen ([backend/Dockerfile](../backend/Dockerfile)) para el relay y el lanzador: cambia el `command`, no la imagen. Tres cosas que no son obvias:
+
+- **El contexto de build es la raíz del repo**, no `backend/`. La imagen necesita también `contracts/`, porque `sobre.py` valida cada evento contra esos JSON Schema y sin ellos el servicio arranca y se cae al primer mensaje. Se copian **dentro** de la imagen y no se montan: montados, el contenedor podría estar validando contra una versión distinta de la que se probó.
+- **`HOST_METRICAS=0.0.0.0` solo en el compose.** Por defecto los servicios escuchan en `127.0.0.1`, porque la PC no debe ser alcanzable desde la red. Dentro de Docker eso no sirve —Prometheus corre en otro contenedor— y ahí es seguro porque esos puertos no se publican al host.
+- **No se hace `chown -R` del venv.** Costaba 394 segundos en Docker Desktop sobre Windows y duplicaba el venv en otra capa. El servicio solo necesita leer, y que los archivos sean de `root` y el proceso no es además mejor: no puede modificar su propio código. Un build limpio tarda ~50 s y la imagen pesa 385 MB.
+
+### Fase 2
+
+```powershell
+docker compose -f infra/docker-compose.fase2.yml up -d
+```
+
+[docker-compose.fase2.yml](docker-compose.fase2.yml) pasa cada consumidor a su propio contenedor. **No cambia una línea de código**: cada servicio tiene su `correr(parar)` y no sabe nada de los demás, así que la Fase 2 es un cambio de despliegue y nada más — que es justo lo que el diseño buscaba demostrar ([PLAN §8.4](../docs/PLAN.md#84-de-eventos-a-microservicios)).
+
+Reutiliza la red y la infraestructura de la Fase 1, así que esa tiene que estar levantada. Lo que se puede demostrar ahí y no en la Fase 1: reiniciar un consumidor sin tocar los demás, ver su cola acumularse mientras está caído, y escalar uno solo con `--scale`.
 
 ## Topología de RabbitMQ
 
