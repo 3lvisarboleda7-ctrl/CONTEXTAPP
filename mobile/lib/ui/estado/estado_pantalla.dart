@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/entorno.dart';
+import '../../core/errores.dart';
 import '../../datos/nativo/captura_nativa.dart';
+import '../../servicios/sincronizador.dart';
 import '../comun/boton_asincrono.dart';
 
 /// Pantalla principal tras el onboarding. Por ahora muestra el código y si la
@@ -12,24 +14,56 @@ class EstadoPantalla extends StatefulWidget {
     required this.entorno,
     required this.codigo,
     required this.captura,
+    required this.sincronizador,
     required this.alCerrarSesion,
   });
 
   final Entorno entorno;
   final Future<String> codigo;
   final CapturaNativa captura;
+  final Sincronizador sincronizador;
   final Future<void> Function() alCerrarSesion;
 
   @override
   State<EstadoPantalla> createState() => _EstadoPantallaState();
 }
 
+typedef _Resumen = ({EstadoCapturaNativa captura, int enOutbox, DateTime? ultimoEnvio});
+
 class _EstadoPantallaState extends State<EstadoPantalla> {
-  late Future<EstadoCapturaNativa> _estado = widget.captura.estado();
+  late Future<_Resumen> _resumen = _leer();
+  String? _errorEnvio;
+
+  @override
+  void initState() {
+    super.initState();
+    // Al abrir la app se envía lo pendiente sin esperar al worker.
+    _sincronizar();
+  }
+
+  Future<_Resumen> _leer() async => (
+    captura: await widget.captura.estado(),
+    enOutbox: await widget.sincronizador.enOutbox(),
+    ultimoEnvio: await widget.sincronizador.ultimoEnvio(),
+  );
 
   void _refrescar() => setState(() {
-    _estado = widget.captura.estado();
+    _resumen = _leer();
   });
+
+  Future<void> _sincronizar() async {
+    String? error;
+    try {
+      await widget.sincronizador.sincronizar();
+    } catch (e) {
+      error = mensajeDeError(e);
+    }
+    if (!mounted) return;
+    setState(() {
+      _errorEnvio = error;
+      _resumen = _leer();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +71,7 @@ class _EstadoPantallaState extends State<EstadoPantalla> {
     return Scaffold(
       appBar: AppBar(title: const Text('ContextApp')),
       body: RefreshIndicator(
-        onRefresh: () async => _refrescar(),
+        onRefresh: _sincronizar,
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -48,10 +82,11 @@ class _EstadoPantallaState extends State<EstadoPantalla> {
             ),
             const SizedBox(height: 16),
             FutureBuilder(
-              future: _estado,
+              future: _resumen,
               builder: (context, s) {
-                final estado = s.data;
-                if (estado == null) return const LinearProgressIndicator();
+                final resumen = s.data;
+                if (resumen == null) return const LinearProgressIndicator();
+                final estado = resumen.captura;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -62,7 +97,15 @@ class _EstadoPantallaState extends State<EstadoPantalla> {
                         color: estado.activa ? Colors.green : Colors.orange,
                       ),
                       title: Text(estado.activa ? 'Capturando' : 'Captura apagada'),
-                      subtitle: Text('${estado.pendientes} registros esperando envío'),
+                      subtitle: Text(
+                        '${estado.pendientes + resumen.enOutbox} registros esperando envío',
+                      ),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.cloud_upload_outlined),
+                      title: Text(_textoUltimoEnvio(resumen.ultimoEnvio)),
+                      subtitle: _errorEnvio == null ? null : Text(_errorEnvio!),
                     ),
                     // En dev la captura no arranca sola (Entorno.capturaPorDefecto).
                     if (!estado.activa && widget.entorno == Entorno.dev)
@@ -86,4 +129,13 @@ class _EstadoPantallaState extends State<EstadoPantalla> {
       ),
     );
   }
+}
+
+String _textoUltimoEnvio(DateTime? instante) {
+  if (instante == null) return 'Todavía no se envió nada';
+  final hace = DateTime.now().difference(instante);
+  if (hace.inMinutes < 1) return 'Último envío: hace un momento';
+  if (hace.inHours < 1) return 'Último envío: hace ${hace.inMinutes} min';
+  if (hace.inDays < 1) return 'Último envío: hace ${hace.inHours} h';
+  return 'Último envío: hace ${hace.inDays} días';
 }

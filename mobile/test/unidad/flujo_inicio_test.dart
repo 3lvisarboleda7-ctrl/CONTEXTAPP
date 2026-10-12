@@ -1,11 +1,17 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:contextapp/core/entorno.dart';
+import 'package:contextapp/datos/local/base_local.dart';
 import 'package:contextapp/datos/nativo/captura_nativa.dart';
+import 'package:contextapp/datos/remoto/publicador_eventos.dart';
+import 'package:contextapp/dominio/modelos/catalogo.dart';
 import 'package:contextapp/dominio/modelos/consentimiento.dart';
 import 'package:contextapp/servicios/onboarding.dart';
+import 'package:contextapp/servicios/sincronizador.dart';
 import 'package:contextapp/ui/onboarding/flujo_inicio.dart';
 
 import 'falsos.dart';
@@ -25,9 +31,15 @@ void main() {
         'tienePermisoUso' => true,
         'infoCelular' => {'modelo': 'motorola edge 50', 'versionAndroid': 36},
         'estado' => {'activa': true, 'pendientes': 3, 'consultadoHastaMs': 1},
+        'leerPendientes' => <Object?>[],
+        'capturarAhora' => 0,
         _ => null,
       },
     );
+
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final base = BaseLocal(NativeDatabase.memory());
+    addTearDown(base.close);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -35,6 +47,13 @@ void main() {
           onboarding: Onboarding(
             participantes: participantes,
             captura: CapturaNativa(),
+            entorno: Entorno.dev,
+          ),
+          sincronizador: Sincronizador(
+            base: base,
+            captura: CapturaNativa(),
+            publicador: PublicadorEventos(base: base, enviar: (_) async {}),
+            descargarCatalogo: () async => const Catalogo(apps: {}),
             entorno: Entorno.dev,
           ),
         ),
@@ -56,6 +75,8 @@ void main() {
     await tester.tap(find.byKey(const Key('declaracion')));
     await tester.pump();
     await tester.tap(find.text('Aceptar'));
+    // La base en memoria responde fuera del reloj falso de las pruebas.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 

@@ -49,9 +49,10 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
                     "infoCelular" -> mapOf(
                         "modelo" to "${Build.MANUFACTURER} ${Build.MODEL}",
                         "versionAndroid" to Build.VERSION.SDK_INT,
+                        "flavor" to if (context.packageName.endsWith(".dev")) "dev" else "recoleccion",
                     )
                     "activar" -> {
-                        buffer.activar(System.currentTimeMillis())
+                        colector.activar()
                         CapturaPeriodicaWorker.programar(context)
                         null
                     }

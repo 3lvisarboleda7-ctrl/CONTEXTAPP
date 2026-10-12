@@ -100,6 +100,19 @@ class ProcesadorUso(
         return lote.estado() to lote.registros
     }
 
+    /**
+     * Estado inicial al activar (o reanudar) la captura. Se activa casi siempre
+     * desde la app, con el celular en uso: si la sesión no se abriera aquí, todo
+     * lo que pase hasta el próximo bloqueo quedaría fuera de una sesión y se
+     * perdería. Empieza en [instanteMs] y no en el desbloqueo real, que fue
+     * antes del consentimiento.
+     */
+    fun iniciar(pantallaEncendida: Boolean, bloqueado: Boolean, instanteMs: Long): Pair<EstadoCaptura, List<Registro>> {
+        val lote = Lote(EstadoCaptura(pantallaEncendida = pantallaEncendida, keyguardVisible = bloqueado))
+        if (pantallaEncendida && !bloqueado) lote.abrirSesion(instanteMs)
+        return lote.estado() to lote.registros
+    }
+
     /** Cierra lo que esté abierto, por ejemplo al pausar la captura. */
     fun cerrar(estado: EstadoCaptura, instanteMs: Long): Pair<EstadoCaptura, List<Registro>> {
         val lote = Lote(estado)
@@ -183,7 +196,7 @@ class ProcesadorUso(
             sesion = sesion!!.copy(app = AppEnPrimerPlano(e.paquete, e.instanteMs))
         }
 
-        private fun abrirSesion(instanteMs: Long) {
+        fun abrirSesion(instanteMs: Long) {
             if (sesion != null) return
             val id = nuevoId()
             sesion = SesionAbierta(id, inicioMs = instanteMs, ultimoMs = instanteMs)

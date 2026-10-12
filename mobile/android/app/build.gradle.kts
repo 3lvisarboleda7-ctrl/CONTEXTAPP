@@ -75,6 +75,10 @@ android {
 
     buildTypes {
         release {
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             // Con la clave propia, todas las APK comparten firma y una se instala
             // encima de la anterior. Sin key.properties (un clon recién hecho) se
             // usa la de depuración, para que `flutter build apk` no falle.
