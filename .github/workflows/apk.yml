@@ -3,10 +3,18 @@ name: APK
 # Heredado del proyecto anterior ("cada push es una actualización"), adaptado a
 # los flavors (PLAN §9.3) y a las ramas del README:
 #
-#   merge a main         → flavor dev         → release main-latest        → aviso en app_config de contextapp-dev
-#   merge a recoleccion  → flavor recoleccion → release recoleccion-latest → aviso en app_config de contextapp (dataset)
+#   merge a main         → flavor dev         → Storage + aviso en contextapp-dev
+#   merge a recoleccion  → flavor recoleccion → Storage + aviso en contextapp (dataset)
 #   pull request         → solo analyze + test: no compila ni publica
-#   manual, otra rama    → flavor dev → release <rama>-latest, sin aviso (para probar una APK antes del merge)
+#   manual, otra rama    → flavor dev → solo release <rama>-latest, sin aviso (para probar antes del merge)
+#
+# Cada ejecución deja la APK en dos sitios con públicos distintos:
+#
+#   - un bucket público de Storage del proyecto de esa rama, que es de donde la
+#     baja el PARTICIPANTE. Antes el aviso apuntaba a la release de GitHub, y
+#     como el repo es privado le llegaba un 404 (issue #20).
+#   - una release de GitHub, que es el archivo del EQUIPO: queda dentro del
+#     repo privado, con sus notas y su historial.
 #
 # Un merge de un pull request ES un push a la rama de destino, así que basta
 # con listar main y recoleccion para que cada merge publique una actualización.
@@ -20,11 +28,15 @@ on:
       - "mobile/**"
       - "contracts/**"
       - ".github/workflows/apk.yml"
+      # Si cambia como se publica, hay que volver a probarlo publicando.
+      - "supabase/publicar_apk.sh"
   pull_request:
     paths:
       - "mobile/**"
       - "contracts/**"
       - ".github/workflows/apk.yml"
+      # Si cambia como se publica, hay que volver a probarlo publicando.
+      - "supabase/publicar_apk.sh"
   workflow_dispatch:
 
 permissions:
@@ -250,11 +262,23 @@ jobs:
           gh release upload "$tag" dist/*.apk --clobber
           gh release edit "$tag" --title "APK de $GITHUB_REF_NAME" --notes-file dist/notas-release.md
 
-      # Avisa a la app que hay una versión nueva. Escribe en app_config con la
-      # clave secreta del proyecto (anon y authenticated solo leen); esa clave
-      # nunca sale de este paso ni va en la APK.
-      - name: Avisar la versión nueva a la app
+      # Publica la APK donde el participante pueda bajarla y mueve ahí el aviso
+      # de actualización. Antes este paso escribía en app_config la URL de la
+      # release de GitHub de arriba; como el repo es privado, al participante
+      # le llegaba un 404 al pulsar «Actualizar» (issue #20). Ahora la APK va a
+      # un bucket público de Storage del mismo proyecto, que es donde la app ya
+      # se conecta de todas formas.
+      #
+      # La lógica vive en supabase/publicar_apk.sh y no aquí para poder
+      # publicar a mano desde la laptop si Actions está caído, y porque lo que
+      # hace —rutas por commit, comprobar la descarga sin credenciales, mover
+      # el puntero, retirar versiones viejas— no cabe legible en un `run`.
+      #
+      # La release de GitHub se sigue creando: es el archivo interno del
+      # equipo, que sí puede entrar al repo privado.
+      - name: Publicar la APK y avisar a la app
         if: github.ref_name == 'main' || github.ref_name == 'recoleccion'
+        working-directory: .
         env:
           URL_RECOLECCION: ${{ secrets.SUPABASE_URL }}
           SECRETA_RECOLECCION: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -262,25 +286,17 @@ jobs:
           SECRETA_DEV: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY_DEV }}
           SLUG: ${{ steps.destino.outputs.slug }}
         run: |
-          if [ "$GITHUB_REF_NAME" = "recoleccion" ]; then url="$URL_RECOLECCION"; clave="$SECRETA_RECOLECCION"
-          else url="$URL_DEV"; clave="$SECRETA_DEV"; fi
+          if [ "$GITHUB_REF_NAME" = "recoleccion" ]; then
+            export SUPABASE_URL="$URL_RECOLECCION"
+            export SUPABASE_SERVICE_ROLE_KEY="$SECRETA_RECOLECCION"
+          else
+            export SUPABASE_URL="$URL_DEV"
+            export SUPABASE_SERVICE_ROLE_KEY="$SECRETA_DEV"
+          fi
 
-          if [ -z "$clave" ]; then
-            echo "::warning::Sin la clave secreta del proyecto, la app no avisará de esta versión."
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] || [ -z "$SUPABASE_URL" ]; then
+            echo "::warning::Sin la URL y la clave secreta del proyecto, la APK queda solo en la release y la app no avisará de esta versión."
             exit 0
           fi
 
-          # Las claves nuevas (sb_secret_...) no son JWT: van solo en apikey.
-          # La service_role clásica (JWT) va también como Bearer.
-          cabeceras=(-H "apikey: $clave" -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates")
-          case "$clave" in sb_*) ;; *) cabeceras+=(-H "Authorization: Bearer $clave") ;; esac
-
-          apk_url="https://github.com/$GITHUB_REPOSITORY/releases/download/$SLUG-latest/ContextApp-$SLUG-arm64-v8a.apk"
-          codigo=$(curl -s -o respuesta.json -w '%{http_code}' -X POST "$url/rest/v1/app_config" "${cabeceras[@]}" \
-            -d "{\"rama\":\"$SLUG\",\"build_sha\":\"$GITHUB_SHA\",\"apk_url\":\"$apk_url\"}")
-
-          case "$codigo" in
-            2??) echo "Aviso publicado en app_config (HTTP $codigo)." ;;
-            404) echo "::warning::app_config todavía no existe en este proyecto (migración 0006_actualizaciones.sql). La APK se publicó, pero la app no avisará." ;;
-            *)   echo "::error::app_config respondió HTTP $codigo"; cat respuesta.json; exit 1 ;;
-          esac
+          bash supabase/publicar_apk.sh "$SLUG" "$GITHUB_SHA" mobile/dist
