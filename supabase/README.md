@@ -5,6 +5,7 @@
 ```
 supabase/
 ├── migrations/      # 0001…, en orden
+├── publicar_apk.sh  # sube la APK al bucket publico y mueve el aviso de la app
 └── tests/           # 01…NN_*.sql + ejecutar.sh (heredado: cada suite corre dentro de ROLLBACK)
 ```
 
@@ -95,6 +96,8 @@ supabase db push      # luego, enlazado al proyecto real
 | `0009_riesgo.sql` | `eventos_riesgo`: decisiones del launcher y confirmaciones "fui yo" | Nueva |
 | `0010_privacidad.sql` | `fn_retirar_participante` (marca de retiro, publica `participante.retirado`, borra el outbox pendiente), `fn_exportar_datos` | Nueva |
 | `0011_datos.sql` | `sesiones`, `usos` y `movimiento`, más la vista `v_usos_dataset` que exporta `ml/extraccion.py`. Mismo trato que `ubicaciones`: restringidas, el participante no las lee | Nueva (apareció al escribir la ingesta) |
+| `0012_apk.sql` | `apk_publicadas` (historial de binarios, con `sha256` y tamaño) y las cuatro funciones que lo manejan: `fn_registrar_apk`, `fn_apk_vigente` (publicar **y** volver atrás), `fn_apk_a_retirar`, `fn_apk_retirar` | Nueva ([issue #20](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/issues/20)) |
+| `0013_apk_alias.sql` | Un check: el historial no admite la URL del alias `<rama>/ultima/`, que se sobrescribe | Nueva |
 
 La CLI no aplica una migración con un número menor que la última que ya está en el proyecto: por eso el reset en dev, y por eso los números siguen el orden en que se crean.
 
@@ -153,6 +156,43 @@ Si `fn_publicar_evento` rechaza un evento, el `hint` del error dice qué hacer c
 - Publica la columna `sobre` tal cual: ya trae el `subject` de la sesión y el `recibidoen` de Supabase.
 - Marca `publicado_en` cuando RabbitMQ confirma la publicación.
 - **De vuelta:** consume `relay.salida.q` (`modelo.publicado`, `calidad.alerta`) y escribe en las tablas que la app lee.
+
+## Storage: el bucket `apk`
+
+Cada proyecto tiene un bucket **público** llamado `apk` con las APK que descargan los participantes. Antes el aviso de actualización apuntaba a una release de GitHub; como el repo es privado, al participante le llegaba un 404 ([issue #20](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/issues/20)).
+
+Que sea público no añade exposición: la URL del proyecto y la clave publishable **ya van compiladas dentro de la APK** —son públicas por diseño y lo que protege los datos es RLS—, así que quien tenga la app tiene esos dos valores de todas formas. Lo único que hay en el bucket son los binarios que queremos repartir.
+
+**El bucket no se crea con una migración.** El esquema `storage` lo crea el servicio de Storage, no Postgres, y `tests/ejecutar.sh` y el CI aplican las migraciones contra la imagen `supabase/postgres` pelada, que no lo tiene: un `insert into storage.buckets` las pondría en rojo. Lo crea [`publicar_apk.sh`](publicar_apk.sh) por API en cada publicación, de forma idempotente, así que tampoco hay un paso manual en el dashboard al estrenar un proyecto.
+
+Cada rama acaba con dos enlaces, para dos usos:
+
+| Ruta | Se sobrescribe | Para qué |
+|---|---|---|
+| `<rama>/<commit>/ContextApp-<rama>-<abi>.apk` | **Nunca** | Es lo que guarda `app_config` y lo que la app ofrece al pulsar «Actualizar» |
+| `<rama>/ultima/ContextApp-<rama>-<abi>.apk` | En cada publicación | El QR de la clase y los enlaces que se pasan por WhatsApp: no cambia, se puede imprimir una vez |
+
+El aviso usa la ruta del commit y no la de `ultima` porque el CDN cachea los objetos públicos: al sobrescribir uno, durante un rato se siguen sirviendo los bytes viejos. Para una instalación desde cero da igual (la app ofrece la actualización al abrirse), pero para el aviso sería entregar algo distinto de lo que dice `app_config`. Por eso `0013` prohíbe que la URL de `ultima` entre en el historial: su `sha256` caducaría.
+
+Publicar a mano, sin pasar por Actions:
+
+```bash
+SUPABASE_URL=https://xxxx.supabase.co \
+SUPABASE_SERVICE_ROLE_KEY=... \
+bash supabase/publicar_apk.sh recoleccion <commit> mobile/dist
+```
+
+Comprueba la descarga **sin ninguna credencial** antes de avisar a la app, así que si termina bien el enlace sirve para alguien de fuera. Conserva las 5 últimas versiones de cada rama (`APK_CONSERVAR` lo cambia) y nunca retira la vigente, aunque sea la más vieja.
+
+Volver a una versión anterior es mover el puntero, sin recompilar:
+
+```sql
+select build_sha, abi, bytes, publicado_en from apk_publicadas
+ where rama = 'recoleccion' order by publicado_en desc;
+select fn_apk_vigente('recoleccion', '<el sha del commit bueno>');
+```
+
+Es el mismo camino que usa cada publicación, así que se prueba solo en cada compilación en vez de estrenarse el día que urge.
 
 ## Permisos: cada migración da los suyos
 

@@ -306,7 +306,8 @@ Lo mantiene el equipo en Supabase; cada participante puede marcar apps adicional
 | `simulacros` | Participante, escenario, inicio, fin | El participante; el equipo |
 | `modelos` | Versión, participante, archivo ONNX (Storage), umbrales, métricas | El participante lee el suyo |
 | `eventos_riesgo` | Decisiones del launcher y confirmaciones "fui yo" | El participante escribe; el servicio lee |
-| `app_config` | **Heredada**: versión publicada por rama | CI escribe |
+| `app_config` | **Heredada**: versión publicada por rama; apunta a la APK en el bucket público `apk` | CI escribe |
+| `apk_publicadas` | Historial de APK publicadas (sha256, tamaño). Permite volver a una versión anterior moviendo el puntero | CI escribe |
 
 `fn_publicar_evento` toma la identidad de `auth.uid()`, valida el tipo contra una lista blanca y **rechaza el evento si el consentimiento de ese tipo de dato está revocado**. Es la pieza que se conserva íntegra de la v1: solo cambian las filas de la lista blanca.
 
@@ -712,7 +713,7 @@ En este orden. Cada paso es una sola acción.
 **C. Comprobar la base de datos (E12)**
 
 11. Entrar a https://supabase.com/dashboard/project/lkuetwpkobgjukeekkyq (dev) → *Table Editor*.
-12. Comprobar que están las 11 tablas: `participantes`, `perfil_participante`, `consentimientos`, `catalogo_apps`, `apps_criticas_participante`, `ubicaciones`, `eventos_entrada`, `tipos_evento`, `campos_con_consentimiento`, `simulacros`, `modelos`, `eventos_riesgo`, `app_config`.
+12. Comprobar que están las tablas: `participantes`, `perfil_participante`, `consentimientos`, `catalogo_apps`, `apps_criticas_participante`, `ubicaciones`, `eventos_entrada`, `tipos_evento`, `campos_con_consentimiento`, `simulacros`, `modelos`, `eventos_riesgo`, `app_config`, `sesiones`, `usos`, `movimiento` y `apk_publicadas`.
 13. Comprobar que ninguna tiene el aviso rojo *RLS disabled*.
 14. Repetir los pasos 11 a 13 en https://supabase.com/dashboard/project/yjzbktkovfjwdsxdmhst (el real).
 
@@ -730,10 +731,10 @@ En este orden. Cada paso es una sola acción.
 21. `git push origin main:recoleccion` (es el único push directo a `recoleccion` que se hace nunca)
 22. En GitHub: *Actions* → *APK* → *Run workflow* → elegir la rama `recoleccion` → *Run workflow*.
 23. Esperar los ~10 minutos de la compilación.
-24. Entrar a *Releases* y comprobar que existe `recoleccion-latest` con el archivo `ContextApp-recoleccion-arm64-v8a.apk`.
-25. Copiar el enlace de descarga de ese `.apk`.
-26. **Abrir ese enlace desde un celular SIN sesión de GitHub.** Si pide iniciar sesión, el QR no va a funcionar en clase: el repo es privado. En ese caso, subir la APK a Drive con enlace público y usar ese.
-27. Generar el QR del enlace que sí funcionó y pegarlo en la diapositiva.
+24. En el log de la ejecución, abrir el paso **«Publicar la APK y avisar a la app»** y comprobar que terminó en verde. Ese paso descarga la APK **sin ninguna credencial** y falla si no da 200, así que en verde significa que el enlace funciona para alguien de fuera del repo (es lo que fallaba en el [issue #20](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/issues/20)).
+25. Al final de ese log, copiar la línea **«enlace fijo (QR)»**. Es siempre la misma, así que se puede imprimir: `https://yjzbktkovfjwdsxdmhst.supabase.co/storage/v1/object/public/apk/recoleccion/ultima/ContextApp-recoleccion-arm64-v8a.apk`
+26. Abrirla desde un celular **con datos móviles**, sin Wi-Fi de la U y sin sesión de GitHub, para verla como la verá un participante.
+27. Generar el QR de ese enlace y pegarlo en la diapositiva. Como no cambia, el QR sigue sirviendo aunque se publique otra APK después.
 
 **F. Cerrar el consentimiento (E7)**
 
@@ -750,7 +751,7 @@ En este orden. Cada paso es una sola acción.
 
 #### Los tres, el lunes 12 por la noche
 
-1. Instalar `recoleccion-latest` en los 3 celulares y dejarla capturando toda la noche.
+1. Instalar la APK en los 3 celulares desde el mismo enlace del QR (paso 25) y dejarla capturando toda la noche. Conviene usar el enlace del QR y no la release: es el camino que harán los participantes, y si algo falla ahí se ve el lunes y no el martes.
 2. Revisar la mañana del 13 que los tres aparezcan con datos:
 
 ```sql
@@ -818,7 +819,7 @@ contextapp/
 ├── contextapp.code-workspace          # VS Code multi-root
 ├── .vscode/                           # extensiones, tareas (levantar servidor, pruebas, entrenar)
 ├── .github/workflows/
-│   ├── apk.yml                        # HEREDADO sin cambios: pruebas → APK por flavor → release → app_config
+│   ├── apk.yml                        # HEREDADO: pruebas → APK por flavor → release (equipo) → Storage público + app_config (participantes)
 │   ├── permisos.yml                   # NUEVO: falla si cambian los permisos en `recoleccion`
 │   ├── backend.yml                    # ruff + pytest + integración con RabbitMQ y Postgres
 │   ├── ml.yml                         # NUEVO: pruebas del pipeline + paridad Python–Kotlin

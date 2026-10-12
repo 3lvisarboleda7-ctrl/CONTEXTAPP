@@ -4,7 +4,7 @@
 
 | Workflow | Origen | Cuándo corre | Qué hace |
 |---|---|---|---|
-| `apk.yml` | Heredado, adaptado a flavors. **Sin cambios en la v2** | PR, merge a `main` o `recoleccion` que toque `mobile/` o `contracts/`; manual | PR: `flutter analyze` + `flutter test`. Merge a `main`: APK **dev**. Merge a `recoleccion`: APK **recoleccion**. Publica la release `<rama>-latest` y avisa en `app_config` del proyecto que corresponde |
+| `apk.yml` | Heredado, adaptado a flavors. **La distribución cambió en la v2** (issue #20) | PR, merge a `main` o `recoleccion` que toque `mobile/`, `contracts/` o `supabase/publicar_apk.sh`; manual | PR: `flutter analyze` + `flutter test`. Merge a `main`: APK **dev**. Merge a `recoleccion`: APK **recoleccion**. Publica la release `<rama>-latest` (archivo del equipo) y llama a `supabase/publicar_apk.sh`, que sube la APK al bucket público `apk` del proyecto y avisa en `app_config` |
 | `supabase-sql.yml` | Heredado. **Sin cambios** | PR, merge que toque `supabase/`; manual | Aplica las migraciones sobre una base limpia (`supabase/postgres`, la misma versión que los proyectos) y corre `supabase/tests/` con `ROLLBACK`. No usa secretos |
 | `supabase-keepalive.yml` | Heredado. **Sin cambios** | Todos los días a las 07:00 (Lima); manual | `select now()` en cada proyecto para que el plan gratuito no los pause |
 | `permisos.yml` | Nuevo, **hecho** | PR y push a `main` o `recoleccion` que toque `mobile/android/` | Compara los permisos del manifiesto con la lista congelada y **falla** si se agregó, se quitó uno o apareció `QUERY_ALL_PACKAGES` |
@@ -29,7 +29,7 @@ El workflow guarda la lista de [PLAN §11.2](../../docs/PLAN.md#112-permisos-con
 | `SUPABASE_URL` | `https://yjzbktkovfjwdsxdmhst.supabase.co` |
 | `SUPABASE_URL_DEV` | `https://lkuetwpkobgjukeekkyq.supabase.co` |
 | `SUPABASE_PUBLISHABLE_KEY` / `_DEV` | Dashboard del proyecto → *Project Settings → API Keys* → **Publishable key** (`sb_publishable_…`) |
-| `SUPABASE_SERVICE_ROLE_KEY` / `_DEV` | Mismo lugar → **Secret key** (`sb_secret_…`) o, en la pestaña *Legacy*, `service_role`. Las dos formas funcionan |
+| `SUPABASE_SERVICE_ROLE_KEY` / `_DEV` | Mismo lugar, pestaña *Legacy* → **`service_role`**. La **Secret key** (`sb_secret_…`) vale para PostgREST pero **puede no valer para Storage**, que exige la cabecera `Authorization`; como `apk.yml` ahora sube la APK a Storage, conviene la legada. Si se usa la nueva y falla, el error lo dice y propone el arreglo |
 | `SUPABASE_DB_URL` / `_DEV` | Botón **Connect** → *Direct* → **Session pooler** → URI, con `[YOUR-PASSWORD]` reemplazado. Los símbolos de la contraseña van codificados (`#` → `%23`, `$` → `%24`, `@` → `%40`, `/` → `%2F`) |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` | La clave de firma (ver abajo) |
 
@@ -57,6 +57,26 @@ y pegarlo como `ANDROID_KEYSTORE_BASE64`.
 
 ## Instalar una APK
 
-La primera vez se descarga a mano desde *Releases*: `main-latest` para ContextApp Dev y `recoleccion-latest` para ContextApp, el archivo `…-arm64-v8a.apk`. Después, la app avisa sola cuando hay una versión nueva, con `app_config` (migración `0006`) y el servicio de actualización heredado en `mobile/`.
+Hay dos sitios con dos públicos distintos, y conviene no confundirlos:
 
-Para la clase del 13/10, el QR apunta a la descarga de `recoleccion-latest`. Conviene probarlo desde un celular que no tenga acceso al repo: si el repo es privado, el enlace de *Releases* no se abre sin sesión, y hay que usar un enlace corto a un archivo público o repartir la APK por otro medio. **Hay que verificarlo antes de la clase, no en la clase.**
+| Para quién | De dónde | Enlace |
+|---|---|---|
+| **El participante** | Bucket público `apk` del proyecto de esa rama | `…/storage/v1/object/public/apk/<rama>/ultima/ContextApp-<rama>-arm64-v8a.apk` |
+| **El equipo** | *Releases* del repo (privado, hace falta sesión) | `main-latest`, `recoleccion-latest` |
+
+El enlace del participante **no cambia nunca**, así que es el que va en el QR de la clase y el que se pasa por WhatsApp. Después de la primera instalación la app avisa sola cuando hay una versión nueva, con `app_config` (migración `0006`) y el servicio de actualización heredado en `mobile/`; para eso usa la URL **del commit**, no la de `ultima`, para entregar exactamente el binario que registró.
+
+Esto era el [issue #20](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/issues/20): el aviso apuntaba a la release de GitHub y, como el repo es privado, al participante le llegaba un 404. Ya no hace falta probarlo a mano antes de cada clase: el paso *Publicar la APK y avisar a la app* **descarga el archivo sin ninguna credencial** y falla si no da 200, así que si el workflow está verde el enlace funciona para alguien de fuera.
+
+### Si una APK sale rota
+
+No hace falta recompilar ni esperar al CI. En el *SQL Editor* del proyecto, con el commit de la última versión que sí funcionaba:
+
+```sql
+select fn_apk_vigente('recoleccion', '<el sha del commit bueno>');
+-- Para ver cuáles hay y de cuándo son:
+select build_sha, abi, bytes, publicado_en from apk_publicadas
+ where rama = 'recoleccion' order by publicado_en desc;
+```
+
+La app vuelve a ofrecer esa versión en cuanto alguien abra la pantalla de actualización. Funciona porque cada compilación se guarda en su propia ruta y nunca se sobrescribe; `publicar_apk.sh` conserva las 5 últimas de cada rama y no retira jamás la vigente.
