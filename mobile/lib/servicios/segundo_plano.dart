@@ -27,6 +27,9 @@ const canalSegundoPlano = MethodChannel('pe.uni.contextapp/segundo_plano');
 Future<void> sincronizarEnSegundoPlano() async {
   WidgetsFlutterBinding.ensureInitialized();
   var enviados = 0;
+  // Va al registro de Android con "Sincronización terminada" (dev.log no sale
+  // en release): sin esto, un worker que no envía no dice por qué.
+  var detalle = '';
   try {
     if (!Config.tieneSupabase) return;
     await Supabase.initialize(
@@ -40,8 +43,15 @@ Future<void> sincronizarEnSegundoPlano() async {
         localStorage: AlmacenSesion.paraUrl(Config.supabaseUrl),
       ),
     );
-    await SesionCompartida().alDia();
-    if (Supabase.instance.client.auth.currentSession == null) return;
+    try {
+      await SesionCompartida().alDia();
+    } catch (e) {
+      detalle = 'sesión: ${e.runtimeType}: $e';
+    }
+    if (Supabase.instance.client.auth.currentSession == null) {
+      detalle = detalle.isEmpty ? 'sin sesión' : '$detalle (sin sesión)';
+      return;
+    }
 
     final captura = CapturaNativa();
     final entorno = await captura.entorno();
@@ -56,10 +66,16 @@ Future<void> sincronizarEnSegundoPlano() async {
         // El worker ya capturó justo antes de despertar a Dart.
       ).sincronizar(capturarAntes: false);
       enviados = resultado.enviados;
+      if (resultado.pendientes > 0) {
+        detalle =
+            '${detalle.isEmpty ? '' : '$detalle; '}${resultado.pendientes} pendientes'
+            '${resultado.sinConexion ? ', sin conexión' : ', el servidor no aceptó'}';
+      }
     } finally {
       await base.close();
     }
   } catch (e, pila) {
+    detalle = '${e.runtimeType}: $e';
     dev.log(
       'Falló la sincronización en segundo plano',
       error: e,
@@ -67,7 +83,10 @@ Future<void> sincronizarEnSegundoPlano() async {
       name: 'ContextApp',
     );
   } finally {
-    await canalSegundoPlano.invokeMethod<void>('terminado', {'enviados': enviados});
+    await canalSegundoPlano.invokeMethod<void>('terminado', {
+      'enviados': enviados,
+      'detalle': detalle,
+    });
   }
 }
 

@@ -46,18 +46,35 @@ class SesionCompartida {
     }
     final enDisco = Session.fromJson(jsonDecode(guardada) as Map<String, dynamic>);
     final actual = auth.currentSession;
-    if (enDisco == null) return;
-    if (actual == null || actual.refreshToken != enDisco.refreshToken || enDisco.isExpired) {
-      // Vigente: solo la adopta. Vencida: la renueva con el token del disco y
-      // supabase_flutter guarda la nueva a través de [AlmacenSesion].
+    final token = enDisco?.refreshToken;
+    if (enDisco == null || token == null) return;
+    if (enDisco.isExpired) {
+      // Vencida: se renueva con el refresh token del disco, el más reciente.
+      // No con recoverSession: con autoRefreshToken apagado, recoverSession
+      // no renueva una sesión vencida, la CIERRA y la borra del disco (gotrue
+      // 2.27, "if (!_autoRefreshToken ...) _signOut"). Así se perdió la sesión
+      // a las 11:25 del 12/10. supabase_flutter guarda la nueva en [AlmacenSesion].
+      await auth.setSession(token);
+    } else if (actual == null || actual.refreshToken != token) {
+      // Vigente pero distinta de la de memoria (la renovó el otro motor): se adopta.
       await auth.recoverSession(guardada);
     }
   }
 }
 
-/// El `LocalStorage` de `supabase_flutter` cachea `SharedPreferences` en cada
-/// motor, así que uno no ve lo que escribió el otro. Este relee el disco en
-/// cada lectura. Usa la misma clave que el original, para no cerrar las
+/// Dónde guarda `supabase_flutter` la sesión, con dos cambios:
+///
+/// 1. Relee el disco en cada lectura: el original cachea `SharedPreferences` en
+///    cada motor, y uno no veía lo que escribió el otro.
+/// 2. A `supabase_flutter` le dice que no hay sesión guardada. Al arrancar,
+///    `Supabase.initialize` restaura la sesión por su cuenta con
+///    `recoverSession`, y con la renovación automática apagada, si ya venció,
+///    la CIERRA y la borra del disco antes de que [SesionCompartida] pueda
+///    renovarla. Así se perdió dos veces el 12/10 (11:25 y 12:43), cada vez que
+///    el worker arrancó con el token vencido. La sesión la restaura solo
+///    [SesionCompartida.alDia], que lee el disco con [leer].
+///
+/// Guarda y borra con la misma clave que el original, para no cerrar las
 /// sesiones que ya existen.
 class AlmacenSesion extends LocalStorage {
   AlmacenSesion(this.clave);
@@ -68,8 +85,11 @@ class AlmacenSesion extends LocalStorage {
 
   final String clave;
 
+  /// La sesión guardada, tal como está en el disco ahora.
   static Future<String?> leer(SupabaseClient cliente) =>
-      AlmacenSesion.paraUrl(cliente.rest.url).accessToken();
+      AlmacenSesion.paraUrl(cliente.rest.url).guardada();
+
+  Future<String?> guardada() async => (await _preferencias()).getString(clave);
 
   Future<SharedPreferences> _preferencias() async {
     final p = await SharedPreferences.getInstance();
@@ -80,11 +100,12 @@ class AlmacenSesion extends LocalStorage {
   @override
   Future<void> initialize() async {}
 
+  /// Siempre "no hay": ver el punto 2 de arriba.
   @override
-  Future<bool> hasAccessToken() async => (await _preferencias()).containsKey(clave);
+  Future<bool> hasAccessToken() async => false;
 
   @override
-  Future<String?> accessToken() async => (await _preferencias()).getString(clave);
+  Future<String?> accessToken() async => null;
 
   @override
   Future<void> removePersistedSession() async => (await _preferencias()).remove(clave);
