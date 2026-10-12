@@ -12,6 +12,11 @@ import '../servicios/onboarding.dart';
 import '../servicios/sincronizador.dart';
 import '../ui/onboarding/flujo_inicio.dart';
 
+// Lo llama el worker desde Kotlin (`trabajo/SincronizacionDart.kt`), no Dart.
+// Sin esta referencia el compilador deja fuera la biblioteca y el motor sin
+// pantalla no la encuentra: "Dart_LookupLibrary: library not found".
+export '../servicios/segundo_plano.dart' show sincronizarEnSegundoPlano;
+
 Future<void> arrancar(Entorno entorno) async {
   WidgetsFlutterBinding.ensureInitialized();
   // Sin configuración la app arranca igual y lo dice en pantalla, en vez de
