@@ -102,6 +102,9 @@ class CapturaNativa {
     );
   }
 
+  /// Abre [url] en el navegador del celular.
+  Future<void> abrirEnlace(String url) => _canal.invokeMethod<void>('abrirEnlace', {'url': url});
+
   Future<void> abrirAjustes(AjusteSistema ajuste) =>
       _canal.invokeMethod<void>('abrirAjustes', {'destino': ajuste.name});
 
