@@ -2,6 +2,10 @@
 -- Que la clave pública no escriba en catalogo_apps se prueba en 05_seguridad.sql.
 begin;
 
+-- Aislar las cinco filas de esta prueba del catalogo inicial de J3.
+-- ROLLBACK restaura las filas de la migracion al finalizar.
+delete from public.catalogo_apps;
+
 select test_usuario('11111111-1111-1111-1111-111111111111');
 select test_usuario('22222222-2222-2222-2222-222222222222');
 

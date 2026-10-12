@@ -10,8 +10,12 @@ select test_usuario('22222222-2222-2222-2222-222222222222');
 
 select test_como('service_role');
 
-insert into catalogo_apps (paquete, nombre, categoria, es_critica) values
-  ('com.bcp.innovacxion.yapeapp', 'Yape', 'billetera', true);
+insert into catalogo_apps (paquete, nombre, categoria, es_critica)
+values ('com.bcp.innovacxion.yapeapp', 'Yape', 'billetera', true)
+on conflict (paquete) do update
+set nombre = excluded.nombre,
+    categoria = excluded.categoria,
+    es_critica = excluded.es_critica;
 
 insert into sesiones (participante_id, sesion_id, iniciada_en, terminada_en,
                       duracion_s, apps_abiertas, apps_criticas_abiertas)
