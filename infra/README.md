@@ -24,12 +24,55 @@ infra/
 
 La infraestructura se conserva de la v1 sin cambios: lo único que cambió con la v2 son los **nombres de las colas y de los esquemas**, porque cambiaron los servicios ([PLAN §17](../docs/PLAN.md#17-estructura-del-repositorio)).
 
-## Uso
+## Arrancar y parar
+
+**La primera vez**, o después de cambiar `infra/.env`:
 
 ```powershell
-Copy-Item infra/.env.example infra/.env   # y completar
+Copy-Item infra/.env.example infra/.env   # solo la primera vez, y completar
 docker compose -f infra/docker-compose.fase1.yml up -d
 ```
+
+**El día a día**, para retomar y dejar:
+
+```powershell
+docker compose -f infra/docker-compose.fase1.yml start   # volver
+docker compose -f infra/docker-compose.fase1.yml stop    # dejar
+```
+
+| Comando | Qué hace |
+|---|---|
+| `stop` / `start` | Para y arranca los contenedores conservándolo todo. Es lo normal |
+| `up -d` | Los **crea** si no existen, o los **recrea** si cambió el compose o `.env` |
+| `down` | Borra los contenedores. **Conserva los volúmenes**: no se pierden datos |
+| `down -v` | Borra también los volúmenes. **Esto sí borra todo** |
+
+> **Si cambias una variable de `infra/.env`, `start` no basta.** Las variables se fijan al crear el contenedor, así que hay que recrearlo con `up -d`. Con `start` arrancaría con el valor viejo y parecería que el servicio está roto.
+
+**Apagar la PC no pierde nada.** Los eventos se acumulan en el outbox de Supabase con `publicado_en` nulo, y al volver el relay hace un barrido por `seq` y recupera todo en orden. Es el motivo de que el relay esté diseñado así ([ADR 0001](../docs/adr/0001-supabase-entrada-rabbitmq-bus.md)).
+
+## Levantar todo, de cero
+
+1. Abrir **Docker Desktop** y esperar a que diga *Engine running*.
+2. La infraestructura:
+   ```powershell
+   docker compose -f infra/docker-compose.fase1.yml up -d
+   ```
+3. Los servicios propios (relay, ingesta, calidad):
+   ```powershell
+   docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --build
+   ```
+4. Comprobar que están los seis arriba:
+   ```powershell
+   docker compose -f infra/docker-compose.fase1.yml --profile servicios ps
+   ```
+5. Abrir el panel: http://localhost:3000 → usuario `admin`, contraseña de `GRAFANA_ADMIN_PASSWORD` en `infra/.env` → carpeta *ContextApp* → **Cobertura de captura**.
+6. Si el panel sale vacío, mirar el log del relay: es quien saca los eventos del outbox.
+   ```powershell
+   docker compose -f infra/docker-compose.fase1.yml logs -f relay
+   ```
+
+**El paso 3 necesita que `SUPABASE_DB_URL` apunte al proyecto correcto.** Es la única pieza con la clave de Supabase: si apunta al proyecto real y los datos están en dev, el relay no encuentra nada que publicar y el panel se queda vacío sin dar error.
 
 | Servicio | URL local |
 |---|---|
