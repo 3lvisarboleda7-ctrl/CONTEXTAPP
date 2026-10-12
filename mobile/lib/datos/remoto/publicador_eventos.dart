@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../local/base_local.dart';
+import 'sesion_compartida.dart';
 
 /// Qué hacer con un evento según la respuesta de `fn_publicar_evento`
 /// (`supabase/README.md` → Cómo la usa la app).
@@ -74,7 +75,8 @@ class PublicadorEventos {
     return PublicadorEventos(
       base: base,
       enviar: (sobre) => c.rpc<void>('fn_publicar_evento', params: {'evento': sobre}),
-      renovarSesion: () => c.auth.refreshSession(),
+      // No refreshSession(): usaría el token de memoria, quizá ya rotado.
+      renovarSesion: SesionCompartida(c).alDia,
     );
   }
 

@@ -42,7 +42,12 @@ class SincronizacionDart(private val context: Context) {
                 CapturaChannel(context, mensajero)
                 MethodChannel(mensajero, CANAL).setMethodCallHandler { llamada, resultado ->
                     if (llamada.method == "terminado") {
-                        Log.i(ETIQUETA, "Sincronización terminada: ${llamada.argument<Int>("enviados")} enviados")
+                        val detalle = llamada.argument<String>("detalle").orEmpty()
+                        Log.i(
+                            ETIQUETA,
+                            "Sincronización terminada: ${llamada.argument<Int>("enviados")} enviados" +
+                                if (detalle.isEmpty()) "" else " ($detalle)",
+                        )
                         resultado.success(null)
                         listo.countDown()
                     } else {

@@ -20,6 +20,7 @@ class Sincronizador {
     required this.publicador,
     required this.descargarCatalogo,
     required this.entorno,
+    this.prepararSesion,
   });
 
   final BaseLocal base;
@@ -27,6 +28,9 @@ class Sincronizador {
   final PublicadorEventos publicador;
   final Future<Catalogo> Function() descargarCatalogo;
   final Entorno entorno;
+
+  /// Pone la sesión al día antes de hablar con el servidor (`SesionCompartida`).
+  final Future<void> Function()? prepararSesion;
 
   static const claveSal = 'sal_hash';
   static const claveCatalogo = 'catalogo';
@@ -51,6 +55,11 @@ class Sincronizador {
 
   Future<ResultadoPublicacion> _sincronizar(bool capturarAntes) async {
     if (capturarAntes) await captura.capturarAhora();
+    try {
+      await prepararSesion?.call();
+    } catch (_) {
+      // Sin red no se puede renovar: el publicador lo reintenta o espera.
+    }
 
     final catalogo = await _catalogo();
     // Sin catálogo no se sabe qué nombres pueden salir en claro: se espera.

@@ -11,6 +11,11 @@ class ParticipantesFalsos implements Participantes {
   bool perfilEnviado = false;
   Map<String, Object?>? celular;
 
+  var preparaciones = 0;
+
+  @override
+  Future<void> prepararSesion() async => preparaciones++;
+
   @override
   Future<void> iniciarSesion(String correo, String clave) async => haySesion = true;
   @override

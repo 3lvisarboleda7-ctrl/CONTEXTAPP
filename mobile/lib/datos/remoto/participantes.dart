@@ -2,11 +2,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../dominio/modelos/consentimiento.dart';
 import '../../dominio/modelos/perfil.dart';
+import 'sesion_compartida.dart';
 
 /// Lo que la app necesita del participante en Supabase
 /// (`supabase/README.md` → Cómo la usa la app).
 abstract interface class Participantes {
   bool get haySesion;
+
+  /// Toma la sesión más reciente (la pudo renovar o cerrar el worker).
+  Future<void> prepararSesion();
 
   Future<void> iniciarSesion(String correo, String clave);
 
@@ -57,6 +61,16 @@ class ParticipantesSupabase implements Participantes {
   bool get haySesion => _cliente.auth.currentSession != null;
 
   @override
+  Future<void> prepararSesion() => SesionCompartida(_cliente).alDia();
+
+  /// Con la app abierta más de una hora el token vence, y el worker pudo
+  /// renovarlo mientras tanto: cada llamada toma antes la sesión más reciente.
+  Future<T> _alDia<T>(Future<T> Function() llamada) async {
+    await prepararSesion();
+    return llamada();
+  }
+
+  @override
   Future<void> iniciarSesion(String correo, String clave) =>
       _cliente.auth.signInWithPassword(email: correo.trim(), password: clave);
 
@@ -65,6 +79,7 @@ class ParticipantesSupabase implements Participantes {
 
   @override
   Future<Map<TipoConsentimiento, String>> consentimientosVigentes() async {
+    await prepararSesion();
     final filas = await _cliente
         .from('consentimientos')
         .select('tipo, version_texto')
@@ -76,49 +91,57 @@ class ParticipantesSupabase implements Participantes {
   }
 
   @override
-  Future<void> otorgar(TipoConsentimiento tipo) => _cliente.rpc<void>(
-    'fn_otorgar_consentimiento',
-    params: {'tipo': tipo.codigo, 'version_texto': versionConsentimiento},
+  Future<void> otorgar(TipoConsentimiento tipo) => _alDia(
+    () => _cliente.rpc<void>(
+      'fn_otorgar_consentimiento',
+      params: {'tipo': tipo.codigo, 'version_texto': versionConsentimiento},
+    ),
   );
 
   @override
-  Future<bool> tienePerfil() async => await _cliente.rpc<bool>('fn_tiene_perfil');
+  Future<bool> tienePerfil() => _alDia(() => _cliente.rpc<bool>('fn_tiene_perfil'));
 
   /// A diferencia de `simulacros` o `apps_criticas_participante`, la columna
   /// `participante_id` de `perfil_participante` no tiene `default auth.uid()`
   /// (0002_perfil.sql), así que va explícita. La RLS rechaza cualquier otro id.
   @override
-  Future<void> guardarPerfil(Perfil perfil) =>
-      _cliente.from('perfil_participante').insert({'participante_id': _uid, ...perfil.aFila()});
+  Future<void> guardarPerfil(Perfil perfil) => _alDia(
+    () => _cliente.from('perfil_participante').insert({'participante_id': _uid, ...perfil.aFila()}),
+  );
 
   @override
   Future<void> describirCelular({
     required String modelo,
     required int versionAndroid,
     required String flavor,
-  }) => _cliente
-      .from('participantes')
-      .update({
-        // La columna admite hasta 60 caracteres.
-        'modelo_celular': modelo.length > 60 ? modelo.substring(0, 60) : modelo,
-        'version_android': versionAndroid,
-        'flavor': flavor,
-      })
-      .eq('id', _uid);
+  }) => _alDia(
+    () => _cliente
+        .from('participantes')
+        .update({
+          // La columna admite hasta 60 caracteres.
+          'modelo_celular': modelo.length > 60 ? modelo.substring(0, 60) : modelo,
+          'version_android': versionAndroid,
+          'flavor': flavor,
+        })
+        .eq('id', _uid),
+  );
 
   @override
   Future<void> revocar(TipoConsentimiento tipo) =>
-      _cliente.rpc<void>('fn_revocar_consentimiento', params: {'tipo': tipo.codigo});
+      _alDia(() => _cliente.rpc<void>('fn_revocar_consentimiento', params: {'tipo': tipo.codigo}));
 
   @override
-  Future<Map<String, Object?>> exportarDatos() async =>
-      (await _cliente.rpc<Map<String, dynamic>>('fn_exportar_datos')).cast<String, Object?>();
+  Future<Map<String, Object?>> exportarDatos() async {
+    await prepararSesion();
+    return (await _cliente.rpc<Map<String, dynamic>>('fn_exportar_datos')).cast<String, Object?>();
+  }
 
   @override
-  Future<void> retirarse() => _cliente.rpc<void>('fn_retirar_participante');
+  Future<void> retirarse() => _alDia(() => _cliente.rpc<void>('fn_retirar_participante'));
 
   @override
   Future<DateTime?> retiradoEn() async {
+    await prepararSesion();
     final fila = await _cliente.from('participantes').select('retirado_en').eq('id', _uid).single();
     final texto = fila['retirado_en'] as String?;
     return texto == null ? null : DateTime.parse(texto).toLocal();
@@ -126,6 +149,7 @@ class ParticipantesSupabase implements Participantes {
 
   @override
   Future<String> codigo() async {
+    await prepararSesion();
     final fila = await _cliente.from('participantes').select('codigo').eq('id', _uid).single();
     return fila['codigo'] as String;
   }
