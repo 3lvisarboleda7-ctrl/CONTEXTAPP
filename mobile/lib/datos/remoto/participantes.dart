@@ -1,0 +1,102 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../dominio/modelos/consentimiento.dart';
+import '../../dominio/modelos/perfil.dart';
+
+/// Lo que la app necesita del participante en Supabase
+/// (`supabase/README.md` → Cómo la usa la app).
+abstract interface class Participantes {
+  bool get haySesion;
+
+  Future<void> iniciarSesion(String correo, String clave);
+
+  Future<void> cerrarSesion();
+
+  /// Tipo → versión del texto, solo de los vigentes (`revocado_en` nulo).
+  Future<Map<TipoConsentimiento, String>> consentimientosVigentes();
+
+  /// Repetirlo con la misma versión no hace nada.
+  Future<void> otorgar(TipoConsentimiento tipo);
+
+  /// El participante no puede leer su perfil: solo saber si ya lo envió.
+  Future<bool> tienePerfil();
+
+  /// Se escribe una sola vez.
+  Future<void> guardarPerfil(Perfil perfil);
+
+  Future<void> describirCelular({
+    required String modelo,
+    required int versionAndroid,
+    required String flavor,
+  });
+
+  /// `P01`, `P02`…: lo asigna el servidor al crear la cuenta.
+  Future<String> codigo();
+}
+
+class ParticipantesSupabase implements Participantes {
+  ParticipantesSupabase([SupabaseClient? cliente]) : _cliente = cliente ?? Supabase.instance.client;
+
+  final SupabaseClient _cliente;
+
+  String get _uid => _cliente.auth.currentUser!.id;
+
+  @override
+  bool get haySesion => _cliente.auth.currentSession != null;
+
+  @override
+  Future<void> iniciarSesion(String correo, String clave) =>
+      _cliente.auth.signInWithPassword(email: correo.trim(), password: clave);
+
+  @override
+  Future<void> cerrarSesion() => _cliente.auth.signOut();
+
+  @override
+  Future<Map<TipoConsentimiento, String>> consentimientosVigentes() async {
+    final filas = await _cliente
+        .from('consentimientos')
+        .select('tipo, version_texto')
+        .isFilter('revocado_en', null);
+    return {
+      for (final f in filas)
+        ?TipoConsentimiento.desdeCodigo(f['tipo'] as String): f['version_texto'] as String,
+    };
+  }
+
+  @override
+  Future<void> otorgar(TipoConsentimiento tipo) => _cliente.rpc<void>(
+    'fn_otorgar_consentimiento',
+    params: {'tipo': tipo.codigo, 'version_texto': versionConsentimiento},
+  );
+
+  @override
+  Future<bool> tienePerfil() async => await _cliente.rpc<bool>('fn_tiene_perfil');
+
+  /// A diferencia de `simulacros` o `apps_criticas_participante`, la columna
+  /// `participante_id` de `perfil_participante` no tiene `default auth.uid()`
+  /// (0002_perfil.sql), así que va explícita. La RLS rechaza cualquier otro id.
+  @override
+  Future<void> guardarPerfil(Perfil perfil) =>
+      _cliente.from('perfil_participante').insert({'participante_id': _uid, ...perfil.aFila()});
+
+  @override
+  Future<void> describirCelular({
+    required String modelo,
+    required int versionAndroid,
+    required String flavor,
+  }) => _cliente
+      .from('participantes')
+      .update({
+        // La columna admite hasta 60 caracteres.
+        'modelo_celular': modelo.length > 60 ? modelo.substring(0, 60) : modelo,
+        'version_android': versionAndroid,
+        'flavor': flavor,
+      })
+      .eq('id', _uid);
+
+  @override
+  Future<String> codigo() async {
+    final fila = await _cliente.from('participantes').select('codigo').eq('id', _uid).single();
+    return fila['codigo'] as String;
+  }
+}
