@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import socket
 from collections.abc import Awaitable, Callable
 
 import uvicorn
@@ -68,8 +69,31 @@ def host() -> str:
     return os.getenv("HOST_METRICAS", "127.0.0.1")
 
 
+def _comprobar_puerto_libre(direccion: str, puerto_: int, servicio: str) -> None:
+    """Falla con un mensaje útil si el puerto ya está ocupado.
+
+    Se comprueba antes de arrancar uvicorn porque uvicorn no devuelve un error:
+    llama a `sys.exit(3)`. Y asyncio propaga `SystemExit` fuera del bucle de
+    inmediato, sin pasar por el resultado de la tarea, así que no hay dónde
+    envolverlo para explicar qué significa. Comprobando antes, el mensaje sale.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind((direccion, puerto_))
+        except OSError as e:
+            raise RuntimeError(
+                f"El puerto de métricas de {servicio} ({direccion}:{puerto_}) ya "
+                f"está ocupado. Sin él el servicio correría sin métricas, el "
+                f"panel de cobertura saldría a medias y nada lo explicaría, así "
+                f"que no se arranca. Suele ser otra instancia del mismo servicio "
+                f"todavía viva; cambiar de puerto con PUERTO_METRICAS."
+            ) from e
+
+
 async def servir(servicio: str, sonda: Sonda | None = None, *, defecto: int = 9100):
     """Levanta el servidor. Se corre como tarea junto al consumidor."""
+    _comprobar_puerto_libre(host(), puerto(defecto), servicio)
     config = uvicorn.Config(
         crear_app(servicio, sonda),
         host=host(),
@@ -89,14 +113,46 @@ async def correr_con_salud(
 ) -> None:
     """Corre el trabajo del servicio y su puerto de salud a la vez.
 
-    Si el trabajo termina —o explota— el servidor de salud se cancela también:
-    un servicio que dejó de consumir pero sigue respondiendo 200 en /salud es
-    peor que uno caído, porque nadie se da cuenta.
+    Si cualquiera de los dos termina, se detiene el otro. Las dos direcciones
+    importan y por motivos distintos:
+
+    - Si muere el TRABAJO, un servidor de salud que siga respondiendo 200 es
+      peor que un servicio caído: nadie se entera de que dejó de consumir.
+    - Si muere el SERVIDOR DE SALUD, el servicio se queda sin métricas y el
+      panel de cobertura sale a medias, sin ninguna señal de por qué. Pasa de
+      verdad: si el puerto está ocupado, uvicorn registra el error y **vuelve
+      sin lanzar excepción**, así que esperar solo al trabajo lo dejaba pasar
+      en silencio. Por eso aquí se trata «el servidor terminó» como un fallo,
+      haya excepción o no: ese servidor no debería terminar nunca.
     """
-    tarea_salud = asyncio.create_task(servir(servicio, sonda, defecto=defecto))
-    tarea_trabajo = asyncio.create_task(trabajo)
-    try:
-        await tarea_trabajo
-    finally:
-        tarea_salud.cancel()
-        await asyncio.gather(tarea_salud, return_exceptions=True)
+    tarea_salud = asyncio.create_task(
+        servir(servicio, sonda, defecto=defecto), name="salud"
+    )
+    tarea_trabajo = asyncio.create_task(trabajo, name="trabajo")
+
+    hechas, pendientes = await asyncio.wait(
+        {tarea_salud, tarea_trabajo}, return_when=asyncio.FIRST_COMPLETED
+    )
+    for t in pendientes:
+        t.cancel()
+    await asyncio.gather(*pendientes, return_exceptions=True)
+
+    if tarea_salud in hechas:
+        # uvicorn no devuelve un error: lanza SystemExit(3) cuando no puede
+        # abrir el puerto. Se encadena para que el mensaje diga QUÉ significa,
+        # y no solo un número de salida.
+        causa: BaseException | None = None
+        try:
+            tarea_salud.result()
+        except BaseException as e:  # noqa: BLE001 - incluye SystemExit
+            causa = e
+        raise RuntimeError(
+            f"El puerto de salud de {servicio} ({host()}:{puerto(defecto)}) se "
+            f"cerró solo. Casi siempre es que ese puerto ya está ocupado. Sin "
+            f"él el servicio corre sin métricas, el panel de cobertura sale a "
+            f"medias y nada lo explica, así que se detiene todo."
+        ) from causa
+
+    # Re-lanza la excepción del trabajo, si murió por una.
+    for t in hechas:
+        t.result()

@@ -11,12 +11,12 @@ from __future__ import annotations
 import asyncio
 import os
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 import psycopg
 import pytest
 from calidad_svc import cobertura
-from conftest import SIN_ENTORNO, como_json, sobre
+from conftest import LIMA, SIN_ENTORNO, como_json, sobre
 from contextapp_comun import Publicador, bus, idempotencia
 from contextapp_comun import observabilidad as obs
 from contextapp_comun import sobre as sb
@@ -363,7 +363,10 @@ async def test_la_cobertura_cuenta_ventanas_y_no_eventos(servicios, participante
     async with servicios.cursor() as cur:
         await cobertura.preparar(cur)
 
-        base = datetime(2026, 10, 20, 8, 2)
+        # Con zona horaria: ventana_de() rechaza un datetime naive a proposito,
+        # porque asumiria la del servidor (UTC en un contenedor) y contaria las
+        # ventanas corridas cinco horas.
+        base = datetime(2026, 10, 20, 8, 2, tzinfo=LIMA)
         for minuto in (2, 5, 9, 13, 14):
             await cobertura.registrar(
                 cur, participante, base.replace(minute=minuto)
@@ -385,3 +388,28 @@ async def test_la_cobertura_cuenta_ventanas_y_no_eventos(servicios, participante
             (participante, base.date()),
         )
         assert (await cur.fetchone())[0] == 6, "eventos cuenta eventos, no ventanas"
+
+
+async def test_la_cobertura_usa_el_dia_de_lima_aunque_llegue_en_utc(
+    servicios, participante
+):
+    """El caso real: `recibido_en` llega de Supabase en UTC.
+
+    Las 21:00 del 12/10 en Lima son las 02:00 del 13/10 en UTC. Si la cobertura
+    se contara con la hora que viene, esa ventana caeria en el dia siguiente y
+    cada noche se iria al dia equivocado. Es la regresion que rompio el CI.
+    """
+
+    async with servicios.cursor() as cur:
+        await cobertura.preparar(cur)
+
+        noche_lima = datetime(2026, 10, 12, 21, 0, tzinfo=LIMA)
+        await cobertura.registrar(cur, participante, noche_lima.astimezone(UTC))
+
+        await cur.execute(
+            "select dia, ventana from calidad.ventanas_vistas where participante = %s",
+            (participante,),
+        )
+        dia, ventana = await cur.fetchone()
+        assert str(dia) == "2026-10-12", f"se conto en {dia}, no en el dia de Lima"
+        assert ventana == 84  # 21:00 -> 21*60/15
