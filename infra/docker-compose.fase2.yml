@@ -1,0 +1,101 @@
+# Fase 2 (microservicios mínimos, PLAN §8.4 y S8).
+#
+#   docker compose -f infra/docker-compose.fase2.yml up -d
+#
+# La diferencia con la Fase 1 NO es el código: es el despliegue. Cada
+# consumidor pasa de ser una tarea dentro de `lanzador_fase1.py` a su propio
+# contenedor, con su propio ciclo de vida, su propio puerto de métricas y su
+# propio esquema. La imagen es LA MISMA; lo que cambia es el `command`.
+#
+# Eso es exactamente lo que el diseño buscaba: cada servicio tiene su
+# `correr(parar)` y no sabe nada de los demás, así que no hubo que reescribir
+# nada para llegar aquí. Si algún servicio importara a otro, esto no existiría.
+#
+# Lo que SÍ se puede demostrar en la Fase 2 y no en la Fase 1:
+#   - reiniciar un consumidor sin tocar los demás (`docker compose restart`);
+#   - que su cola se acumule mientras está caído y se vacíe al volver;
+#   - escalar uno solo (`--scale paradas=3`), porque las colas quorum
+#     reparten los mensajes entre réplicas.
+#
+# La infraestructura (RabbitMQ, Postgres, Prometheus, Grafana) se reutiliza de
+# la Fase 1: hay que tenerla levantada. Así los dos compose no pelean por los
+# puertos y se puede pasar de una fase a otra sin perder los datos.
+name: contextapp-fase2
+
+x-servicio: &servicio
+  image: contextapp-backend
+  build:
+    context: ..
+    dockerfile: backend/Dockerfile
+  # La red de la Fase 1, para no duplicar RabbitMQ ni Postgres.
+  networks: [fase1]
+  environment: &entorno
+    AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/contextapp
+    SERVICIOS_DB_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-servicios:5432/contextapp_servicios
+    HOST_METRICAS: "0.0.0.0"
+  restart: unless-stopped
+
+services:
+  # El relay sigue aparte: es el único con la clave de Supabase (ADR 0001) y
+  # conviene poder reiniciarlo sin tocar los consumidores.
+  relay:
+    <<: *servicio
+    command: ["python", "-m", "relay_svc"]
+    environment:
+      <<: *entorno
+      SUPABASE_DB_URL: ${SUPABASE_DB_URL}
+      PUERTO_METRICAS: "9101"
+
+  ingesta:
+    <<: *servicio
+    command: ["python", "-m", "ingesta_svc.consumidor"]
+    environment:
+      <<: *entorno
+      # Normaliza en Supabase: ml/extraccion.py saca el dataset de ahí.
+      SUPABASE_DB_URL: ${SUPABASE_DB_URL}
+      PUERTO_METRICAS: "9102"
+
+  calidad:
+    <<: *servicio
+    command: ["python", "-m", "calidad_svc.consumidor"]
+    environment:
+      <<: *entorno
+      PUERTO_METRICAS: "9103"
+
+  # Los tres de abajo todavía son esqueletos: arrancan, no encuentran su
+  # `correr()` y terminan. Se dejan declarados para que la Fase 2 esté
+  # completa el día que se escriban, y con `restart: "no"` para que no entren
+  # en bucle de reinicio mientras no existan.
+  paradas:
+    <<: *servicio
+    command: ["python", "-m", "paradas_svc.consumidor"]
+    environment:
+      <<: *entorno
+      PUERTO_METRICAS: "9104"
+    restart: "no"
+
+  registro_modelos:
+    <<: *servicio
+    command: ["python", "-m", "registro_svc.consumidor"]
+    environment:
+      <<: *entorno
+      SUPABASE_DB_URL: ${SUPABASE_DB_URL}
+      PUERTO_METRICAS: "9105"
+    restart: "no"
+
+  adaptacion:
+    <<: *servicio
+    command: ["python", "-m", "adaptacion_svc.consumidor"]
+    environment:
+      <<: *entorno
+      SUPABASE_DB_URL: ${SUPABASE_DB_URL}
+      PUERTO_METRICAS: "9106"
+    restart: "no"
+
+networks:
+  # La red que crea docker-compose.fase1.yml. `external: true` falla con un
+  # mensaje claro si la Fase 1 no está levantada, en vez de crear una red
+  # vacía donde nadie encuentra a RabbitMQ.
+  fase1:
+    external: true
+    name: contextapp-fase1_default

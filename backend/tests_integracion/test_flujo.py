@@ -1,0 +1,415 @@
+"""El flujo completo: outbox → relay → bus → ingesta → tablas de datos.
+
+Es lo único que prueba que las piezas encajan. Las pruebas unitarias dicen que
+cada una hace lo suyo; esto dice que el sobre que escribe `fn_publicar_evento`
+es el que lee el consumidor, que la routing key lleva el evento a la cola
+correcta y que la fila termina donde `ml/extraccion.py` la va a buscar.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import uuid
+from datetime import UTC, datetime
+
+import psycopg
+import pytest
+from calidad_svc import cobertura
+from conftest import LIMA, SIN_ENTORNO, como_json, sobre
+from contextapp_comun import Publicador, bus, idempotencia
+from contextapp_comun import observabilidad as obs
+from contextapp_comun import sobre as sb
+from ingesta_svc.consumidor import _procesar
+from ingesta_svc.normalizador import ESQUEMA
+from relay_svc import ida, outbox
+
+pytestmark = [pytest.mark.asyncio, SIN_ENTORNO]
+
+SESION = "7f3a1c20-0000-4000-8000-0000000000aa"
+LOG = obs.configurar_log("prueba")
+
+
+async def _ingerir(servicios, datos, crudo: dict) -> None:  # noqa: ARG001
+    """Pasa un sobre por el consumidor de ingesta, sin bus de por medio."""
+    async with servicios.cursor() as cur:
+        await idempotencia.preparar(cur, ESQUEMA)
+    datos_tx = await _sin_autocommit()
+    await _procesar(servicios, datos_tx, sb.leer(crudo), LOG)
+    await datos_tx.close()
+
+
+async def _sin_autocommit():
+    """_procesar abre transacciones, así que necesita autocommit apagado."""
+    return await psycopg.AsyncConnection.connect(
+        os.environ["SUPABASE_DB_URL"], autocommit=False
+    )
+
+
+# --- Normalización -----------------------------------------------------------
+
+
+async def test_una_sesion_y_sus_usos_llegan_a_las_tablas(servicios, datos, alta):
+    p = alta
+
+    await _ingerir(servicios, datos, sobre("sesion.iniciada.v1", {"sesionId": SESION}, p))
+    await _ingerir(
+        servicios,
+        datos,
+        sobre(
+            "uso.registrado.v1",
+            {
+                "sesionId": SESION,
+                "paquete": "com.bcp.innovacxion.yapeapp",
+                "categoria": "billetera",
+                "esCritica": True,
+                "abiertaEn": "2026-10-20T08:15:04-05:00",
+                "duracionS": 73,
+                "posicionEnSesion": 1,
+                "segundosDesdeDesbloqueo": 4,
+                "latitud": -12.0464,
+                "longitud": -77.0428,
+                "actividad": "quieto",
+            },
+            p,
+            sesion=SESION,
+        ),
+    )
+    await _ingerir(
+        servicios,
+        datos,
+        sobre(
+            "sesion.terminada.v1",
+            {
+                "sesionId": SESION,
+                "duracionS": 184,
+                "appsAbiertas": 1,
+                "appsCriticasAbiertas": 1,
+            },
+            p,
+            sesion=SESION,
+        ),
+    )
+
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "select duracion_s, apps_criticas_abiertas, terminada_en"
+            " from public.sesiones where participante_id = %s",
+            (p,),
+        )
+        fila = await cur.fetchone()
+        assert fila is not None, "la sesión no se guardó"
+        assert fila[0] == 184, "sesion.terminada tiene que cerrar la que abrió la otra"
+        assert fila[1] == 1
+        assert fila[2] is not None
+
+        await cur.execute(
+            "select categoria, es_critica, latitud, actividad, paquete_hash"
+            " from public.usos where participante_id = %s",
+            (p,),
+        )
+        uso = await cur.fetchone()
+        assert uso[0] == "billetera"
+        assert uso[1] is True
+        assert float(uso[2]) == pytest.approx(-12.0464)
+        assert uso[3] == "quieto"
+        assert uso[4] is None, "la app está en el catálogo: va el paquete, no el hash"
+
+        # La vista es lo que exporta ml/extraccion.py.
+        await cur.execute(
+            "select sesion_duracion_s from public.v_usos_dataset"
+            " where participante_id = %s",
+            (p,),
+        )
+        assert (await cur.fetchone())[0] == 184, "la vista une el uso con su sesión"
+
+
+async def test_el_mismo_evento_dos_veces_no_duplica(servicios, datos, alta):
+    """RabbitMQ entrega al menos una vez: esto pasa de verdad."""
+    p = alta
+    crudo = sobre(
+        "ubicacion.muestreada.v1",
+        {"latitud": -12.0464, "longitud": -77.0428, "fuente": "fused"},
+        p,
+    )
+
+    await _ingerir(servicios, datos, crudo)
+    await _ingerir(servicios, datos, crudo)
+    await _ingerir(servicios, datos, crudo)
+
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "select count(*) from public.ubicaciones where participante_id = %s", (p,)
+        )
+        assert (await cur.fetchone())[0] == 1
+
+
+async def test_un_uso_sin_ubicacion_se_guarda_igual(servicios, datos, alta):
+    """Degradación elegante: el participante revocó la ubicación y el modelo T
+    sigue teniendo con qué trabajar (PLAN §10)."""
+    p = alta
+    await _ingerir(
+        servicios,
+        datos,
+        sobre(
+            "uso.registrado.v1",
+            {
+                "sesionId": SESION,
+                "paqueteHash": "a" * 64,
+                "categoria": "otro",
+                "esCritica": False,
+                "abiertaEn": "2026-10-20T08:15:00-05:00",
+                "duracionS": 5,
+                "posicionEnSesion": 1,
+                "segundosDesdeDesbloqueo": 0,
+            },
+            p,
+        ),
+    )
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "select paquete, paquete_hash, latitud from public.usos"
+            " where participante_id = %s",
+            (p,),
+        )
+        fila = await cur.fetchone()
+        assert fila[0] is None
+        assert fila[1] == "a" * 64, "una app fuera del catálogo va como hash"
+        assert fila[2] is None
+
+
+async def test_retirarse_borra_todo_lo_del_participante(servicios, datos, alta):
+    p = alta
+    await _ingerir(servicios, datos, sobre("sesion.iniciada.v1", {"sesionId": SESION}, p))
+    await _ingerir(
+        servicios,
+        datos,
+        sobre(
+            "ubicacion.muestreada.v1",
+            {"latitud": -12.0, "longitud": -77.0, "fuente": "gps"},
+            p,
+        ),
+    )
+
+    retiro = sobre("participante.retirado.v1", {"retiradoEn": "2026-11-05T19:42:11Z"}, p)
+    retiro["source"] = "/contextapp/supabase"
+    await _ingerir(servicios, datos, retiro)
+
+    async with datos.cursor() as cur:
+        for tabla in ("sesiones", "ubicaciones", "usos", "movimiento"):
+            await cur.execute(
+                f"select count(*) from public.{tabla} where participante_id = %s", (p,)
+            )
+            assert (await cur.fetchone())[0] == 0, f"quedaron filas en {tabla}"
+
+    async with servicios.cursor() as cur:
+        await cur.execute(
+            f"select count(*) from {ESQUEMA}.eventos_procesados where participante = %s",
+            (p,),
+        )
+        # Queda solo la marca del propio evento de retiro.
+        assert (await cur.fetchone())[0] == 1
+
+
+# --- Relay -------------------------------------------------------------------
+
+
+async def test_el_relay_publica_el_outbox_y_lo_marca(datos, alta):
+    """El camino crítico: si esto no funciona, nada sale de Supabase."""
+    p = alta
+    crudo = sobre("sesion.iniciada.v1", {"sesionId": SESION}, p)
+
+    async with datos.cursor() as cur:
+        # El outbox lo comparten todas las pruebas: sin esto, el lote traeria
+        # tambien lo que dejo otra y el espia veria el evento equivocado.
+        await cur.execute(
+            "delete from public.eventos_entrada where publicado_en is null"
+        )
+        await cur.execute(
+            "insert into public.eventos_entrada"
+            " (id, participante_id, tipo, sobre, recibido_en)"
+            " values (%s, %s, %s, %s, now())",
+            (crudo["id"], p, crudo["type"], como_json(crudo)),
+        )
+
+    n_antes, _ = await outbox.retraso(datos)
+    assert n_antes == 1
+
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel(publisher_confirms=True)
+        pub = Publicador(canal)
+        await pub.preparar()
+
+        # Una cola propia enlazada a la misma routing key, para ver lo que sale
+        # sin robarle mensajes a ingesta.
+        espia = await canal.declare_queue(
+            f"prueba.espia.{uuid.uuid4().hex[:8]}", exclusive=True, auto_delete=True
+        )
+        exchange = await canal.get_exchange(bus.EXCHANGE, ensure=True)
+        await espia.bind(exchange, routing_key="sesion.iniciada")
+
+        publicados = await ida.publicar_pendientes(datos, pub, LOG)
+        assert publicados == 1
+
+        mensaje = await espia.get(timeout=10, fail=False)
+        assert mensaje is not None, "el evento no llegó al bus"
+        recibido = sb.leer(mensaje.body)
+        assert recibido.id == crudo["id"]
+        assert recibido.routing_key == "sesion.iniciada"
+        await mensaje.ack()
+
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "select publicado_en from public.eventos_entrada where id = %s",
+            (crudo["id"],),
+        )
+        assert (await cur.fetchone())[0] is not None, "no se marcó como publicado"
+
+    # Volver a barrer no vuelve a publicar.
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel(publisher_confirms=True)
+        pub = Publicador(canal)
+        await pub.preparar()
+        assert await ida.publicar_pendientes(datos, pub, LOG) == 0
+
+
+async def test_un_sobre_invalido_en_el_outbox_no_se_publica_ni_se_marca(datos, alta):
+    """Queda pendiente a propósito: así aparece en la métrica de retraso y
+    alguien lo mira. Marcarlo lo haría desaparecer en silencio."""
+    p = alta
+    malo = sobre("sesion.iniciada.v1", {"sesionId": SESION}, p)
+    del malo["correlationid"]
+    eid = malo["id"]
+
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "insert into public.eventos_entrada"
+            " (id, participante_id, tipo, sobre, recibido_en)"
+            " values (%s, %s, %s, %s, now())",
+            (eid, p, malo["type"], como_json(malo)),
+        )
+
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel(publisher_confirms=True)
+        pub = Publicador(canal)
+        await pub.preparar()
+        await ida.publicar_pendientes(datos, pub, LOG)
+
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "select publicado_en from public.eventos_entrada where id = %s", (eid,)
+        )
+        assert (await cur.fetchone())[0] is None, "un sobre inválido no se marca"
+
+
+# --- Bus: cola correcta ------------------------------------------------------
+
+
+async def test_cada_evento_llega_a_la_cola_que_le_toca(alta):
+    """Comprueba la topología contra la realidad, no contra el archivo.
+
+    Es la prueba que habría atrapado el error de la v1, donde un consumidor
+    escuchaba una cola a la que nadie enlazaba su routing key.
+    """
+    p = alta
+    casos = [
+        ("sesion.iniciada.v1", {"sesionId": SESION}, ["ingesta.q", "calidad.q"]),
+        (
+            "ubicacion.muestreada.v1",
+            {"latitud": -12.0, "longitud": -77.0, "fuente": "gps"},
+            ["ingesta.q", "paradas.q"],
+        ),
+    ]
+
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel(publisher_confirms=True)
+        pub = Publicador(canal)
+        await pub.preparar()
+
+        for tipo, data, colas in casos:
+            crudo = sobre(tipo, data, p)
+            # Se purga lo que hayan dejado las otras pruebas: comparar
+            # "antes y despues" sobre una cola compartida es fragil, y un
+            # conteo exacto dice mas.
+            for nombre in colas:
+                q = await canal.declare_queue(nombre, passive=True)
+                await q.purge()
+
+            await pub.publicar(sb.leer(crudo))
+            await asyncio.sleep(1.0)
+
+            for nombre in colas:
+                # Canal nuevo en cada medicion: el conteo viene del
+                # declaration_result, que no se refresca sobre el mismo canal.
+                async with conexion.channel() as medidor:
+                    q = await medidor.declare_queue(nombre, passive=True)
+                    cuantos = q.declaration_result.message_count
+                assert cuantos == 1, (
+                    f"{tipo} no llego a {nombre} (hay {cuantos}): revisar los "
+                    f"bindings de infra/rabbitmq/definitions.json"
+                )
+
+
+# --- Cobertura ---------------------------------------------------------------
+
+
+async def test_la_cobertura_cuenta_ventanas_y_no_eventos(servicios, participante):
+    """Cinco eventos en la misma ventana de 15 min son UNA ventana cubierta.
+
+    Si contara eventos, un participante que abre el celular veinte veces en una
+    hora parecería tener más cobertura que uno que lo deja quieto, y la métrica
+    que decide quién es válido mediría actividad en vez de captura.
+    """
+    async with servicios.cursor() as cur:
+        await cobertura.preparar(cur)
+
+        # Con zona horaria: ventana_de() rechaza un datetime naive a proposito,
+        # porque asumiria la del servidor (UTC en un contenedor) y contaria las
+        # ventanas corridas cinco horas.
+        base = datetime(2026, 10, 20, 8, 2, tzinfo=LIMA)
+        for minuto in (2, 5, 9, 13, 14):
+            await cobertura.registrar(
+                cur, participante, base.replace(minute=minuto)
+            )
+        # Otra ventana.
+        await cobertura.registrar(cur, participante, base.replace(minute=20))
+
+        con_datos, _esperadas, _prop = await cobertura.cobertura_de(
+            cur, participante, base.date()
+        )
+        assert con_datos == 2, "5 eventos en una ventana son 1 ventana cubierta"
+
+        # Las dos columnas miden cosas distintas a proposito: `ventanas` dice
+        # si la captura funciono (es la de PLAN 6.1) y `eventos` dice cuanto
+        # uso el celular. La primera es la que decide quien es valido.
+        await cur.execute(
+            "select eventos from calidad.cobertura_diaria"
+            " where participante = %s and dia = %s",
+            (participante, base.date()),
+        )
+        assert (await cur.fetchone())[0] == 6, "eventos cuenta eventos, no ventanas"
+
+
+async def test_la_cobertura_usa_el_dia_de_lima_aunque_llegue_en_utc(
+    servicios, participante
+):
+    """El caso real: `recibido_en` llega de Supabase en UTC.
+
+    Las 21:00 del 12/10 en Lima son las 02:00 del 13/10 en UTC. Si la cobertura
+    se contara con la hora que viene, esa ventana caeria en el dia siguiente y
+    cada noche se iria al dia equivocado. Es la regresion que rompio el CI.
+    """
+
+    async with servicios.cursor() as cur:
+        await cobertura.preparar(cur)
+
+        noche_lima = datetime(2026, 10, 12, 21, 0, tzinfo=LIMA)
+        await cobertura.registrar(cur, participante, noche_lima.astimezone(UTC))
+
+        await cur.execute(
+            "select dia, ventana from calidad.ventanas_vistas where participante = %s",
+            (participante,),
+        )
+        dia, ventana = await cur.fetchone()
+        assert str(dia) == "2026-10-12", f"se conto en {dia}, no en el dia de Lima"
+        assert ventana == 84  # 21:00 -> 21*60/15

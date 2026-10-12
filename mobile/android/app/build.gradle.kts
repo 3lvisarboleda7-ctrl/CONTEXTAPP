@@ -75,6 +75,10 @@ android {
 
     buildTypes {
         release {
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             // Con la clave propia, todas las APK comparten firma y una se instala
             // encima de la anterior. Sin key.properties (un clon recién hecho) se
             // usa la de depuración, para que `flutter build apk` no falle.
@@ -95,4 +99,12 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // CapturaPeriodicaWorker (PLAN §11.1): sin servicio en primer plano.
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
+
+    // Pruebas de ProcesadorUso en la JVM, sin celular.
+    testImplementation("junit:junit:4.13.2")
 }

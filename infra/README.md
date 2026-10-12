@@ -16,17 +16,63 @@ infra/
 ├── prometheus/prometheus.yml
 └── grafana/
     ├── provisioning/             # datasources y proveedor de paneles
-    └── dashboards/               # JSON de paneles: salud del bus (Elvis), cobertura por participante (Elvis y Juan)
+    └── dashboards/
+        ├── cobertura.json        # el panel que hay que mirar todos los días
+        ├── verificar.py          # corre las consultas de los paneles de verdad
+        └── verificar.sh
 ```
 
 La infraestructura se conserva de la v1 sin cambios: lo único que cambió con la v2 son los **nombres de las colas y de los esquemas**, porque cambiaron los servicios ([PLAN §17](../docs/PLAN.md#17-estructura-del-repositorio)).
 
-## Uso
+## Arrancar y parar
+
+**La primera vez**, o después de cambiar `infra/.env`:
 
 ```powershell
-Copy-Item infra/.env.example infra/.env   # y completar
+Copy-Item infra/.env.example infra/.env   # solo la primera vez, y completar
 docker compose -f infra/docker-compose.fase1.yml up -d
 ```
+
+**El día a día**, para retomar y dejar:
+
+```powershell
+docker compose -f infra/docker-compose.fase1.yml start   # volver
+docker compose -f infra/docker-compose.fase1.yml stop    # dejar
+```
+
+| Comando | Qué hace |
+|---|---|
+| `stop` / `start` | Para y arranca los contenedores conservándolo todo. Es lo normal |
+| `up -d` | Los **crea** si no existen, o los **recrea** si cambió el compose o `.env` |
+| `down` | Borra los contenedores. **Conserva los volúmenes**: no se pierden datos |
+| `down -v` | Borra también los volúmenes. **Esto sí borra todo** |
+
+> **Si cambias una variable de `infra/.env`, `start` no basta.** Las variables se fijan al crear el contenedor, así que hay que recrearlo con `up -d`. Con `start` arrancaría con el valor viejo y parecería que el servicio está roto.
+
+**Apagar la PC no pierde nada.** Los eventos se acumulan en el outbox de Supabase con `publicado_en` nulo, y al volver el relay hace un barrido por `seq` y recupera todo en orden. Es el motivo de que el relay esté diseñado así ([ADR 0001](../docs/adr/0001-supabase-entrada-rabbitmq-bus.md)).
+
+## Levantar todo, de cero
+
+1. Abrir **Docker Desktop** y esperar a que diga *Engine running*.
+2. La infraestructura:
+   ```powershell
+   docker compose -f infra/docker-compose.fase1.yml up -d
+   ```
+3. Los servicios propios (relay, ingesta, calidad):
+   ```powershell
+   docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --build
+   ```
+4. Comprobar que están los seis arriba:
+   ```powershell
+   docker compose -f infra/docker-compose.fase1.yml --profile servicios ps
+   ```
+5. Abrir el panel: http://localhost:3000 → usuario `admin`, contraseña de `GRAFANA_ADMIN_PASSWORD` en `infra/.env` → carpeta *ContextApp* → **Cobertura de captura**.
+6. Si el panel sale vacío, mirar el log del relay: es quien saca los eventos del outbox.
+   ```powershell
+   docker compose -f infra/docker-compose.fase1.yml logs -f relay
+   ```
+
+**El paso 3 necesita que `SUPABASE_DB_URL` apunte al proyecto correcto.** Es la única pieza con la clave de Supabase: si apunta al proyecto real y los datos están en dev, el relay no encuentra nada que publicar y el panel se queda vacío sin dar error.
 
 | Servicio | URL local |
 |---|---|
@@ -45,6 +91,65 @@ El contenedor `rabbitmq-topologia` importa `definitions.json` por la API HTTP y 
 > ```
 >
 > Los esquemas viejos (`contexto`, `prediccion`, `recomendaciones`, `historial`) quedan vacíos y se pueden borrar con `drop schema … cascade`. No hay datos de participantes todavía, así que también vale recrear el volumen: `docker compose -f infra/docker-compose.fase1.yml down -v`.
+
+## El panel de cobertura
+
+Es **el** panel del proyecto: dice si los participantes están capturando o no. Entre el 20/10 y el 22/11 hay que abrirlo todos los días, porque un participante cuya captura se rompió no avisa, y enterarse el 23/11 ya es tarde ([PLAN §6.1](../docs/PLAN.md#61-muestra)).
+
+Se abre en http://localhost:3000 → carpeta *ContextApp* → **Cobertura de captura**.
+
+| Fila | Qué mirar |
+|---|---|
+| De un vistazo | Participantes con datos hoy, válidos (≥ 28 días y ≥ 70 %), cobertura media de 7 días, alertas de ayer |
+| A quién llamar | Tabla ordenada de **peor a mejor**: a quien hay que llamar está arriba. «Sin datos (días)» en 2 o más casi siempre es la optimización de batería de su marca |
+| Tendencia | Una línea por participante. Lo que se busca a ojo es una línea que cae a cero **y se queda** |
+| Salud del backend | Outbox pendiente, descartados a la DLQ, y los mensajes de cada cola |
+
+Dos umbrales están puestos a propósito en el número de [PLAN §6.1](../docs/PLAN.md#61-muestra) y no en uno «de aviso temprano»: 70 % de cobertura y 28 días. Avisar antes llena el panel de rojo por un día flojo y la gente deja de mirarlo.
+
+### Verificar los paneles
+
+```powershell
+bash infra/grafana/dashboards/verificar.sh
+```
+
+Un panel con un error de SQL **no falla al provisionarse**: aparece en el tablero con un aspa roja y, si nadie lo abre ese día, nadie se entera. Esto levanta un Postgres desechable, crea el esquema `calidad` con tres participantes sintéticos —uno sano, uno cuya captura se rompió y uno al límite— y ejecuta cada consulta.
+
+También comprueba que cada métrica que citan los paneles de Prometheus **exista con ese nombre exacto**. `prometheus_client` le agrega `_total` al nombre de todo `Counter`, así que una consulta a `contextapp_eventos_procesados` no encuentra nada: la serie se llama `contextapp_eventos_procesados_total`. Un panel así sale vacío y parece «todavía no hay datos». Tres paneles tenían ese error cuando se escribieron.
+
+## Los servicios en Docker
+
+```powershell
+docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --build
+```
+
+Una sola imagen ([backend/Dockerfile](../backend/Dockerfile)) para el relay y el lanzador: cambia el `command`, no la imagen. Tres cosas que no son obvias:
+
+- **El contexto de build es la raíz del repo**, no `backend/`. La imagen necesita también `contracts/`, porque `sobre.py` valida cada evento contra esos JSON Schema y sin ellos el servicio arranca y se cae al primer mensaje. Se copian **dentro** de la imagen y no se montan: montados, el contenedor podría estar validando contra una versión distinta de la que se probó.
+- **`HOST_METRICAS=0.0.0.0` solo en el compose.** Por defecto los servicios escuchan en `127.0.0.1`, porque la PC no debe ser alcanzable desde la red. Dentro de Docker eso no sirve —Prometheus corre en otro contenedor— y ahí es seguro porque esos puertos no se publican al host.
+- **No se hace `chown -R` del venv.** Costaba 394 segundos en Docker Desktop sobre Windows y duplicaba el venv en otra capa. El servicio solo necesita leer, y que los archivos sean de `root` y el proceso no es además mejor: no puede modificar su propio código. Un build limpio tarda ~50 s y la imagen pesa 385 MB.
+
+### Puertos de métricas
+
+| Puerto | Quién |
+|---|---|
+| 9110 | `lanzador_fase1` — los consumidores comparten proceso y registro, así que un solo endpoint los expone a todos |
+| 9101 | relay |
+| 9102–9106 | ingesta, calidad, paradas, registro_modelos, adaptacion (solo en la Fase 2) |
+
+**9100 no se usa a propósito.** Es el puerto por defecto de **Flutter DevTools**, y la PC del equipo es también donde se desarrolla la app: chocaban cada vez que alguien tenía la app corriendo en VS Code. Es además el puerto convencional de `node_exporter` de Prometheus. El mapa vive en [comun/salud.py](../backend/comun/contextapp_comun/salud.py); al agregar un servicio, mirarlo antes.
+
+Si un puerto está ocupado, el servicio **no arranca** y dice por qué. Es a propósito: antes el servidor de métricas moría solo y el servicio seguía corriendo sin exponer nada, así que el panel salía a medias y nada lo explicaba.
+
+### Fase 2
+
+```powershell
+docker compose -f infra/docker-compose.fase2.yml up -d
+```
+
+[docker-compose.fase2.yml](docker-compose.fase2.yml) pasa cada consumidor a su propio contenedor. **No cambia una línea de código**: cada servicio tiene su `correr(parar)` y no sabe nada de los demás, así que la Fase 2 es un cambio de despliegue y nada más — que es justo lo que el diseño buscaba demostrar ([PLAN §8.4](../docs/PLAN.md#84-de-eventos-a-microservicios)).
+
+Reutiliza la red y la infraestructura de la Fase 1, así que esa tiene que estar levantada. Lo que se puede demostrar ahí y no en la Fase 1: reiniciar un consumidor sin tocar los demás, ver su cola acumularse mientras está caído, y escalar uno solo con `--scale`.
 
 ## Topología de RabbitMQ
 

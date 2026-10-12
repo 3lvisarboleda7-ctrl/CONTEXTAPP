@@ -3,6 +3,22 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config.dart';
 import '../core/entorno.dart';
+import '../datos/local/base_local.dart';
+import '../datos/nativo/captura_nativa.dart';
+import '../datos/remoto/actualizaciones.dart';
+import '../datos/remoto/catalogo_remoto.dart';
+import '../datos/remoto/participantes.dart';
+import '../datos/remoto/publicador_eventos.dart';
+import '../servicios/onboarding.dart';
+import '../servicios/privacidad.dart';
+import '../servicios/sincronizador.dart';
+import '../ui/comun/con_aviso_actualizacion.dart';
+import '../ui/onboarding/flujo_inicio.dart';
+
+// Lo llama el worker desde Kotlin (`trabajo/SincronizacionDart.kt`), no Dart.
+// Sin esta referencia el compilador deja fuera la biblioteca y el motor sin
+// pantalla no la encuentra: "Dart_LookupLibrary: library not found".
+export '../servicios/segundo_plano.dart' show sincronizarEnSegundoPlano;
 
 Future<void> arrancar(Entorno entorno) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,16 +30,43 @@ Future<void> arrancar(Entorno entorno) async {
       publishableKey: Config.supabasePublishableKey,
     );
   }
-  runApp(ContextApp(entorno: entorno, configurada: Config.tieneSupabase));
+  runApp(
+    ContextApp(
+      entorno: entorno,
+      inicio: Config.tieneSupabase ? _flujo(entorno) : null,
+      comprobarActualizacion: Config.tieneSupabase ? Actualizaciones().comprobar : null,
+    ),
+  );
+}
+
+/// Se arma una sola vez: la base local no debe abrirse dos veces.
+Widget _flujo(Entorno entorno) {
+  final captura = CapturaNativa();
+  final base = BaseLocal();
+  final participantes = ParticipantesSupabase();
+  return FlujoInicio(
+    onboarding: Onboarding(participantes: participantes, captura: captura, entorno: entorno),
+    sincronizador: Sincronizador(
+      base: base,
+      captura: captura,
+      publicador: PublicadorEventos.supabase(base),
+      descargarCatalogo: descargarCatalogo,
+      entorno: entorno,
+    ),
+    privacidad: Privacidad(participantes: participantes, captura: captura, base: base),
+  );
 }
 
 class ContextApp extends StatelessWidget {
-  const ContextApp({super.key, required this.entorno, this.configurada = false});
+  const ContextApp({super.key, required this.entorno, this.inicio, this.comprobarActualizacion});
 
   final Entorno entorno;
 
-  /// Si Supabase quedó inicializado en [arrancar].
-  final bool configurada;
+  /// Nulo si la APK se compiló sin Supabase.
+  final Widget? inicio;
+
+  /// Nulo sin Supabase: no hay `app_config` que consultar.
+  final Future<ActualizacionDisponible?> Function()? comprobarActualizacion;
 
   @override
   Widget build(BuildContext context) {
@@ -33,12 +76,20 @@ class ContextApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.indigo)),
       // La cinta DEV distingue las dos apps instaladas en el mismo celular.
-      builder: (context, child) => entorno == Entorno.dev
-          ? Banner(message: 'DEV', location: BannerLocation.topEnd, child: child!)
-          : child!,
-      home: configurada
-          ? const Scaffold(body: Center(child: Text('ContextApp')))
-          : const SinConfiguracion(),
+      builder: (context, child) {
+        final comprobar = comprobarActualizacion;
+        final conAviso = comprobar == null
+            ? child!
+            : ConAvisoActualizacion(
+                comprobar: comprobar,
+                abrir: CapturaNativa().abrirEnlace,
+                child: child!,
+              );
+        return entorno == Entorno.dev
+            ? Banner(message: 'DEV', location: BannerLocation.topEnd, child: conAviso)
+            : conAviso;
+      },
+      home: inicio ?? const SinConfiguracion(),
     );
   }
 }

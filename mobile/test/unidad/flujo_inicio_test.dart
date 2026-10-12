@@ -1,0 +1,99 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:contextapp/core/entorno.dart';
+import 'package:contextapp/datos/local/base_local.dart';
+import 'package:contextapp/datos/nativo/captura_nativa.dart';
+import 'package:contextapp/datos/remoto/publicador_eventos.dart';
+import 'package:contextapp/dominio/modelos/catalogo.dart';
+import 'package:contextapp/dominio/modelos/consentimiento.dart';
+import 'package:contextapp/servicios/onboarding.dart';
+import 'package:contextapp/servicios/privacidad.dart';
+import 'package:contextapp/servicios/sincronizador.dart';
+import 'package:contextapp/ui/onboarding/flujo_inicio.dart';
+
+import 'falsos.dart';
+
+/// Las pantallas se prueban por separado en `pantallas_onboarding_test.dart`.
+/// Aquí se prueba lo que las une: que cada paso lleve al siguiente.
+void main() {
+  testWidgets('del login a la pantalla de estado', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final participantes = ParticipantesFalsos()..haySesion = false;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel(CapturaNativa.nombreCanal),
+      (llamada) async => switch (llamada.method) {
+        'tienePermisoUso' => true,
+        'infoCelular' => {'modelo': 'motorola edge 50', 'versionAndroid': 36},
+        'estado' => {'activa': true, 'pendientes': 0, 'consultadoHastaMs': 1},
+        'estadoSistema' => {
+          'permisoUso': true,
+          'sinOptimizacionBateria': true,
+          'exentaDePausa': true,
+        },
+        'leerPendientes' => <Object?>[],
+        'capturarAhora' => 0,
+        _ => null,
+      },
+    );
+
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final base = BaseLocal(NativeDatabase.memory());
+    addTearDown(base.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FlujoInicio(
+          onboarding: Onboarding(
+            participantes: participantes,
+            captura: CapturaNativa(),
+            entorno: Entorno.dev,
+          ),
+          sincronizador: Sincronizador(
+            base: base,
+            captura: CapturaNativa(),
+            publicador: PublicadorEventos(base: base, enviar: (_) async {}),
+            descargarCatalogo: () async => const Catalogo(apps: {}),
+            entorno: Entorno.dev,
+          ),
+          privacidad: Privacidad(
+            participantes: participantes,
+            captura: CapturaNativa(),
+            base: base,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Login
+    await tester.enterText(find.byKey(const Key('correo')), 'p01@ejemplo.pe');
+    await tester.enterText(find.byKey(const Key('clave')), 'clave');
+    await tester.pump();
+    await tester.tap(find.text('Ingresar'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // Consentimiento
+    expect(find.text('Consentimiento informado'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('consentimiento_uso_apps')));
+    await tester.tap(find.byKey(const Key('declaracion')));
+    await tester.pump();
+    await tester.tap(find.text('Aceptar'));
+    // La base en memoria responde fuera del reloj falso de las pruebas.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // Sin consentimiento de perfil y con el permiso concedido: directo al estado.
+    expect(participantes.vigentes.keys, [TipoConsentimiento.usoApps]);
+    expect(find.text('Participante P01'), findsOneWidget);
+    expect(find.text('Todo en verde'), findsOneWidget);
+  });
+}
