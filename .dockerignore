@@ -1,0 +1,40 @@
+# El contexto de build es la raíz del repo, porque las imágenes necesitan
+# backend/ Y contracts/: sobre.py valida contra los JSON Schema, así que sin
+# ellos el servicio arranca y se cae al primer evento.
+#
+# Sin este archivo, el contexto incluiría backend/.venv —más de 20 000
+# archivos— y cada build tardaría minutos en solo enviar el contexto al daemon.
+
+# Entornos y cachés
+**/.venv/
+**/__pycache__/
+**/*.py[cod]
+**/.ruff_cache/
+**/.pytest_cache/
+**/.mypy_cache/
+
+# Nada de esto va en una imagen del backend
+mobile/
+ml/
+paper/
+docs/
+supabase/
+.github/
+.vscode/
+infra/
+
+# Datos y secretos: no deberían existir aquí, y si existen no entran a una imagen
+**/datos/
+**/modelos/
+**/*.parquet
+**/.env
+**/env.json
+**/*.jks
+**/key.properties
+
+# Control de versiones y temporales
+.git/
+.gitignore
+**/*.log
+**/dist/
+**/build/

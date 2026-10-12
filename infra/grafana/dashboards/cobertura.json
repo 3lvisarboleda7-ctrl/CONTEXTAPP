@@ -1,0 +1,528 @@
+{
+  "uid": "contextapp-cobertura",
+  "title": "Cobertura de captura",
+  "description": "Si los participantes están capturando o no. Es el panel que hay que mirar todos los días entre el 20/10 y el 22/11: un participante cuya captura se rompió no avisa, y enterarse el 23/11 ya es tarde (PLAN §6.1).",
+  "tags": ["contextapp", "recoleccion"],
+  "timezone": "America/Lima",
+  "editable": true,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5m",
+  "time": { "from": "now-30d", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "umbral",
+        "label": "Umbral de cobertura (%)",
+        "description": "70 % es el del participante válido (PLAN §6.1). Bajarlo sirve para ver quién está al límite.",
+        "type": "custom",
+        "query": "50,60,70,80",
+        "current": { "text": "70", "value": "70" },
+        "options": [
+          { "text": "50", "value": "50", "selected": false },
+          { "text": "60", "value": "60", "selected": false },
+          { "text": "70", "value": "70", "selected": true },
+          { "text": "80", "value": "80", "selected": false }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "De un vistazo",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Participantes con datos hoy",
+      "description": "Cuántos mandaron al menos un evento hoy. Si este número baja de un día a otro, alguien dejó de capturar.",
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-servicios" },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 10 },
+              { "color": "green", "value": 18 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select count(*)::int as \"con datos hoy\"\nfrom calidad.cobertura_diaria\nwhere dia = current_date and ventanas > 0"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Participantes válidos",
+      "description": "Cumplen los dos criterios de PLAN §6.1 a la vez: 28 días o más con datos Y 70 % o más de cobertura media. La meta es 18.",
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-servicios" },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "max": 25,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 12 },
+              { "color": "green", "value": 18 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "with por_participante as (\n  select\n    participante,\n    count(*) filter (where ventanas > 0) as dias,\n    sum(ventanas)::numeric / nullif(sum(\n      case when dia = current_date\n           then greatest(1, floor(extract(epoch from (now() - current_date)) / 900))\n           else 96 end\n    ), 0) as cobertura\n  from calidad.cobertura_diaria\n  group by participante\n)\nselect count(*)::int as \"validos\"\nfrom por_participante\nwhere dias >= 28 and cobertura >= 0.70"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Cobertura media (7 días)",
+      "description": "Promedio entre participantes de los últimos 7 días completos. Es el criterio de APK del PLAN §15.",
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-servicios" },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.5 },
+              { "color": "green", "value": 0.7 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select coalesce(avg(ventanas / 96.0), 0) as \"cobertura\"\nfrom calidad.cobertura_diaria\nwhere dia between current_date - 7 and current_date - 1"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Alertas de ayer",
+      "description": "Alertas que el servicio de calidad publicó por el día cerrado. Cada una es una llamada que hay que hacer.",
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-servicios" },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1 },
+              { "color": "red", "value": 4 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select count(*)::int as \"alertas\"\nfrom calidad.alertas_enviadas\nwhere dia = current_date - 1"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "A quién llamar",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Cobertura por participante — el peor primero",
+      "description": "La tabla de acción. Ordenada de peor a mejor cobertura, así que a quien hay que llamar está arriba. 'Días sin datos' es lo que más importa: dos días seguidos en cero casi siempre es la optimización de batería de su marca.",
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-servicios" },
+      "gridPos": { "h": 11, "w": 15, "x": 0, "y": 6 },
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "auto", "cellOptions": { "type": "auto" } } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Cobertura" },
+            "properties": [
+              { "id": "unit", "value": "percentunit" },
+              { "id": "decimals", "value": 1 },
+              { "id": "custom.cellOptions", "value": { "type": "gauge", "mode": "gradient" } },
+              { "id": "min", "value": 0 },
+              { "id": "max", "value": 1 },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "red", "value": null },
+                    { "color": "orange", "value": 0.5 },
+                    { "color": "green", "value": 0.7 }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Días" },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": { "type": "color-text" }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "red", "value": null },
+                    { "color": "orange", "value": 20 },
+                    { "color": "green", "value": 28 }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Sin datos (días)" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "green", "value": null },
+                    { "color": "orange", "value": 1 },
+                    { "color": "red", "value": 2 }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": { "show": false, "reducer": ["sum"] },
+        "sortBy": [{ "displayName": "Cobertura", "desc": false }]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "-- Las ventanas esperadas de hoy son solo las transcurridas: a las 09:00\n-- nadie puede tener 96, y comparar contra 96 daria una alerta falsa cada\n-- manana. 900 s = 15 min.\nselect\n  left(c.participante::text, 8) as \"Participante\",\n  count(*) filter (where c.ventanas > 0) as \"Días\",\n  sum(c.ventanas)::int as \"Ventanas\",\n  sum(c.eventos)::int as \"Eventos\",\n  sum(c.ventanas)::numeric / nullif(sum(\n    case when c.dia = current_date\n         then greatest(1, floor(extract(epoch from (now() - current_date)) / 900))\n         else 96 end\n  ), 0) as \"Cobertura\",\n  (current_date - max(c.dia))::int as \"Sin datos (días)\",\n  max(c.dia) as \"Último día\"\nfrom calidad.cobertura_diaria c\nwhere $__timeFilter(c.dia)\ngroup by c.participante\norder by 5 asc nulls first"
+        }
+      ]
+    },
+    {
+      "type": "bargauge",
+      "title": "Días con datos (meta: 28)",
+      "description": "Progreso de cada participante hacia los 28 días que exige PLAN §6.1. En rojo quien no va a llegar si no se recupera.",
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-servicios" },
+      "gridPos": { "h": 11, "w": 9, "x": 15, "y": 6 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "max": 34,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 20 },
+              { "color": "green", "value": 28 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": true }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select\n  left(participante::text, 8) as participante,\n  count(*) filter (where ventanas > 0)::int as dias\nfrom calidad.cobertura_diaria\ngroup by participante\norder by 2 asc"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Tendencia",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 17 },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Cobertura diaria por participante",
+      "description": "Una línea por participante. Lo que se busca a ojo es una línea que cae a cero y se queda: eso es una captura rota, no un día tranquilo.",
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-servicios" },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 18 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "transparent", "value": null },
+              { "color": "red", "value": 0 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "asc" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "select\n  dia as time,\n  left(participante::text, 8) as metric,\n  ventanas / 96.0 as value\nfrom calidad.cobertura_diaria\nwhere $__timeFilter(dia)\norder by 1"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Outbox pendiente y retraso del relay",
+      "description": "La alarma más importante del backend. Si las pendientes crecen y NO bajan, el relay no está dando vuelta y nada llega al bus. Con la PC apagada el retraso sube sin parar; al encenderla tiene que volver a cerca de cero.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 18 },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "retraso de la más vieja" },
+            "properties": [
+              { "id": "unit", "value": "s" },
+              { "id": "custom.axisPlacement", "value": "right" }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "contextapp_relay_pendientes",
+          "legendFormat": "filas pendientes"
+        },
+        {
+          "refId": "B",
+          "expr": "contextapp_relay_retraso_segundos",
+          "legendFormat": "retraso de la más vieja"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Salud del backend",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 27 },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Eventos procesados por tipo",
+      "description": "Lo que el backend está digiriendo, por routing key. Si uso.registrado cae a cero y los demás siguen, el problema está en la captura de apps y no en el bus.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 28 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 20,
+            "stacking": { "mode": "normal" },
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (tipo) (rate(contextapp_eventos_procesados_total[5m]))",
+          "legendFormat": "{{tipo}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Descartados a la DLQ y reintentos",
+      "description": "Lo que tiene que estar en cero. Si 'descartados' sube, hay un error en la app: está mandando eventos que no cumplen su contrato, y reintentarlos no los va a arreglar. Los reintentos en cambio son normales si la base parpadea.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 28 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 0.001 }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byRegexp", "options": "descartado.*" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "reintentados" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
+          }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (motivo) (rate(contextapp_eventos_descartados_total[5m]))",
+          "legendFormat": "descartado: {{motivo}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(contextapp_eventos_reintentados_total[5m]))",
+          "legendFormat": "reintentados"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Mensajes en las colas y en las DLQ",
+      "description": "Una cola que crece es un consumidor caído o lento. Una DLQ con mensajes es trabajo perdido que hay que mirar a mano en http://localhost:15672.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 36 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byRegexp", "options": ".*\\.dlq" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } },
+              { "id": "custom.lineWidth", "value": 3 }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["lastNotNull", "max"] },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rabbitmq_queue_messages{vhost=\"contextapp\"}",
+          "legendFormat": "{{queue}}"
+        }
+      ]
+    }
+  ]
+}
