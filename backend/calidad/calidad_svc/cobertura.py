@@ -20,10 +20,21 @@ por qué ocupar la base que guarda los datos personales.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from psycopg import AsyncCursor
 
 ESQUEMA = "calidad"
+
+# El estudio es en Lima. TODA cuenta de dias y ventanas se hace en esta zona,
+# nunca en la del servidor ni en la del dato que llega.
+#
+# Esto NO es una preferencia de formato. `recibido_en` lo pone Supabase con
+# now(), que es UTC, y en UTC el dia de un limeno se corta a las 19:00: un
+# evento de las 21:00 del martes cae en el miercoles, y la cobertura de cada
+# dia mezcla dos. Con 34 dias de recoleccion eso corre el conteo entero y
+# cambia quien cuenta como participante valido.
+ZONA = ZoneInfo("America/Lima")
 
 # La app captura cada 15 min, que es el mínimo de WorkManager en Android.
 MINUTOS_VENTANA = 15
@@ -79,14 +90,33 @@ async def preparar(cur: AsyncCursor) -> None:
     await cur.execute(DDL)
 
 
-def ventana_de(momento: datetime) -> tuple[date, int]:
-    """(día, índice de ventana 0–95) en la hora local del participante.
+def ahora() -> datetime:
+    """El instante actual en la zona del estudio."""
+    return datetime.now(ZONA)
 
-    Se usa la hora local y no UTC a propósito: «su día» es el día que vivió esa
-    persona. En UTC, el día de un participante de Lima se cortaría a las 19:00
-    y la cobertura de cada día mezclaría dos.
+
+def hoy() -> date:
+    """El día de hoy en Lima, que no siempre es el del servidor."""
+    return ahora().date()
+
+
+def ventana_de(momento: datetime) -> tuple[date, int]:
+    """(día, índice de ventana 0–95) en la hora de Lima.
+
+    **Convierte a la zona del estudio**; no se fía de la que traiga el dato.
+    Ese era el error: `recibido_en` viene de Supabase en UTC, así que usar
+    `momento.hour` tal cual contaba las ventanas con la hora UTC y corría el
+    día cinco horas. El mismo instante daba dos resultados distintos según
+    cómo estuviera representado.
     """
-    return momento.date(), (momento.hour * 60 + momento.minute) // MINUTOS_VENTANA
+    if momento.tzinfo is None:
+        # Un datetime sin zona asume la del servidor, que en un contenedor es
+        # UTC. Es justo el error que esto evita, así que no se acepta.
+        raise ValueError(
+            f"ventana_de necesita un datetime con zona horaria, llegó {momento!r}"
+        )
+    local = momento.astimezone(ZONA)
+    return local.date(), (local.hour * 60 + local.minute) // MINUTOS_VENTANA
 
 
 async def registrar(cur: AsyncCursor, participante: str, momento: datetime) -> bool:
@@ -127,9 +157,9 @@ async def cobertura_de(
     fila = await cur.fetchone()
     con_datos = int(fila[0]) if fila else 0
 
-    if dia == date.today():
-        ahora = datetime.now()
-        esperadas = max(1, (ahora.hour * 60 + ahora.minute) // MINUTOS_VENTANA)
+    if dia == hoy():
+        n = ahora()
+        esperadas = max(1, (n.hour * 60 + n.minute) // MINUTOS_VENTANA)
     else:
         esperadas = VENTANAS_POR_DIA
 
@@ -181,5 +211,6 @@ async def olvidar_participante(cur: AsyncCursor, participante: str) -> None:
         )
 
 
-def dia_anterior(hoy: date | None = None) -> date:
-    return (hoy or date.today()) - timedelta(days=1)
+def dia_anterior(referencia: date | None = None) -> date:
+    """El último día cerrado, en Lima."""
+    return (referencia or hoy()) - timedelta(days=1)
