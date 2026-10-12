@@ -94,6 +94,7 @@ supabase db push      # luego, enlazado al proyecto real
 | `0008_modelos.sql` | `modelos`: versión, participante, ruta del ONNX en Storage, umbrales y métricas. El participante lee **solo el suyo** | Nueva |
 | `0009_riesgo.sql` | `eventos_riesgo`: decisiones del launcher y confirmaciones "fui yo" | Nueva |
 | `0010_privacidad.sql` | `fn_retirar_participante` (marca de retiro, publica `participante.retirado`, borra el outbox pendiente), `fn_exportar_datos` | Nueva |
+| `0011_datos.sql` | `sesiones`, `usos` y `movimiento`, más la vista `v_usos_dataset` que exporta `ml/extraccion.py`. Mismo trato que `ubicaciones`: restringidas, el participante no las lee | Nueva (apareció al escribir la ingesta) |
 
 La CLI no aplica una migración con un número menor que la última que ya está en el proyecto: por eso el reset en dev, y por eso los números siguen el orden en que se crean.
 
@@ -184,6 +185,7 @@ Levanta una base desechable con la imagen `supabase/postgres` de la misma versi�
 | `08_simulacros.sql` | Marcar inicio y fin; el escenario solo acepta A o B |
 | `09_modelos.sql` | Cada participante lee **solo su** modelo y sus umbrales |
 | `10_privacidad.sql` | Retirarse borra el outbox pendiente y deja la marca de retiro |
+| `11_datos.sql` | `paquete` XOR `paquete_hash`, latitud y longitud juntas, la vista excluye `prueba` y mantiene `simulacro`, y nadie lee estas tablas con la clave pública |
 
 Las ayudas están en `tests/00_ayudas.sql`: `test_igual`, `test_cierto`, `test_falla` y `test_ok`, heredadas, más las de ContextApp. `test_usuario(uid)` da de alta un usuario en Auth. `test_sobre(tipo, data, id)` arma un sobre válido. `test_como(rol, uid)` simula la sesión que PostgREST arma con el JWT:
 

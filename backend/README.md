@@ -2,17 +2,17 @@
 
 Cada servicio es un paquete independiente del workspace. Los servicios **nunca se importan entre sí**: solo se comunican por eventos. Lo único compartido es `comun/` (infraestructura).
 
-| Carpeta | Paquete | Etapa del pipeline | Dueño |
-|---|---|---|---|
-| `comun/` | `contextapp_comun` | — (sobre, bus, idempotencia, observabilidad, salud) | Elvis |
-| `relay/` | `relay_svc` | Puente outbox de Supabase ↔ RabbitMQ | Elvis |
-| `ingesta/` | `ingesta_svc` | INGESTA: valida, normaliza y persiste cada evento | Elvis |
-| `calidad/` | `calidad_svc` | Cobertura por participante → `calidad.alerta.v1` | Elvis |
-| `paradas/` | `paradas_svc` | PROCESAMIENTO: paradas y lugares habituales diarios | Juan |
-| `registro_modelos/` | `registro_svc` | Publica el ONNX, los umbrales y las métricas → `modelo.publicado.v1` | Elvis |
-| `adaptacion/` | `adaptacion_svc` | ADAPTACIÓN: "fui yo", recalibración, cambio de hábitos | Elvis |
-| `lanzador_fase1.py` | — | Fase 1: los 5 consumidores en un proceso | Elvis |
-| `tests_integracion/` | — | Flujo completo y resiliencia contra RabbitMQ y Postgres reales | Todos |
+| Carpeta | Paquete | Etapa del pipeline | Dueño | Estado |
+|---|---|---|---|---|
+| `comun/` | `contextapp_comun` | — (sobre, bus, idempotencia, observabilidad, salud, bucle) | Elvis | **escrito** |
+| `relay/` | `relay_svc` | Puente outbox de Supabase ↔ RabbitMQ | Elvis | **escrito** |
+| `ingesta/` | `ingesta_svc` | INGESTA: valida, normaliza y persiste cada evento | Elvis | **escrito** |
+| `calidad/` | `calidad_svc` | Cobertura por participante → `calidad.alerta.v1` | Elvis | **escrito** |
+| `paradas/` | `paradas_svc` | PROCESAMIENTO: paradas y lugares habituales diarios | Juan | pendiente |
+| `registro_modelos/` | `registro_svc` | Publica el ONNX, los umbrales y las métricas → `modelo.publicado.v1` | Elvis | pendiente (S3) |
+| `adaptacion/` | `adaptacion_svc` | ADAPTACIÓN: "fui yo", recalibración, cambio de hábitos | Elvis | pendiente (S5) |
+| `lanzador_fase1.py` | — | Fase 1: los consumidores en un proceso; saltea los que no existen | Elvis | **escrito** |
+| `tests_integracion/` | — | Flujo completo contra RabbitMQ y Postgres reales | Todos | **8 pruebas** |
 
 La hoja de ruta de `paradas/` está en [ml/README.md](../ml/README.md#hoja-de-ruta-juan), junto con la de `ml/`.
 
@@ -31,9 +31,25 @@ La hoja de ruta de `paradas/` está en [ml/README.md](../ml/README.md#hoja-de-ru
 ```powershell
 cd backend
 uv sync                          # crea .venv con todos los paquetes del workspace
-uv run pytest                    # pruebas
 uv run ruff check .              # lint
-uv run python lanzador_fase1.py  # Fase 1 (requiere infra/.env y la infraestructura levantada)
+uv run pytest                    # unitarias (las de integración se saltean solas)
+uv run python -m relay_svc       # el relay, aparte
+uv run python lanzador_fase1.py  # los consumidores, en un proceso
 ```
 
-Los archivos de cada servicio hoy solo tienen su descripción: el código empieza con la S1 (13–19/10).
+Los dos últimos necesitan `infra/.env` y la Fase 1 levantada (`docker compose -f infra/docker-compose.fase1.yml up -d`).
+
+### Pruebas de integración
+
+```powershell
+bash backend/tests_integracion/levantar.sh           # todas
+bash backend/tests_integracion/levantar.sh -k relay  # una
+```
+
+Levanta RabbitMQ y una base con la **misma imagen que los proyectos de Supabase** y las migraciones aplicadas, corre las pruebas y lo borra todo. No toca ningún proyecto de Supabase y puede correr con la Fase 1 encendida en paralelo: usa otros puertos (5434 y 5673). Lo mismo corre en CI (`backend.yml`), con servicios del runner en vez del script.
+
+## Dos trampas de Windows que ya costaron un rato
+
+**1. `127.0.0.1`, nunca `localhost`.** En Windows, `localhost` resuelve `::1` antes que `127.0.0.1`, Docker publica los puertos solo en IPv4, y psycopg en modo asíncrono se queda **colgado esperando**: sin error, sin timeout y sin un log que lo explique. Las URL de `infra/.env` van con la IP.
+
+**2. El bucle de asyncio.** `asyncio.run()` usa `ProactorEventLoop`, y psycopg asíncrono no funciona con ese bucle (`InterfaceError`). La PC del equipo es Windows, así que esto rompe el backend entero, no solo las pruebas. Está resuelto en un solo lugar, [comun/contextapp_comun/bucle.py](comun/contextapp_comun/bucle.py): **los puntos de entrada usan `bucle.ejecutar(main())`, no `asyncio.run(main())`.**
