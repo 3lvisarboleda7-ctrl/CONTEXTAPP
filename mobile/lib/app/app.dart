@@ -3,6 +3,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config.dart';
 import '../core/entorno.dart';
+import '../datos/nativo/captura_nativa.dart';
+import '../datos/remoto/participantes.dart';
+import '../servicios/onboarding.dart';
+import '../ui/onboarding/flujo_inicio.dart';
 
 Future<void> arrancar(Entorno entorno) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,7 +41,13 @@ class ContextApp extends StatelessWidget {
           ? Banner(message: 'DEV', location: BannerLocation.topEnd, child: child!)
           : child!,
       home: configurada
-          ? const Scaffold(body: Center(child: Text('ContextApp')))
+          ? FlujoInicio(
+              onboarding: Onboarding(
+                participantes: ParticipantesSupabase(),
+                captura: CapturaNativa(),
+                entorno: entorno,
+              ),
+            )
           : const SinConfiguracion(),
     );
   }

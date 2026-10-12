@@ -62,6 +62,15 @@ class CapturaNativa {
   Future<bool> tienePermisoUso() async =>
       await _canal.invokeMethod<bool>('tienePermisoUso') ?? false;
 
+  /// Fabricante, modelo y API level, para `participantes`. Nunca un identificador del aparato.
+  Future<({String modelo, int versionAndroid})> infoCelular() async {
+    final mapa = await _canal.invokeMapMethod<String, Object?>('infoCelular') ?? const {};
+    return (
+      modelo: mapa['modelo'] as String? ?? 'desconocido',
+      versionAndroid: (mapa['versionAndroid'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   /// Abre la pantalla de Ajustes donde el participante concede el acceso.
   Future<void> abrirAjustesUso() => _canal.invokeMethod<void>('abrirAjustesUso');
 

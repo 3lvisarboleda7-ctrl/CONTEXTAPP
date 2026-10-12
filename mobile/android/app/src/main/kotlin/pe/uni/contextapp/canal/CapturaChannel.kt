@@ -2,6 +2,7 @@ package pe.uni.contextapp.canal
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -43,6 +44,12 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
             try {
                 val valor: Any? = when (llamada.method) {
                     "tienePermisoUso" -> colector.tienePermiso()
+                    // Para participantes.modelo_celular y version_android: el
+                    // fabricante y el modelo, nunca un identificador del aparato.
+                    "infoCelular" -> mapOf(
+                        "modelo" to "${Build.MANUFACTURER} ${Build.MODEL}",
+                        "versionAndroid" to Build.VERSION.SDK_INT,
+                    )
                     "activar" -> {
                         buffer.activar(System.currentTimeMillis())
                         CapturaPeriodicaWorker.programar(context)
