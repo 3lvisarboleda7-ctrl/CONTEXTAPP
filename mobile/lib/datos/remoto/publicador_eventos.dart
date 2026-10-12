@@ -45,12 +45,16 @@ class ResultadoPublicacion {
     this.descartados = 0,
     this.pendientes = 0,
     this.retirado = false,
+    this.sinConexion = false,
   });
 
   final int enviados;
   final int descartados;
   final int pendientes;
   final bool retirado;
+
+  /// Se detuvo porque no hubo respuesta del servidor (red, timeout).
+  final bool sinConexion;
 }
 
 /// Envía el outbox de a uno y en orden, del más antiguo al más nuevo.
@@ -78,6 +82,7 @@ class PublicadorEventos {
     var enviados = 0;
     var descartados = 0;
     var renovada = false;
+    _ultimoError = null;
 
     final cola =
         await (base.select(base.outbox)
@@ -115,6 +120,7 @@ class PublicadorEventos {
             enviados: enviados,
             descartados: descartados,
             pendientes: await _contar(),
+            sinConexion: _ultimoError is! PostgrestException,
           );
       }
     }
@@ -130,6 +136,7 @@ class PublicadorEventos {
       await enviar(jsonDecode(fila.sobre) as Map<String, Object?>);
       return Respuesta.aceptado;
     } catch (e) {
+      _ultimoError = e;
       final respuesta = clasificarError(e);
       if (respuesta == Respuesta.descartar) {
         dev.log('Evento ${fila.idEvento} (${fila.tipo}) descartado: $e', name: 'ContextApp.Envio');
@@ -137,6 +144,8 @@ class PublicadorEventos {
       return respuesta;
     }
   }
+
+  Object? _ultimoError;
 
   Future<void> _borrar(OutboxData fila) =>
       (base.delete(base.outbox)..where((o) => o.seq.equals(fila.seq))).go();

@@ -4,7 +4,7 @@ import '../datos/remoto/participantes.dart';
 import '../dominio/modelos/consentimiento.dart';
 import '../dominio/modelos/perfil.dart';
 
-enum PasoOnboarding { login, consentimiento, perfil, permisoUso, listo }
+enum PasoOnboarding { login, retirado, consentimiento, perfil, permisoUso, listo }
 
 /// Decide qué le falta al participante y ejecuta cada paso (PLAN §14.1, S5).
 ///
@@ -20,6 +20,9 @@ class Onboarding {
 
   Future<PasoOnboarding> siguientePaso() async {
     if (!participantes.haySesion) return PasoOnboarding.login;
+    // Retirarse cierra todos los consentimientos: sin este paso, la app
+    // volvería a pedirlos como si fuera un participante nuevo.
+    if (await participantes.retiradoEn() != null) return PasoOnboarding.retirado;
 
     final vigentes = await participantes.consentimientosVigentes();
     // Sin el de uso de apps con la versión actual del texto no se puede seguir.

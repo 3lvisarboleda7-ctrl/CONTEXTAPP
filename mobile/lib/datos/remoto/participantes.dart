@@ -32,6 +32,18 @@ abstract interface class Participantes {
 
   /// `P01`, `P02`…: lo asigna el servidor al crear la cuenta.
   Future<String> codigo();
+
+  /// Quitar un solo tipo de dato (CONSENTIMIENTO.md → Tus derechos).
+  Future<void> revocar(TipoConsentimiento tipo);
+
+  /// Derecho de acceso: lo que el servidor tiene de este participante.
+  Future<Map<String, Object?>> exportarDatos();
+
+  /// Derecho de cancelación. Irreversible: el servidor ya no acepta más eventos.
+  Future<void> retirarse();
+
+  /// Cuándo se retiró, o nulo si sigue en el estudio.
+  Future<DateTime?> retiradoEn();
 }
 
 class ParticipantesSupabase implements Participantes {
@@ -93,6 +105,24 @@ class ParticipantesSupabase implements Participantes {
         'flavor': flavor,
       })
       .eq('id', _uid);
+
+  @override
+  Future<void> revocar(TipoConsentimiento tipo) =>
+      _cliente.rpc<void>('fn_revocar_consentimiento', params: {'tipo': tipo.codigo});
+
+  @override
+  Future<Map<String, Object?>> exportarDatos() async =>
+      (await _cliente.rpc<Map<String, dynamic>>('fn_exportar_datos')).cast<String, Object?>();
+
+  @override
+  Future<void> retirarse() => _cliente.rpc<void>('fn_retirar_participante');
+
+  @override
+  Future<DateTime?> retiradoEn() async {
+    final fila = await _cliente.from('participantes').select('retirado_en').eq('id', _uid).single();
+    final texto = fila['retirado_en'] as String?;
+    return texto == null ? null : DateTime.parse(texto).toLocal();
+  }
 
   @override
   Future<String> codigo() async {
