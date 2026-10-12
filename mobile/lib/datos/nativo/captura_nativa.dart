@@ -1,0 +1,101 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
+/// Un hecho que la captura nativa dejó en su buffer SQLite.
+///
+/// Todavía no es un evento: el sobre CloudEvents, la categoría del catálogo y
+/// la decisión de enviar el paquete en claro o como *hash* se agregan en Dart
+/// antes de pasarlo al outbox (PLAN §7.2).
+class RegistroCapturado {
+  const RegistroCapturado({
+    required this.id,
+    required this.tipo,
+    required this.instante,
+    required this.datos,
+  });
+
+  factory RegistroCapturado.desdeMapa(Map<Object?, Object?> mapa) => RegistroCapturado(
+    id: (mapa['id']! as num).toInt(),
+    tipo: mapa['tipo']! as String,
+    instante: DateTime.fromMillisecondsSinceEpoch((mapa['instanteMs']! as num).toInt()),
+    datos: jsonDecode(mapa['datos']! as String) as Map<String, Object?>,
+  );
+
+  /// Posición en el buffer nativo; sirve para confirmar hasta dónde se leyó.
+  final int id;
+
+  /// `sesion.iniciada`, `sesion.terminada` o `uso.registrado`.
+  final String tipo;
+
+  final DateTime instante;
+  final Map<String, Object?> datos;
+}
+
+/// Estado de la captura nativa, para la pantalla de estado.
+class EstadoCapturaNativa {
+  const EstadoCapturaNativa({
+    required this.activa,
+    required this.pendientes,
+    required this.consultadoHasta,
+  });
+
+  final bool activa;
+
+  /// Registros en el buffer nativo que Dart todavía no pasó a su outbox.
+  final int pendientes;
+
+  /// Hasta dónde llegó la última consulta a `UsageStatsManager`. Nulo si nunca corrió.
+  final DateTime? consultadoHasta;
+}
+
+/// Lado Dart de `canal/CapturaChannel.kt`. Los nombres de los métodos tienen que
+/// coincidir en los dos archivos.
+class CapturaNativa {
+  CapturaNativa({MethodChannel? canal}) : _canal = canal ?? const MethodChannel(nombreCanal);
+
+  static const nombreCanal = 'pe.uni.contextapp/captura';
+
+  final MethodChannel _canal;
+
+  /// "Acceso a datos de uso" concedido en Ajustes.
+  Future<bool> tienePermisoUso() async =>
+      await _canal.invokeMethod<bool>('tienePermisoUso') ?? false;
+
+  /// Abre la pantalla de Ajustes donde el participante concede el acceso.
+  Future<void> abrirAjustesUso() => _canal.invokeMethod<void>('abrirAjustesUso');
+
+  /// Empieza a capturar desde ahora. Solo después del consentimiento de uso de apps.
+  Future<void> activar() => _canal.invokeMethod<void>('activar');
+
+  /// Detiene la captura y cierra la sesión abierta. Al reactivar, no se recupera lo pausado.
+  Future<void> pausar() => _canal.invokeMethod<void>('pausar');
+
+  /// Corre un lote ya, sin esperar al worker. Devuelve cuántos registros dejó.
+  Future<int> capturarAhora() async => await _canal.invokeMethod<int>('capturarAhora') ?? 0;
+
+  Future<EstadoCapturaNativa> estado() async {
+    final mapa = await _canal.invokeMapMethod<String, Object?>('estado') ?? const {};
+    final hasta = (mapa['consultadoHastaMs'] as num?)?.toInt() ?? 0;
+    return EstadoCapturaNativa(
+      activa: mapa['activa'] as bool? ?? false,
+      pendientes: (mapa['pendientes'] as num?)?.toInt() ?? 0,
+      consultadoHasta: hasta > 0 ? DateTime.fromMillisecondsSinceEpoch(hasta) : null,
+    );
+  }
+
+  /// Los registros más antiguos primero.
+  Future<List<RegistroCapturado>> leerPendientes({int limite = 200}) async {
+    final lista = await _canal.invokeListMethod<Object?>('leerPendientes', {'limite': limite});
+    return [
+      for (final r in lista ?? const []) RegistroCapturado.desdeMapa(r! as Map<Object?, Object?>),
+    ];
+  }
+
+  /// Borra del buffer nativo todo hasta [hastaId], ya guardado en el outbox de Dart.
+  Future<void> confirmar(int hastaId) =>
+      _canal.invokeMethod<void>('confirmar', {'hastaId': hastaId});
+
+  /// Retirarse del estudio: detiene la captura y borra el buffer nativo.
+  Future<void> vaciar() => _canal.invokeMethod<void>('vaciar');
+}
