@@ -1,0 +1,151 @@
+name: Backend
+
+# Dos trabajos:
+#   unitarias     ruff + pytest sin Docker. Rápido, corre siempre.
+#   integracion   el flujo completo contra RabbitMQ y Postgres de verdad.
+#
+# La integración usa servicios de Actions en vez del script levantar.sh: el
+# script existe para la PC del equipo, donde hay que crear la red y esperar a
+# que los contenedores arranquen. En Actions eso lo hace el runner.
+#
+# La base de la integración es la MISMA imagen que los proyectos de Supabase,
+# con las migraciones aplicadas. Un postgres:17 normal no tendría auth.uid() ni
+# los roles, y las escrituras con service_role pasarían por motivos equivocados.
+#
+# No usa ningún secreto: no toca ningún proyecto de Supabase.
+
+on:
+  push:
+    branches: [main, recoleccion]
+    paths:
+      - "backend/**"
+      - "contracts/**"
+      - "supabase/migrations/**"
+      - "infra/rabbitmq/definitions.json"
+      - ".github/workflows/backend.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "contracts/**"
+      - "supabase/migrations/**"
+      - "infra/rabbitmq/definitions.json"
+      - ".github/workflows/backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  unitarias:
+    name: Lint y pruebas unitarias
+    # Fijo, no ubuntu-latest: ese alias pasa a Ubuntu 26 el 2026-10-19, en
+    # plena recolección.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Sincronizar
+        run: uv sync --frozen
+
+      - name: ruff
+        run: uv run ruff check .
+
+      # Las de integración se saltean solas si faltan las variables de entorno.
+      - name: Pruebas unitarias
+        run: uv run pytest -q
+
+  integracion:
+    name: Flujo completo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    services:
+      supabase:
+        image: supabase/postgres:17.11.0.002
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+      rabbitmq:
+        image: rabbitmq:4-management
+        env:
+          RABBITMQ_DEFAULT_USER: contextapp
+          RABBITMQ_DEFAULT_PASS: contextapp
+          RABBITMQ_DEFAULT_VHOST: contextapp
+        ports: ["5673:5672", "15673:15672"]
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
+          --health-interval 10s
+          --health-timeout 10s
+          --health-retries 12
+
+    env:
+      # 127.0.0.1 y no localhost: en Windows localhost resuelve ::1 primero y
+      # psycopg se cuelga. En el runner da igual, pero se deja igual que en
+      # levantar.sh para que lo que falla aquí falle también en la PC.
+      AMQP_URL: amqp://contextapp:contextapp@127.0.0.1:5673/contextapp
+      SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:5434/postgres
+      SERVICIOS_DB_URL: postgresql://postgres:postgres@127.0.0.1:5434/servicios
+      PGPASSWORD: postgres
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Sincronizar
+        run: uv sync --frozen
+
+      - name: Instalar psql
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+
+      - name: Aplicar las migraciones
+        working-directory: .
+        run: |
+          correr() { psql -h 127.0.0.1 -p 5434 -U postgres -d "${2:-postgres}" -v ON_ERROR_STOP=1 -q -f "$1"; }
+          correr supabase/tests/preparar_base.sql
+          for m in supabase/migrations/*.sql; do
+            echo "  $(basename "$m")"
+            correr "$m"
+          done
+          psql -h 127.0.0.1 -p 5434 -U postgres -d postgres -q -c "create database servicios"
+
+      - name: Importar la topología de RabbitMQ
+        working-directory: .
+        run: |
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 3 \
+            -u contextapp:contextapp -H "content-type: application/json" \
+            -X POST --data-binary @infra/rabbitmq/definitions.json \
+            http://127.0.0.1:15673/api/definitions
+          echo "topología importada"
+
+      - name: Pruebas de integración
+        run: uv run pytest tests_integracion -q
+
+      # Que el lanzador arranque de verdad. Sin esto, un error de import en
+      # cualquier servicio recién se vería al levantar la Fase 1 a mano.
+      - name: El lanzador arranca y se detiene limpio
+        run: timeout 20 uv run python lanzador_fase1.py || [ $? -eq 124 ]

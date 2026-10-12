@@ -9,7 +9,7 @@
 | `supabase-keepalive.yml` | Heredado. **Sin cambios** | Todos los días a las 07:00 (Lima); manual | `select now()` en cada proyecto para que el plan gratuito no los pause |
 | `permisos.yml` | Nuevo, **hecho** | PR y push a `main` o `recoleccion` que toque `mobile/android/` | Compara los permisos del manifiesto con la lista congelada y **falla** si se agregó, se quitó uno o apareció `QUERY_ALL_PACKAGES` |
 | `contratos.yml` | Nuevo, **hecho** | PR y push que toque `contracts/` | Valida los ejemplos contra los JSON Schema en las dos capas, exige que cada schema tenga ejemplos, que los inválidos sigan siendo rechazados y que cada tipo del outbox tenga su schema |
-| `backend.yml` | Nuevo (S1) | PR que toque `backend/` | `ruff` + `pytest` + integración con RabbitMQ y Postgres reales |
+| `backend.yml` | Nuevo, **hecho** | PR y push que toque `backend/`, `contracts/`, las migraciones o la topología | `ruff` + unitarias, y el flujo completo contra RabbitMQ y una base con la misma imagen de Supabase y las migraciones aplicadas. Además comprueba que `lanzador_fase1.py` arranca de verdad |
 | `ml.yml` | **Nuevo (S5)** | PR que toque `ml/` o `mobile/android/**/inferencia/` | Pruebas del pipeline + **paridad Python–Kotlin** sobre los 200 vectores de `ml/paridad/`, con tolerancia < 1e-4 |
 
 **Minutos de Actions:** en un repo privado gratuito hay 2000 minutos al mes. Una APK tarda unos 10 minutos y cada PR unos 3. Por eso los workflows solo corren cuando el cambio toca su carpeta, y la APK se compila una sola vez por merge.

@@ -8,6 +8,10 @@ dependencies = [
     "pydantic>=2.9",
     "psycopg[binary]>=3.2",
     "jsonschema>=4.23",
+    # NO es opcional: sin el, jsonschema trata "format" como documentacion
+    # y un time sin zona horaria pasa como valido. sobre.py se niega a
+    # cargar si falta.
+    "rfc3339-validator>=0.1.4",
     "fastapi>=0.115",
     "uvicorn>=0.32",
     "prometheus-client>=0.21",
