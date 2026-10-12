@@ -35,6 +35,14 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
     }
 
     private fun atender(llamada: MethodCall, resultado: MethodChannel.Result) {
+        if (llamada.method == "abrirEnlace") {
+            // El navegador descarga la APK y ofrece instalarla: así no hace
+            // falta REQUEST_INSTALL_PACKAGES, que no está en la lista congelada.
+            val url = Uri.parse(llamada.argument<String>("url"))
+            context.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            resultado.success(null)
+            return
+        }
         if (llamada.method == "abrirAjustesUso" || llamada.method == "abrirAjustes") {
             val destino = if (llamada.method == "abrirAjustesUso") "uso" else llamada.argument<String>("destino")
             context.startActivity(intentAjustes(destino).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
