@@ -15,11 +15,15 @@ import java.util.concurrent.TimeUnit
  * Cada 15 min, el mínimo que permite Android (PLAN §11.1): sin servicio en
  * primer plano ni notificación permanente. Android puede atrasarlo en Doze; no
  * se pierde nada, porque el siguiente lote consulta desde donde quedó este.
+ *
+ * Primero captura (Kotlin) y después envía (Dart, [SincronizacionDart]). Si el
+ * envío falla, lo capturado queda en el buffer para el próximo intento.
  */
 class CapturaPeriodicaWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
 
     override fun doWork(): Result = try {
         UsoAppsCollector(applicationContext).capturar()
+        SincronizacionDart(applicationContext).ejecutar()
         Result.success()
     } catch (e: Exception) {
         Log.e("ContextApp.Captura", "Falló un lote de captura", e)

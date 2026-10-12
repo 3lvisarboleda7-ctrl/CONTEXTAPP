@@ -1,12 +1,14 @@
 package pe.uni.contextapp.captura
 
 import android.app.AppOpsManager
+import android.app.KeyguardManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.os.PowerManager
 import android.os.Process
 import android.os.UserManager
 import android.util.Log
@@ -36,6 +38,20 @@ class UsoAppsCollector(private val context: Context) {
             context.packageName,
         )
         return modo == AppOpsManager.MODE_ALLOWED
+    }
+
+    /**
+     * Empieza a capturar desde ahora, con la sesión abierta si el celular está
+     * en uso en este momento (ver [ProcesadorUso.iniciar]).
+     */
+    fun activar() {
+        synchronized(CANDADO) {
+            val ahora = System.currentTimeMillis()
+            val encendida = context.getSystemService(PowerManager::class.java).isInteractive
+            val bloqueado = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+            val (estado, registros) = procesador.iniciar(encendida, bloqueado, ahora)
+            buffer.activar(ahora, estado, registros.map(::serializar))
+        }
     }
 
     /** Devuelve cuántos registros nuevos dejó en el buffer. */

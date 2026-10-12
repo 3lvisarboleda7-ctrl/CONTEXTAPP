@@ -3,9 +3,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config.dart';
 import '../core/entorno.dart';
+import '../datos/local/base_local.dart';
 import '../datos/nativo/captura_nativa.dart';
+import '../datos/remoto/catalogo_remoto.dart';
 import '../datos/remoto/participantes.dart';
+import '../datos/remoto/publicador_eventos.dart';
 import '../servicios/onboarding.dart';
+import '../servicios/sincronizador.dart';
 import '../ui/onboarding/flujo_inicio.dart';
 
 Future<void> arrancar(Entorno entorno) async {
@@ -18,16 +22,36 @@ Future<void> arrancar(Entorno entorno) async {
       publishableKey: Config.supabasePublishableKey,
     );
   }
-  runApp(ContextApp(entorno: entorno, configurada: Config.tieneSupabase));
+  runApp(ContextApp(entorno: entorno, inicio: Config.tieneSupabase ? _flujo(entorno) : null));
+}
+
+/// Se arma una sola vez: la base local no debe abrirse dos veces.
+Widget _flujo(Entorno entorno) {
+  final captura = CapturaNativa();
+  final base = BaseLocal();
+  return FlujoInicio(
+    onboarding: Onboarding(
+      participantes: ParticipantesSupabase(),
+      captura: captura,
+      entorno: entorno,
+    ),
+    sincronizador: Sincronizador(
+      base: base,
+      captura: captura,
+      publicador: PublicadorEventos.supabase(base),
+      descargarCatalogo: descargarCatalogo,
+      entorno: entorno,
+    ),
+  );
 }
 
 class ContextApp extends StatelessWidget {
-  const ContextApp({super.key, required this.entorno, this.configurada = false});
+  const ContextApp({super.key, required this.entorno, this.inicio});
 
   final Entorno entorno;
 
-  /// Si Supabase quedó inicializado en [arrancar].
-  final bool configurada;
+  /// Nulo si la APK se compiló sin Supabase.
+  final Widget? inicio;
 
   @override
   Widget build(BuildContext context) {
@@ -40,15 +64,7 @@ class ContextApp extends StatelessWidget {
       builder: (context, child) => entorno == Entorno.dev
           ? Banner(message: 'DEV', location: BannerLocation.topEnd, child: child!)
           : child!,
-      home: configurada
-          ? FlujoInicio(
-              onboarding: Onboarding(
-                participantes: ParticipantesSupabase(),
-                captura: CapturaNativa(),
-                entorno: entorno,
-              ),
-            )
-          : const SinConfiguracion(),
+      home: inicio ?? const SinConfiguracion(),
     );
   }
 }

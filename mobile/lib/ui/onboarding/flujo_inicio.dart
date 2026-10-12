@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/errores.dart';
 import '../../servicios/onboarding.dart';
+import '../../servicios/sincronizador.dart';
 import '../consentimiento/consentimiento_pantalla.dart';
 import '../estado/estado_pantalla.dart';
 import '../perfil/perfil_pantalla.dart';
@@ -11,9 +12,10 @@ import 'permiso_uso_pantalla.dart';
 /// Muestra la pantalla del paso que le falta al participante y, al terminar
 /// cada uno, vuelve a preguntar a [Onboarding] cuál sigue.
 class FlujoInicio extends StatefulWidget {
-  const FlujoInicio({super.key, required this.onboarding});
+  const FlujoInicio({super.key, required this.onboarding, required this.sincronizador});
 
   final Onboarding onboarding;
+  final Sincronizador sincronizador;
 
   @override
   State<FlujoInicio> createState() => _FlujoInicioState();
@@ -100,6 +102,7 @@ class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
             entorno: _o.entorno,
             codigo: _o.participantes.codigo(),
             captura: _o.captura,
+            sincronizador: widget.sincronizador,
             alCerrarSesion: _yLuego(_o.participantes.cerrarSesion),
           ),
         };

@@ -1,0 +1,72 @@
+import 'dart:developer' as dev;
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/config.dart';
+import '../core/entorno.dart';
+import '../datos/local/base_local.dart';
+import '../datos/nativo/captura_nativa.dart';
+import '../datos/remoto/catalogo_remoto.dart';
+import '../datos/remoto/publicador_eventos.dart';
+import 'sincronizador.dart';
+
+/// Canal por el que el worker sabe que Dart terminó. El otro lado es
+/// `trabajo/SincronizacionDart.kt`.
+const canalSegundoPlano = MethodChannel('pe.uni.contextapp/segundo_plano');
+
+/// Lo ejecuta `CapturaPeriodicaWorker` cada 15 min en un motor de Flutter sin
+/// pantalla, después de capturar. Sin esto, lo capturado solo se enviaría
+/// cuando el participante abre la app, y la mayoría no la abre nunca.
+///
+/// `vm:entry-point`: el compilador no ve ninguna llamada a esta función desde
+/// Dart y la quitaría de la APK de release sin esta marca.
+@pragma('vm:entry-point')
+Future<void> sincronizarEnSegundoPlano() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  var enviados = 0;
+  try {
+    if (!Config.tieneSupabase) return;
+    await Supabase.initialize(
+      url: Config.supabaseUrl,
+      publishableKey: Config.supabasePublishableKey,
+      // Sin pantalla no hay enlaces que abrir ni ciclo de vida que seguir.
+      authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
+    );
+    if (Supabase.instance.client.auth.currentSession == null) return;
+
+    final captura = CapturaNativa();
+    final entorno = await captura.entorno();
+    final base = BaseLocal();
+    try {
+      final resultado = await Sincronizador(
+        base: base,
+        captura: captura,
+        publicador: PublicadorEventos.supabase(base),
+        descargarCatalogo: descargarCatalogo,
+        entorno: entorno,
+        // El worker ya capturó justo antes de despertar a Dart.
+      ).sincronizar(capturarAntes: false);
+      enviados = resultado.enviados;
+    } finally {
+      await base.close();
+    }
+  } catch (e, pila) {
+    dev.log(
+      'Falló la sincronización en segundo plano',
+      error: e,
+      stackTrace: pila,
+      name: 'ContextApp',
+    );
+  } finally {
+    await canalSegundoPlano.invokeMethod<void>('terminado', {'enviados': enviados});
+  }
+}
+
+extension on CapturaNativa {
+  /// Sin pantalla no pasa por `main.dart` ni `main_dev.dart`: el flavor se
+  /// pregunta al lado nativo, que lo sabe por el nombre del paquete.
+  Future<Entorno> entorno() async =>
+      (await infoCelular()).flavor == 'dev' ? Entorno.dev : Entorno.recoleccion;
+}

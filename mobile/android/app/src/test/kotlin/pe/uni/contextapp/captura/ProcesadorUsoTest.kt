@@ -162,6 +162,30 @@ class ProcesadorUsoTest {
     }
 
     @Test
+    fun `activar con el celular en uso abre la sesion en ese momento`() {
+        val (estado, inicio) = procesador.iniciar(pantallaEncendida = true, bloqueado = false, instanteMs = 100_000)
+        assertEquals(100_000L, inicio.de<SesionIniciada>().single().instanteMs)
+
+        // Sin bloquear ni desbloquear, como pasó en el celular de prueba:
+        val (_, registros) = procesar(
+            ev(ACTIVITY_RESUMED, 105, "com.whatsapp"),
+            ev(ACTIVITY_PAUSED, 125, "com.whatsapp"),
+            ev(SCREEN_NON_INTERACTIVE, 130),
+            estado = estado,
+        )
+        assertEquals(20L, registros.de<UsoRegistrado>().single().duracionS)
+        assertEquals(5L, registros.de<UsoRegistrado>().single().segundosDesdeDesbloqueo)
+        assertEquals("sesion-1", registros.de<SesionTerminada>().single().sesionId)
+    }
+
+    @Test
+    fun `activar con la pantalla bloqueada no abre sesion`() {
+        val (estado, inicio) = procesador.iniciar(pantallaEncendida = true, bloqueado = true, instanteMs = 0)
+        assertTrue(inicio.isEmpty())
+        assertTrue(estado.keyguardVisible)
+    }
+
+    @Test
     fun `cerrar al pausar emite lo pendiente`() {
         val (estado, _) = procesar(ev(KEYGUARD_HIDDEN, 0), ev(ACTIVITY_RESUMED, 5, "com.whatsapp"))
         val (final, registros) = procesador.cerrar(estado, 25_000)

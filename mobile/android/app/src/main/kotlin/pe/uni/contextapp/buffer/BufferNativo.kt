@@ -51,28 +51,27 @@ class BufferNativo private constructor(context: Context) :
     val estadoCaptura: EstadoCaptura get() = leer(CLAVE_ESTADO)?.let(::estadoDesdeJson) ?: EstadoCaptura()
 
     /**
-     * Activa la captura desde [desdeMs]. Si ya estaba activa no hace nada: volver
-     * a activarla no debe saltarse el tramo pendiente.
+     * Activa la captura desde [desdeMs] con su estado inicial. Si ya estaba
+     * activa no hace nada y devuelve `false`: volver a activarla no debe
+     * saltarse el tramo pendiente ni abrir otra sesión.
      */
-    fun activar(desdeMs: Long) {
+    fun activar(desdeMs: Long, estado: EstadoCaptura, registros: List<RegistroGuardado>): Boolean {
+        var activada = false
         writableDatabase.transaction {
             if (leer(CLAVE_ACTIVA, this) == "1") return@transaction
+            insertar(this, registros)
             escribir(this, CLAVE_ACTIVA, "1")
             escribir(this, CLAVE_HASTA, desdeMs.toString())
-            escribir(this, CLAVE_ESTADO, estadoAJson(EstadoCaptura()).toString())
+            escribir(this, CLAVE_ESTADO, estadoAJson(estado).toString())
+            activada = true
         }
+        return activada
     }
 
     /** Guarda el último lote (con [registros] posiblemente vacío) y la marca de consulta. */
     fun guardarLote(registros: List<RegistroGuardado>, estado: EstadoCaptura, hastaMs: Long, desactivar: Boolean = false) {
         writableDatabase.transaction {
-            for (r in registros) {
-                insert("registros", null, ContentValues().apply {
-                    put("tipo", r.tipo)
-                    put("instante_ms", r.instanteMs)
-                    put("datos", r.datos.toString())
-                })
-            }
+            insertar(this, registros)
             escribir(this, CLAVE_ESTADO, estadoAJson(estado).toString())
             escribir(this, CLAVE_HASTA, hastaMs.toString())
             if (desactivar) escribir(this, CLAVE_ACTIVA, "0")
@@ -126,6 +125,16 @@ class BufferNativo private constructor(context: Context) :
         db.rawQuery("select valor from estado where clave = ?", arrayOf(clave)).use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         }
+
+    private fun insertar(db: SQLiteDatabase, registros: List<RegistroGuardado>) {
+        for (r in registros) {
+            db.insert("registros", null, ContentValues().apply {
+                put("tipo", r.tipo)
+                put("instante_ms", r.instanteMs)
+                put("datos", r.datos.toString())
+            })
+        }
+    }
 
     private fun escribir(db: SQLiteDatabase, clave: String, valor: String) {
         db.insertWithOnConflict(
