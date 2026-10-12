@@ -9,6 +9,7 @@ import '../datos/remoto/actualizaciones.dart';
 import '../datos/remoto/catalogo_remoto.dart';
 import '../datos/remoto/participantes.dart';
 import '../datos/remoto/publicador_eventos.dart';
+import '../datos/remoto/sesion_compartida.dart';
 import '../servicios/onboarding.dart';
 import '../servicios/privacidad.dart';
 import '../servicios/sincronizador.dart';
@@ -28,6 +29,11 @@ Future<void> arrancar(Entorno entorno) async {
     await Supabase.initialize(
       url: Config.supabaseUrl,
       publishableKey: Config.supabasePublishableKey,
+      // La sesión la renueva SesionCompartida, no un temporizador por motor.
+      authOptions: FlutterAuthClientOptions(
+        autoRefreshToken: false,
+        localStorage: AlmacenSesion.paraUrl(Config.supabaseUrl),
+      ),
     );
   }
   runApp(
@@ -52,6 +58,7 @@ Widget _flujo(Entorno entorno) {
       publicador: PublicadorEventos.supabase(base),
       descargarCatalogo: descargarCatalogo,
       entorno: entorno,
+      prepararSesion: SesionCompartida().alDia,
     ),
     privacidad: Privacidad(participantes: participantes, captura: captura, base: base),
   );

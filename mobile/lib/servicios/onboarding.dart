@@ -19,6 +19,11 @@ class Onboarding {
   final Entorno entorno;
 
   Future<PasoOnboarding> siguientePaso() async {
+    try {
+      await participantes.prepararSesion();
+    } catch (_) {
+      // Sin red y con la sesión vencida: se sigue con lo que hay.
+    }
     if (!participantes.haySesion) return PasoOnboarding.login;
     // Retirarse cierra todos los consentimientos: sin este paso, la app
     // volvería a pedirlos como si fuera un participante nuevo.

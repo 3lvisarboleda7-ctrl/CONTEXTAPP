@@ -10,6 +10,7 @@ import '../datos/local/base_local.dart';
 import '../datos/nativo/captura_nativa.dart';
 import '../datos/remoto/catalogo_remoto.dart';
 import '../datos/remoto/publicador_eventos.dart';
+import '../datos/remoto/sesion_compartida.dart';
 import 'sincronizador.dart';
 
 /// Canal por el que el worker sabe que Dart terminó. El otro lado es
@@ -31,9 +32,15 @@ Future<void> sincronizarEnSegundoPlano() async {
     await Supabase.initialize(
       url: Config.supabaseUrl,
       publishableKey: Config.supabasePublishableKey,
-      // Sin pantalla no hay enlaces que abrir ni ciclo de vida que seguir.
-      authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
+      // Sin pantalla no hay enlaces que abrir ni ciclo de vida que seguir, y
+      // la sesión la renueva SesionCompartida (ver ahí por qué).
+      authOptions: FlutterAuthClientOptions(
+        detectSessionInUri: false,
+        autoRefreshToken: false,
+        localStorage: AlmacenSesion.paraUrl(Config.supabaseUrl),
+      ),
     );
+    await SesionCompartida().alDia();
     if (Supabase.instance.client.auth.currentSession == null) return;
 
     final captura = CapturaNativa();
