@@ -29,7 +29,7 @@ El workflow guarda la lista de [PLAN §11.2](../../docs/PLAN.md#112-permisos-con
 | `SUPABASE_URL` | `https://yjzbktkovfjwdsxdmhst.supabase.co` |
 | `SUPABASE_URL_DEV` | `https://lkuetwpkobgjukeekkyq.supabase.co` |
 | `SUPABASE_PUBLISHABLE_KEY` / `_DEV` | Dashboard del proyecto → *Project Settings → API Keys* → **Publishable key** (`sb_publishable_…`) |
-| `SUPABASE_SERVICE_ROLE_KEY` / `_DEV` | Mismo lugar, pestaña *Legacy* → **`service_role`**. La **Secret key** (`sb_secret_…`) vale para PostgREST pero **puede no valer para Storage**, que exige la cabecera `Authorization`; como `apk.yml` ahora sube la APK a Storage, conviene la legada. Si se usa la nueva y falla, el error lo dice y propone el arreglo |
+| `SUPABASE_SERVICE_ROLE_KEY` / `_DEV` | Mismo lugar → **Secret key** (`sb_secret_…`) o, en la pestaña *Legacy*, `service_role`. **Las dos funcionan**, también con Storage (comprobado contra dev el 12/10), siempre que la clave viaje además en `Authorization`: con solo `apikey`, Storage responde `400 headers must have required property 'authorization'`. `publicar_apk.sh` la manda en las dos |
 | `SUPABASE_DB_URL` / `_DEV` | Botón **Connect** → *Direct* → **Session pooler** → URI, con `[YOUR-PASSWORD]` reemplazado. Los símbolos de la contraseña van codificados (`#` → `%23`, `$` → `%24`, `@` → `%40`, `/` → `%2F`) |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` | La clave de firma (ver abajo) |
 

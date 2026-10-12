@@ -91,10 +91,14 @@ trap 'rm -rf "$trabajo"' EXIT
 
 # Storage EXIGE la cabecera Authorization: con solo `apikey` contesta
 #   400 {"message":"headers must have required property 'authorization'"}
-# así que la clave va siempre en las dos cabeceras. En PostgREST es distinto:
-# una clave nueva (sb_secret_...) no es un JWT y puede no valer como Bearer,
-# así que allí —y solo allí— se reintenta con `apikey` a secas si contesta
-# 401/403. Se decide una vez y se recuerda.
+# así que la clave va siempre en las dos cabeceras.
+#
+# Sirven los dos formatos de clave secreta, el `sb_secret_...` nuevo y la
+# `service_role` legada (JWT): comprobado contra el proyecto dev el 2026-10-12,
+# en PostgREST y en Storage. El reintento con `apikey` a secas de más abajo es
+# solo una red por si algún día PostgREST dejara de aceptar una de las dos como
+# Bearer; hoy no hace falta, y en Storage no se usa porque allí la cabecera no
+# es opcional.
 BEARER_REST=si
 
 # llamar <bearer:si|no> <metodo> <url> <archivo-respuesta> [curl extra...]
@@ -197,10 +201,10 @@ case "$codigo" in
     fi ;;
   401|403)
     echo "::error::Storage rechazó la clave (HTTP $codigo)."
-    echo "         Storage EXIGE la cabecera Authorization, y una clave nueva"
-    echo "         (sb_secret_...) puede no valer ahí aunque sí valga en PostgREST."
-    echo "         Arreglo: poner en el secreto de GitHub la clave service_role"
-    echo "         legada del proyecto (Dashboard > Project Settings > API Keys)."
+    echo "         Storage exige la clave también en Authorization y el script ya"
+    echo "         la manda ahí, así que no es el formato de la clave: o no es la"
+    echo "         clave secreta del proyecto (¿se puso la publishable?), o fue"
+    echo "         rotada. Dashboard > Project Settings > API Keys."
     cat "$trabajo/bucket.json"
     exit 1 ;;
   *)
@@ -246,10 +250,10 @@ for abi in "${ABIS[@]}"; do
     2??) echo "   $abi  $((bytes / 1048576)) MB  ${sha256:0:12}" ;;
     401|403)
       echo "::error::Storage rechazó la clave (HTTP $codigo)."
-      echo "         Storage EXIGE la cabecera Authorization, y una clave nueva"
-      echo "         (sb_secret_...) puede no valer ahí aunque sí valga en PostgREST."
-      echo "         Arreglo: poner en el secreto de GitHub la clave service_role"
-      echo "         legada del proyecto (Dashboard > Project Settings > API Keys)."
+      echo "         Storage exige la clave también en Authorization y el script ya"
+      echo "         la manda ahí, así que no es el formato de la clave: o no es la"
+      echo "         clave secreta del proyecto (¿se puso la publishable?), o fue"
+      echo "         rotada. Dashboard > Project Settings > API Keys."
       cat "$trabajo/subida.json"
       exit 1 ;;
     *)
