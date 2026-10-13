@@ -1,6 +1,6 @@
 # Catálogo inicial de apps críticas (J3)
 
-**Responsable:** Juan. **Revisión y aplicación:** Elvis. Preparado el 11/10/2026 para la entrega del 13/10.
+**Responsable:** Juan. **Revisión y aplicación:** Elvis. Preparado el 11/10/2026; estado actualizado el 13/10 para la entrega del 13/10.
 
 La tabla ya existe en `0003_catalogo_apps.sql`. La nueva migración carga nueve apps públicas y conserva el esquema, los permisos y la RLS. Repetir el SQL no duplica filas y no actualiza filas idénticas. Se creó el archivo mediante `supabase migration new catalogo_inicial_apps_criticas`.
 
@@ -33,9 +33,32 @@ adb shell pm list packages -3
 
 Contrastar cada identificador de la tabla con el resultado; completar los que falten en otros celulares del equipo. No instalar apps bancarias solo para la prueba ni iniciar sesiones financieras. La lista personal completa no se sube al repositorio: registrar únicamente los paquetes públicos confirmados, fecha y versión de Android, sin seriales ni identidad del participante.
 
+Confirmar la línea completa `package:<paquete oficial>`, no solo un prefijo. Si no está instalada, dejarla pendiente.
+
+| App | Fecha ADB | Android / celular de prueba | Paquete confirmado |
+|---|---|---|---|
+| BCP | — | — | Pendiente |
+| Interbank | — | — | Pendiente |
+| BBVA | — | — | Pendiente |
+| Scotiabank | — | — | Pendiente |
+| BanBif | — | — | Pendiente |
+| Banco de la Nación | — | — | Pendiente |
+| Caja Huancayo | — | — | Pendiente |
+| Yape | — | — | Pendiente |
+| Bim | — | — | Pendiente |
+
 - [ ] Nueve paquetes comprobados con ADB.
 - [ ] Elvis revisa el SQL y el resultado de las pruebas.
-- [ ] Elvis aplica primero en dev y comprueba las nueve filas.
+- [x] Juan carga el SQL manualmente en dev; se comprueban nueve filas críticas el 13/10.
+- [ ] Elvis revisa la carga y registra la migración en el historial.
 - [ ] Elvis coordina su aplicación en recolección después de la prueba en dev.
 
 Archivo: [migración del catálogo inicial](../supabase/migrations/20261012043605_catalogo_inicial_apps_criticas.sql). Prueba: [11_catalogo_inicial.sql](../supabase/tests/11_catalogo_inicial.sql). La suite de catálogo existente aísla sus cinco filas dentro de una transacción con `ROLLBACK` para que la carga inicial no altere sus conteos.
+
+## Estado de aplicación verificado el 13/10
+
+La migración está en `main` del fork. **Juan ejecutó su SQL desde el editor de contextapp dev.** Una consulta de lectura confirmó nueve filas y nueve valores `es_critica = true`. El evento de Yape `seq = 871`, revisado por separado, contiene el paquete esperado y `esCritica = true`. Eso acredita clasificación en ese evento, no la validación ADB de los nueve paquetes.
+
+La carga desde SQL Editor no registró el archivo como migración aplicada: el historial de dev todavía contiene solo `0001` a `0013`. Elvis revisa y coordina su registro con la CLI. El SQL admite repetirse sin duplicar filas, siempre que se aplique el mismo archivo.
+
+Después se coordina su aplicación en `contextapp`, el proyecto de recolección. La comprobación en los celulares con ADB sigue pendiente. El asistente solo realizó consultas de lectura y no modificó ninguna base remota.

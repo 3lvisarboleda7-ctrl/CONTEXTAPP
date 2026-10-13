@@ -1,22 +1,42 @@
-# docs/
+# Documentación de ContextApp
 
-| Documento | Estado | Dueño | Para cuándo |
-|---|---|---|---|
-| [PLAN.md](PLAN.md) | **v2.0** (11/10/2026) | Todos | — |
-| [adr/](adr/) | 0001–0005 | Quien toma la decisión | Una por decisión relevante |
-| [ALCANCE.md](ALCANCE.md) | Redactado: objetivos, beneficios, límites y metas; PDF verificado de una página | Juan | **13/10** |
-| [CONSENTIMIENTO.md](CONSENTIMIENTO.md) | **Redactado**, versión `2026-10`. Falta reemplazar el correo de contacto y el responsable del tratamiento, y pasarlo a PDF | Elvis | **13/10** |
-| [GUIA_INSTALACION.md](GUIA_INSTALACION.md) | Borrador con pasos por marca; PDF A5 (media hoja A4). Faltan capturas y prueba en los tres celulares | Juan | **13/10** |
-| [BIBLIOGRAFIA.md](BIBLIOGRAFIA.md) | 24 referencias académicas cotejadas en arXiv/Crossref; fuentes oficiales y correcciones de metadatos | Juan | **13/10** |
-| [CATALOGO_APPS_CRITICAS.md](CATALOGO_APPS_CRITICAS.md) | SQL y evidencia pública de nueve apps; pendiente ADB y revisión/aplicación de Elvis | Juan + Elvis | **13/10** |
-| [ENTREGA_JUAN.md](ENTREGA_JUAN.md) | Estado y verificaciones de J1-J5 | Juan | **13/10** |
-| `PRIVACIDAD.md` | Pendiente: Ley 29733, bases de tratamiento, derechos ARCO, retención, incidentes en 48 h | Elvis | S2 (26/10) |
-| `PROTOCOLO_SIMULACROS.md` | Pendiente: el detalle operativo de PLAN §6.5 | Todos | S4 (09/11) |
-| `ARQUITECTURA.md` | Pendiente | Elvis | S10 |
-| Buenas prácticas | No va en un documento aparte: está en [PLAN §18](PLAN.md#18-buenas-prácticas), [README → Ramas](../README.md#ramas-y-flujo-de-trabajo), [supabase/README.md](../supabase/README.md) (permisos, migraciones y pruebas SQL) y [contracts/README.md](../contracts/README.md) (nombres y versionado) | Elvis | Hecho |
-| `EVENTOS.md` | No va: el catálogo está en [PLAN §8.3](PLAN.md#83-catálogo-de-eventos-cloudevents-10-prefijo-peunicontextapp) y los schemas en [contracts/](../contracts/) | — | — |
+## Primera entrega de Juan
 
-Lo que hay que tener listo para el martes 13/10, con responsable y criterio de "listo", está en [PLAN §14](PLAN.md#14-entregables-para-el-martes-13-de-octubre).
+Empieza por [los dos PDF de entrega](entrega/): **alcance** y **guía de instalación**. La guía reúne las 15 capturas de Juan y los pasos en un único archivo.
+
+| Documento | Dónde abrirlo | Estado |
+|---|---|---|
+| Alcance del proyecto | [PDF de una página](entrega/ALCANCE.pdf) | Objetivos, beneficios, límites y metas |
+| Guía de instalación y uso inicial | [PDF de ocho páginas](entrega/GUIA_INSTALACION_PILOTO.pdf) | Prueba manual de Juan en TECNO KJ5 / Android 13; otros dos celulares y segundo plano pendientes |
+| Bibliografía | [Referencias académicas](BIBLIOGRAFIA.md) | 24 referencias cotejadas, con DOI/arXiv y fuentes oficiales |
+| Catálogo de apps críticas | [Nueve aplicaciones](CATALOGO_APPS_CRITICAS.md) | Carga manual en dev comprobada el 13/10; ADB y registro de la migración pendientes |
+
+Los textos editables de los PDF están en [ALCANCE.md](ALCANCE.md) y [GUIA_INSTALACION.md](GUIA_INSTALACION.md). Son las fuentes de esos mismos documentos.
+
+El estado de las cinco tareas de Juan, incluida la preparación de Python, está en [el seguimiento de J1-J5](apoyo/ENTREGA_JUAN.md).
+
+## Apoyo para completar el piloto
+
+En [apoyo/](apoyo/) se conservan las comprobaciones y pendientes del equipo:
+
+- [Estado de J1-J5](apoyo/ENTREGA_JUAN.md).
+- [Ficha de los tres celulares](apoyo/VERIFICACION_PILOTO.md), con [versión imprimible](apoyo/VERIFICACION_PILOTO.pdf).
+- [Informe de la prueba de Juan](apoyo/EVIDENCIA_PILOTO_JUAN.md). Las capturas están incorporadas en la guía de instalación.
+
+## Documentos del equipo
+
+| Documento | Responsable | Estado |
+|---|---|---|
+| [PLAN.md](PLAN.md) | Todos | v2.0, 11/10/2026; [tareas de primera entrega](PLAN.md#14-entregables-para-el-martes-13-de-octubre) |
+| [CONSENTIMIENTO.md](CONSENTIMIENTO.md) | Elvis | Redactado, versión 2026-10; responsable y correo de contacto pendientes, además del PDF |
+| [adr/](adr/) | Quien toma la decisión | Decisiones 0001-0005 |
+| `PRIVACIDAD.md` | Elvis | Pendiente para S2, 26/10: tratamiento, derechos ARCO, retención e incidentes |
+| `PROTOCOLO_SIMULACROS.md` | Todos | Pendiente para S4, 09/11; detalle operativo en PLAN §6.5 |
+| `ARQUITECTURA.md` | Elvis | Pendiente para S10 |
+
+Las buenas prácticas están en [PLAN §18](PLAN.md#18-buenas-prácticas), [ramas y flujo de trabajo](../README.md#ramas-y-flujo-de-trabajo), [supabase/README.md](../supabase/README.md) y [contracts/README.md](../contracts/README.md). El catálogo de eventos está en [PLAN §8.3](PLAN.md#83-catálogo-de-eventos-cloudevents-10-prefijo-peunicontextapp) y los schemas en [contracts/](../contracts/).
+
+Para desarrollo se usa [contextapp dev](https://supabase.com/dashboard/project/lkuetwpkobgjukeekkyq). Elvis revisa y aplica las migraciones primero allí y después en `contextapp`, el proyecto de recolección.
 
 ## ADRs
 

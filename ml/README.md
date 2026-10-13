@@ -27,9 +27,19 @@ ml/
 
 ```powershell
 cd ml
-uv sync
-uv run python -m contextapp_ml.modelos
+uv sync --locked
+uv run python -m pytest tests
 ```
+
+Para la primera entrega, `tests/` sigue vacío: pytest inicia y recoge 0 pruebas (salida 5). `python -m pytest` usa el pytest del entorno y sirve si Windows no resuelve el ejecutable de `uv run pytest`. Los módulos de ML siguen siendo descripciones pendientes de implementación.
+
+Comprobar también las dependencias del pipeline:
+
+```powershell
+uv run python -c "import sklearn, pandas, scipy, psycopg, skl2onnx, onnxruntime, torch; print('Imports de ML OK')"
+```
+
+Estado y limitaciones locales: [ENTREGA_JUAN.md](../docs/apoyo/ENTREGA_JUAN.md#entorno-de-python-j4).
 
 ## Reglas
 

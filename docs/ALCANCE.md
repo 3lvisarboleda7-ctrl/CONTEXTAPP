@@ -1,6 +1,6 @@
 # ContextApp: alcance del proyecto
 
-**Primera entrega: 13 de octubre de 2026.** Desarrollo Adaptativo e Integración con Software, UNI - FIIS. Equipo: Elvis Arboleda, Steven Cadillo y Juan Medina.
+**Primera entrega: 13 de octubre de 2026.** Desarrollo Adaptativo e Integración con Software, UNI - FIIS. Equipo: Elvis Arboleda, Steven Cadillo y Juan Medina. Revisión: 12/10/2026.
 
 ## Problema y objetivo
 

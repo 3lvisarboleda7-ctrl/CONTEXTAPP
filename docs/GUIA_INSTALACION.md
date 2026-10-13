@@ -1,31 +1,51 @@
-# Instalar ContextApp
+# ContextApp Dev: guía de instalación y uso inicial
 
-**Borrador para el piloto - 13/10/2026.** Pendiente de probar con la APK v0 en los tres celulares. Los nombres de los ajustes cambian según la versión de Android y la marca.
+**TECNO KJ5 / Android 13.** Guía visual basada en las 15 capturas de Juan. [Descargar el PDF con los pasos y las capturas](entrega/GUIA_INSTALACION_PILOTO.pdf).
 
-1. **Descarga.** Usa el QR o enlace que entregue el equipo. Instala **ContextApp** (recolección); permite a ese navegador instalar la APK. Al terminar, puedes quitarle esa autorización.
-2. **Registro.** Entra con las credenciales que entregue el equipo. Lee el consentimiento, elige los datos que autorizas y completa el perfil solicitado; ingresos admite «prefiero no responder».
-3. **Uso de apps.** Abre Ajustes, busca **Acceso a datos de uso**, elige ContextApp y activa el acceso.
-4. **Ubicación y movimiento.** En permisos de ContextApp, permite ubicación **Todo el tiempo** cuando esté disponible y actividad física si la app la solicita. Regresa a la app.
-5. **Batería.** Permite que **ContextApp** funcione en segundo plano usando la indicación de tu marca en la tabla.
-6. **Apps sin uso.** En la información de ContextApp, desactiva **Pausar actividad si no se usa** o **Quitar permisos si no se usa**, si aparece.
-7. **Comprobación.** Abre la pantalla de estado: revisa permisos, conexión y último envío. El equipo debe confirmar la recepción. Puedes pausar o retirarte desde la app.
+## Antes de comenzar
 
-| Marca | Ajuste para ContextApp (ruta orientativa) |
-|---|---|
-| Xiaomi / Redmi / POCO | Ajustes > Apps > Permisos > Inicio automático en segundo plano: activar. En información de ContextApp > Batería: elegir Sin restricciones si aparece. |
-| Samsung | Ajustes > Batería > Límites de uso en segundo plano > Apps que nunca se suspenden: agregar ContextApp. |
-| Motorola | Información de ContextApp > Batería: permitir uso en segundo plano. Si aparece Optimización de batería, seleccionar No optimizar para ContextApp. |
-| Huawei | Gestor/Optimizador > Inicio de aplicaciones > ContextApp > Gestionar manualmente: activar inicio automático, inicio secundario y ejecución en segundo plano. |
+Descarga e instala la APK facilitada por el equipo y ten a mano tu correo y contraseña de prueba de **contextapp dev**. [Descarga dev, arm64](https://lkuetwpkobgjukeekkyq.supabase.co/storage/v1/object/public/apk/main/ultima/ContextApp-main-arm64-v8a.apk). En los ajustes del teléfono, selecciona **ContextApp Dev**.
 
-**Si un ajuste no aparece o el estado sigue incompleto, pide ayuda al equipo antes de terminar la instalación.**
+## 1. Ingresar
 
-## Validación del equipo (no forma parte de la hoja breve)
+Introduce el correo y la contraseña de tu cuenta de prueba. Pulsa **Ingresar**.
 
-- [ ] Elvis entrega enlace/QR que abre sin iniciar sesión en GitHub y credenciales de prueba.
-- [ ] Steven comprueba que las rutas corresponden a la APK v0; añadir capturas de las pantallas reales sin datos personales.
-- [ ] Juan prueba los siete pasos en los celulares de Elvis, Steven y Juan; registrar marca, Android y cualquier cambio de ruta.
-- [ ] Tras una noche de captura, el equipo confirma datos de los tres celulares en el servidor.
-- [ ] Cuando corresponda, probar ausencia de red y reinicio; comprobar sincronización posterior.
-- [ ] Reemplazar la marca de borrador únicamente cuando las pruebas estén registradas.
+## 2. Leer y elegir el consentimiento
 
-Fuentes: [PLAN §11.3](PLAN.md#113-guía-de-instalación-media-página); [Android: permisos de apps sin uso](https://developer.android.com/about/versions/11/privacy/permissions); [Xiaomi: inicio automático](https://www.mi.com/global/support/faq/details/KA-507608/); [Samsung: suspensión de apps](https://www.samsung.com/us/support/answer/ANS10003442/); [Motorola: uso de batería](https://help.motorola.com/hc/3535/16/global/en-us/CG2007980805.html); [Huawei: protección en segundo plano](https://consumer.huawei.com/en/support/content/en-us15850065/).
+Lee el texto y desliza para ver las opciones. Marca únicamente los datos que aceptas compartir. El uso de aplicaciones es necesario para participar; ubicación, movimiento, perfil y simulacros son opcionales.
+
+Si estás de acuerdo, marca la declaración y pulsa **Aceptar**. Si aceptas Mi perfil, completa el formulario y pulsa **Enviar perfil**; puedes elegir «prefiero no responder».
+
+## 3. Activar el acceso de uso
+
+En **Un permiso más**, pulsa **Abrir Ajustes**. Busca **ContextApp Dev**, activa **Permitir acceso de uso** y vuelve a la app con el botón Atrás.
+
+## 4. Permitir ubicación, si la autorizaste
+
+Pulsa **Permitir** y elige **Mientras la app está en uso**. Después, en Ajustes, selecciona **Permitir todo el tiempo**. Activa la ubicación del teléfono y regresa a ContextApp Dev. **Ahora no** permite continuar dejando ese permiso pendiente.
+
+## 5. Permitir movimiento, si lo autorizaste
+
+Pulsa **Permitir**, acepta el permiso de **Actividad física** y vuelve a la app. También puedes dejarlo pendiente con **Ahora no**.
+
+## 6. Ajustar la batería
+
+En información de **ContextApp Dev > Uso de la batería**, selecciona **Sin restricciones**.
+
+Si Estado muestra **La optimización de batería está activa**, pulsa **Ajustes**. En **Optimización de la batería**, selecciona **Todas las aplicaciones**, busca **ContextApp Dev**, marca **No optimizado** y pulsa **Hecho**. Son dos ajustes distintos.
+
+## 7. Desactivar la pausa por desuso
+
+En información de la app, busca **Configuración de apps sin usar**. Desactiva **Pausar actividad en la app si no se usa** y vuelve a ContextApp Dev.
+
+## 8. Reanudar y comprobar el envío
+
+En dev la captura comienza en pausa. Pulsa **Reanudar** cuando estés listo para la prueba.
+
+Usa el teléfono. Si Estado muestra registros pendientes, pulsa **Enviar** con internet. Comprueba que aparezca **Último envío: hace un momento**. Un indicador verde con «Todavía no se envió nada» no confirma un envío.
+
+## 9. Pausar y retomar cuando quieras
+
+Toca el escudo para abrir **Privacidad**. En **Captura**, desactiva el interruptor y comprueba que diga **En pausa**. Al volver a Estado aparecerá **La captura está en pausa**.
+
+Para retomar, activa el interruptor en Privacidad o pulsa **Reanudar** en Estado. La pausa detiene registros nuevos; los registros que ya estaban guardados pueden enviarse.
