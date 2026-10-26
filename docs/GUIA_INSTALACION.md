@@ -38,6 +38,18 @@ Si Estado muestra **La optimización de batería está activa**, pulsa **Ajustes
 
 En información de la app, busca **Configuración de apps sin usar**. Desactiva **Pausar actividad en la app si no se usa** y vuelve a ContextApp Dev.
 
+## Variaciones por marca
+
+Los pasos 3 a 7 cambian de nombre según el fabricante. Esta sección reúne lo ya confirmado; se completa marca por marca durante el piloto.
+
+**Motorola Edge 50, Android 16** (confirmado, issue #28):
+- **Paso 3:** ContextApp → **«Permitir acceso al uso»** → volver con Atrás. La app lo detecta sola al volver.
+- **Paso 4:** igual que arriba. Para movimiento, Android pide aceptar **«Actividad física»**.
+- **Paso 5:** en **«Uso de batería de las apps»** (lista larga), tocar la **lupa** y escribir **ContextApp**. **No tocar «Forzar detención»**: cancela la captura. Activar **«Permitir uso en segundo plano»** tocando el **texto** (no solo el interruptor) y elegir **«Sin restricciones»**, no «Optimizada».
+- **Paso 7:** en **«Información de la aplicación»**, bajar hasta el final, a **«Ajustes de aplicaciones sin usar»**, y desactivar **«Administrar la app si no se usa»**. No tocar «Archivar» ni «Forzar detención».
+
+**Samsung, Xiaomi, Huawei:** pendiente de anotar durante el piloto.
+
 ## 8. Reanudar y comprobar el envío
 
 En dev la captura comienza en pausa. Pulsa **Reanudar** cuando estés listo para la prueba.

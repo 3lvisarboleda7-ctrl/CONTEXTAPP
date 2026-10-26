@@ -20,8 +20,8 @@ Para eso necesitamos instalar en tu celular una aplicación que **recoge datos e
 ## Quiénes somos
 
 Elvis Arboleda, Steven Cadillo y Juan Medina, estudiantes de la FIIS–UNI.
-Responsable del tratamiento de datos: **[nombre del responsable / FIIS–UNI]**.
-Para cualquier cosa: **[correo de contacto]**.
+Responsables del tratamiento de datos: **Elvis Arboleda, Steven Cadillo y Juan Medina (FIIS–UNI)**.
+Para cualquier cosa: **elvis.arboleda.t@uni.pe**, **steven.cadillo.s@uni.pe**, **juan.medina.l@uni.pe**.
 
 ## Qué recoge la aplicación
 
