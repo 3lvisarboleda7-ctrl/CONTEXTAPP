@@ -110,11 +110,11 @@ gitGraph
 
 ### Pasar a recolección
 
-**Crear la rama (una sola vez, el 12 o 13/10):** Elvis la crea desde `main` cuando la app recolectora de Steven ya esté en `main` y probada en ContextApp Dev: `git switch main`, `git pull` y `git push origin main:recoleccion`. Es el único push directo a `recoleccion`. Si después no aparece una ejecución de APK en `recoleccion`, lanzarla a mano (*Actions → APK → Run workflow*, rama `recoleccion`): publica `recoleccion-latest`, la versión que se instala desde el QR en clase.
+**Crear la rama (una sola vez, antes de la instalación del 27/10):** Elvis la crea desde `main` cuando la app recolectora de Steven ya esté en `main` y probada en ContextApp Dev: `git switch main`, `git pull` y `git push origin main:recoleccion`. Es el único push directo a `recoleccion`. Si después no aparece una ejecución de APK en `recoleccion`, lanzarla a mano (*Actions → APK → Run workflow*, rama `recoleccion`): publica `recoleccion-latest`, la versión que se instala desde el QR en clase.
 
 1. Cuando `main` lleva unos días funcionando bien en ContextApp Dev: *pull request* de `main` → `recoleccion`, titulado "Versión AAAA-MM-DD".
 2. Se integra con **Create a merge commit**, no con *squash*. Así las dos ramas comparten historial y el siguiente *pull request* no repite cambios ya pasados. Se elige en la flechita ▾ del botón de merge: GitHub recuerda el último método usado, y en `main` siempre es *squash*.
-3. Durante la recolección oficial (20/10 – 22/11), **no se publica una versión nueva sin avisar antes al grupo de participantes**: una actualización que no se instala deja al participante con la versión vieja, y una que falla le corta los datos.
+3. Durante la recolección oficial (27/10 – 01/12), **no se publica una versión nueva sin avisar antes al grupo de participantes**: una actualización que no se instala deja al participante con la versión vieja, y una que falla le corta los datos.
 
 **Arreglo urgente en recolección:** rama `fix/<tema>` desde `recoleccion` → *pull request* a `recoleccion` → después un *pull request* de `recoleccion` → `main`, para que `main` no pierda el arreglo. Ese último también va con **Create a merge commit**: con *squash*, el siguiente *pull request* de `main` → `recoleccion` vuelve a mostrar el arreglo como cambio nuevo y puede dar conflictos.
 

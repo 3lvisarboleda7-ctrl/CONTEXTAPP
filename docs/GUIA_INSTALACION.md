@@ -1,10 +1,14 @@
-# ContextApp Dev: guía de instalación y uso inicial
+# ContextApp: guía de instalación y uso inicial
 
-**TECNO KJ5 / Android 13.** Guía visual basada en las 15 capturas de Juan. [Descargar el PDF con los pasos y las capturas](entrega/GUIA_INSTALACION_PILOTO.pdf).
+Para los participantes de la recolección (27/10 – 01/12/2026). Basada en las 15 capturas de Juan en un **TECNO KJ5 / Android 13** con la versión de prueba: [PDF con los pasos y las capturas](entrega/GUIA_INSTALACION_PILOTO.pdf). En esas capturas la app se llama «ContextApp Dev» y lleva una cinta «DEV»; la de los participantes se llama **ContextApp**, sin cinta, y los pasos son los mismos.
 
 ## Antes de comenzar
 
-Descarga e instala la APK facilitada por el equipo y ten a mano tu correo y contraseña de prueba de **contextapp dev**. [Descarga dev, arm64](https://lkuetwpkobgjukeekkyq.supabase.co/storage/v1/object/public/apk/main/ultima/ContextApp-main-arm64-v8a.apk). En los ajustes del teléfono, selecciona **ContextApp Dev**.
+Descarga e instala la APK desde el QR de la clase o desde este [enlace (arm64)](https://yjzbktkovfjwdsxdmhst.supabase.co/storage/v1/object/public/apk/recoleccion/ultima/ContextApp-recoleccion-arm64-v8a.apk). Ten a mano el correo y la contraseña que te dio el equipo. En los ajustes del teléfono, la app aparece como **ContextApp**.
+
+Si Android avisa que la app es de origen desconocido, permite instalar desde el navegador que usaste para descargarla.
+
+**Equipo:** para probar con la versión dev, la APK está en [este enlace](https://lkuetwpkobgjukeekkyq.supabase.co/storage/v1/object/public/apk/main/ultima/ContextApp-main-arm64-v8a.apk), con cuentas de `contextapp-dev`, y la app se llama **ContextApp Dev**.
 
 ## 1. Ingresar
 
@@ -18,11 +22,11 @@ Si estás de acuerdo, marca la declaración y pulsa **Aceptar**. Si aceptas Mi p
 
 ## 3. Activar el acceso de uso
 
-En **Un permiso más**, pulsa **Abrir Ajustes**. Busca **ContextApp Dev**, activa **Permitir acceso de uso** y vuelve a la app con el botón Atrás.
+En **Un permiso más**, pulsa **Abrir Ajustes**. Busca **ContextApp**, activa **Permitir acceso de uso** y vuelve a la app con el botón Atrás.
 
 ## 4. Permitir ubicación, si la autorizaste
 
-Pulsa **Permitir** y elige **Mientras la app está en uso**. Después, en Ajustes, selecciona **Permitir todo el tiempo**. Activa la ubicación del teléfono y regresa a ContextApp Dev. **Ahora no** permite continuar dejando ese permiso pendiente.
+Pulsa **Permitir** y elige **Mientras la app está en uso**. Después, en Ajustes, selecciona **Permitir todo el tiempo**. Activa la ubicación del teléfono y regresa a ContextApp. **Ahora no** permite continuar dejando ese permiso pendiente.
 
 ## 5. Permitir movimiento, si lo autorizaste
 
@@ -30,13 +34,13 @@ Pulsa **Permitir**, acepta el permiso de **Actividad física** y vuelve a la app
 
 ## 6. Ajustar la batería
 
-En información de **ContextApp Dev > Uso de la batería**, selecciona **Sin restricciones**.
+En información de **ContextApp > Uso de la batería**, selecciona **Sin restricciones**.
 
-Si Estado muestra **La optimización de batería está activa**, pulsa **Ajustes**. En **Optimización de la batería**, selecciona **Todas las aplicaciones**, busca **ContextApp Dev**, marca **No optimizado** y pulsa **Hecho**. Son dos ajustes distintos.
+Si Estado muestra **La optimización de batería está activa**, pulsa **Ajustes**. En **Optimización de la batería**, selecciona **Todas las aplicaciones**, busca **ContextApp**, marca **No optimizado** y pulsa **Hecho**. Son dos ajustes distintos.
 
 ## 7. Desactivar la pausa por desuso
 
-En información de la app, busca **Configuración de apps sin usar**. Desactiva **Pausar actividad en la app si no se usa** y vuelve a ContextApp Dev.
+En información de la app, busca **Configuración de apps sin usar**. Desactiva **Pausar actividad en la app si no se usa** y vuelve a ContextApp.
 
 ## Variaciones por marca
 
@@ -52,7 +56,7 @@ Los pasos 3 a 7 cambian de nombre según el fabricante. Esta sección reúne lo 
 
 ## 8. Reanudar y comprobar el envío
 
-En dev la captura comienza en pausa. Pulsa **Reanudar** cuando estés listo para la prueba.
+La captura comienza sola al terminar los pasos anteriores; no hay que pulsar nada. (En la versión dev del equipo comienza en pausa y se activa con **Reanudar**.)
 
 Usa el teléfono. Si Estado muestra registros pendientes, pulsa **Enviar** con internet. Comprueba que aparezca **Último envío: hace un momento**. Un indicador verde con «Todavía no se envió nada» no confirma un envío.
 
