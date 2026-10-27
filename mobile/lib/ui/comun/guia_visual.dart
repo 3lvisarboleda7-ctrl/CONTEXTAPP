@@ -1,4 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// En qué paso del registro va el participante. Lo pone `FlujoInicio` alrededor
+/// de cada pantalla, y [PantallaPaso] lo dibuja arriba.
+class ProgresoPaso extends InheritedWidget {
+  const ProgresoPaso({super.key, required this.actual, required this.total, required super.child});
+
+  final int actual;
+  final int total;
+
+  static ProgresoPaso? de(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ProgresoPaso>();
+
+  @override
+  bool updateShouldNotify(ProgresoPaso anterior) =>
+      anterior.actual != actual || anterior.total != total;
+}
 
 /// Pantalla de un paso: el contenido se desplaza y lo que hay que tocar queda
 /// fijo abajo, al alcance del pulgar, como en los Ajustes de Android.
@@ -10,26 +27,68 @@ class PantallaPaso extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
-                children: contenido,
+    final progreso = ProgresoPaso.de(context);
+    final oscuro = Theme.of(context).brightness == Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: oscuro ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              if (progreso != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                  child: _BarraProgreso(actual: progreso.actual, total: progreso.total),
+                ),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(24, progreso == null ? 40 : 32, 24, 24),
+                  children: contenido,
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: acciones,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: acciones,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Un segmento por paso: los hechos y el actual en naranja, el resto en gris.
+class _BarraProgreso extends StatelessWidget {
+  const _BarraProgreso({required this.actual, required this.total});
+
+  final int actual;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final esquema = Theme.of(context).colorScheme;
+    return Semantics(
+      label: 'Paso $actual de $total',
+      child: Row(
+        children: [
+          for (var i = 0; i < total; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: Container(
+                height: 4,
+                decoration: BoxDecoration(
+                  color: i < actual ? esquema.secondary : esquema.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
           ],
-        ),
+        ],
       ),
     );
   }

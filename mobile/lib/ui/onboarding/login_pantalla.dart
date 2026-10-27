@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../comun/boton_asincrono.dart';
 import '../comun/guia_visual.dart';
+import '../comun/tema.dart';
 
 /// Login con correo y contraseña. No hay registro: el equipo crea cada cuenta
 /// a mano en Supabase y le entrega los datos al participante (PLAN §14.1, E11).
@@ -30,15 +31,27 @@ class _LoginPantallaState extends State<LoginPantalla> {
 
   @override
   Widget build(BuildContext context) {
+    // Sobre azul noche, como la portada de la guía impresa.
+    return Theme(
+      data: temaMarca(),
+      child: Builder(builder: _contenido),
+    );
+  }
+
+  Widget _contenido(BuildContext context) {
+    final estilos = Theme.of(context).textTheme;
+    final esquema = Theme.of(context).colorScheme;
     return PantallaPaso(
       contenido: [
-        const Encabezado(
-          titulo: 'ContextApp',
-          texto:
-              'Estudio de seguridad móvil de la FIIS–UNI. Ingresa con el correo y la '
-              'contraseña de tu tarjeta.',
+        const SizedBox(height: 48),
+        Text('ContextApp', style: estilos.headlineLarge?.copyWith(fontSize: 40)),
+        const SizedBox(height: 12),
+        Text(
+          'Estudio de seguridad móvil de la FIIS–UNI. Ingresa con el correo y la '
+          'contraseña de tu tarjeta.',
+          style: estilos.bodyLarge?.copyWith(color: esquema.onSurfaceVariant),
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 40),
         TextField(
           key: const Key('correo'),
           controller: _correo,

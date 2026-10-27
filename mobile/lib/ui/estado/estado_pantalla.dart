@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/entorno.dart';
 import '../../datos/nativo/captura_nativa.dart';
@@ -154,13 +155,17 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) {
-    final estilos = Theme.of(context).textTheme;
     return FutureBuilder(
       future: _lectura,
       builder: (context, s) {
         final lectura = s.data;
         return Scaffold(
           appBar: AppBar(
+            backgroundColor: azulContextApp,
+            foregroundColor: Colors.white,
+            systemOverlayStyle: SystemUiOverlayStyle.light,
+            titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle
+                ?.copyWith(color: Colors.white),
             title: const Text('ContextApp'),
             actions: [
               IconButton(
@@ -174,44 +179,37 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
           body: RefreshIndicator(
             onRefresh: _sincronizar,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
               children: [
-                FutureBuilder(
-                  future: widget.codigo,
-                  builder: (context, codigo) => Text(
-                    'Participante ${codigo.data ?? '…'}',
-                    style: estilos.bodyLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                _Panel(codigo: widget.codigo, chequeos: lectura?.chequeos),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_enviando) const LinearProgressIndicator(),
+                      if (lectura != null)
+                        for (final (i, c) in _primeroLoPendiente(lectura.chequeos).indexed) ...[
+                          if (i > 0) const Divider(),
+                          _FilaChequeo(
+                            chequeo: c,
+                            alResolver: c.accion == null ? null : () => _resolver(c.accion!),
+                          ),
+                        ],
+                      const SizedBox(height: 12),
+                      const NotaAlPie(
+                        'Desliza hacia abajo para actualizar. El escudo de arriba sirve para '
+                        'pausar, ver tus datos o retirarte.',
+                      ),
+                      if (widget.entorno == Entorno.dev) ...[
+                        const SizedBox(height: 32),
+                        OutlinedButton(
+                          onPressed: widget.alCerrarSesion,
+                          child: const Text('Cerrar sesión (dev)'),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                if (lectura == null)
-                  const LinearProgressIndicator()
-                else ...[
-                  _Resumen(chequeos: lectura.chequeos),
-                  const SizedBox(height: 32),
-                  const Divider(),
-                  for (final c in _primeroLoPendiente(lectura.chequeos)) ...[
-                    _FilaChequeo(
-                      chequeo: c,
-                      alResolver: c.accion == null ? null : () => _resolver(c.accion!),
-                    ),
-                    const Divider(),
-                  ],
-                ],
-                if (_enviando) const LinearProgressIndicator(),
-                const NotaAlPie(
-                  'Desliza hacia abajo para actualizar. El escudo de arriba sirve para pausar, '
-                  'ver tus datos o retirarte.',
-                ),
-                if (widget.entorno == Entorno.dev) ...[
-                  const SizedBox(height: 32),
-                  OutlinedButton(
-                    onPressed: widget.alCerrarSesion,
-                    child: const Text('Cerrar sesión (dev)'),
-                  ),
-                ],
               ],
             ),
           ),
@@ -228,6 +226,47 @@ List<Chequeo> _primeroLoPendiente(List<Chequeo> chequeos) => [
   ...chequeos.where((c) => c.nivel == Nivel.ok),
 ];
 
+/// La cara de la app: sobre el azul de la guía impresa, el estado en grande y
+/// una luz que dice si la captura sigue. Se entiende sin leer el resto.
+class _Panel extends StatelessWidget {
+  const _Panel({required this.codigo, required this.chequeos});
+
+  final Future<String> codigo;
+
+  /// Nulo mientras se lee el estado.
+  final List<Chequeo>? chequeos;
+
+  @override
+  Widget build(BuildContext context) {
+    final estilos = Theme.of(context).textTheme;
+    final chequeos = this.chequeos;
+    return Container(
+      decoration: const BoxDecoration(
+        color: azulContextApp,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FutureBuilder(
+            future: codigo,
+            builder: (context, codigo) => Text(
+              'Participante ${codigo.data ?? '…'}',
+              style: estilos.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.6)),
+            ),
+          ),
+          const SizedBox(height: 24),
+          if (chequeos == null)
+            const LinearProgressIndicator(color: Colors.white, backgroundColor: Colors.white24)
+          else
+            _Resumen(chequeos: chequeos),
+        ],
+      ),
+    );
+  }
+}
+
 class _Resumen extends StatelessWidget {
   const _Resumen({required this.chequeos});
 
@@ -237,40 +276,78 @@ class _Resumen extends StatelessWidget {
   Widget build(BuildContext context) {
     final problemas = chequeos.where((c) => c.nivel == Nivel.problema).length;
     final avisos = chequeos.where((c) => c.nivel == Nivel.aviso).length;
-    final (color, icono, texto, ayuda) = switch ((problemas, avisos)) {
+    final (color, luz, texto, ayuda) = switch ((problemas, avisos)) {
       (0, 0) => (
-        verdeEstado,
-        Icons.check_circle,
+        verdeSobreAzul,
+        'Capturando',
         'Todo en verde',
         'La app trabaja sola en segundo plano. No necesitas abrirla: usa tu celular como siempre.',
       ),
       (0, _) => (
-        ambarEstado,
-        Icons.info,
+        ambarSobreAzul,
+        'Capturando, con avisos',
         'Funciona, con ${avisos == 1 ? 'un aviso' : '$avisos avisos'}',
         'Se están recogiendo datos. Cuando puedas, revisa lo marcado abajo.',
       ),
       _ => (
-        rojoEstado,
-        Icons.error,
+        rojoSobreAzul,
+        'Necesita tu atención',
         problemas == 1 ? 'Hay algo que revisar' : 'Hay $problemas cosas que revisar',
         'Cada punto en rojo tiene abajo un enlace que te lleva directo al ajuste.',
       ),
     };
     final estilos = Theme.of(context).textTheme;
-    // Lo único grande de la app: se entiende de un vistazo, sin leer el resto.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icono, color: color, size: 36),
-        const SizedBox(height: 12),
-        Text(texto, style: estilos.headlineMedium),
-        const SizedBox(height: 8),
+        _Luz(color: color, texto: luz),
+        const SizedBox(height: 16),
+        Text(texto, style: estilos.headlineLarge?.copyWith(color: Colors.white)),
+        const SizedBox(height: 10),
         Text(
           ayuda,
-          style: estilos.bodyLarge?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          style: estilos.bodyLarge?.copyWith(color: Colors.white.withValues(alpha: 0.75)),
         ),
       ],
+    );
+  }
+}
+
+/// Una luz de estado con su texto, como el piloto de un aparato encendido.
+class _Luz extends StatelessWidget {
+  const _Luz({required this.color, required this.texto});
+
+  final Color color;
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 6, 14, 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(100),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 8)],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            texto,
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
+          ),
+        ],
+      ),
     );
   }
 }

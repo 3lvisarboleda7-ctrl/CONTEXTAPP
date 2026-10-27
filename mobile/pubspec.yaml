@@ -67,6 +67,17 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # IBM Plex Sans (SIL OFL 1.1, assets/fonts/OFL.txt): va dentro de la APK,
+  # no se descarga al abrir la app.
+  fonts:
+    - family: IBMPlexSans
+      fonts:
+        - asset: assets/fonts/IBMPlexSans-Regular.ttf
+        - asset: assets/fonts/IBMPlexSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSans-SemiBold.ttf
+          weight: 600
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
