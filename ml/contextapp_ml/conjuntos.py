@@ -25,9 +25,11 @@ def asignar_division(usos: pd.DataFrame) -> pd.Series:
     """`entrenamiento`, `validacion` o `prueba` según los días desde el primer uso real."""
     dia = dia_lima(usos["abierta_en"])
     reales = usos["origen"] == "real"
+    division = pd.Series("prueba", index=usos.index)
+    if not reales.any():
+        return division
     inicio = dia[reales].groupby(usos.loc[reales, "participante_id"]).min()
     dias = (dia - usos["participante_id"].map(inicio)).dt.days
-    division = pd.Series("prueba", index=usos.index)
     division[dias < DIAS_ENTRENAMIENTO + DIAS_VALIDACION] = "validacion"
     division[dias < DIAS_ENTRENAMIENTO] = "entrenamiento"
     return division

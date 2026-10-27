@@ -105,10 +105,12 @@ def evaluar_dueno(
     grupo: str = "LTM",
     algoritmos: tuple[str, ...] = ALGORITMOS,
 ) -> pd.DataFrame:
-    usos, movimiento = tablas["usos"], tablas.get("movimiento", _movimiento_vacio())
+    ubicaciones = tablas.get("ubicaciones", _ubicaciones_vacias())
+    usos = features.asociar_ubicaciones(tablas["usos"], ubicaciones)
+    movimiento = tablas.get("movimiento", _movimiento_vacio())
     simulacros = tablas.get("simulacros", _simulacros_vacios())
     conjuntos = armar_conjuntos(usos, simulacros, dueno_id)
-    perfil = perfil_del_dueno(tablas.get("ubicaciones", _ubicaciones_vacias()), usos, dueno_id)
+    perfil = perfil_del_dueno(ubicaciones, usos, dueno_id)
 
     def xy(nombre):
         c = conjuntos[nombre]

@@ -173,3 +173,20 @@ def test_resumen_excluye_errores_sin_borrar_resultados_validos(resultados):
     }])
     esperado = resumen(resultados)
     pd.testing.assert_frame_equal(resumen(pd.concat([resultados, error], ignore_index=True)), esperado)
+
+
+def test_evaluar_enlaza_gps_separado_antes_de_calcular_variables(monkeypatch):
+    from contextapp_ml import features
+
+    tablas = dataset()
+    tablas["usos"][["latitud", "longitud"]] = np.nan
+    original = features.matriz
+    comprobados = []
+
+    def comprobar(usos, *args, **kwargs):
+        comprobados.append(usos[["latitud", "longitud"]].notna().all(axis=1).any())
+        return original(usos, *args, **kwargs)
+
+    monkeypatch.setattr(features, "matriz", comprobar)
+    evaluar_dueno(tablas, PARTICIPANTES[0][0], "LT", algoritmos=("knn",))
+    assert comprobados and all(comprobados)
