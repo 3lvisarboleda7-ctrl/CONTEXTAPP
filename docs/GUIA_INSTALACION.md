@@ -22,7 +22,7 @@ Si estás de acuerdo, marca la declaración y pulsa **Aceptar**. Si aceptas Mi p
 
 ## 3. Activar el acceso de uso
 
-En **Un permiso más**, pulsa **Abrir Ajustes**. Busca **ContextApp**, activa **Permitir acceso de uso** y vuelve a la app con el botón Atrás.
+En la pantalla del acceso a datos de uso, pulsa **Abrir Ajustes**. Busca **ContextApp**, activa **Permitir acceso de uso** y vuelve a la app con el botón Atrás.
 
 ## 4. Permitir ubicación, si la autorizaste
 
@@ -44,7 +44,7 @@ En información de la app, busca **Configuración de apps sin usar**. Desactiva 
 
 ## Variaciones por marca
 
-Los pasos 3 a 7 cambian de nombre según el fabricante. Esta sección reúne lo ya confirmado; se completa marca por marca durante la recolección.
+Los pasos 3 a 7 cambian de nombre según el fabricante, y Xiaomi agrega uno más. Esta sección reúne lo ya confirmado; se completa marca por marca durante la recolección.
 
 **Motorola Edge 50, Android 16** (confirmado, issue #28):
 
@@ -53,7 +53,15 @@ Los pasos 3 a 7 cambian de nombre según el fabricante. Esta sección reúne lo 
 - **Paso 6:** en **«Uso de batería de las apps»** (lista larga), tocar la **lupa** y escribir **ContextApp**. **No tocar «Forzar detención»**: cancela la captura. Activar **«Permitir uso en segundo plano»** tocando el **texto** (no solo el interruptor) y elegir **«Sin restricciones»**, no «Optimizada».
 - **Paso 7:** en **«Información de la aplicación»**, bajar hasta el final, a **«Ajustes de aplicaciones sin usar»**, y desactivar **«Administrar la app si no se usa»**. No tocar «Archivar» ni «Forzar detención».
 
-**Samsung, Xiaomi, Huawei:** se anotan durante la recolección. Si algún nombre no coincide, avisa al equipo.
+**Xiaomi Redmi 9, MIUI 13, Android 12** (confirmado el 27/10):
+
+- **Instalar:** si el navegador no abre la APK, búscala en la app **Archivos** → **Download** y tócala. MIUI pide **«Permitir desde esta fuente»** la primera vez.
+- **Pasos 3 a 5:** igual que arriba.
+- **Paso 6:** en **«Info. de la aplicación»** → **«Batería»**, elegir **«Sin restricciones»**.
+- **Paso 7:** en la misma **«Info. de la aplicación»**, desactivar **«Pausar la actividad de la aplicación si no se utiliza»**.
+- **Paso extra, solo Xiaomi:** activar **«Autoencendido en segundo plano»** para ContextApp. Viene apagado y la app no lo detecta: sin él, la captura se detiene al reiniciar el celular. Para encontrarlo, en **Ajustes** toca la lupa, escribe **«Autoencendido»**, busca **ContextApp** en la lista y activa su interruptor.
+
+**Samsung, Huawei:** se anotan durante la recolección. Si algún nombre no coincide, avisa al equipo.
 
 **En cualquier marca:** nunca toques **«Forzar detención»** en ContextApp: detiene la captura hasta que vuelvas a abrir la app.
 
