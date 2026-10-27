@@ -12,7 +12,7 @@ Si Android avisa que la app es de origen desconocido, permite instalar desde el 
 
 ## 1. Ingresar
 
-Introduce el correo y la contraseña de tu cuenta de prueba. Pulsa **Ingresar**.
+Introduce el correo y la contraseña de la tarjeta que te dio el equipo. Pulsa **Ingresar**.
 
 ## 2. Leer y elegir el consentimiento
 
@@ -44,17 +44,20 @@ En información de la app, busca **Configuración de apps sin usar**. Desactiva 
 
 ## Variaciones por marca
 
-Los pasos 3 a 7 cambian de nombre según el fabricante. Esta sección reúne lo ya confirmado; se completa marca por marca durante el piloto.
+Los pasos 3 a 7 cambian de nombre según el fabricante. Esta sección reúne lo ya confirmado; se completa marca por marca durante la recolección.
 
 **Motorola Edge 50, Android 16** (confirmado, issue #28):
+
 - **Paso 3:** ContextApp → **«Permitir acceso al uso»** → volver con Atrás. La app lo detecta sola al volver.
-- **Paso 4:** igual que arriba. Para movimiento, Android pide aceptar **«Actividad física»**.
-- **Paso 5:** en **«Uso de batería de las apps»** (lista larga), tocar la **lupa** y escribir **ContextApp**. **No tocar «Forzar detención»**: cancela la captura. Activar **«Permitir uso en segundo plano»** tocando el **texto** (no solo el interruptor) y elegir **«Sin restricciones»**, no «Optimizada».
+- **Pasos 4 y 5:** igual que arriba. Para movimiento, Android pide aceptar **«Actividad física»**.
+- **Paso 6:** en **«Uso de batería de las apps»** (lista larga), tocar la **lupa** y escribir **ContextApp**. **No tocar «Forzar detención»**: cancela la captura. Activar **«Permitir uso en segundo plano»** tocando el **texto** (no solo el interruptor) y elegir **«Sin restricciones»**, no «Optimizada».
 - **Paso 7:** en **«Información de la aplicación»**, bajar hasta el final, a **«Ajustes de aplicaciones sin usar»**, y desactivar **«Administrar la app si no se usa»**. No tocar «Archivar» ni «Forzar detención».
 
-**Samsung, Xiaomi, Huawei:** pendiente de anotar durante el piloto.
+**Samsung, Xiaomi, Huawei:** se anotan durante la recolección. Si algún nombre no coincide, avisa al equipo.
 
-## 8. Reanudar y comprobar el envío
+**En cualquier marca:** nunca toques **«Forzar detención»** en ContextApp: detiene la captura hasta que vuelvas a abrir la app.
+
+## 8. Comprobar el envío
 
 La captura comienza sola al terminar los pasos anteriores; no hay que pulsar nada. (En la versión dev del equipo comienza en pausa y se activa con **Reanudar**.)
 
