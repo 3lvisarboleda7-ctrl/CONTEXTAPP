@@ -136,6 +136,15 @@ class CapturaNativa {
   Future<bool> muestrearUbicacion() async =>
       await _canal.invokeMethod<bool>('muestrearUbicacion') ?? false;
 
+  /// Las apps del cajón del celular, por nombre. Nunca salen del celular.
+  Future<List<({String paquete, String nombre})>> appsLanzables() async {
+    final lista = await _canal.invokeListMethod<Object?>('appsLanzables');
+    return [
+      for (final a in (lista ?? const []).cast<Map<Object?, Object?>>())
+        (paquete: a['paquete']! as String, nombre: a['nombre']! as String),
+    ];
+  }
+
   /// Abre [url] en el navegador del celular.
   Future<void> abrirEnlace(String url) => _canal.invokeMethod<void>('abrirEnlace', {'url': url});
 

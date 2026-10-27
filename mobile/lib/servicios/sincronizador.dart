@@ -37,6 +37,9 @@ class Sincronizador {
   static const claveBufferHasta = 'buffer_hasta_id';
   static const claveUltimoEnvio = 'ultimo_envio';
 
+  /// Apps críticas de fuera del catálogo, marcadas solo en este celular.
+  static const claveCriticasLocales = 'criticas_locales';
+
   /// Una sincronización a la vez dentro de este motor de Flutter.
   static Future<void>? _enCurso;
 
@@ -140,8 +143,17 @@ class Sincronizador {
   /// Eventos armados que todavía no llegaron al servidor.
   Future<int> enOutbox() => base.outbox.count().getSingle();
 
-  /// El catálogo del servidor; si no hay red, el último que se descargó.
+  /// El del servidor más las críticas que el participante marcó solo aquí.
+  /// Marcar no es retroactivo: vale para lo que se convierta desde entonces.
   Future<Catalogo?> _catalogo() async {
+    final catalogo = await _catalogoDelServidor();
+    final locales = await base.leerAjuste(claveCriticasLocales);
+    if (catalogo == null || locales == null) return catalogo;
+    return catalogo.conCriticas({...(jsonDecode(locales) as List<Object?>).cast<String>()});
+  }
+
+  /// El catálogo del servidor; si no hay red, el último que se descargó.
+  Future<Catalogo?> _catalogoDelServidor() async {
     try {
       final catalogo = await descargarCatalogo();
       await base.escribirAjuste(claveCatalogo, catalogo.aJson());
