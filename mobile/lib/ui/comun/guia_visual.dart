@@ -1,10 +1,44 @@
 import 'package:flutter/material.dart';
 
-/// Ícono grande, título y una frase: lo primero que se ve en cada paso.
-class Encabezado extends StatelessWidget {
-  const Encabezado({super.key, required this.icono, required this.titulo, this.texto});
+/// Pantalla de un paso: el contenido se desplaza y lo que hay que tocar queda
+/// fijo abajo, al alcance del pulgar, como en los Ajustes de Android.
+class PantallaPaso extends StatelessWidget {
+  const PantallaPaso({super.key, required this.contenido, required this.acciones});
 
-  final IconData icono;
+  final List<Widget> contenido;
+  final List<Widget> acciones;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
+                children: contenido,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: acciones,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Título y una frase: lo primero que se lee en cada paso.
+class Encabezado extends StatelessWidget {
+  const Encabezado({super.key, required this.titulo, this.texto});
+
   final String titulo;
   final String? texto;
 
@@ -15,15 +49,9 @@ class Encabezado extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CircleAvatar(
-          radius: 30,
-          backgroundColor: esquema.primaryContainer,
-          child: Icon(icono, size: 32, color: esquema.onPrimaryContainer),
-        ),
-        const SizedBox(height: 16),
-        Text(titulo, style: estilos.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+        Text(titulo, style: estilos.headlineMedium),
         if (texto != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(texto!, style: estilos.bodyLarge?.copyWith(color: esquema.onSurfaceVariant)),
         ],
       ],
@@ -31,7 +59,7 @@ class Encabezado extends StatelessWidget {
   }
 }
 
-/// Pasos con su número en un círculo, uno por línea: se siguen sin releer.
+/// Pasos numerados, uno por línea: se siguen sin releer.
 class PasosNumerados extends StatelessWidget {
   const PasosNumerados({super.key, required this.pasos});
 
@@ -40,41 +68,50 @@ class PasosNumerados extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final esquema = Theme.of(context).colorScheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Column(
-          children: [
-            for (final (i, paso) in pasos.indexed)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CircleAvatar(
-                      radius: 13,
-                      backgroundColor: esquema.secondary,
-                      child: Text(
-                        '${i + 1}',
-                        style: TextStyle(
-                          color: esquema.onSecondary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+    final estilo = Theme.of(context).textTheme.bodyLarge;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, paso) in pasos.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    '${i + 1}.',
+                    style: estilo?.copyWith(
+                      color: esquema.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Text(paso, style: Theme.of(context).textTheme.bodyLarge),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-          ],
-        ),
+                Expanded(child: Text(paso, style: estilo)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Texto pequeño y gris bajo los botones: ayuda que no compite con la acción.
+class NotaAlPie extends StatelessWidget {
+  const NotaAlPie(this.texto, {super.key});
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(
+        texto,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.4),
       ),
     );
   }

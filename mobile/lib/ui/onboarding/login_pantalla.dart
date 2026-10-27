@@ -30,67 +30,50 @@ class _LoginPantallaState extends State<LoginPantalla> {
 
   @override
   Widget build(BuildContext context) {
-    final esquema = Theme.of(context).colorScheme;
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            const SizedBox(height: 24),
-            const Encabezado(
-              icono: Icons.shield_outlined,
-              titulo: 'ContextApp',
-              texto:
-                  'Estudio de seguridad móvil · FIIS–UNI.\n'
-                  'Ingresa con el correo y la contraseña que te dio el equipo.',
-            ),
-            const SizedBox(height: 32),
-            TextField(
-              key: const Key('correo'),
-              controller: _correo,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              autocorrect: false,
-              autofillHints: const [AutofillHints.username],
-              decoration: const InputDecoration(
-                labelText: 'Correo',
-                prefixIcon: Icon(Icons.mail_outline),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              key: const Key('clave'),
-              controller: _clave,
-              obscureText: !_verClave,
-              textInputAction: TextInputAction.done,
-              autofillHints: const [AutofillHints.password],
-              decoration: InputDecoration(
-                labelText: 'Contraseña',
-                prefixIcon: const Icon(Icons.lock_outline),
-                suffixIcon: IconButton(
-                  tooltip: _verClave ? 'Ocultar contraseña' : 'Mostrar contraseña',
-                  icon: Icon(_verClave ? Icons.visibility_off : Icons.visibility),
-                  onPressed: () => setState(() => _verClave = !_verClave),
-                ),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: 24),
-            BotonAsincrono(
-              texto: 'Ingresar',
-              alPresionar: _completo ? () => widget.alIngresar(_correo.text, _clave.text) : null,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              '¿No tienes tu tarjeta o olvidaste la contraseña? Pídesela al equipo: no hay '
-              'registro ni recuperación por correo.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: esquema.onSurfaceVariant),
-            ),
-          ],
+    return PantallaPaso(
+      contenido: [
+        const Encabezado(
+          titulo: 'ContextApp',
+          texto:
+              'Estudio de seguridad móvil de la FIIS–UNI. Ingresa con el correo y la '
+              'contraseña de tu tarjeta.',
         ),
-      ),
+        const SizedBox(height: 32),
+        TextField(
+          key: const Key('correo'),
+          controller: _correo,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          autocorrect: false,
+          autofillHints: const [AutofillHints.username],
+          decoration: const InputDecoration(labelText: 'Correo'),
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          key: const Key('clave'),
+          controller: _clave,
+          obscureText: !_verClave,
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.password],
+          decoration: InputDecoration(
+            labelText: 'Contraseña',
+            suffixIcon: IconButton(
+              tooltip: _verClave ? 'Ocultar contraseña' : 'Mostrar contraseña',
+              icon: Icon(_verClave ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+              onPressed: () => setState(() => _verClave = !_verClave),
+            ),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+      ],
+      acciones: [
+        BotonAsincrono(
+          texto: 'Ingresar',
+          alPresionar: _completo ? () => widget.alIngresar(_correo.text, _clave.text) : null,
+        ),
+        const NotaAlPie('¿Perdiste tu tarjeta u olvidaste la contraseña? Pídesela al equipo.'),
+      ],
     );
   }
 }

@@ -6,6 +6,7 @@ import '../../datos/nativo/permisos_nativos.dart';
 import '../../dominio/modelos/chequeos.dart';
 import '../../servicios/privacidad.dart';
 import '../../servicios/sincronizador.dart';
+import '../comun/guia_visual.dart';
 import '../comun/tema.dart';
 import '../privacidad/privacidad_pantalla.dart';
 
@@ -173,41 +174,36 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
           body: RefreshIndicator(
             onRefresh: _sincronizar,
             child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
               children: [
                 FutureBuilder(
                   future: widget.codigo,
                   builder: (context, codigo) => Text(
                     'Participante ${codigo.data ?? '…'}',
-                    style: estilos.titleMedium?.copyWith(
+                    style: estilos.bodyLarge?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 if (lectura == null)
                   const LinearProgressIndicator()
                 else ...[
                   _Resumen(chequeos: lectura.chequeos),
-                  const SizedBox(height: 16),
-                  for (final c in _primeroLoPendiente(lectura.chequeos))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _FilaChequeo(
-                        chequeo: c,
-                        alResolver: c.accion == null ? null : () => _resolver(c.accion!),
-                      ),
+                  const SizedBox(height: 32),
+                  const Divider(),
+                  for (final c in _primeroLoPendiente(lectura.chequeos)) ...[
+                    _FilaChequeo(
+                      chequeo: c,
+                      alResolver: c.accion == null ? null : () => _resolver(c.accion!),
                     ),
+                    const Divider(),
+                  ],
                 ],
                 if (_enviando) const LinearProgressIndicator(),
-                const SizedBox(height: 16),
-                Text(
-                  'Desliza hacia abajo para actualizar. Toca el escudo para pausar, ver tus '
-                  'datos o retirarte.',
-                  textAlign: TextAlign.center,
-                  style: estilos.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                const NotaAlPie(
+                  'Desliza hacia abajo para actualizar. El escudo de arriba sirve para pausar, '
+                  'ver tus datos o retirarte.',
                 ),
                 if (widget.entorno == Entorno.dev) ...[
                   const SizedBox(height: 32),
@@ -258,39 +254,23 @@ class _Resumen extends StatelessWidget {
         rojoEstado,
         Icons.error,
         problemas == 1 ? 'Hay algo que revisar' : 'Hay $problemas cosas que revisar',
-        'Toca el botón de cada punto en rojo: te lleva directo al ajuste.',
+        'Cada punto en rojo tiene abajo un enlace que te lleva directo al ajuste.',
       ),
     };
     final estilos = Theme.of(context).textTheme;
-    return Card(
-      color: color.withValues(alpha: 0.10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icono, color: color, size: 40),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    texto,
-                    style: estilos.titleLarge?.copyWith(fontWeight: FontWeight.w600, color: color),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(ayuda, style: estilos.bodyMedium),
-                ],
-              ),
-            ),
-          ],
+    // Lo único grande de la app: se entiende de un vistazo, sin leer el resto.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icono, color: color, size: 36),
+        const SizedBox(height: 12),
+        Text(texto, style: estilos.headlineMedium),
+        const SizedBox(height: 8),
+        Text(
+          ayuda,
+          style: estilos.bodyLarge?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
-      ),
+      ],
     );
   }
 }
@@ -310,43 +290,46 @@ class _FilaChequeo extends StatelessWidget {
     };
     final accion = chequeo.accion;
     final estilos = Theme.of(context).textTheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icono, color: color, size: 20),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icono, color: color),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        chequeo.titulo,
-                        style: estilos.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      if (chequeo.detalle != null) ...[
-                        const SizedBox(height: 4),
-                        Text(chequeo.detalle!, style: estilos.bodyMedium),
-                      ],
-                    ],
+                Text(chequeo.titulo, style: estilos.titleSmall?.copyWith(fontSize: 15)),
+                if (chequeo.detalle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    chequeo.detalle!,
+                    style: estilos.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
+                ],
+                if (accion != null && alResolver != null)
+                  TextButton(
+                    onPressed: alResolver,
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(48, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      alignment: Alignment.centerLeft,
+                      textStyle: estilos.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    child: Text(_textoAccion(accion)),
+                  ),
               ],
             ),
-            if (accion != null && alResolver != null) ...[
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.tonal(onPressed: alResolver, child: Text(_textoAccion(accion))),
-              ),
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

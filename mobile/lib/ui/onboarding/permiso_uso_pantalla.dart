@@ -12,33 +12,25 @@ class PermisoUsoPantalla extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Un permiso más')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            const Encabezado(
-              icono: Icons.apps_outlined,
-              titulo: 'Acceso a datos de uso',
-              texto:
-                  'Para saber qué tipo de app usas y cuándo, Android pide activar '
-                  '«Acceso a datos de uso» a mano. Nunca vemos qué haces dentro de las apps.',
-            ),
-            const SizedBox(height: 20),
-            const PasosNumerados(
-              pasos: [
-                'Toca «Abrir Ajustes».',
-                'Busca ContextApp en la lista y entra.',
-                'Activa «Permitir acceso al uso».',
-                'Vuelve a esta app con el botón Atrás.',
-              ],
-            ),
-            const SizedBox(height: 24),
-            BotonAsincrono(texto: 'Abrir Ajustes', alPresionar: alAbrirAjustes),
+    return PantallaPaso(
+      contenido: const [
+        Encabezado(
+          titulo: 'Acceso a datos de uso',
+          texto:
+              'Android pide activarlo a mano para que la app sepa qué tipo de app usas y '
+              'cuándo. Nunca vemos qué haces dentro de ellas.',
+        ),
+        SizedBox(height: 28),
+        PasosNumerados(
+          pasos: [
+            'Toca «Abrir Ajustes».',
+            'Busca ContextApp en la lista y entra.',
+            'Activa «Permitir acceso al uso».',
+            'Vuelve con el botón Atrás.',
           ],
         ),
-      ),
+      ],
+      acciones: [BotonAsincrono(texto: 'Abrir Ajustes', alPresionar: alAbrirAjustes)],
     );
   }
 }

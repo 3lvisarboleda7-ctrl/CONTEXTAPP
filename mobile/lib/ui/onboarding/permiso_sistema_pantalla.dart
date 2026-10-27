@@ -13,7 +13,6 @@ class PermisoSistemaPantalla extends StatefulWidget {
   const PermisoSistemaPantalla({
     super.key,
     required this.titulo,
-    required this.icono,
     required this.explicacion,
     required this.pasos,
     required this.alPermitir,
@@ -22,7 +21,6 @@ class PermisoSistemaPantalla extends StatefulWidget {
   });
 
   final String titulo;
-  final IconData icono;
   final String explicacion;
   final List<String> pasos;
   final Future<ResultadoPermiso> Function() alPermitir;
@@ -38,43 +36,34 @@ class _PermisoSistemaPantallaState extends State<PermisoSistemaPantalla> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.titulo)),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Encabezado(icono: widget.icono, titulo: widget.titulo, texto: widget.explicacion),
-            const SizedBox(height: 20),
-            PasosNumerados(pasos: widget.pasos),
-            const SizedBox(height: 24),
-            if (_bloqueado) ...[
-              const Text(
-                'Android ya no muestra la pregunta. Ábrelo en Ajustes → Permisos y elige la '
-                'opción indicada arriba.',
-              ),
-              const SizedBox(height: 12),
-              BotonAsincrono(texto: 'Abrir Ajustes', alPresionar: widget.alAbrirAjustes),
-            ] else
-              BotonAsincrono(
-                texto: 'Permitir',
-                alPresionar: () async {
-                  final r = await widget.alPermitir();
-                  if (mounted && r == ResultadoPermiso.bloqueado) {
-                    setState(() => _bloqueado = true);
-                  }
-                },
-              ),
-            const SizedBox(height: 8),
-            TextButton(onPressed: widget.alOmitir, child: const Text('Ahora no')),
-            Text(
-              'Si eliges «Ahora no», puedes activarlo después desde la pantalla de estado.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-            ),
-          ],
-        ),
-      ),
+    return PantallaPaso(
+      contenido: [
+        Encabezado(titulo: widget.titulo, texto: widget.explicacion),
+        const SizedBox(height: 28),
+        PasosNumerados(pasos: widget.pasos),
+        if (_bloqueado)
+          Text(
+            'Android ya no muestra la pregunta. Toca «Abrir Ajustes», entra en Permisos y '
+            'elige la opción de arriba.',
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+      ],
+      acciones: [
+        if (_bloqueado)
+          BotonAsincrono(texto: 'Abrir Ajustes', alPresionar: widget.alAbrirAjustes)
+        else
+          BotonAsincrono(
+            texto: 'Permitir',
+            alPresionar: () async {
+              final r = await widget.alPermitir();
+              if (mounted && r == ResultadoPermiso.bloqueado) {
+                setState(() => _bloqueado = true);
+              }
+            },
+          ),
+        const SizedBox(height: 4),
+        TextButton(onPressed: widget.alOmitir, child: const Text('Ahora no')),
+      ],
     );
   }
 }
