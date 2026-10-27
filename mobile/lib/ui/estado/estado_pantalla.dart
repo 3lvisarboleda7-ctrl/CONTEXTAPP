@@ -4,11 +4,14 @@ import '../../core/entorno.dart';
 import '../../datos/nativo/captura_nativa.dart';
 import '../../datos/nativo/permisos_nativos.dart';
 import '../../dominio/modelos/chequeos.dart';
+import '../../dominio/modelos/consentimiento.dart';
+import '../../dominio/modelos/simulacro.dart';
 import '../../servicios/privacidad.dart';
 import '../../servicios/sincronizador.dart';
 import '../comun/guia_visual.dart';
 import '../comun/tema.dart';
 import '../privacidad/privacidad_pantalla.dart';
+import '../simulacro/seccion_simulacro.dart';
 
 /// "Todo en verde" o qué falta (PLAN §14.1, S7). Es lo que mira el
 /// participante cuando el equipo le pregunta si la app funciona.
@@ -36,10 +39,11 @@ class EstadoPantalla extends StatefulWidget {
   State<EstadoPantalla> createState() => _EstadoPantallaState();
 }
 
-typedef _Lectura = ({bool capturaActiva, List<Chequeo> chequeos});
+typedef _Lectura = ({bool capturaActiva, List<Chequeo> chequeos, PeriodoSimulacro? simulacro});
 
 class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObserver {
   late Future<_Lectura> _lectura = _leer();
+  late Future<bool> _aceptoSimulacros = _leerAceptoSimulacros();
   bool _sinConexion = false;
   bool _enviando = false;
 
@@ -76,7 +80,19 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
         sinConexion: _sinConexion,
         ahora: DateTime.now(),
       ),
+      simulacro: await widget.sincronizador.simulacros?.enCurso(),
     );
+  }
+
+  /// El consentimiento de simulacros es por tipo de dato: sin él, el modo no
+  /// aparece. Sin red no se puede saber, y tampoco se podría abrir uno.
+  Future<bool> _leerAceptoSimulacros() async {
+    if (widget.sincronizador.simulacros == null) return false;
+    try {
+      return (await widget.privacidad.consentimientos()).containsKey(TipoConsentimiento.simulacros);
+    } catch (_) {
+      return false;
+    }
   }
 
   void _refrescar() => setState(() {
@@ -149,7 +165,10 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
         ),
       ),
     );
-    if (mounted) _refrescar();
+    if (!mounted) return;
+    // Pudo haber quitado o dado el consentimiento de simulacros allí.
+    _aceptoSimulacros = _leerAceptoSimulacros();
+    _refrescar();
   }
 
   @override
@@ -194,6 +213,21 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
                             alResolver: c.accion == null ? null : () => _resolver(c.accion!),
                           ),
                         ],
+                      if (lectura != null && widget.sincronizador.simulacros != null)
+                        FutureBuilder(
+                          future: _aceptoSimulacros,
+                          builder: (context, acepto) =>
+                              lectura.simulacro == null && acepto.data != true
+                              ? const SizedBox.shrink()
+                              : Padding(
+                                  padding: const EdgeInsets.only(top: 20),
+                                  child: SeccionSimulacro(
+                                    simulacros: widget.sincronizador.simulacros!,
+                                    enCurso: lectura.simulacro,
+                                    alCambiar: _refrescar,
+                                  ),
+                                ),
+                        ),
                       const SizedBox(height: 12),
                       const NotaAlPie(
                         'Desliza hacia abajo para actualizar. El escudo de arriba sirve para '

@@ -9,6 +9,7 @@ import '../datos/nativo/captura_nativa.dart';
 import '../datos/remoto/publicador_eventos.dart';
 import '../dominio/eventos/conversor.dart';
 import '../dominio/modelos/catalogo.dart';
+import 'simulacros.dart';
 
 /// Buffer nativo → outbox → Supabase. Lo usan la app abierta y el worker de
 /// 15 min (`servicios/segundo_plano.dart`); pueden coincidir, y está hecho para
@@ -21,6 +22,7 @@ class Sincronizador {
     required this.descargarCatalogo,
     required this.entorno,
     this.prepararSesion,
+    this.simulacros,
   });
 
   final BaseLocal base;
@@ -31,6 +33,10 @@ class Sincronizador {
 
   /// Pone la sesión al día antes de hablar con el servidor (`SesionCompartida`).
   final Future<void> Function()? prepararSesion;
+
+  /// Para cerrar en Supabase el simulacro que llegó al tope aunque nadie abra
+  /// la app. Sin él, los periodos se leen igual de la base local.
+  final Simulacros? simulacros;
 
   static const claveSal = 'sal_hash';
   static const claveCatalogo = 'catalogo';
@@ -60,6 +66,11 @@ class Sincronizador {
     } catch (_) {
       // Sin red no se puede renovar: el publicador lo reintenta o espera.
     }
+    try {
+      await simulacros?.alDia();
+    } catch (_) {
+      // Un fallo aquí no debe frenar el envío de lo capturado.
+    }
 
     final catalogo = await _catalogo();
     // Sin catálogo no se sabe qué nombres pueden salir en claro: se espera.
@@ -83,7 +94,12 @@ class Sincronizador {
   /// en vez de convertirlo otra vez con ids nuevos (que el servidor no
   /// reconocería como repetidos).
   Future<void> convertirPendientes(Catalogo catalogo) async {
-    final conversor = ConversorEventos(catalogo: catalogo, sal: await _sal(), entorno: entorno);
+    final conversor = ConversorEventos(
+      catalogo: catalogo,
+      sal: await _sal(),
+      entorno: entorno,
+      simulacros: await Simulacros.leer(base),
+    );
     var ultimoLeido = 0;
     while (true) {
       final lote = await captura.leerPendientes(limite: 300);

@@ -159,6 +159,26 @@ void main() {
     expect(e.sobre['origen'], 'prueba');
   });
 
+  test('los eventos del simulacro pasan su contrato', () {
+    const id = '00000000-0000-4000-8000-000000000001';
+    final instante = DateTime.utc(2026, 11, 17, 15);
+    final eventos = [
+      armarEvento(
+        tipo: 'simulacro.iniciado',
+        instante: instante,
+        origen: 'simulacro',
+        data: {'simulacroId': id, 'escenario': 'A'},
+      ),
+      armarEvento(
+        tipo: 'simulacro.terminado',
+        instante: instante.add(const Duration(minutes: 10)),
+        origen: 'simulacro',
+        data: {'simulacroId': id},
+      ),
+    ];
+    eventos.forEach(validar);
+  });
+
   test('la hora sale con la zona del celular', () {
     final e = conversor.convertir(registro('sesion.iniciada', {}), {})!;
     final leida = DateTime.parse(e.sobre['time']! as String);

@@ -4,6 +4,7 @@ import '../../core/entorno.dart';
 import '../../core/tiempo.dart';
 import '../../datos/nativo/captura_nativa.dart';
 import '../modelos/catalogo.dart';
+import '../modelos/simulacro.dart';
 
 /// Un evento listo para el outbox: el sobre CloudEvents completo
 /// (`contracts/sobre.schema.json`) menos `subject` y `recibidoen`, que pone Supabase.
@@ -33,16 +34,25 @@ class ConversorEventos {
     required this.catalogo,
     required this.sal,
     required this.entorno,
+    this.simulacros = const [],
     this.uuid = const Uuid(),
   });
 
   final Catalogo catalogo;
   final String sal;
   final Entorno entorno;
+
+  /// Los periodos en «Modo simulacro». Se decide por la hora de cada registro
+  /// y no por si el modo está activo al convertir: el lote llega hasta 15 min
+  /// después, cuando el simulacro ya pudo terminar.
+  final List<PeriodoSimulacro> simulacros;
   final Uuid uuid;
 
-  /// En dev los eventos son del equipo probando: `prueba`, que el análisis excluye.
-  String get _origen => entorno == Entorno.dev ? 'prueba' : 'real';
+  /// Lo de un simulacro es la clase «otra persona» de los conjuntos A y B
+  /// (PLAN §9.4), también en dev, para poder probarlo. Fuera de un simulacro,
+  /// en dev los eventos son del equipo probando: `prueba`, que el análisis excluye.
+  String _origen(DateTime instante) =>
+      simulacroEn(simulacros, instante) != null ? 'simulacro' : origenNormal(entorno);
 
   /// [sesiones] se lee y se actualiza: trae lo pendiente de lotes anteriores y
   /// queda con lo que sigue abierto. Devuelve nulo si el tipo no se conoce.
@@ -105,25 +115,47 @@ class ConversorEventos {
         return null;
     }
 
-    final id = uuid.v4();
-    return EventoArmado(
-      id: id,
+    return armarEvento(
       tipo: r.tipo,
-      sobre: {
-        'specversion': '1.0',
-        'id': id,
-        'source': '/contextapp/mobile',
-        'type': 'pe.uni.contextapp.${r.tipo}.v1',
-        'time': rfc3339(r.instante),
-        'datacontenttype': 'application/json',
-        'dataschema': 'contracts/eventos/${r.tipo}.v1.json',
-        // Agrupa los eventos de una sesión (contracts/sobre.schema.json). Una
-        // muestra de ubicación o de movimiento no pertenece a ninguna: lleva
-        // el suyo propio.
-        'correlationid': sesionId ?? id,
-        'origen': _origen,
-        'data': data,
-      },
+      instante: r.instante,
+      origen: _origen(r.instante),
+      data: data,
+      correlacion: sesionId,
+      uuid: uuid,
     );
   }
+}
+
+String origenNormal(Entorno entorno) => entorno == Entorno.dev ? 'prueba' : 'real';
+
+/// El sobre CloudEvents de un evento de la app (`contracts/sobre.schema.json`).
+///
+/// [correlacion] agrupa los eventos de una sesión. Lo que no pertenece a
+/// ninguna (una muestra de ubicación, el inicio de un simulacro) lleva su
+/// propio id.
+EventoArmado armarEvento({
+  required String tipo,
+  required DateTime instante,
+  required String origen,
+  required Map<String, Object?> data,
+  String? correlacion,
+  Uuid uuid = const Uuid(),
+}) {
+  final id = uuid.v4();
+  return EventoArmado(
+    id: id,
+    tipo: tipo,
+    sobre: {
+      'specversion': '1.0',
+      'id': id,
+      'source': '/contextapp/mobile',
+      'type': 'pe.uni.contextapp.$tipo.v1',
+      'time': rfc3339(instante),
+      'datacontenttype': 'application/json',
+      'dataschema': 'contracts/eventos/$tipo.v1.json',
+      'correlationid': correlacion ?? id,
+      'origen': origen,
+      'data': data,
+    },
+  );
 }
