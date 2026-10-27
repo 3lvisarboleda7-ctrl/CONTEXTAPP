@@ -9,7 +9,7 @@
 | **Equipo** | Elvis Arboleda · Steven Cadillo · Juan Medina |
 | **Plataforma** | Android 10+ (Flutter + Kotlin nativo), desarrollado en VS Code |
 | **Arquitectura** | Orientada a eventos en la captura e ingesta → microservicios mínimos (por confirmar) |
-| **Versión** | 2.0 — 11/10/2026. Reemplaza a la v1.1 (recomendador de apps), tras la revisión del profesor del 06/10/2026 |
+| **Versión** | 2.1 — 26/10/2026. Cronograma corrido una semana: la instalación del 13/10 no se realizó y pasa al 27/10; la recolección termina el 01/12. La 2.0 (11/10/2026) reemplazó a la v1.1 (recomendador de apps), tras la revisión del profesor del 06/10/2026 |
 
 > Los diagramas usan Mermaid, que GitHub muestra de forma nativa.
 
@@ -149,7 +149,7 @@ Desarrollar y evaluar un modelo predictivo que, a partir de la correlación entr
 | El núcleo es el modelo predictivo; la APK es un anexo | Todo el plan prioriza la calidad de los datos y la evaluación | §9 |
 | Correlacionar ubicación, tiempo y aplicación | Variables de las tres dimensiones + ablación H1 | §9.2, §9.5 |
 | Apps críticas y no críticas | Catálogo curado con la marca `es_critica` | §7.4 |
-| 15 a 20+ usuarios de distintas edades, al menos 1 mes | Reclutamiento del 13 al 26/10; recolección del 20/10 al 22/11 (34 días) | §6, §13 |
+| 15 a 20+ usuarios de distintas edades, al menos 1 mes | Instalación del 27/10 al 03/11; recolección del 27/10 al 01/12 (36 días) | §6, §13 |
 | Identificador anónimo (el profesor sugirió el IMEI) | **UUID aleatorio + código de participante.** Android 10+ no permite leer el IMEI a apps normales, y el IMEI es un dato personal permanente | §7.3 |
 | Variables de control: edad, estado civil, ingresos | Tabla separada con RLS estricta; ingresos en rangos con "prefiero no responder" | §6.4 |
 | APK ligera, en segundo plano, sin agotar la batería | WorkManager cada 15 min + eventos; meta ≤ 3 % de batería al día | §11 |
@@ -203,11 +203,11 @@ Desarrollar y evaluar un modelo predictivo que, a partir de la correlación entr
 
 | Fase | Fechas | Qué ocurre |
 |---|---|---|
-| Piloto | 11–19/10 | Los 3 integrantes y los primeros compañeros instalados en clase |
-| Reclutamiento | 13–26/10 | Instalación, consentimiento y perfil |
-| **Recolección oficial** | **20/10 – 22/11** (34 días) | Uso normal del celular, sin intervención |
-| Simulacros | 09/11 – 22/11 | Dentro del periodo de prueba del modelo |
-| Congelamiento del dataset | 23/11 | Ya no se agregan datos al análisis principal |
+| Pruebas del equipo | 11–26/10 | Los 3 integrantes en ContextApp Dev. La instalación en clase del 13/10 no se realizó |
+| Instalación y reclutamiento | 27/10 – 03/11 | Instalación en clase el 27/10, consentimiento y perfil. Quien se instale después del 03/11 ya no llega a los 28 días |
+| **Recolección oficial** | **27/10 – 01/12** (36 días) | Uso normal del celular, sin intervención |
+| Simulacros | 17/11 – 01/12 | Dentro del periodo de prueba del modelo |
+| Congelamiento del dataset | 02/12 | Ya no se agregan datos al análisis principal |
 
 ### 6.3 Consentimiento informado (una página, firmado)
 
@@ -280,7 +280,7 @@ Que las coordenadas ahora sí lleguen al servidor **invierte** la decisión de l
 2. El IMEI es un identificador **permanente** del aparato. Permite cruzar datos con otras fuentes, incluida la ubicación (Mayrhofer et al., amenaza T.D1). Legalmente no es anónimo.
 3. El UUID aleatorio + código de participante cumple lo que busca el profesor: **identificar sin nombres**.
 
-Ver [ADR 0005](adr/0005-identificador-sin-imei.md), que es también la respuesta preparada para la clase del 13/10 (§14.2).
+Ver [ADR 0005](adr/0005-identificador-sin-imei.md), que es también la respuesta preparada para la clase del 27/10 (§14.2).
 
 ### 7.4 Catálogo de apps críticas (inicial)
 
@@ -502,9 +502,9 @@ El motor vive en [backend/adaptacion/](../backend/adaptacion/) en Python, para p
 
 | Versión | Fecha | Para quién | Contenido |
 |---|---|---|---|
-| **v0 recolectora** | **13/10** | Todos los participantes | Consentimiento por tipo de dato, perfil, código de participante, captura en segundo plano, sincronización, pausar y retirarse, pantalla de estado ("todo funciona") |
-| **v1** | 03/11 | Todos | Modo simulacro, marcar apps críticas propias, aviso de cobertura baja |
-| **v2 launcher** | 07/12 | Equipo y voluntarios | Launcher opcional con modelo ONNX, niveles de protección, "fui yo", registro de decisiones |
+| **v0 recolectora** | **27/10** | Todos los participantes | Consentimiento por tipo de dato, perfil, código de participante, captura en segundo plano, sincronización, pausar y retirarse, pantalla de estado ("todo funciona") |
+| **v1** | 10/11 | Todos | Modo simulacro, marcar apps críticas propias, aviso de cobertura baja |
+| **v2 launcher** | 14/12 | Equipo y voluntarios | Launcher opcional con modelo ONNX, niveles de protección, "fui yo", registro de decisiones |
 
 ### 11.1 Requisitos de "APK ligera"
 
@@ -570,30 +570,30 @@ gantt
   axisFormat %d/%m
   section Estudio
   APK v0 y servidor listos          :crit, e0, 2026-10-11, 2d
-  Piloto con el equipo              :e1, 2026-10-11, 9d
-  Reclutamiento                     :e2, 2026-10-13, 14d
-  Recoleccion oficial               :crit, e3, 2026-10-20, 34d
-  Simulacros A y B                  :e4, 2026-11-09, 14d
-  Dataset congelado                 :milestone, m1, 2026-11-23, 0d
+  Pruebas del equipo (dev)          :e1, 2026-10-11, 16d
+  Instalacion y reclutamiento       :e2, 2026-10-27, 8d
+  Recoleccion oficial               :crit, e3, 2026-10-27, 36d
+  Simulacros A y B                  :e4, 2026-11-17, 15d
+  Dataset congelado                 :milestone, m1, 2026-12-02, 0d
   section Plataforma - Elvis
   Supabase, RLS y CI con flavors    :p1, 2026-10-11, 3d
   Relay, bus, ingesta y calidad     :p2, 2026-10-13, 14d
-  Registro de modelos               :p3, 2026-10-27, 7d
-  Motor de politica y adaptacion    :p4, 2026-11-03, 14d
-  Microservicios minimos            :p5, 2026-12-01, 7d
+  Registro de modelos               :p3, 2026-11-03, 7d
+  Motor de politica y adaptacion    :p4, 2026-11-10, 14d
+  Microservicios minimos            :p5, 2026-12-08, 7d
   section Celular - Steven
   APK v0 recolectora                :crit, c1, 2026-10-11, 3d
-  APK v1 con modo simulacro         :c2, 2026-10-20, 14d
-  Launcher e inferencia ONNX        :c3, 2026-11-03, 35d
-  Prueba de campo del launcher      :c4, 2026-12-08, 7d
+  APK v1 con modo simulacro         :c2, 2026-10-27, 14d
+  Launcher e inferencia ONNX        :c3, 2026-11-10, 35d
+  Prueba de campo del launcher      :c4, 2026-12-15, 7d
   section Modelo - Juan
-  Pipeline con datos piloto         :m2, 2026-10-13, 14d
-  Modelos preliminares              :m3, 2026-10-27, 14d
-  Exportacion ONNX y paridad        :m4, 2026-11-10, 14d
-  Evaluacion final, H1 y H2         :crit, m5, 2026-11-24, 14d
+  Pipeline con datos de prueba      :m2, 2026-10-20, 14d
+  Modelos preliminares              :m3, 2026-11-03, 14d
+  Exportacion ONNX y paridad        :m4, 2026-11-17, 14d
+  Evaluacion final, H1 y H2         :crit, m5, 2026-12-02, 14d
   section Cierre
-  Articulo e informe                :f1, 2026-12-08, 14d
-  Ensayo y reto en vivo             :f2, 2026-12-15, 7d
+  Articulo e informe                :f1, 2026-12-15, 14d
+  Ensayo y reto en vivo             :f2, 2026-12-22, 7d
 ```
 
 ### 13.2 Detalle semanal
@@ -601,29 +601,30 @@ gantt
 | Semana | Fechas | Elvis | Steven | Juan | Hito |
 |---|---|---|---|---|---|
 | **S0** | 11–12/10 | Migraciones (participantes, perfil, consentimientos, outbox, catálogo, `app_config`) y pruebas de seguridad; CI con *flavors* y QR de descarga; texto del consentimiento | APK v0: captura, onboarding, perfil, sincronización, pantalla de estado | Documento de alcance; guía de instalación; entorno de Python | **APK v0 instalable** |
-| **S1** | 13–19/10 | Relay, RabbitMQ, consumidores de ingesta y calidad; panel de cobertura | Corregir errores del piloto; medir batería; pasos por marca | Limpieza de GPS y paradas con los datos del piloto | **13/10: instalación en clase** |
-| **S2** | 20–26/10 | Consumidor de paradas; exportación a parquet; alertas de cobertura | APK v1 (modo simulacro, marcar apps críticas) | Variables T, L y M; armado de conjuntos de prueba | **20/10: inicia la recolección.** 26/10: ≥ 20 instalaciones |
-| **S3** | 27/10–02/11 | Registro de modelos (Storage + tabla `modelos`) | Publicar v1 (03/11) | Regresión logística, árbol y *k* vecinos con 1 semana de datos | Pipeline de punta a punta |
-| **S4** | 03–09/11 | Motor de política en Python (percentiles, niveles) y especificación para Kotlin | Esqueleto del launcher | Los 6 algoritmos con 2 semanas de datos (preliminar); protocolo de simulacros | **Demo de la arquitectura de eventos** |
-| **S5** | 10–16/11 | Consumidor de adaptación ("fui yo", recalibración) | ONNX Runtime en el launcher con un modelo de prueba | Exportación ONNX y vectores de paridad | **Simulacros A.** Resultados preliminares al profesor |
-| **S6** | 17–23/11 | Informe de calidad de datos | Interfaz de PIN y ocultamiento | Pipeline final listo | **Simulacros B. 22/11: fin de la recolección** |
-| **S7** | 24–30/11 | Publicar los modelos finales por participante | Integrar los modelos reales | **Evaluación final**: 3 conjuntos de prueba, ablación H1, análisis H2 | Dataset congelado (23/11) |
-| **S8** | 01–07/12 | Microservicios mínimos (si se mantienen) | Launcher v2 completo y probado | Selección del modelo, interpretabilidad, figuras | **Resultados del modelo al profesor** |
-| **S9** | 08–14/12 | Monitoreo de la prueba de campo | Prueba de campo (5 días): FRR real, latencia, batería | Redacción de métodos y resultados | **Borrador del artículo** |
-| **S10** | 15–21/12 | Informe técnico y arquitectura | Demo y modo simulacro para el aula | Discusión y limitaciones | Ensayo general; preparación del reto en vivo |
-| **S11** | 22/12 → | Reducir coordenadas a 3 decimales (22/12) | — | — | **Presentación final** (fecha por confirmar) |
+| **S1** | 13–19/10 | Relay, RabbitMQ, consumidores de ingesta y calidad; panel de cobertura | Corregir errores del piloto; medir batería; pasos por marca | Limpieza de GPS y paradas con los datos del piloto | La instalación en clase del 13/10 no se realizó |
+| **S2** | 20–26/10 | Continúan las tareas de S1 | Continúan las tareas de S1 | Continúan las tareas de S1 | Consentimiento, cuentas y rama `recoleccion` listos |
+| **S3** | 27/10–02/11 | Consumidor de paradas; exportación a parquet; alertas de cobertura | APK v1 (modo simulacro, marcar apps críticas) | Variables T, L y M; armado de conjuntos de prueba | **27/10: instalación en clase e inicio de la recolección.** 03/11: ≥ 20 instalaciones |
+| **S4** | 03–09/11 | Registro de modelos (Storage + tabla `modelos`) | Publicar v1 (10/11) | Regresión logística, árbol y *k* vecinos con 1 semana de datos | Pipeline de punta a punta |
+| **S5** | 10–16/11 | Motor de política en Python (percentiles, niveles) y especificación para Kotlin | Esqueleto del launcher | Los 6 algoritmos con 2 semanas de datos (preliminar); protocolo de simulacros | **Demo de la arquitectura de eventos** |
+| **S6** | 17–23/11 | Consumidor de adaptación ("fui yo", recalibración) | ONNX Runtime en el launcher con un modelo de prueba | Exportación ONNX y vectores de paridad | **Simulacros A.** Resultados preliminares al profesor |
+| **S7** | 24–30/11 | Informe de calidad de datos | Interfaz de PIN y ocultamiento | Pipeline final listo | **Simulacros B** |
+| **S8** | 01–07/12 | Publicar los modelos finales por participante | Integrar los modelos reales | **Evaluación final**: 3 conjuntos de prueba, ablación H1, análisis H2 | **01/12: fin de la recolección. 02/12: dataset congelado** |
+| **S9** | 08–14/12 | Microservicios mínimos (si se mantienen) | Launcher v2 completo y probado | Selección del modelo, interpretabilidad, figuras | **Resultados del modelo al profesor** |
+| **S10** | 15–21/12 | Monitoreo de la prueba de campo | Prueba de campo (5 días): FRR real, latencia, batería | Redacción de métodos y resultados | **Borrador del artículo** |
+| **S11** | 22–28/12 | Informe técnico y arquitectura | Demo y modo simulacro para el aula | Discusión y limitaciones | Ensayo general; preparación del reto en vivo |
+| **S12** | 29/12 → | Reducir coordenadas a 3 decimales (31/12) | — | — | **Presentación final** (fecha por confirmar) |
 
 ### 13.3 Puntos de control con el profesor (martes)
 
 | Fecha | Qué se presenta |
 |---|---|
-| 13/10 | APK v0, servidor, consentimiento, alcance y criterios medibles |
-| 20/10 | Resultado del piloto (batería, cobertura) y reclutamiento |
-| 03/11 | APK v1 y cobertura de la primera quincena |
-| 10/11 | Demo de la arquitectura de eventos y modelos preliminares |
-| 24/11 | Dataset congelado: participantes válidos y estadísticas |
-| 01/12 | Resultados: comparación de algoritmos, H1 y H2 |
-| 15/12 | Launcher funcionando y borrador del artículo |
+| 27/10 | Instalación en clase: APK, servidor, consentimiento, alcance y criterios medibles |
+| 03/11 | Primera semana (batería, cobertura) y cierre del reclutamiento |
+| 10/11 | APK v1 y cobertura de la primera quincena |
+| 17/11 | Demo de la arquitectura de eventos y modelos preliminares |
+| 01/12 | Fin de la recolección: participantes válidos y estadísticas (dataset congelado el 02/12) |
+| 08/12 | Resultados: comparación de algoritmos, H1 y H2 |
+| 22/12 | Launcher funcionando y borrador del artículo |
 
 ---
 
@@ -678,7 +679,7 @@ Lo marcado **[hecho]** ya está en la rama `arbol1/reestructura-v2`. Lo que qued
 | S8 | Pausar y retirarse | `lib/ui/privacidad/` | Retirarse dispara `participante.retirado` |
 | S9 | Aviso de actualización (servicio heredado + `app_config`) | `lib/datos/remoto/` | La APK nueva se instala encima de la anterior |
 
-**Si no alcanza el tiempo:** primero S1, S2, S4, S5, S6, S7 y S9, solo con uso de apps y sesiones. Eso ya captura la señal principal. Ubicación y movimiento (S3) pueden llegar el 15/10 como actualización, antes del inicio oficial del 20/10.
+**Si no alcanza el tiempo:** primero S1, S2, S4, S5, S6, S7 y S9, solo con uso de apps y sesiones. Eso ya captura la señal principal. Ubicación y movimiento (S3) pueden llegar el 15/10 como actualización, antes del inicio oficial del 27/10.
 
 #### Juan — alcance, guía y entorno
 
@@ -787,7 +788,7 @@ group by 1 order by 3 desc;
 | H1 | Diferencia de AUC (LT − T) | Reportada con IC 95 %, sea positiva o no |
 | Celular | Latencia de la inferencia | < 100 ms en gama media |
 | Celular | Paridad Python–Kotlin | Diferencia < 1e-4 en los 200 vectores |
-| Académico | Borrador del artículo | Completo (introducción, métodos, resultados, discusión) al 15/12 |
+| Académico | Borrador del artículo | Completo (introducción, métodos, resultados, discusión) al 22/12 |
 
 ---
 
@@ -805,7 +806,7 @@ group by 1 order by 3 desc;
 | La ubicación no aporta en el escenario B | Alta | Medio | Se declara como limitación; se reporta por escenario |
 | Brecha de datos | Baja | Alto | RLS, pruebas de seguridad, procedimiento de notificación en 48 h (D.S. 016-2024-JUS, art. 34) |
 | Accidente o mal uso en un simulacro | Baja | Alto | Nunca iniciar sesión; nunca de noche en la vía pública; presencia del dueño |
-| El profesor espera "95 % de *accuracy*" | Media | Medio | Explicarlo desde el 13/10 con la respuesta de §14.2; reportar también la *accuracy* |
+| El profesor espera "95 % de *accuracy*" | Media | Medio | Explicarlo desde el 27/10 con la respuesta de §14.2; reportar también la *accuracy* |
 | Reto técnico en vivo | Alta | Medio | Umbrales, niveles, ventanas y catálogo **parametrizados** |
 
 ---

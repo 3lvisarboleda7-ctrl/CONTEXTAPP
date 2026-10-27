@@ -94,7 +94,7 @@ El contenedor `rabbitmq-topologia` importa `definitions.json` por la API HTTP y 
 
 ## El panel de cobertura
 
-Es **el** panel del proyecto: dice si los participantes están capturando o no. Entre el 20/10 y el 22/11 hay que abrirlo todos los días, porque un participante cuya captura se rompió no avisa, y enterarse el 23/11 ya es tarde ([PLAN §6.1](../docs/PLAN.md#61-muestra)).
+Es **el** panel del proyecto: dice si los participantes están capturando o no. Entre el 27/10 y el 01/12 hay que abrirlo todos los días, porque un participante cuya captura se rompió no avisa, y enterarse el 02/12 ya es tarde ([PLAN §6.1](../docs/PLAN.md#61-muestra)).
 
 Se abre en http://localhost:3000 → carpeta *ContextApp* → **Cobertura de captura**.
 

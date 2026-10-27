@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../dominio/modelos/perfil.dart';
 import '../comun/boton_asincrono.dart';
+import '../comun/guia_visual.dart';
 
 /// Perfil de control (PLAN §6.4). Se envía una sola vez y la app no puede
 /// volver a leerlo; por eso se avisa antes de enviar.
@@ -34,57 +35,52 @@ class _PerfilPantallaState extends State<PerfilPantalla> {
   @override
   Widget build(BuildContext context) {
     final perfil = _perfil;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tu perfil')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            const Text(
+    return PantallaPaso(
+      contenido: [
+        const Encabezado(
+          titulo: 'Tu perfil',
+          texto:
               'Sirve para ver si el modelo funciona igual en personas de distintas edades e '
-              'ingresos. No se usa para identificarte. Cada pregunta tiene «prefiero no responder».',
-            ),
-            const SizedBox(height: 20),
-            _Pregunta(
-              clave: 'edad',
-              titulo: 'Rango de edad',
-              opciones: RangoEdad.values,
-              valor: _edad,
-              alCambiar: (v) => setState(() => _edad = v),
-            ),
-            _Pregunta(
-              clave: 'estado_civil',
-              titulo: 'Estado civil',
-              opciones: EstadoCivil.values,
-              valor: _estadoCivil,
-              alCambiar: (v) => setState(() => _estadoCivil = v),
-            ),
-            _Pregunta(
-              clave: 'ingresos',
-              titulo: 'Ingresos mensuales',
-              opciones: RangoIngresos.values,
-              valor: _ingresos,
-              alCambiar: (v) => setState(() => _ingresos = v),
-            ),
-            _Pregunta(
-              clave: 'ocupacion',
-              titulo: 'Ocupación principal',
-              opciones: Ocupacion.values,
-              valor: _ocupacion,
-              alCambiar: (v) => setState(() => _ocupacion = v),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Se envía una sola vez. Si te equivocas, escríbele al equipo para corregirlo.',
-            ),
-            const SizedBox(height: 16),
-            BotonAsincrono(
-              texto: 'Enviar perfil',
-              alPresionar: perfil == null ? null : () => widget.alGuardar(perfil),
-            ),
-          ],
+              'ingresos. No se usa para identificarte. Cada pregunta tiene «prefiero no '
+              'responder».',
         ),
-      ),
+        const SizedBox(height: 28),
+        _Pregunta(
+          clave: 'edad',
+          titulo: 'Rango de edad',
+          opciones: RangoEdad.values,
+          valor: _edad,
+          alCambiar: (v) => setState(() => _edad = v),
+        ),
+        _Pregunta(
+          clave: 'estado_civil',
+          titulo: 'Estado civil',
+          opciones: EstadoCivil.values,
+          valor: _estadoCivil,
+          alCambiar: (v) => setState(() => _estadoCivil = v),
+        ),
+        _Pregunta(
+          clave: 'ingresos',
+          titulo: 'Ingresos mensuales',
+          opciones: RangoIngresos.values,
+          valor: _ingresos,
+          alCambiar: (v) => setState(() => _ingresos = v),
+        ),
+        _Pregunta(
+          clave: 'ocupacion',
+          titulo: 'Ocupación principal',
+          opciones: Ocupacion.values,
+          valor: _ocupacion,
+          alCambiar: (v) => setState(() => _ocupacion = v),
+        ),
+      ],
+      acciones: [
+        BotonAsincrono(
+          texto: 'Enviar perfil',
+          alPresionar: perfil == null ? null : () => widget.alGuardar(perfil),
+        ),
+        const NotaAlPie('Se envía una sola vez. Si te equivocas, avísale al equipo.'),
+      ],
     );
   }
 }
@@ -112,7 +108,7 @@ class _Pregunta<T extends OpcionPerfil> extends StatelessWidget {
         key: Key('perfil_$clave'),
         initialValue: valor,
         isExpanded: true,
-        decoration: InputDecoration(labelText: titulo, border: const OutlineInputBorder()),
+        decoration: InputDecoration(labelText: titulo),
         items: [for (final o in opciones) DropdownMenuItem(value: o, child: Text(o.etiqueta))],
         onChanged: alCambiar,
       ),

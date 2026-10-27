@@ -3,7 +3,7 @@
 **Versión `2026-10`** · Universidad Nacional de Ingeniería, Facultad de Ingeniería Industrial y de Sistemas
 Curso *Desarrollo Adaptativo e Integración con Software*
 
-> **Para el equipo, no para el participante.** Antes de imprimir hay que reemplazar lo que está entre `[corchetes]`: el correo de contacto y el responsable del tratamiento. Conviene un correo institucional de la UNI y no uno personal. Esta nota se borra al pasarlo a PDF.
+> **Para el equipo, no para el participante.** Esta nota se borra al pasarlo a PDF.
 >
 > La versión que figura arriba es la que la app registra en la tabla `consentimientos`. **Si se cambia el texto, hay que cambiar la versión** (`2026-11`, etc.) y la app volverá a pedir el consentimiento a quien ya lo dio. Lo mismo si se agrega un permiso al manifiesto: el workflow `permisos.yml` falla justamente para forzar eso.
 
@@ -20,8 +20,8 @@ Para eso necesitamos instalar en tu celular una aplicación que **recoge datos e
 ## Quiénes somos
 
 Elvis Arboleda, Steven Cadillo y Juan Medina, estudiantes de la FIIS–UNI.
-Responsable del tratamiento de datos: **[nombre del responsable / FIIS–UNI]**.
-Para cualquier cosa: **[correo de contacto]**.
+Responsables del tratamiento de datos: **Elvis Arboleda, Steven Cadillo y Juan Medina (FIIS–UNI)**.
+Para cualquier cosa: **elvis.arboleda.t@uni.pe**, **steven.cadillo.s@uni.pe**, **juan.medina.l@uni.pe**.
 
 ## Qué recoge la aplicación
 
@@ -54,8 +54,8 @@ Solo para este estudio académico: comparar métodos de detección y escribir el
 
 ## Cuánto tiempo se guardan
 
-- La recolección va del **20 de octubre al 22 de noviembre de 2026**.
-- Las **ubicaciones detalladas** se borran o se vuelven más imprecisas **30 días después** de que termine la recolección. El 22 de diciembre de 2026 pasan de ~11 metros a ~110 metros, que ya no sirven para saber dónde vives.
+- La recolección va del **27 de octubre al 1 de diciembre de 2026**.
+- Las **ubicaciones detalladas** se borran o se vuelven más imprecisas **30 días después** de que termine la recolección. El 31 de diciembre de 2026 pasan de ~11 metros a ~110 metros, que ya no sirven para saber dónde vives.
 - El resto de los datos se guardan hasta que termine el curso.
 - Todo está en un servidor con acceso restringido. Si alguna vez hubiera una filtración, te avisamos **dentro de 48 horas**.
 

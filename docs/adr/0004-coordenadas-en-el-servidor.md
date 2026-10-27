@@ -20,7 +20,7 @@ Las coordenadas se envían al servidor con estas restricciones, todas verificabl
 |---|---|
 | Precisión al capturar | 4 decimales (~11 m) |
 | Tabla | `ubicaciones`, con RLS: el participante escribe la suya, solo el servicio de análisis lee |
-| Reducción al terminar | A 3 decimales (~110 m) el 22/12/2026, tras el congelamiento del dataset |
+| Reducción al terminar | A 3 decimales (~110 m) el 31/12/2026, 30 días después del fin de la recolección (01/12) y tras el congelamiento del dataset. Fecha original: 22/12; se corrió con el cronograma (PLAN v2.1) |
 | Tipos de lugar | **No** se etiquetan. Casa y trabajo se infieren por reglas horarias y se guardan como etiqueta, no como dirección |
 | Consentimiento | Separado para ubicación, revocable; `fn_publicar_evento` rechaza el evento si está revocado |
 | Aviso de perfilado | El consentimiento informa explícitamente que se elaboran perfiles de comportamiento |
@@ -39,7 +39,7 @@ Por qué 4 decimales y no más: la detección de paradas trabaja con un radio de
 - **Aumenta el riesgo:** el servidor pasa a contener datos de localización de ~20 personas durante 34 días. Es el activo más sensible del proyecto y obliga a la suite de seguridad de `supabase/tests/05_seguridad.sql` y al procedimiento de notificación en 48 h (D.S. 016-2024-JUS, art. 34).
 - El consentimiento de la v1 **no sirve**: hay que redactarlo de nuevo para la v2, diciendo que se guardan coordenadas y por cuánto tiempo.
 - `0002_zonas.sql` desaparece como tal; su lugar lo toma `ubicaciones`.
-- Queda una tarea con fecha en el cronograma (S11, 22/12): reducir a 3 decimales. Si no se ejecuta, esta decisión queda incumplida.
+- Queda una tarea con fecha en el cronograma (S12, 31/12): reducir a 3 decimales. Si no se ejecuta, esta decisión queda incumplida.
 - Hay que poder responder en clase por qué se cambió de criterio; la respuesta corta está en [PLAN §7.2](../PLAN.md#72-qué-se-envía-al-servidor-minimización).
 
 ## Fuentes
