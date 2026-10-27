@@ -1,0 +1,56 @@
+name: ML
+
+on:
+  push:
+    branches: [main, recoleccion]
+    paths:
+      - "ml/**"
+      - ".github/workflows/ml.yml"
+  pull_request:
+    paths:
+      - "ml/**"
+      - ".github/workflows/ml.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ml-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: ml
+
+jobs:
+  pruebas:
+    name: Lint y pruebas de ML
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Instalar uv y Python
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "ml/uv.lock"
+
+      - name: Sincronizar las dependencias fijadas
+        run: uv sync --locked
+
+      - name: Revisar el código
+        run: uv run --locked ruff check .
+
+      - name: Probar con datos inventados
+        run: uv run --locked python -m pytest tests -q
+
+      - name: Comprobar el comando de evaluación
+        run: uv run --locked python -m contextapp_ml.evaluar --help

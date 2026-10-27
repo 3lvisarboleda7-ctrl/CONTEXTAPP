@@ -32,6 +32,8 @@ uv sync --locked
 uv run python -m pytest tests
 ```
 
+GitHub Actions ejecuta `ruff` y estas pruebas en cada PR que cambie `ml/` ([workflow ML](../.github/workflows/ml.yml)). No necesita credenciales de Supabase. La paridad Python–Kotlin se incorporará cuando existan la exportación ONNX y los 200 vectores.
+
 Las pruebas usan solo datos inventados (`tests/conftest.py`). `python -m pytest` usa el pytest del entorno y sirve si Windows no resuelve el ejecutable de `uv run pytest`.
 
 Implementados: `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos` y `evaluar`. Pendientes: `ablacion_h1`, `analisis_h2` y `exportar_onnx`.
