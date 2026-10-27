@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'tema.dart';
+
 /// En qué paso del registro va el participante. Lo pone `FlujoInicio` alrededor
 /// de cada pantalla, y [PantallaPaso] lo dibuja arriba.
 class ProgresoPaso extends InheritedWidget {
@@ -30,7 +32,7 @@ class PantallaPaso extends StatelessWidget {
     final progreso = ProgresoPaso.de(context);
     final oscuro = Theme.of(context).brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: oscuro ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      value: oscuro ? barrasSobreAzul : barrasSobreBlanco,
       child: Scaffold(
         body: SafeArea(
           child: Column(

@@ -32,6 +32,8 @@ uv sync --locked
 uv run python -m pytest tests
 ```
 
+GitHub Actions ejecuta `ruff` y estas pruebas en cada PR que cambie `ml/` ([workflow ML](../.github/workflows/ml.yml)). No necesita credenciales de Supabase. La paridad Python–Kotlin se incorporará cuando existan la exportación ONNX y los 200 vectores.
+
 Las pruebas usan solo datos inventados (`tests/conftest.py`). `python -m pytest` usa el pytest del entorno y sirve si Windows no resuelve el ejecutable de `uv run pytest`.
 
 Implementados: `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos` y `evaluar`. Pendientes: `ablacion_h1`, `analisis_h2` y `exportar_onnx`.
@@ -57,6 +59,7 @@ Lee las tablas normalizadas (`usos`, `sesiones`, `ubicaciones`, `movimiento`) y 
 
 ### Decisiones de las variables (`features.py`)
 
+- **GPS separado:** si el uso no trae coordenadas, `asociar_ubicaciones` usa la última muestra limpia disponible del mismo participante y origen, con antigüedad máxima de 15 min. Conserva las coordenadas presentes y nunca enlaza una muestra futura. El evaluador lo aplica antes de calcular los conjuntos y sus variables.
 - **La duración de la apertura que se evalúa no es variable:** el launcher decide al abrir la app, cuando esa duración todavía no existe. Se usa la de la app anterior de la sesión (`log_duracion_anterior`). Igual con las críticas de la sesión: se cuentan solo hasta este evento.
 - Franjas de 6 h para la frecuencia de un lugar; *k* = 5 vecinos; distancias en escala `log1p` con tope de 50 km. Sin ubicación: `tiene_ubicacion = 0` y distancias en el tope.
 - El estado de movimiento es el que trae el evento; si no trae, la última entrada a un estado en los 30 min previos.

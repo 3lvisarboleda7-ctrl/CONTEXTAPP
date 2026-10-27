@@ -37,7 +37,7 @@ Confirmar la línea completa `package:<paquete oficial>`, no solo un prefijo. Si
 
 | App | Fecha ADB | Android / celular de prueba | Paquete confirmado |
 |---|---|---|---|
-| BCP | — | — | Pendiente |
+| BCP | 27/10/2026 | Android 12 (MIUI 13), Xiaomi Redmi 9 | `package:com.bcp.bank.bcp` |
 | Interbank | — | — | Pendiente |
 | BBVA | — | — | Pendiente |
 | Scotiabank | — | — | Pendiente |
@@ -47,7 +47,7 @@ Confirmar la línea completa `package:<paquete oficial>`, no solo un prefijo. Si
 | Yape | — | — | Pendiente |
 | Bim | — | — | Pendiente |
 
-- [ ] Nueve paquetes comprobados con ADB.
+- [ ] Nueve paquetes comprobados con ADB (1 de 9 el 27/10: BCP). Ese día las nueve fichas de Google Play (`details?id=<paquete>&gl=PE`) respondieron 200 con el nombre esperado; los ocho restantes se confirman cuando aparezcan instalados en un celular del equipo.
 - [x] Elvis revisa el SQL y el resultado de las pruebas (la suite SQL pasa completa el 25/10).
 - [x] Juan carga el SQL manualmente en dev; se comprueban nueve filas críticas el 13/10.
 - [x] Elvis registra la migración en el historial de dev el 27/10.

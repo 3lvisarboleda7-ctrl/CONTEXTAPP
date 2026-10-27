@@ -134,3 +134,59 @@ def test_el_resumen_no_mezcla_conjuntos(resultados):
     tabla = resumen(resultados)
     assert set(tabla.index.get_level_values("conjunto")) == {"prueba_cruzados", "prueba_A"}
     assert (tabla["participantes"] == 1).all()
+
+
+@pytest.mark.parametrize(
+    "y,s,esperado",
+    [
+        ([0, 1, 1, 1, 0, 0, 0, 1, 1, 0], list(range(10, 0, -1)), 0.4),
+        ([0, 0, 1, 1], [0.0, 0.0, 0.0, 0.0], 0.5),
+        ([0, 0, 1, 1], [0.9, 0.8, 0.2, 0.1], 1.0),
+    ],
+)
+def test_eer_interpola_el_segmento_que_cruza_far_y_frr(y, s, esperado):
+    # En el primer caso el cruce está en FAR=FRR=0.4, aunque el punto
+    # discreto más cercano quede ANTES de ese segmento.
+    assert eer(np.array(y), np.array(s)) == pytest.approx(esperado)
+
+
+@pytest.mark.parametrize(
+    "resultados",
+    [
+        pd.DataFrame(),
+        pd.DataFrame([{"codigo": "P01", "grupo": "T", "algoritmo": "knn",
+                       "familia": "una_clase", "error": "sin validación"}]),
+    ],
+)
+def test_resumen_sin_metricas_validas_conserva_las_cabeceras(resultados):
+    tabla = resumen(resultados)
+    assert tabla.empty
+    assert tabla.index.names == ["grupo", "familia", "algoritmo", "conjunto"]
+    assert ("auc_roc", "mean") in tabla.columns
+    assert ("participantes", "") in tabla.columns
+
+
+def test_resumen_excluye_errores_sin_borrar_resultados_validos(resultados):
+    error = pd.DataFrame([{
+        "codigo": "P02", "grupo": "LTM", "algoritmo": "knn",
+        "familia": "una_clase", "error": "sin validación",
+    }])
+    esperado = resumen(resultados)
+    pd.testing.assert_frame_equal(resumen(pd.concat([resultados, error], ignore_index=True)), esperado)
+
+
+def test_evaluar_enlaza_gps_separado_antes_de_calcular_variables(monkeypatch):
+    from contextapp_ml import features
+
+    tablas = dataset()
+    tablas["usos"][["latitud", "longitud"]] = np.nan
+    original = features.matriz
+    comprobados = []
+
+    def comprobar(usos, *args, **kwargs):
+        comprobados.append(usos[["latitud", "longitud"]].notna().all(axis=1).any())
+        return original(usos, *args, **kwargs)
+
+    monkeypatch.setattr(features, "matriz", comprobar)
+    evaluar_dueno(tablas, PARTICIPANTES[0][0], "LT", algoritmos=("knn",))
+    assert comprobados and all(comprobados)

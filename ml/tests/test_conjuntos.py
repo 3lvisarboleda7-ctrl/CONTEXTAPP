@@ -85,3 +85,18 @@ def test_simulacros_solo_en_su_escenario_y_nunca_en_entrenamiento():
         positivos = c[f"prueba_{escenario}"][c[f"prueba_{escenario}"]["etiqueta"] == 1]
         assert len(positivos) == 1
         assert (positivos["escenario"] == escenario).all()
+
+
+def test_solo_eventos_de_prueba_no_entrenan_ni_hacen_fallar_los_conjuntos():
+    usos = usos_de(un_mes(DUENO) + un_mes(OTRO))
+    usos["origen"] = "prueba"
+    conjuntos = armar_conjuntos(usos, SIN_SIMULACROS, DUENO)
+    assert set(conjuntos) == {"entrenamiento", "validacion", "prueba_cruzados", "prueba_A", "prueba_B"}
+    assert all(tabla.empty for tabla in conjuntos.values())
+
+
+def test_conjuntos_vacios_conservan_el_formato_sin_fallar():
+    usos = usos_de(un_mes(DUENO)).iloc[0:0]
+    conjuntos = armar_conjuntos(usos, SIN_SIMULACROS, DUENO)
+    assert all(tabla.empty for tabla in conjuntos.values())
+    assert all("etiqueta" in tabla.columns for tabla in conjuntos.values())

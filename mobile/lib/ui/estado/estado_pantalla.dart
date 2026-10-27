@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/entorno.dart';
 import '../../datos/nativo/captura_nativa.dart';
@@ -163,7 +162,7 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
           appBar: AppBar(
             backgroundColor: azulContextApp,
             foregroundColor: Colors.white,
-            systemOverlayStyle: SystemUiOverlayStyle.light,
+            systemOverlayStyle: barrasSobreAzul,
             titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle
                 ?.copyWith(color: Colors.white),
             title: const Text('ContextApp'),

@@ -306,6 +306,53 @@ def a_usos(df) -> list[Uso]:
     ]
 
 
+def asociar_ubicaciones(usos, ubicaciones, max_edad_s: float = 15 * 60):
+    """Completa coordenadas ausentes con el último GPS disponible, nunca futuro.
+
+    Se enlaza por participante y, si existe en ambas tablas, también por origen.
+    El GPS debe estar limpio y tener como máximo 15 minutos de antigüedad.
+    Se conservan las coordenadas que ya trae el uso, su orden y su índice.
+    """
+    import numpy as np
+    import pandas as pd
+
+    salida = usos.copy()
+    for columna in ("latitud", "longitud"):
+        if columna not in salida:
+            salida[columna] = np.nan
+    faltan = salida[["latitud", "longitud"]].isna().any(axis=1)
+    if salida.empty or ubicaciones.empty or not faltan.any():
+        return salida
+
+    claves = ["participante_id"]
+    if "origen" in salida and "origen" in ubicaciones:
+        claves.append("origen")
+    izquierda = salida[claves + ["abierta_en"]].copy()
+    izquierda["_fila"] = np.arange(len(salida))
+    izquierda = izquierda.loc[faltan]
+    derecha = ubicaciones[claves + ["capturado_en", "latitud", "longitud"]].dropna().copy()
+    if derecha.empty:
+        return salida
+    for clave in claves:
+        izquierda[clave] = izquierda[clave].astype(str)
+        derecha[clave] = derecha[clave].astype(str)
+    derecha = derecha.rename(columns={"latitud": "latitud_gps", "longitud": "longitud_gps"})
+    enlaces = pd.merge_asof(
+        izquierda.sort_values("abierta_en", kind="stable"),
+        derecha.sort_values("capturado_en", kind="stable"),
+        left_on="abierta_en",
+        right_on="capturado_en",
+        by=claves,
+        direction="backward",
+        tolerance=pd.Timedelta(seconds=max_edad_s),
+    )
+    salida.iloc[
+        enlaces["_fila"].to_numpy(),
+        salida.columns.get_indexer(["latitud", "longitud"]),
+    ] = enlaces[["latitud_gps", "longitud_gps"]].to_numpy()
+    return salida
+
+
 def matriz(usos, movimiento, perfil: PerfilDueno, modelo: str = "LTM"):
     """Una fila por uso, en el orden de `usos`. Las sesiones y el movimiento son los de
     quien generó cada uso (también el impostor); los lugares, siempre los del dueño."""
