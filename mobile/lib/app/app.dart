@@ -14,6 +14,7 @@ import '../servicios/onboarding.dart';
 import '../servicios/privacidad.dart';
 import '../servicios/sincronizador.dart';
 import '../ui/comun/con_aviso_actualizacion.dart';
+import '../ui/comun/tema.dart';
 import '../ui/onboarding/flujo_inicio.dart';
 
 // Lo llama el worker desde Kotlin (`trabajo/SincronizacionDart.kt`), no Dart.
@@ -81,7 +82,7 @@ class ContextApp extends StatelessWidget {
       title: 'ContextApp',
       // La cinta "DEBUG" ocuparía la misma esquina que la cinta DEV.
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.indigo)),
+      theme: temaContextApp(),
       // La cinta DEV distingue las dos apps instaladas en el mismo celular.
       builder: (context, child) {
         final comprobar = comprobarActualizacion;

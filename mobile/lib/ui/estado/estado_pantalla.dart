@@ -6,6 +6,7 @@ import '../../datos/nativo/permisos_nativos.dart';
 import '../../dominio/modelos/chequeos.dart';
 import '../../servicios/privacidad.dart';
 import '../../servicios/sincronizador.dart';
+import '../comun/tema.dart';
 import '../privacidad/privacidad_pantalla.dart';
 
 /// "Todo en verde" o qué falta (PLAN §14.1, S7). Es lo que mira el
@@ -176,22 +177,38 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
               children: [
                 FutureBuilder(
                   future: widget.codigo,
-                  builder: (context, codigo) =>
-                      Text('Participante ${codigo.data ?? '…'}', style: estilos.headlineSmall),
+                  builder: (context, codigo) => Text(
+                    'Participante ${codigo.data ?? '…'}',
+                    style: estilos.titleMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 if (lectura == null)
                   const LinearProgressIndicator()
                 else ...[
                   _Resumen(chequeos: lectura.chequeos),
-                  const SizedBox(height: 8),
-                  for (final c in lectura.chequeos)
-                    _FilaChequeo(
-                      chequeo: c,
-                      alResolver: c.accion == null ? null : () => _resolver(c.accion!),
+                  const SizedBox(height: 16),
+                  for (final c in _primeroLoPendiente(lectura.chequeos))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _FilaChequeo(
+                        chequeo: c,
+                        alResolver: c.accion == null ? null : () => _resolver(c.accion!),
+                      ),
                     ),
                 ],
                 if (_enviando) const LinearProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(
+                  'Desliza hacia abajo para actualizar. Toca el escudo para pausar, ver tus '
+                  'datos o retirarte.',
+                  textAlign: TextAlign.center,
+                  style: estilos.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
                 if (widget.entorno == Entorno.dev) ...[
                   const SizedBox(height: 32),
                   OutlinedButton(
@@ -208,6 +225,13 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
   }
 }
 
+/// Lo que hay que resolver arriba: un participante con prisa ve primero lo rojo.
+List<Chequeo> _primeroLoPendiente(List<Chequeo> chequeos) => [
+  ...chequeos.where((c) => c.nivel == Nivel.problema),
+  ...chequeos.where((c) => c.nivel == Nivel.aviso),
+  ...chequeos.where((c) => c.nivel == Nivel.ok),
+];
+
 class _Resumen extends StatelessWidget {
   const _Resumen({required this.chequeos});
 
@@ -217,23 +241,53 @@ class _Resumen extends StatelessWidget {
   Widget build(BuildContext context) {
     final problemas = chequeos.where((c) => c.nivel == Nivel.problema).length;
     final avisos = chequeos.where((c) => c.nivel == Nivel.aviso).length;
-    final (color, texto) = switch ((problemas, avisos)) {
-      (0, 0) => (Colors.green, 'Todo en verde'),
-      (0, _) => (Colors.orange, 'Funciona, con ${avisos == 1 ? 'un aviso' : '$avisos avisos'}'),
+    final (color, icono, texto, ayuda) = switch ((problemas, avisos)) {
+      (0, 0) => (
+        verdeEstado,
+        Icons.check_circle,
+        'Todo en verde',
+        'La app trabaja sola en segundo plano. No necesitas abrirla: usa tu celular como siempre.',
+      ),
+      (0, _) => (
+        ambarEstado,
+        Icons.info,
+        'Funciona, con ${avisos == 1 ? 'un aviso' : '$avisos avisos'}',
+        'Se están recogiendo datos. Cuando puedas, revisa lo marcado abajo.',
+      ),
       _ => (
-        Colors.red,
+        rojoEstado,
+        Icons.error,
         problemas == 1 ? 'Hay algo que revisar' : 'Hay $problemas cosas que revisar',
+        'Toca el botón de cada punto en rojo: te lleva directo al ajuste.',
       ),
     };
+    final estilos = Theme.of(context).textTheme;
     return Card(
-      color: color.withValues(alpha: 0.12),
+      color: color.withValues(alpha: 0.10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: color.withValues(alpha: 0.5)),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.circle, color: color),
-            const SizedBox(width: 12),
-            Expanded(child: Text(texto, style: Theme.of(context).textTheme.titleMedium)),
+            Icon(icono, color: color, size: 40),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    texto,
+                    style: estilos.titleLarge?.copyWith(fontWeight: FontWeight.w600, color: color),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(ayuda, style: estilos.bodyMedium),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -250,19 +304,50 @@ class _FilaChequeo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icono, color) = switch (chequeo.nivel) {
-      Nivel.ok => (Icons.check_circle, Colors.green),
-      Nivel.aviso => (Icons.warning_amber_rounded, Colors.orange),
-      Nivel.problema => (Icons.error, Colors.red),
+      Nivel.ok => (Icons.check_circle, verdeEstado),
+      Nivel.aviso => (Icons.warning_amber_rounded, ambarEstado),
+      Nivel.problema => (Icons.error, rojoEstado),
     };
     final accion = chequeo.accion;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icono, color: color),
-      title: Text(chequeo.titulo),
-      subtitle: chequeo.detalle == null ? null : Text(chequeo.detalle!),
-      trailing: accion == null || alResolver == null
-          ? null
-          : TextButton(onPressed: alResolver, child: Text(_textoAccion(accion))),
+    final estilos = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icono, color: color),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        chequeo.titulo,
+                        style: estilos.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      if (chequeo.detalle != null) ...[
+                        const SizedBox(height: 4),
+                        Text(chequeo.detalle!, style: estilos.bodyMedium),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (accion != null && alResolver != null) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.tonal(onPressed: alResolver, child: Text(_textoAccion(accion))),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 

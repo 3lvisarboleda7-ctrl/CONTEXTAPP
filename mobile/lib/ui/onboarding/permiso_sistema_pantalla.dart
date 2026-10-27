@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../datos/nativo/permisos_nativos.dart';
 import '../comun/boton_asincrono.dart';
+import '../comun/guia_visual.dart';
 
 /// Pide un permiso de Android que el participante ya aceptó en el
 /// consentimiento: ubicación "todo el tiempo" o actividad física.
@@ -12,6 +13,7 @@ class PermisoSistemaPantalla extends StatefulWidget {
   const PermisoSistemaPantalla({
     super.key,
     required this.titulo,
+    required this.icono,
     required this.explicacion,
     required this.pasos,
     required this.alPermitir,
@@ -20,8 +22,9 @@ class PermisoSistemaPantalla extends StatefulWidget {
   });
 
   final String titulo;
+  final IconData icono;
   final String explicacion;
-  final String pasos;
+  final List<String> pasos;
   final Future<ResultadoPermiso> Function() alPermitir;
   final Future<void> Function() alAbrirAjustes;
   final VoidCallback alOmitir;
@@ -41,9 +44,9 @@ class _PermisoSistemaPantallaState extends State<PermisoSistemaPantalla> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Text(widget.explicacion),
-            const SizedBox(height: 16),
-            Text(widget.pasos),
+            Encabezado(icono: widget.icono, titulo: widget.titulo, texto: widget.explicacion),
+            const SizedBox(height: 20),
+            PasosNumerados(pasos: widget.pasos),
             const SizedBox(height: 24),
             if (_bloqueado) ...[
               const Text(
@@ -64,6 +67,11 @@ class _PermisoSistemaPantallaState extends State<PermisoSistemaPantalla> {
               ),
             const SizedBox(height: 8),
             TextButton(onPressed: widget.alOmitir, child: const Text('Ahora no')),
+            Text(
+              'Si eliges «Ahora no», puedes activarlo después desde la pantalla de estado.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
           ],
         ),
       ),

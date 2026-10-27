@@ -139,23 +139,26 @@ class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
           PasoOnboarding.permisoUso => PermisoUsoPantalla(alAbrirAjustes: _o.abrirAjustesUso),
           PasoOnboarding.permisoUbicacion => PermisoSistemaPantalla(
             titulo: 'Ubicación',
+            icono: Icons.location_on_outlined,
             explicacion:
                 'Aceptaste compartir tu ubicación aproximada. Para tomarla cada 15 minutos, '
                 'también con la pantalla apagada, Android pide permitirla «todo el tiempo».',
-            pasos:
-                '1. Toca «Permitir» y elige «Mientras la app está en uso».\n'
-                '2. Android te lleva a Ajustes: elige «Permitir todo el tiempo».\n'
-                '3. Vuelve a esta app con el botón Atrás.',
+            pasos: const [
+              'Toca «Permitir» y elige «Mientras la app está en uso».',
+              'Android te lleva a Ajustes: elige «Permitir todo el tiempo».',
+              'Vuelve a esta app con el botón Atrás.',
+            ],
             alPermitir: _pedirUbicacion,
             alAbrirAjustes: _permisos.abrirAjustesApp,
             alOmitir: () => _omitir(PasoOnboarding.permisoUbicacion),
           ),
           PasoOnboarding.permisoMovimiento => PermisoSistemaPantalla(
             titulo: 'Movimiento',
+            icono: Icons.directions_walk,
             explicacion:
                 'Aceptaste compartir si estás quieto, caminando o en un vehículo. Android lo '
                 'llama «Actividad física».',
-            pasos: 'Toca «Permitir» y acepta «Actividad física».',
+            pasos: const ['Toca «Permitir».', 'Acepta «Actividad física».'],
             alPermitir: () => _pedir(PermisoSistema.actividad),
             alAbrirAjustes: _permisos.abrirAjustesApp,
             alOmitir: () => _omitir(PasoOnboarding.permisoMovimiento),
