@@ -1,0 +1,87 @@
+from datetime import timedelta
+
+import pandas as pd
+from conftest import DUENO, LUNES, OTRO, uso
+
+from contextapp_ml.conjuntos import armar_conjuntos, asignar_division
+
+
+def usos_de(filas):
+    d = pd.DataFrame(filas)
+    d["abierta_en"] = pd.to_datetime(d["abierta_en"])
+    return d
+
+
+def un_mes(participante, categorias=("mensajeria", "banca"), dias=35):
+    return [
+        uso(participante, LUNES + timedelta(days=d, hours=10 + i), c)
+        for d in range(dias)
+        for i, c in enumerate(categorias)
+    ]
+
+
+SIN_SIMULACROS = pd.DataFrame(
+    columns=["participante_id", "escenario", "iniciado_en", "terminado_en"]
+)
+
+
+def test_division_temporal_por_semanas_desde_el_primer_dia():
+    usos = usos_de(un_mes(DUENO))
+    division = asignar_division(usos)
+    dias = (usos["abierta_en"] - LUNES).dt.days
+    assert set(division[dias < 21]) == {"entrenamiento"}
+    assert set(division[(dias >= 21) & (dias < 28)]) == {"validacion"}
+    assert set(division[dias >= 28]) == {"prueba"}
+
+
+def test_cada_participante_cuenta_desde_su_propio_inicio():
+    tarde = [uso(OTRO, LUNES + timedelta(days=7 + d, hours=10)) for d in range(28)]
+    usos = usos_de(un_mes(DUENO) + tarde)
+    division = asignar_division(usos)
+    del_otro = usos["participante_id"] == OTRO
+    primer_dia_prueba = LUNES + timedelta(days=7 + 28)
+    assert set(division[del_otro & (usos["abierta_en"] >= primer_dia_prueba)]) <= {"prueba"}
+    assert (
+        division[del_otro & (usos["abierta_en"] < LUNES + timedelta(days=28))]
+        .eq("entrenamiento")
+        .all()
+    )
+
+
+def test_impostores_sin_las_categorias_que_el_dueno_no_usa():
+    usos = usos_de(un_mes(DUENO) + un_mes(OTRO, categorias=("mensajeria", "entretenimiento")))
+    c = armar_conjuntos(usos, SIN_SIMULACROS, DUENO)
+    impostores = c["prueba_cruzados"][c["prueba_cruzados"]["etiqueta"] == 1]
+    assert set(impostores["categoria"]) == {"mensajeria"}
+    assert set(impostores["participante_id"]) == {OTRO}
+    dias_dueno = set(c["prueba_cruzados"].loc[c["prueba_cruzados"]["etiqueta"] == 0, "dia"])
+    assert set(impostores["dia"]) <= dias_dueno
+
+
+def test_simulacros_solo_en_su_escenario_y_nunca_en_entrenamiento():
+    inicio_a = LUNES + timedelta(days=30, hours=15)
+    inicio_b = LUNES + timedelta(days=31, hours=15)
+    simulados = [
+        uso(DUENO, inicio_a + timedelta(minutes=5), "banca", origen="simulacro"),
+        uso(DUENO, inicio_b + timedelta(minutes=5), "banca", origen="simulacro"),
+        uso(
+            DUENO, LUNES + timedelta(days=5, hours=15), "banca", origen="simulacro"
+        ),  # sin simulacro abierto
+    ]
+    simulacros = pd.DataFrame(
+        {
+            "participante_id": [DUENO, DUENO],
+            "escenario": ["A", "B"],
+            "iniciado_en": pd.to_datetime([inicio_a, inicio_b]),
+            "terminado_en": pd.to_datetime(
+                [inicio_a + timedelta(minutes=30), inicio_b + timedelta(minutes=30)]
+            ),
+        }
+    )
+    c = armar_conjuntos(usos_de(un_mes(DUENO) + simulados), simulacros, DUENO)
+    for nombre in ("entrenamiento", "validacion", "prueba_cruzados"):
+        assert (c[nombre]["origen"] == "real").all()
+    for escenario in ("A", "B"):
+        positivos = c[f"prueba_{escenario}"][c[f"prueba_{escenario}"]["etiqueta"] == 1]
+        assert len(positivos) == 1
+        assert (positivos["escenario"] == escenario).all()
