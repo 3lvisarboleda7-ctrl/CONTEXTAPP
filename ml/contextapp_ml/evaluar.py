@@ -43,12 +43,15 @@ def eer(y: np.ndarray, s: np.ndarray) -> float:
     """Tasa donde FAR = FRR, interpolada sobre la curva ROC."""
     fpr, tpr, _ = roc_curve(y, s)
     fnr = 1 - tpr
-    i = int(np.argmin(np.abs(fnr - fpr)))
-    if i == 0:
-        return float((fpr[0] + fnr[0]) / 2)
-    # Interpolación lineal entre los dos puntos que rodean el cruce.
-    d0, d1 = fnr[i - 1] - fpr[i - 1], fnr[i] - fpr[i]
-    t = d0 / (d0 - d1) if d0 != d1 else 0.0
+    diferencia = fnr - fpr
+    # La diferencia baja de positiva a negativa. El punto más cercano a cero
+    # puede quedar antes del cruce; interpolar con su anterior extrapolaría
+    # otro segmento y daría una EER incorrecta.
+    i = int(np.flatnonzero(diferencia <= 0)[0])
+    if i == 0 or diferencia[i] == 0:
+        return float(fpr[i])
+    d0, d1 = diferencia[i - 1], diferencia[i]
+    t = d0 / (d0 - d1)
     return float(fpr[i - 1] + t * (fpr[i] - fpr[i - 1]))
 
 
@@ -102,10 +105,12 @@ def evaluar_dueno(
     grupo: str = "LTM",
     algoritmos: tuple[str, ...] = ALGORITMOS,
 ) -> pd.DataFrame:
-    usos, movimiento = tablas["usos"], tablas.get("movimiento", _movimiento_vacio())
+    ubicaciones = tablas.get("ubicaciones", _ubicaciones_vacias())
+    usos = features.asociar_ubicaciones(tablas["usos"], ubicaciones)
+    movimiento = tablas.get("movimiento", _movimiento_vacio())
     simulacros = tablas.get("simulacros", _simulacros_vacios())
     conjuntos = armar_conjuntos(usos, simulacros, dueno_id)
-    perfil = perfil_del_dueno(tablas.get("ubicaciones", _ubicaciones_vacias()), usos, dueno_id)
+    perfil = perfil_del_dueno(ubicaciones, usos, dueno_id)
 
     def xy(nombre):
         c = conjuntos[nombre]
@@ -160,7 +165,7 @@ def evaluar_todos(tablas: dict[str, pd.DataFrame], grupo: str = "LTM", **kw) -> 
 
 def resumen(resultados: pd.DataFrame) -> pd.DataFrame:
     """Media ± desviación ENTRE participantes, por algoritmo y conjunto. Nunca mezcla conjuntos."""
-    validos = resultados.dropna(subset=["conjunto"]) if "conjunto" in resultados else resultados
+    claves = ["grupo", "familia", "algoritmo", "conjunto"]
     columnas = [
         "auc_roc",
         "auc_pr",
@@ -171,7 +176,16 @@ def resumen(resultados: pd.DataFrame) -> pd.DataFrame:
         "frr_alto",
         "accuracy",
     ]
-    agrupado = validos.groupby(["grupo", "familia", "algoritmo", "conjunto"])[columnas]
+    validos = resultados.dropna(subset=["conjunto"]) if "conjunto" in resultados else pd.DataFrame()
+    if validos.empty:
+        # Al inicio del estudio puede no haber prueba o validación suficiente.
+        # Se conserva el formato del CSV sin inventar métricas ni perder errores.
+        indice = pd.MultiIndex.from_arrays([[] for _ in claves], names=claves)
+        cabeceras = pd.MultiIndex.from_product([columnas, ["mean", "std"]])
+        tabla = pd.DataFrame(index=indice, columns=cabeceras, dtype=float)
+        tabla["participantes"] = pd.Series(index=indice, dtype="int64")
+        return tabla
+    agrupado = validos.groupby(claves)[columnas]
     tabla = agrupado.agg(["mean", "std"])
     tabla["participantes"] = agrupado.size()
     return tabla
@@ -206,8 +220,15 @@ def main() -> None:
     resultados = evaluar_todos(limpiar(leer(args.datos)), args.grupo)
     args.salida.mkdir(parents=True, exist_ok=True)
     resultados.to_csv(args.salida / f"metricas_{args.grupo}.csv", index=False)
-    resumen(resultados).to_csv(args.salida / f"resumen_{args.grupo}.csv")
-    print(resumen(resultados).round(3).to_string())
+    tabla = resumen(resultados)
+    tabla.to_csv(args.salida / f"resumen_{args.grupo}.csv")
+    if tabla.empty:
+        print(
+            "Todavía no hay métricas de prueba válidas. Revisa los periodos de datos "
+            "y la columna error del archivo de métricas."
+        )
+    else:
+        print(tabla.round(3).to_string())
 
 
 if __name__ == "__main__":

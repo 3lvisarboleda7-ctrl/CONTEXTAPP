@@ -145,3 +145,74 @@ def test_matriz_por_lotes_da_lo_mismo_que_evento_por_evento(perfil):
     objetos = F.a_usos(usos)
     assert m.shape == (2, len(F.nombres()))
     assert list(m[1]) == F.variables(objetos[1], objetos, [], perfil)
+
+
+def _piloto_usos(filas):
+    from conftest import DUENO, uso
+
+    return pd.DataFrame([uso(DUENO, T, **fila) for fila in filas])
+
+
+def _piloto_gps(*filas):
+    from conftest import DUENO
+
+    return pd.DataFrame([
+        {"participante_id": DUENO, "capturado_en": T - timedelta(minutes=5),
+         "latitud": CASA[0], "longitud": CASA[1], "origen": "real", **fila}
+        for fila in filas
+    ])
+
+
+def test_asocia_la_ultima_ubicacion_disponible_en_quince_minutos():
+    usos = _piloto_usos([{}])
+    gps = _piloto_gps(
+        {"capturado_en": T - timedelta(minutes=10)},
+        {"capturado_en": T - timedelta(minutes=2), "latitud": UNI[0], "longitud": UNI[1]},
+    )
+    asociado = F.asociar_ubicaciones(usos, gps)
+    assert asociado.loc[0, "latitud"] == UNI[0]
+    assert asociado.loc[0, "longitud"] == UNI[1]
+    assert usos[["latitud", "longitud"]].isna().all().all()
+
+
+def test_no_asocia_ubicaciones_futuras_ni_mas_antiguas_de_quince_minutos():
+    usos = _piloto_usos([{}])
+    gps = _piloto_gps(
+        {"capturado_en": T - timedelta(minutes=15, seconds=1)},
+        {"capturado_en": T + timedelta(seconds=1)},
+    )
+    assert F.asociar_ubicaciones(usos, gps)[["latitud", "longitud"]].isna().all().all()
+
+
+def test_asocia_el_limite_exacto_y_respeta_la_ubicacion_que_ya_trae_el_uso():
+    usos = _piloto_usos([{}, {"latitud": UNI[0], "longitud": UNI[1]}])
+    gps = _piloto_gps({"capturado_en": T - timedelta(minutes=15)})
+    asociado = F.asociar_ubicaciones(usos, gps)
+    assert asociado["latitud"].tolist() == [CASA[0], UNI[0]]
+
+
+def test_no_cruza_personas_ni_datos_de_prueba_con_reales():
+    from conftest import OTRO
+
+    usos = _piloto_usos([{}])
+    gps = _piloto_gps({"participante_id": OTRO}, {"origen": "prueba"})
+    assert F.asociar_ubicaciones(usos, gps)[["latitud", "longitud"]].isna().all().all()
+
+
+def test_asociar_preserva_orden_indices_y_numero_de_usos():
+    usos = _piloto_usos([{}, {}])
+    usos["abierta_en"] = [T + timedelta(minutes=5), T]
+    usos.index = [8, 3]
+    gps = _piloto_gps(
+        {"capturado_en": T + timedelta(minutes=3), "latitud": UNI[0], "longitud": UNI[1]},
+        {"capturado_en": T - timedelta(minutes=2)},
+    )
+    asociado = F.asociar_ubicaciones(usos, gps)
+    assert asociado.index.tolist() == [8, 3]
+    assert asociado["latitud"].tolist() == [UNI[0], CASA[0]]
+
+
+def test_sin_muestras_no_se_inventa_una_ubicacion():
+    usos = _piloto_usos([{}])
+    gps = _piloto_gps({}).iloc[0:0]
+    assert F.asociar_ubicaciones(usos, gps)[["latitud", "longitud"]].isna().all().all()
