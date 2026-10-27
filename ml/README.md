@@ -5,6 +5,7 @@
 ```
 ml/
 ├── contextapp_ml/
+│   ├── geo.py             # distancia haversine (Python puro, Kotlin la replica)
 │   ├── extraccion.py      # Supabase → parquet (un archivo por participante)
 │   ├── limpieza.py        # puntos atípicos del GPS, saneamiento de sesiones
 │   ├── paradas.py         # paradas (65 m, ≥ 5 min), DBSCAN, casa y trabajo
@@ -31,7 +32,25 @@ uv sync --locked
 uv run python -m pytest tests
 ```
 
-Para la primera entrega, `tests/` sigue vacío: pytest inicia y recoge 0 pruebas (salida 5). `python -m pytest` usa el pytest del entorno y sirve si Windows no resuelve el ejecutable de `uv run pytest`. Los módulos de ML siguen siendo descripciones pendientes de implementación.
+Las pruebas usan solo datos inventados (`tests/conftest.py`). `python -m pytest` usa el pytest del entorno y sirve si Windows no resuelve el ejecutable de `uv run pytest`.
+
+Implementados: `extraccion`, `limpieza`, `paradas`, `features` y `conjuntos`. Pendientes: `modelos`, `evaluar`, `ablacion_h1`, `analisis_h2` y `exportar_onnx`.
+
+### Sacar el dataset
+
+```powershell
+$env:SUPABASE_DB_URL = "postgresql://..."   # nunca en un archivo versionado
+uv run python -m contextapp_ml.extraccion   # → ml/datos/<código>/<tabla>.parquet
+```
+
+Lee las tablas normalizadas (`usos`, `sesiones`, `ubicaciones`, `movimiento`) y `simulacros`. **Esas tablas las llena el consumidor de ingesta**: si la Fase 1 está parada en la PC, los eventos esperan en el outbox y las tablas no crecen. Sin el paquete ni el *hash* de la app, sin los eventos de `origen: prueba`, con todas las horas en America/Lima y con `recibido_en` aparte, para detectar relojes mal puestos (#17).
+
+### Decisiones de las variables (`features.py`)
+
+- **La duración de la apertura que se evalúa no es variable:** el launcher decide al abrir la app, cuando esa duración todavía no existe. Se usa la de la app anterior de la sesión (`log_duracion_anterior`). Igual con las críticas de la sesión: se cuentan solo hasta este evento.
+- Franjas de 6 h para la frecuencia de un lugar; *k* = 5 vecinos; distancias en escala `log1p` con tope de 50 km. Sin ubicación: `tiene_ubicacion = 0` y distancias en el tope.
+- El estado de movimiento es el que trae el evento; si no trae, la última entrada a un estado en los 30 min previos.
+- El perfil del dueño (lugares y su historial) se arma **solo con sus días de entrenamiento**. Los eventos de un impostor cruzado se miden contra los lugares del dueño, con la sesión y el movimiento propios del impostor.
 
 Comprobar también las dependencias del pipeline:
 
@@ -56,7 +75,9 @@ Estado y limitaciones locales: [ENTREGA_JUAN.md](../docs/apoyo/ENTREGA_JUAN.md#e
 
 Sigue el cronograma del [PLAN §13.2](../docs/PLAN.md#132-detalle-semanal). Además de `ml/`, incluye `backend/paradas/` y los documentos que te tocan, para que tengas todo en un lugar.
 
-**Cómo trabajar.** Una rama por tema (`juan/<tema>`) y *pull request* a `main` ([README → Ramas](../README.md#ramas-y-flujo-de-trabajo)). Para preparar el entorno: `uv sync` en `ml/` y en `backend/`. Hoy los archivos de `contextapp_ml/` solo tienen su descripción: el código empieza contigo.
+**Cómo trabajar.** Una rama por tema (`juan/<tema>`) y *pull request* a `main` ([README → Ramas](../README.md#ramas-y-flujo-de-trabajo)). Para preparar el entorno: `uv sync` en `ml/` y en `backend/`.
+
+> **Fechas corridas una semana (PLAN v2.1):** la recolección va del 27/10 al 01/12 y el dataset se congela el 02/12. Desde el 27/10, Elvis lleva esta hoja de ruta; S1 y S2 (limpieza, paradas, variables y conjuntos) quedaron hechas el 27/10 con datos inventados y falta validarlas con datos reales.
 
 **Lo que ya existe:**
 - En RabbitMQ ([infra/rabbitmq/definitions.json](../infra/rabbitmq/definitions.json)) está tu cola `paradas.q` con su DLQ, suscrita a `ubicacion.muestreada` (más `consentimiento.cambiado` y `participante.retirado`).
@@ -106,35 +127,35 @@ No estás en el camino crítico, pero sí tienes tres entregables ([PLAN §14.1]
    - *Impostores cruzados*: eventos de otros participantes en los mismos días, **descartando las categorías que el dueño nunca usa**. Sin ese filtro el resultado sale inflado.
    - *Simulacros A* y *Simulacros B*, por separado. Nunca se promedian.
 
-### S3–S4 (27/10–09/11): los 6 algoritmos
+### S4–S5 (03–16/11): los 6 algoritmos
 
 | Semana | Qué | Dónde |
 |---|---|---|
-| S3 | Con 1 semana de datos: regresión logística, árbol de decisión y *k* vecinos. Primeras métricas, aunque sean malas | `modelos.py`, `evaluar.py` |
-| S4 | Los 6 completos con 2 semanas (preliminar): + Random Forest, MLP, Isolation Forest y autoencoder. Reportar la **brecha entre supervisados y de una clase**: es un hallazgo en sí | `modelos.py` |
-| S4 | Revisar con el equipo el protocolo de simulacros antes de que empiecen el 09/11 | `docs/PROTOCOLO_SIMULACROS.md` |
+| S4 | Con 1 semana de datos: regresión logística, árbol de decisión y *k* vecinos. Primeras métricas, aunque sean malas | `modelos.py`, `evaluar.py` |
+| S5 | Los 6 completos con 2 semanas (preliminar): + Random Forest, MLP, Isolation Forest y autoencoder. Reportar la **brecha entre supervisados y de una clase**: es un hallazgo en sí | `modelos.py` |
+| S5 | Revisar con el equipo el protocolo de simulacros antes de que empiecen el 17/11 | `docs/PROTOCOLO_SIMULACROS.md` |
 
 **`evaluar.py` desde el primer día** calcula FAR, FRR, EER, AUC-ROC, AUC-PR y *accuracy*, por participante y por escenario, y guarda en `ml/reportes/`. No dejes las métricas para el final: si eliges mal la métrica, eliges mal el modelo.
 
-### S5–S6 (10–23/11): ONNX y paridad
+### S6–S7 (17–30/11): ONNX y paridad
 
 1. **`exportar_onnx.py`**: `skl2onnx` para los de scikit-learn, `torch.onnx` para el autoencoder.
 2. **Los 200 vectores de paridad** en `ml/paridad/`: entrada y puntaje esperado, en un formato que Kotlin pueda leer (JSON o CSV). Es el contrato con Steven ([PLAN §12.1](../docs/PLAN.md#121-interfaces-entre-integrantes)) y una prueba de `ml.yml`. Tolerancia < 1e-4.
-3. Pipeline final cerrado antes del **23/11**, para que la evaluación final no sea también depuración.
+3. Pipeline final cerrado antes del **02/12**, para que la evaluación final no sea también depuración.
 
-### S7 (24–30/11): evaluación final
+### S8 (01–07/12): evaluación final
 
-Es tu semana más importante. El dataset se congela el 23/11.
+Es tu semana más importante. El dataset se congela el 02/12.
 
 1. Los tres conjuntos de prueba, reportados **por separado**.
 2. **Ablación H1**: T vs. LT vs. LTM por participante, con la diferencia de AUC y su intervalo de confianza del 95 % por *bootstrap*. **Se reporta sea positiva o no**: un resultado negativo es un hallazgo válido ([ADR 0003](../docs/adr/0003-ubicacion-como-hipotesis.md)).
 3. **Análisis H2**: métricas por rango de edad, estado civil e ingresos. Solo descriptivo, sin afirmaciones causales: con n ≈ 20 no alcanza.
 4. Esperable: AUC de 0,58–0,66 en condiciones reales según MobileB2C; ≥ 0,75 en impostores cruzados sería buen resultado. Y detección baja en el escenario B, que se **declara como limitación**.
 
-### S8–S10 (01–21/12)
+### S9–S11 (08–28/12)
 
 | Semana | Qué | Dónde |
 |---|---|---|
-| S8 | Selección del modelo (por FAR, FRR y AUC, no por *accuracy*), interpretabilidad (importancia de variables del Random Forest) y figuras | `reportes/`, `paper/` |
-| S9 | Redacción de métodos y resultados del artículo | `paper/` |
-| S10 | Discusión y limitaciones: muestreo por conveniencia, n pequeño, escenario B, impostores cruzados como aproximación | `paper/` |
+| S9 | Selección del modelo (por FAR, FRR y AUC, no por *accuracy*), interpretabilidad (importancia de variables del Random Forest) y figuras | `reportes/`, `paper/` |
+| S10 | Redacción de métodos y resultados del artículo | `paper/` |
+| S11 | Discusión y limitaciones: muestreo por conveniencia, n pequeño, escenario B, impostores cruzados como aproximación | `paper/` |
