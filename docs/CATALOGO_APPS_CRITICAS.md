@@ -48,10 +48,10 @@ Confirmar la línea completa `package:<paquete oficial>`, no solo un prefijo. Si
 | Bim | — | — | Pendiente |
 
 - [ ] Nueve paquetes comprobados con ADB.
-- [ ] Elvis revisa el SQL y el resultado de las pruebas.
+- [x] Elvis revisa el SQL y el resultado de las pruebas (la suite SQL pasa completa el 25/10).
 - [x] Juan carga el SQL manualmente en dev; se comprueban nueve filas críticas el 13/10.
-- [ ] Elvis revisa la carga y registra la migración en el historial.
-- [ ] Elvis coordina su aplicación en recolección después de la prueba en dev.
+- [x] Elvis registra la migración en el historial de dev el 27/10.
+- [x] Elvis la aplica en `contextapp` (recolección) el 27/10: nueve filas críticas, migración registrada.
 
 Archivo: [migración del catálogo inicial](../supabase/migrations/20261012043605_catalogo_inicial_apps_criticas.sql). Prueba: [11_catalogo_inicial.sql](../supabase/tests/11_catalogo_inicial.sql). La suite de catálogo existente aísla sus cinco filas dentro de una transacción con `ROLLBACK` para que la carga inicial no altere sus conteos.
 
@@ -62,3 +62,7 @@ La migración está en `main` del fork. **Juan ejecutó su SQL desde el editor d
 La carga desde SQL Editor no registró el archivo como migración aplicada: el historial de dev todavía contiene solo `0001` a `0013`. Elvis revisa y coordina su registro con la CLI. El SQL admite repetirse sin duplicar filas, siempre que se aplique el mismo archivo.
 
 Después se coordina su aplicación en `contextapp`, el proyecto de recolección. La comprobación en los celulares con ADB sigue pendiente. El asistente solo realizó consultas de lectura y no modificó ninguna base remota.
+
+## Aplicación en recolección, 27/10
+
+Elvis ejecutó el mismo SQL desde el SQL Editor de `contextapp` y anotó la versión `20261012043605` en `supabase_migrations.schema_migrations` de los dos proyectos. `select count(*) from catalogo_apps where es_critica` devuelve 9 en el real, y `supabase migration list` contra dev ya muestra la migración como aplicada. Sigue pendiente solo la comprobación con ADB: si un paquete resulta distinto, la corrección va en una migración nueva, no editando esta.
