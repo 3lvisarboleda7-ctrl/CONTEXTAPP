@@ -127,6 +127,8 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
         await widget.captura.abrirAjustes(AjusteSistema.bateria);
       case AccionChequeo.pausa:
         await widget.captura.abrirAjustes(AjusteSistema.pausa);
+      case AccionChequeo.autoencendido:
+        await widget.captura.abrirAjustes(AjusteSistema.autoencendido);
       case AccionChequeo.reanudar:
         await widget.privacidad.reanudar();
         _refrescar();
@@ -411,7 +413,10 @@ class _FilaChequeo extends StatelessWidget {
   }
 
   String _textoAccion(AccionChequeo accion) => switch (accion) {
-    AccionChequeo.permisoUso || AccionChequeo.bateria || AccionChequeo.pausa => 'Ajustes',
+    AccionChequeo.permisoUso ||
+    AccionChequeo.bateria ||
+    AccionChequeo.pausa ||
+    AccionChequeo.autoencendido => 'Ajustes',
     AccionChequeo.ubicacion || AccionChequeo.actividad => 'Permitir',
     AccionChequeo.reanudar => 'Reanudar',
     AccionChequeo.enviar => 'Enviar',
