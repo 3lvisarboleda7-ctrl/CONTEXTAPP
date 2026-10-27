@@ -43,7 +43,7 @@ class _LoginPantallaState extends State<LoginPantalla> {
     final estilos = Theme.of(context).textTheme;
     final esquema = Theme.of(context).colorScheme;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: barrasSobreAzul,
       child: Scaffold(
         body: SafeArea(
           child: ListView(
