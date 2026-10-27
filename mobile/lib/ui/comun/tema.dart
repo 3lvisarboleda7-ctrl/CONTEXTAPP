@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Azul noche y naranja de la guía impresa. El azul es la superficie de marca
 /// (login y panel de estado) y el botón principal; el naranja solo marca en qué
@@ -21,6 +22,19 @@ const rojoEstado = Color(0xFFB3261E);
 const verdeSobreAzul = Color(0xFF7BD8A1);
 const ambarSobreAzul = Color(0xFFF4C05A);
 const rojoSobreAzul = Color(0xFFFF8A80);
+
+/// Barra de estado (hora, batería) transparente: sin esto Android le pone una
+/// sombra y se ve una franja más oscura que el fondo (visto en un Xiaomi).
+const barrasSobreAzul = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.light,
+  statusBarBrightness: Brightness.dark,
+);
+const barrasSobreBlanco = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light,
+);
 
 /// IBM Plex Sans va dentro de la APK (pubspec.yaml → fonts).
 const _familia = 'IBMPlexSans';
@@ -71,6 +85,7 @@ ThemeData temaContextApp() {
       foregroundColor: tinta,
       elevation: 0,
       scrolledUnderElevation: 0,
+      systemOverlayStyle: barrasSobreBlanco,
       titleTextStyle: texto.titleLarge?.copyWith(
         fontSize: 18,
         fontWeight: FontWeight.w600,
