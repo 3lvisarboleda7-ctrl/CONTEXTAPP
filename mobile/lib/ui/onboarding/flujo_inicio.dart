@@ -5,6 +5,7 @@ import '../../datos/nativo/permisos_nativos.dart';
 import '../../servicios/onboarding.dart';
 import '../../servicios/privacidad.dart';
 import '../../servicios/sincronizador.dart';
+import '../comun/guia_visual.dart';
 import '../consentimiento/consentimiento_pantalla.dart';
 import '../estado/estado_pantalla.dart';
 import '../perfil/perfil_pantalla.dart';
@@ -122,59 +123,78 @@ class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
             ),
           );
         }
-        return switch (s.data) {
-          null => const Scaffold(body: Center(child: CircularProgressIndicator())),
-          PasoOnboarding.login => LoginPantalla(
-            alIngresar: (correo, clave) => _yLuego(() => _o.iniciarSesion(correo, clave))(),
-          ),
-          PasoOnboarding.retirado => RetiradoPantalla(
-            alCerrarSesion: _yLuego(_o.participantes.cerrarSesion),
-          ),
-          PasoOnboarding.consentimiento => ConsentimientoPantalla(
-            alAceptar: (tipos) => _yLuego(() => _o.aceptarConsentimientos(tipos))(),
-          ),
-          PasoOnboarding.perfil => PerfilPantalla(
-            alGuardar: (perfil) => _yLuego(() => _o.guardarPerfil(perfil))(),
-          ),
-          PasoOnboarding.permisoUso => PermisoUsoPantalla(alAbrirAjustes: _o.abrirAjustesUso),
-          PasoOnboarding.permisoUbicacion => PermisoSistemaPantalla(
-            titulo: 'Ubicación',
-            explicacion:
-                'Aceptaste compartir tu ubicación aproximada. Para tomarla cada 15 minutos, '
-                'también con la pantalla apagada, Android pide permitirla «todo el tiempo».',
-            pasos:
-                '1. Toca «Permitir» y elige «Mientras la app está en uso».\n'
-                '2. Android te lleva a Ajustes: elige «Permitir todo el tiempo».\n'
-                '3. Vuelve a esta app con el botón Atrás.',
-            alPermitir: _pedirUbicacion,
-            alAbrirAjustes: _permisos.abrirAjustesApp,
-            alOmitir: () => _omitir(PasoOnboarding.permisoUbicacion),
-          ),
-          PasoOnboarding.permisoMovimiento => PermisoSistemaPantalla(
-            titulo: 'Movimiento',
-            explicacion:
-                'Aceptaste compartir si estás quieto, caminando o en un vehículo. Android lo '
-                'llama «Actividad física».',
-            pasos: 'Toca «Permitir» y acepta «Actividad física».',
-            alPermitir: () => _pedir(PermisoSistema.actividad),
-            alAbrirAjustes: _permisos.abrirAjustesApp,
-            alOmitir: () => _omitir(PasoOnboarding.permisoMovimiento),
-          ),
-          PasoOnboarding.listo => EstadoPantalla(
-            entorno: _o.entorno,
-            codigo: _o.participantes.codigo(),
-            captura: _o.captura,
-            sincronizador: widget.sincronizador,
-            privacidad: widget.privacidad,
-            alCerrarSesion: _yLuego(
-              () => widget.privacidad.cerrarSesion(
-                enviarPendiente: () => widget.sincronizador.sincronizar(),
-              ),
-            ),
-            alRetirarse: _recalcular,
-          ),
-        };
+        final pantalla = _pantalla(s.data);
+        final n = s.data == null ? -1 : _pasosConProgreso.indexOf(s.data!);
+        return n < 0
+            ? pantalla
+            : ProgresoPaso(actual: n + 1, total: _pasosConProgreso.length, child: pantalla);
       },
     );
+  }
+
+  /// Los pasos del registro, en orden, que muestran la barra de progreso. Si uno
+  /// no hace falta (p. ej. sin consentimiento de perfil), la barra salta.
+  static const _pasosConProgreso = [
+    PasoOnboarding.consentimiento,
+    PasoOnboarding.perfil,
+    PasoOnboarding.permisoUso,
+    PasoOnboarding.permisoUbicacion,
+    PasoOnboarding.permisoMovimiento,
+  ];
+
+  Widget _pantalla(PasoOnboarding? paso) {
+    return switch (paso) {
+      null => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      PasoOnboarding.login => LoginPantalla(
+        alIngresar: (correo, clave) => _yLuego(() => _o.iniciarSesion(correo, clave))(),
+      ),
+      PasoOnboarding.retirado => RetiradoPantalla(
+        alCerrarSesion: _yLuego(_o.participantes.cerrarSesion),
+      ),
+      PasoOnboarding.consentimiento => ConsentimientoPantalla(
+        alAceptar: (tipos) => _yLuego(() => _o.aceptarConsentimientos(tipos))(),
+      ),
+      PasoOnboarding.perfil => PerfilPantalla(
+        alGuardar: (perfil) => _yLuego(() => _o.guardarPerfil(perfil))(),
+      ),
+      PasoOnboarding.permisoUso => PermisoUsoPantalla(alAbrirAjustes: _o.abrirAjustesUso),
+      PasoOnboarding.permisoUbicacion => PermisoSistemaPantalla(
+        titulo: 'Ubicación',
+        explicacion:
+            'Aceptaste compartir tu ubicación aproximada. Para tomarla cada 15 minutos, '
+            'también con la pantalla apagada, Android pide permitirla «todo el tiempo».',
+        pasos: const [
+          'Toca «Permitir» y elige «Mientras la app está en uso».',
+          'En Ajustes, elige «Permitir todo el tiempo».',
+          'Vuelve con el botón Atrás.',
+        ],
+        alPermitir: _pedirUbicacion,
+        alAbrirAjustes: _permisos.abrirAjustesApp,
+        alOmitir: () => _omitir(PasoOnboarding.permisoUbicacion),
+      ),
+      PasoOnboarding.permisoMovimiento => PermisoSistemaPantalla(
+        titulo: 'Movimiento',
+        explicacion:
+            'Aceptaste compartir si estás quieto, caminando o en un vehículo. Android lo '
+            'llama «Actividad física».',
+        pasos: const ['Toca «Permitir».', 'Acepta «Actividad física».'],
+        alPermitir: () => _pedir(PermisoSistema.actividad),
+        alAbrirAjustes: _permisos.abrirAjustesApp,
+        alOmitir: () => _omitir(PasoOnboarding.permisoMovimiento),
+      ),
+      PasoOnboarding.listo => EstadoPantalla(
+        entorno: _o.entorno,
+        codigo: _o.participantes.codigo(),
+        captura: _o.captura,
+        sincronizador: widget.sincronizador,
+        privacidad: widget.privacidad,
+        alCerrarSesion: _yLuego(
+          () => widget.privacidad.cerrarSesion(
+            enviarPendiente: () => widget.sincronizador.sincronizar(),
+          ),
+        ),
+        alRetirarse: _recalcular,
+      ),
+    };
   }
 }

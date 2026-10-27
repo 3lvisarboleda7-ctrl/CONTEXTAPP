@@ -39,8 +39,10 @@ on:
       - "supabase/publicar_apk.sh"
   workflow_dispatch:
 
+# Solo lectura por defecto: el job de pruebas corre en cada PR y no necesita
+# escribir. La escritura (crear la release) se da abajo, solo al job que publica.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   # Un push nuevo cancela la compilación anterior de esa misma rama.
@@ -86,6 +88,8 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: write
 
     steps:
       - name: Descargar el repositorio

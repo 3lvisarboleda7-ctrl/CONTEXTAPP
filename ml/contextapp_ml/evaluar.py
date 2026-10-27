@@ -1,2 +1,235 @@
-"""FAR, FRR, EER, AUC-ROC, AUC-PR y accuracy, por participante y por escenario.
-La accuracy se reporta pero NO elige el modelo (PLAN §9.6)."""
+"""Entrena, fija umbrales y mide, por participante y por conjunto de prueba (PLAN §9.5–9.7).
+
+- Umbrales con los días de VALIDACIÓN del dueño: nivel medio en el percentil 95
+  de sus propios puntajes y alto en el 99. Así el FRR queda acotado por diseño.
+- FAR: impostores aceptados como dueño (puntaje por debajo del umbral). FRR:
+  dueño rechazado. EER, AUC-ROC y AUC-PR no dependen del umbral.
+- La accuracy se reporta porque la pide el profesor, pero NO elige el modelo:
+  con clases desbalanceadas puede ser alta aunque el modelo falle (PLAN §9.6).
+
+Uso, con el dataset ya extraído en `ml/datos/`:
+
+    uv run python -m contextapp_ml.evaluar --grupo LTM
+"""
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.metrics import average_precision_score, roc_auc_score, roc_curve
+
+from contextapp_ml import features
+from contextapp_ml.conjuntos import DIAS_ENTRENAMIENTO, armar_conjuntos, dia_lima
+from contextapp_ml.modelos import ALGORITMOS, crear
+from contextapp_ml.paradas import lugares_de
+
+PERCENTIL_MEDIO = 95
+PERCENTIL_ALTO = 99
+CONJUNTOS_PRUEBA = ("prueba_cruzados", "prueba_A", "prueba_B")
+REPORTES = Path(__file__).resolve().parents[1] / "reportes"
+
+
+def umbrales(puntajes_dueno: np.ndarray) -> tuple[float, float]:
+    if len(puntajes_dueno) == 0:
+        raise ValueError("sin días de validación del dueño no se pueden fijar umbrales")
+    return (
+        float(np.percentile(puntajes_dueno, PERCENTIL_MEDIO)),
+        float(np.percentile(puntajes_dueno, PERCENTIL_ALTO)),
+    )
+
+
+def eer(y: np.ndarray, s: np.ndarray) -> float:
+    """Tasa donde FAR = FRR, interpolada sobre la curva ROC."""
+    fpr, tpr, _ = roc_curve(y, s)
+    fnr = 1 - tpr
+    diferencia = fnr - fpr
+    # La diferencia baja de positiva a negativa. El punto más cercano a cero
+    # puede quedar antes del cruce; interpolar con su anterior extrapolaría
+    # otro segmento y daría una EER incorrecta.
+    i = int(np.flatnonzero(diferencia <= 0)[0])
+    if i == 0 or diferencia[i] == 0:
+        return float(fpr[i])
+    d0, d1 = diferencia[i - 1], diferencia[i]
+    t = d0 / (d0 - d1)
+    return float(fpr[i - 1] + t * (fpr[i] - fpr[i - 1]))
+
+
+def far_frr(y: np.ndarray, s: np.ndarray, umbral: float) -> tuple[float, float]:
+    """FAR: impostores con puntaje <= umbral. FRR: dueño con puntaje > umbral."""
+    y, s = np.asarray(y), np.asarray(s)
+    otros, dueno = s[y == 1], s[y == 0]
+    far = float((otros <= umbral).mean()) if len(otros) else float("nan")
+    frr = float((dueno > umbral).mean()) if len(dueno) else float("nan")
+    return far, frr
+
+
+def metricas(y: np.ndarray, s: np.ndarray, umbral_medio: float, umbral_alto: float) -> dict:
+    y, s = np.asarray(y), np.asarray(s)
+    far_m, frr_m = far_frr(y, s, umbral_medio)
+    far_a, frr_a = far_frr(y, s, umbral_alto)
+    dos_clases = len(np.unique(y)) == 2
+    return {
+        "n_dueno": int((y == 0).sum()),
+        "n_otros": int((y == 1).sum()),
+        "auc_roc": float(roc_auc_score(y, s)) if dos_clases else float("nan"),
+        "auc_pr": float(average_precision_score(y, s)) if dos_clases else float("nan"),
+        "eer": eer(y, s) if dos_clases else float("nan"),
+        "far_medio": far_m,
+        "frr_medio": frr_m,
+        "far_alto": far_a,
+        "frr_alto": frr_a,
+        "accuracy": float(((s > umbral_medio).astype(int) == y).mean()),
+    }
+
+
+def perfil_del_dueno(ubicaciones: pd.DataFrame, usos: pd.DataFrame, dueno_id: str):
+    """Lugares e historial del dueño, solo con sus días de entrenamiento."""
+    dueno_id = str(dueno_id)
+    propios = usos[(usos["participante_id"].astype(str) == dueno_id) & (usos["origen"] == "real")]
+    puntos = ubicaciones[
+        (ubicaciones["participante_id"].astype(str) == dueno_id) & (ubicaciones["origen"] == "real")
+    ]
+    if propios.empty or puntos.empty:
+        return features.PerfilDueno(lugares=(), historial=())
+    inicio = dia_lima(propios["abierta_en"]).min()
+    fin = inicio + pd.Timedelta(days=DIAS_ENTRENAMIENTO)
+    puntos = puntos[(puntos["capturado_en"] >= inicio) & (puntos["capturado_en"] < fin)]
+    paradas, _ = lugares_de(puntos)
+    return features.construir_perfil(paradas, puntos)
+
+
+def evaluar_dueno(
+    tablas: dict[str, pd.DataFrame],
+    dueno_id: str,
+    grupo: str = "LTM",
+    algoritmos: tuple[str, ...] = ALGORITMOS,
+) -> pd.DataFrame:
+    ubicaciones = tablas.get("ubicaciones", _ubicaciones_vacias())
+    usos = features.asociar_ubicaciones(tablas["usos"], ubicaciones)
+    movimiento = tablas.get("movimiento", _movimiento_vacio())
+    simulacros = tablas.get("simulacros", _simulacros_vacios())
+    conjuntos = armar_conjuntos(usos, simulacros, dueno_id)
+    perfil = perfil_del_dueno(ubicaciones, usos, dueno_id)
+
+    def xy(nombre):
+        c = conjuntos[nombre]
+        if c.empty:
+            return np.empty((0, len(features.nombres(grupo)))), np.empty(0, dtype=int)
+        return features.matriz(c, movimiento, perfil, grupo), c["etiqueta"].to_numpy()
+
+    X_ent, y_ent = xy("entrenamiento")
+    X_val, y_val = xy("validacion")
+    pruebas = {n: xy(n) for n in CONJUNTOS_PRUEBA}
+
+    filas = []
+    for nombre in algoritmos:
+        modelo = crear(nombre)
+        try:
+            modelo.ajustar(X_ent, y_ent)
+            u_medio, u_alto = umbrales(modelo.puntaje(X_val[y_val == 0]))
+        except ValueError as e:
+            filas.append({"algoritmo": nombre, "familia": modelo.familia, "error": str(e)})
+            continue
+        for conjunto, (X, y) in pruebas.items():
+            # Sin eventos de otra persona (p. ej., nadie hizo un simulacro B) no hay nada que medir.
+            if not (y == 1).any():
+                continue
+            filas.append(
+                {
+                    "algoritmo": nombre,
+                    "familia": modelo.familia,
+                    "conjunto": conjunto,
+                    "umbral_medio": u_medio,
+                    "umbral_alto": u_alto,
+                    **metricas(y, modelo.puntaje(X), u_medio, u_alto),
+                }
+            )
+    resultado = pd.DataFrame(filas)
+    resultado.insert(0, "grupo", grupo)
+    # Los reportes se versionan: el participante va por su código, nunca por su UUID.
+    propios = usos[usos["participante_id"].astype(str) == str(dueno_id)]
+    codigo = propios["codigo"].iloc[0] if "codigo" in propios and not propios.empty else None
+    resultado.insert(0, "codigo", codigo)
+    return resultado
+
+
+def evaluar_todos(tablas: dict[str, pd.DataFrame], grupo: str = "LTM", **kw) -> pd.DataFrame:
+    reales = tablas["usos"][tablas["usos"]["origen"] == "real"]
+    partes = [
+        evaluar_dueno(tablas, p, grupo, **kw)
+        for p in sorted(reales["participante_id"].astype(str).unique())
+    ]
+    return pd.concat(partes, ignore_index=True) if partes else pd.DataFrame()
+
+
+def resumen(resultados: pd.DataFrame) -> pd.DataFrame:
+    """Media ± desviación ENTRE participantes, por algoritmo y conjunto. Nunca mezcla conjuntos."""
+    claves = ["grupo", "familia", "algoritmo", "conjunto"]
+    columnas = [
+        "auc_roc",
+        "auc_pr",
+        "eer",
+        "far_medio",
+        "frr_medio",
+        "far_alto",
+        "frr_alto",
+        "accuracy",
+    ]
+    validos = resultados.dropna(subset=["conjunto"]) if "conjunto" in resultados else pd.DataFrame()
+    if validos.empty:
+        # Al inicio del estudio puede no haber prueba o validación suficiente.
+        # Se conserva el formato del CSV sin inventar métricas ni perder errores.
+        indice = pd.MultiIndex.from_arrays([[] for _ in claves], names=claves)
+        cabeceras = pd.MultiIndex.from_product([columnas, ["mean", "std"]])
+        tabla = pd.DataFrame(index=indice, columns=cabeceras, dtype=float)
+        tabla["participantes"] = pd.Series(index=indice, dtype="int64")
+        return tabla
+    agrupado = validos.groupby(claves)[columnas]
+    tabla = agrupado.agg(["mean", "std"])
+    tabla["participantes"] = agrupado.size()
+    return tabla
+
+
+def _movimiento_vacio() -> pd.DataFrame:
+    return pd.DataFrame(
+        columns=["participante_id", "cambiado_en", "actividad", "transicion", "velocidad_ms"]
+    ).astype({"cambiado_en": "datetime64[ns, America/Lima]"})
+
+
+def _simulacros_vacios() -> pd.DataFrame:
+    return pd.DataFrame(columns=["participante_id", "escenario", "iniciado_en", "terminado_en"])
+
+
+def _ubicaciones_vacias() -> pd.DataFrame:
+    return pd.DataFrame(
+        columns=["participante_id", "capturado_en", "latitud", "longitud", "origen"]
+    ).astype({"capturado_en": "datetime64[ns, America/Lima]"})
+
+
+def main() -> None:
+    from contextapp_ml.extraccion import DATOS, leer
+    from contextapp_ml.limpieza import limpiar
+
+    parser = argparse.ArgumentParser(description="Evalúa los 6 algoritmos por participante.")
+    parser.add_argument("--grupo", choices=list(features.GRUPOS), default="LTM")
+    parser.add_argument("--datos", type=Path, default=DATOS)
+    parser.add_argument("--salida", type=Path, default=REPORTES)
+    args = parser.parse_args()
+
+    resultados = evaluar_todos(limpiar(leer(args.datos)), args.grupo)
+    args.salida.mkdir(parents=True, exist_ok=True)
+    resultados.to_csv(args.salida / f"metricas_{args.grupo}.csv", index=False)
+    tabla = resumen(resultados)
+    tabla.to_csv(args.salida / f"resumen_{args.grupo}.csv")
+    if tabla.empty:
+        print(
+            "Todavía no hay métricas de prueba válidas. Revisa los periodos de datos "
+            "y la columna error del archivo de métricas."
+        )
+    else:
+        print(tabla.round(3).to_string())
+
+
+if __name__ == "__main__":
+    main()
