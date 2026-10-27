@@ -98,6 +98,7 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
                         null
                     }
                     "muestrearUbicacion" -> ubicacion.muestrear()
+                    "appsLanzables" -> AppsLanzables.listar(context)
                     // Para participantes.modelo_celular y version_android: el
                     // fabricante y el modelo, nunca un identificador del aparato.
                     "infoCelular" -> mapOf(

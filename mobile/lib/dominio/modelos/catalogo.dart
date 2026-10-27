@@ -50,6 +50,12 @@ class Catalogo {
   final Map<String, AppCatalogo> apps;
   final Set<String> criticasPropias;
 
+  /// Suma las críticas marcadas solo en el celular (las de fuera del catálogo,
+  /// que no pueden ir al servidor con su nombre).
+  Catalogo conCriticas(Set<String> locales) => locales.isEmpty
+      ? this
+      : Catalogo(apps: apps, criticasPropias: {...criticasPropias, ...locales});
+
   String aJson() => jsonEncode({
     'apps': {
       for (final MapEntry(:key, :value) in apps.entries)
