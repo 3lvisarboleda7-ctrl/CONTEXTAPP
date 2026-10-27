@@ -34,7 +34,17 @@ uv run python -m pytest tests
 
 Las pruebas usan solo datos inventados (`tests/conftest.py`). `python -m pytest` usa el pytest del entorno y sirve si Windows no resuelve el ejecutable de `uv run pytest`.
 
-Implementados: `extraccion`, `limpieza`, `paradas`, `features` y `conjuntos`. Pendientes: `modelos`, `evaluar`, `ablacion_h1`, `analisis_h2` y `exportar_onnx`.
+Implementados: `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos` y `evaluar`. Pendientes: `ablacion_h1`, `analisis_h2` y `exportar_onnx`.
+
+### Entrenar y medir
+
+```powershell
+uv run python -m contextapp_ml.evaluar --grupo LTM   # también T y LT, para la ablación H1
+```
+
+Por participante: entrena los 7 modelos (regresión logística, árbol, bosque, MLP, *k* vecinos, Isolation Forest, autoencoder), fija los umbrales con sus días de validación (percentiles 95 y 99 de sus propios puntajes) y mide cada conjunto de prueba por separado. Escribe `ml/reportes/metricas_<grupo>.csv` (una fila por participante, algoritmo y conjunto, identificado por su código `Pxx`, nunca por su UUID) y `resumen_<grupo>.csv` (media ± desviación entre participantes). Un conjunto sin eventos de otra persona (por ejemplo, nadie hizo un simulacro B) no se reporta.
+
+Todos los modelos devuelven un puntaje que crece con la probabilidad de que **no** sea el dueño. Los de una clase entrenan solo con las filas del dueño. Con datos inventados ya se ve la brecha que el plan pide reportar: los supervisados pueden fallar con un impostor distinto de los que vieron (un simulacro de madrugada), mientras que los de una clase lo detectan.
 
 ### Sacar el dataset
 
