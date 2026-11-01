@@ -111,6 +111,15 @@ class ConversorEventos {
       case 'movimiento.cambiado':
         data = {'actividad': d['actividad'], 'transicion': d['transicion']};
 
+      // El «Estado del celular» del consentimiento (EstadoCelularCollector.kt).
+      case 'celular.muestreado':
+        data = {
+          'bateriaPct': d['bateriaPct'],
+          'cargando': d['cargando'],
+          'ahorroEnergia': d['ahorroEnergia'],
+          'red': d['red'],
+        };
+
       default:
         return null;
     }

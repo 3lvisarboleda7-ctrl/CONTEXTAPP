@@ -33,6 +33,7 @@ CONOCIDOS = frozenset(
         "uso.registrado",
         "ubicacion.muestreada",
         "movimiento.cambiado",
+        "celular.muestreado",
         "simulacro.iniciado",
         "simulacro.terminado",
         "consentimiento.cambiado",
@@ -44,7 +45,7 @@ CONOCIDOS = frozenset(
 # es la tabla grande, y `eventos` al final, porque es la copia que permitiría
 # rehacer las demás si el borrado se cortara a la mitad.
 TABLAS_SUPABASE_DEL_PARTICIPANTE = ("ubicaciones", "simulacros")
-TABLAS_PC_DEL_PARTICIPANTE = ("usos", "movimiento", "sesiones", "eventos")
+TABLAS_PC_DEL_PARTICIPANTE = ("usos", "movimiento", "celular", "sesiones", "eventos")
 
 
 def comprobar(s: Sobre) -> None:
@@ -134,6 +135,8 @@ async def a_la_pc(cur: AsyncCursor, s: Sobre, log: logging.Logger) -> None:
             await _uso(cur, s)
         case "movimiento.cambiado":
             await _movimiento(cur, s)
+        case "celular.muestreado":
+            await _celular(cur, s)
         case "consentimiento.cambiado":
             # No hay nada que normalizar: el estado vive en `consentimientos`,
             # que escribe Supabase. Lo que importa es que el evento llegó y
@@ -241,6 +244,28 @@ async def _movimiento(cur: AsyncCursor, s: Sobre) -> None:
             s.campo("actividad"),
             s.campo("transicion"),
             s.campo("velocidadMs"),
+            s.origen,
+        ),
+    )
+
+
+async def _celular(cur: AsyncCursor, s: Sobre) -> None:
+    """Batería y tipo de conexión (PLAN §7.1, §11.1). No es variable del modelo:
+    sirve para medir el consumo de la app y explicar huecos de captura."""
+    await cur.execute(
+        f"insert into {ESQUEMA}.celular"
+        " (participante_id, evento_id, capturado_en, bateria_pct, cargando,"
+        "  ahorro_energia, red, origen)"
+        " values (%s, %s, %s, %s, %s, %s, %s, %s)"
+        " on conflict (evento_id) do nothing",
+        (
+            s.participante,
+            s.id,
+            s.ocurrido_en,
+            s.campo("bateriaPct"),
+            s.campo("cargando"),
+            s.campo("ahorroEnergia"),
+            s.campo("red"),
             s.origen,
         ),
     )
