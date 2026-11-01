@@ -6,7 +6,7 @@
 ml/
 ├── contextapp_ml/
 │   ├── geo.py             # distancia haversine (Python puro, Kotlin la replica)
-│   ├── extraccion.py      # Supabase → parquet (un archivo por participante)
+│   ├── extraccion.py      # Supabase + PC → parquet (un archivo por participante)
 │   ├── limpieza.py        # puntos atípicos del GPS, saneamiento de sesiones
 │   ├── paradas.py         # paradas (65 m, ≥ 5 min), DBSCAN, casa y trabajo
 │   ├── features.py        # variables T, L, M — NUNCA la identidad de la app
@@ -51,11 +51,11 @@ Todos los modelos devuelven un puntaje que crece con la probabilidad de que **no
 ### Sacar el dataset
 
 ```powershell
-$env:SUPABASE_DB_URL = "postgresql://..."   # nunca en un archivo versionado
-uv run python -m contextapp_ml.extraccion   # → ml/datos/<código>/<tabla>.parquet
+cd ml
+uv run --env-file ../infra/.env python -m contextapp_ml.extraccion   # → ml/datos/<código>/<tabla>.parquet
 ```
 
-Lee las tablas normalizadas (`usos`, `sesiones`, `ubicaciones`, `movimiento`) y `simulacros`. **Esas tablas las llena el consumidor de ingesta**: si la Fase 1 está parada en la PC, los eventos esperan en el outbox y las tablas no crecen. Sin el paquete ni el *hash* de la app, sin los eventos de `origen: prueba`, con todas las horas en America/Lima y con `recibido_en` aparte, para detectar relojes mal puestos (#17).
+Necesita dos cadenas de conexión, las de `infra/.env`, que nunca se versiona: `SUPABASE_DB_URL` (participantes, `ubicaciones` y `simulacros`) y `SERVICIOS_DB_URL`, el Postgres de la PC, donde viven `usos`, `sesiones` y `movimiento` desde la versión 2.2 del plan ([§8.5](../docs/PLAN.md#85-capacidad-hasta-80-participantes-en-el-plan-gratuito)). **Esas tablas las llena el consumidor de ingesta**: si la Fase 1 está parada en la PC, los eventos esperan en el outbox y las tablas no crecen. Sin el paquete ni el *hash* de la app, sin los eventos de `origen: prueba`, con todas las horas en America/Lima y con `recibido_en` aparte, para detectar relojes mal puestos (#17).
 
 ### Decisiones de las variables (`features.py`)
 
@@ -124,7 +124,7 @@ No estás en el camino crítico, pero sí tienes tres entregables ([PLAN §14.1]
 ### S1 (13–19/10): limpieza y paradas con los datos del piloto
 
 1. Rama `juan/paradas`.
-2. **`extraccion.py`**: Supabase → parquet en `ml/datos/`, un archivo por participante y tipo de dato. Nada de esto entra a git.
+2. **`extraccion.py`**: Supabase y el Postgres de la PC → parquet en `ml/datos/`, un archivo por participante y tipo de dato. Nada de esto entra a git.
 3. **`limpieza.py`** (Pereira y Sofia 2023): descartar muestras con precisión mala, saltos imposibles (velocidad implícita absurda entre dos puntos) y duplicados. Pruebas con casos hechos a mano en `ml/tests/`.
 4. **`paradas.py`**: paradas con radio de 65 m y permanencia mínima de 5 min, descartando las de menos de 120 s; agrupamiento con DBSCAN. Casa = lugar con más tiempo entre 20:00 y 04:00 en días hábiles; trabajo o estudio = más tiempo entre 09:00 y 17:00.
 5. Validarlo con **tus propios datos del piloto**, donde sabes dónde estuviste: si el algoritmo no encuentra tu casa, está mal.
