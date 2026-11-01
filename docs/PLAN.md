@@ -277,7 +277,7 @@ Reglas para quien recluta: nunca instalar con el celular fuera de la vista del d
 | Desbloqueo y bloqueo | Eventos `KEYGUARD_HIDDEN` y `SCREEN_NON_INTERACTIVE` | Igual | Define la **sesión**: desde el desbloqueo hasta el bloqueo |
 | Ubicación | Fused Location, precisión equilibrada | Cada 15 min y al cambiar de actividad | En el launcher (v2) se toma **en el momento** de tocar la app crítica |
 | Movimiento | Activity Transition API (quieto, a pie, en vehículo) | Al cambiar | Permiso `ACTIVITY_RECOGNITION` |
-| Batería y tipo de red | APIs del sistema | Cada 15 min | Calidad de datos y consumo. **No implementado todavía**, aunque el consentimiento lo menciona (§21) |
+| Batería y tipo de red | `BatteryManager`, `PowerManager` y `ConnectivityManager` (sin permisos nuevos: `ACCESS_NETWORK_STATE` llega por WorkManager) | Cada 15 min | Calidad de datos y consumo. Evento `celular.muestreado.v1`, desde el PR #56 (v1 del 10/11); hasta entonces el consentimiento lo prometía sin que la app lo capturara. No es variable del modelo |
 
 **Limitación conocida:** en la fase recolectora, la ubicación de cada apertura de app se aproxima con la muestra más cercana (máximo 15 min de diferencia) o con la parada en curso. En el launcher (v2) es exacta.
 
@@ -400,6 +400,7 @@ Sobre común: `id`, `source`, `type`, `time`, `subject` (UUID del participante),
 | `uso.registrado.v1` | APK | ingesta, calidad | `sesionId`, app (paquete o *hash*), categoría, `es_critica`, inicio, duración, posición en la sesión |
 | `ubicacion.muestreada.v1` | APK | ingesta, paradas | Coordenadas, precisión, fuente |
 | `movimiento.cambiado.v1` | APK | ingesta | Actividad y transición |
+| `celular.muestreado.v1` | APK | ingesta, calidad | Batería, cargando, ahorro de energía y tipo de red, cada 15 min (§7.1). No es variable del modelo |
 | `simulacro.iniciado.v1` / `.terminado.v1` | APK | ingesta | Escenario A o B |
 | `consentimiento.cambiado.v1` | Supabase | todos | Tipo de dato y estado |
 | `participante.retirado.v1` | Supabase | todos | Coreografía: cada servicio borra lo suyo |
@@ -1042,4 +1043,4 @@ Solanki et al. (2026), Alotaibi y Alotaibi (2025), Qiao et al. (2025), Konsta et
 6. **Simulacros:** validar el protocolo (§6.5), en especial que nunca se inicie sesión en las apps bancarias.
 7. **Recolección extendida (03/11):** que quien se instaló después del 27/10 siga hasta completar 35 días, con tope el 15/12, y que los resultados definitivos se presenten el 22/12 en vez del 08/12 (§6.2).
 8. **Carta de presentación:** pedirle que firme la carta para los participantes (§6.6).
-9. **Batería y tipo de red:** el consentimiento dice que se capturan, pero la app no lo hace (§7.1). O se implementa (sin permisos nuevos) o se quita del texto con una versión nueva del consentimiento; lo segundo obliga a volver a pedirlo.
+9. **Batería y tipo de red (resuelto):** el consentimiento decía que se capturan y la app no lo hacía (§7.1). Se implementó sin permisos nuevos (`celular.muestreado.v1`, PR #56), así el texto aceptado sigue siendo exacto y no hace falta una versión nueva del consentimiento. Solo informarlo.
