@@ -99,6 +99,7 @@ CI (`.github/workflows/`): `backend.yml`, `ml.yml`, `contratos.yml`, `permisos.y
 - **`ml/` y los datos de participantes nunca entran a git.** Con 20+ personas y coordenadas, un parquet subido por error es una brecha de datos (Ley 29733), no un descuido.
 - **No usar el IMEI** (Android 10+ no lo deja leer; tampoco es anónimo) — identificador es UUID + código `P01…` (ver ADR 0005). Las coordenadas sí viajan al servidor, a propósito (ADR 0004) — ambas decisiones hay que poder defenderlas ante el profesor, está en `docs/PLAN.md §14.2`.
 - **Nunca `git reset --hard` con trabajo sin commitear.** Ya costó perder 14 archivos escritos. Commitear antes de sincronizar con el remoto.
+- **Ante cualquier falla de la PC (Docker, Postgres, colas, DLQ), mirar primero `infra/README.md` → «Fallas conocidas y qué hacer»**: síntoma, detección, contingencia y el registro de incidentes. Una falla nueva se agrega ahí.
 - **Docker Desktop puede estar abierto sin responder.** `docker ps` se cuelga sin error: probar `docker info` con un tiempo límite antes de asumir que la Fase 1 corre. Sin ella, nada sale del outbox de Supabase.
 - **Una cuenta, un celular.** Iniciar sesión con la misma cuenta en dos celulares mezcla dos aparatos en un solo "dueño" (pasó con P05 en dev). En dev, una cuenta por celular de prueba.
 
