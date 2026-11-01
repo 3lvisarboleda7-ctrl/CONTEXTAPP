@@ -182,6 +182,27 @@ async def test_un_uso_sin_ubicacion_se_guarda_igual(servicios, datos, alta):
         assert fila[2] is None
 
 
+async def test_el_estado_del_celular_llega_a_la_pc(servicios, datos, alta):
+    """El «Estado del celular» que promete el consentimiento (PLAN §7.1)."""
+    p = alta
+    await _ingerir(
+        servicios,
+        datos,
+        sobre(
+            "celular.muestreado.v1",
+            {"bateriaPct": 64, "cargando": True, "ahorroEnergia": False, "red": "wifi"},
+            p,
+        ),
+    )
+    async with servicios.cursor() as cur:
+        await cur.execute(
+            f"select bateria_pct, cargando, ahorro_energia, red"
+            f" from {ESQUEMA}.celular where participante_id = %s",
+            (p,),
+        )
+        assert await cur.fetchone() == (64, True, False, "wifi")
+
+
 async def test_retirarse_borra_todo_lo_del_participante(servicios, datos, alta):
     p = alta
     await _ingerir(servicios, datos, sobre("sesion.iniciada.v1", {"sesionId": SESION}, p))
@@ -207,7 +228,7 @@ async def test_retirarse_borra_todo_lo_del_participante(servicios, datos, alta):
             assert (await cur.fetchone())[0] == 0, f"quedaron filas en {tabla} (Supabase)"
 
     async with servicios.cursor() as cur:
-        for tabla in ("sesiones", "usos", "movimiento", "eventos"):
+        for tabla in ("sesiones", "usos", "movimiento", "celular", "eventos"):
             await cur.execute(
                 f"select count(*) from {ESQUEMA}.{tabla} where participante_id = %s", (p,)
             )
@@ -397,6 +418,11 @@ async def test_cada_evento_llega_a_la_cola_que_le_toca(alta):
             "ubicacion.muestreada.v1",
             {"latitud": -12.0, "longitud": -77.0, "fuente": "gps"},
             ["ingesta.q", "paradas.q"],
+        ),
+        (
+            "celular.muestreado.v1",
+            {"bateriaPct": 41, "cargando": False, "ahorroEnergia": True, "red": "movil"},
+            ["ingesta.q", "calidad.q"],
         ),
     ]
 

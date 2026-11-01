@@ -98,6 +98,26 @@ create table if not exists {ESQUEMA}.movimiento (
 
 create index if not exists movimiento_participante_tiempo
   on {ESQUEMA}.movimiento (participante_id, cambiado_en);
+
+create table if not exists {ESQUEMA}.celular (
+  id              bigint generated always as identity primary key,
+  participante_id uuid not null,
+  evento_id       uuid not null unique,
+  capturado_en    timestamptz not null,
+  bateria_pct     smallint not null check (bateria_pct between 0 and 100),
+  cargando        boolean not null,
+  ahorro_energia  boolean not null,
+  red             text not null,
+  origen          text not null default 'real',
+  recibido_en     timestamptz not null default now()
+);
+
+create index if not exists celular_participante_tiempo
+  on {ESQUEMA}.celular (participante_id, capturado_en);
+
+comment on table {ESQUEMA}.celular is
+  'celular.muestreado.v1: batería y tipo de conexión cada 15 min. No es '
+  'variable del modelo: mide el consumo de la app y explica huecos de captura.';
 """
 
 

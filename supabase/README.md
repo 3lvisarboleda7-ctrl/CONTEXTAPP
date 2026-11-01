@@ -98,6 +98,7 @@ supabase db push      # luego, enlazado al proyecto real
 | `0011_datos.sql` | `sesiones`, `usos` y `movimiento`, más la vista `v_usos_dataset` que exporta `ml/extraccion.py`. Mismo trato que `ubicaciones`: restringidas, el participante no las lee | Nueva (apareció al escribir la ingesta) |
 | `0012_apk.sql` | `apk_publicadas` (historial de binarios, con `sha256` y tamaño) y las cuatro funciones que lo manejan: `fn_registrar_apk`, `fn_apk_vigente` (publicar **y** volver atrás), `fn_apk_a_retirar`, `fn_apk_retirar` | Nueva ([issue #20](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/issues/20)) |
 | `0013_apk_alias.sql` | Un check: el historial no admite la URL del alias `<rama>/ultima/`, que se sobrescribe | Nueva |
+| `0015_estado_celular.sql` | `celular.muestreado.v1` en la lista blanca, con el consentimiento de `uso_apps`: batería y tipo de conexión cada 15 min, el «Estado del celular» que el consentimiento ya prometía | Nueva |
 
 La CLI no aplica una migración con un número menor que la última que ya está en el proyecto: por eso el reset en dev, y por eso los números siguen el orden en que se crean.
 

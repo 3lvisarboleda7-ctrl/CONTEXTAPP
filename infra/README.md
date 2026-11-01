@@ -188,8 +188,8 @@ Reutiliza la red y la infraestructura de la Fase 1, así que esa tiene que estar
 
 | Cola | Bindings |
 |---|---|
-| `ingesta.q` | `sesion.iniciada`, `sesion.terminada`, `uso.registrado`, `ubicacion.muestreada`, `movimiento.cambiado`, `simulacro.iniciado`, `simulacro.terminado` |
-| `calidad.q` | `uso.registrado`, `sesion.iniciada`, `sesion.terminada` |
+| `ingesta.q` | `sesion.iniciada`, `sesion.terminada`, `uso.registrado`, `ubicacion.muestreada`, `movimiento.cambiado`, `celular.muestreado`, `simulacro.iniciado`, `simulacro.terminado` |
+| `calidad.q` | `uso.registrado`, `sesion.iniciada`, `sesion.terminada`, `celular.muestreado` (llega cada 15 min aunque no se use el celular: es la mejor señal de que la captura sigue viva) |
 | `paradas.q` | `ubicacion.muestreada` |
 | `registro.q` | (solo los comunes) |
 | `adaptacion.q` | `riesgo.evaluado`, `riesgo.confirmado` |

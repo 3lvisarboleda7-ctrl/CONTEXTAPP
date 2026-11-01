@@ -32,7 +32,7 @@ Los ejemplos son **sobres completos** (no solo `data`), para que cada prueba val
 
 ## Schemas de la v2 ([PLAN §8.3](../docs/PLAN.md#83-catálogo-de-eventos-cloudevents-10-prefijo-peunicontextapp))
 
-Los 13 están escritos, con 19 ejemplos válidos y 18 inválidos.
+Los 14 están escritos, con 20 ejemplos válidos y 19 inválidos.
 
 | Schema | Productor | `source` | Pasa por `fn_publicar_evento` |
 |---|---|---|---|
@@ -40,6 +40,7 @@ Los 13 están escritos, con 19 ejemplos válidos y 18 inválidos.
 | `uso.registrado.v1` | APK | `/contextapp/mobile` | Sí |
 | `ubicacion.muestreada.v1` | APK | `/contextapp/mobile` | Sí |
 | `movimiento.cambiado.v1` | APK | `/contextapp/mobile` | Sí |
+| `celular.muestreado.v1` | APK | `/contextapp/mobile` | Sí. Batería y tipo de conexión cada 15 min: el «Estado del celular» del consentimiento. No es variable del modelo |
 | `simulacro.iniciado.v1` / `.terminado.v1` | APK | `/contextapp/mobile` | Sí |
 | `riesgo.evaluado.v1` / `riesgo.confirmado.v1` | Launcher | `/contextapp/mobile` | Sí |
 | `consentimiento.cambiado.v1` | Supabase | `/contextapp/supabase` | No: lo emite `fn_emitir_evento_servidor` |
