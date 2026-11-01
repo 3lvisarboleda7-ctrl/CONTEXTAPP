@@ -13,6 +13,7 @@ infra/
 │   ├── definitions.json          # exchanges, colas quorum, DLX, políticas de reintento
 │   └── enabled_plugins           # management + prometheus
 ├── postgres/init/                # esquemas por servicio (se ejecuta al crear el volumen)
+├── respaldos/respaldar.sh        # respaldo diario del histórico (Postgres de servicios)
 ├── prometheus/prometheus.yml
 └── grafana/
     ├── provisioning/             # datasources y proveedor de paneles
@@ -49,7 +50,35 @@ docker compose -f infra/docker-compose.fase1.yml stop    # dejar
 
 > **Si cambias una variable de `infra/.env`, `start` no basta.** Las variables se fijan al crear el contenedor, así que hay que recrearlo con `up -d`. Con `start` arrancaría con el valor viejo y parecería que el servicio está roto.
 
-**Apagar la PC no pierde nada.** Los eventos se acumulan en el outbox de Supabase con `publicado_en` nulo, y al volver el relay hace un barrido por `seq` y recupera todo en orden. Es el motivo de que el relay esté diseñado así ([ADR 0001](../docs/adr/0001-supabase-entrada-rabbitmq-bus.md)).
+**Apagar la PC no pierde nada.** Los eventos se acumulan en el outbox de Supabase con `publicado_en` nulo, y al volver el relay hace un barrido por `seq` y recupera todo en orden. Es el motivo de que el relay esté diseñado así ([ADR 0001](../docs/adr/0001-supabase-entrada-rabbitmq-bus.md)). Con 80 participantes, el margen es de **unos 7 días** apagada antes de que el outbox se acerque a los 500 MB del plan gratuito ([PLAN §8.5](../docs/PLAN.md#85-capacidad-hasta-80-participantes-en-el-plan-gratuito)).
+
+## El histórico vive aquí: respaldo diario
+
+Desde la versión 2.2 del plan, `usos`, `sesiones`, `movimiento` y una copia de cada evento (`ingesta.eventos`) están **solo** en el Postgres de los servicios: la ingesta borra del outbox de Supabase lo que ya está aquí y tiene más de 3 días. Si este disco falla sin respaldo, se pierde el dataset.
+
+```bash
+bash infra/respaldos/respaldar.sh
+```
+
+Hace un `pg_dump` de `contextapp_servicios` a `D:\respaldos\contextapp\servicios_AAAAMMDD_HHMM.dump`, comprueba que se pueda leer y guarda los 14 más recientes (`RESPALDOS_DIR` y `RESPALDOS_CONSERVAR` los cambian). Necesita la Fase 1 corriendo.
+
+Para que corra solo cada día, crear una tarea en el **Programador de tareas** de Windows:
+
+1. Abrir **Programador de tareas** → **Crear tarea básica**.
+2. Nombre: `ContextApp respaldo`. Desencadenador: **Diariamente**, a una hora en que la PC suela estar prendida.
+3. Acción: **Iniciar un programa**. Programa: `C:\Program Files\Git\bin\bash.exe`. Argumentos: `-lc "bash /d/3lvix/CONTEXTAPP/infra/respaldos/respaldar.sh >> /d/respaldos/contextapp/respaldo.log 2>&1"`.
+4. Al terminar, en sus propiedades marcar **Ejecutar tanto si el usuario inició sesión como si no** solo si Docker Desktop arranca sin sesión; si no, dejarlo como está.
+
+**Restaurar** en una base vacía: `docker compose -f infra/docker-compose.fase1.yml exec -T postgres-servicios pg_restore -U contextapp -d contextapp_servicios --clean --if-exists < servicios_AAAAMMDD_HHMM.dump`.
+
+El respaldo lleva coordenadas a 4 decimales: no copiarlo a una nube ni a un pendrive sin cifrarlo antes.
+
+**Al pasar a la versión 2.2 por primera vez**, antes de que corra el primer barrido, copiar a la PC lo que ya se había ingerido en Supabase (es idempotente):
+
+```bash
+cd backend
+uv run --env-file ../infra/.env python -m ingesta_svc.rellenar
+```
 
 ## Levantar todo, de cero
 

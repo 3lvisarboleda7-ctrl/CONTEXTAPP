@@ -20,6 +20,7 @@ from conftest import LIMA, SIN_ENTORNO, como_json, sobre
 from contextapp_comun import Publicador, bus, idempotencia
 from contextapp_comun import observabilidad as obs
 from contextapp_comun import sobre as sb
+from ingesta_svc import almacen_local, barrido
 from ingesta_svc.consumidor import _procesar
 from ingesta_svc.normalizador import ESQUEMA
 from relay_svc import ida, outbox
@@ -34,6 +35,7 @@ async def _ingerir(servicios, datos, crudo: dict) -> None:  # noqa: ARG001
     """Pasa un sobre por el consumidor de ingesta, sin bus de por medio."""
     async with servicios.cursor() as cur:
         await idempotencia.preparar(cur, ESQUEMA)
+        await almacen_local.preparar(cur)
     datos_tx = await _sin_autocommit()
     await _procesar(servicios, datos_tx, sb.leer(crudo), LOG)
     await datos_tx.close()
@@ -91,21 +93,22 @@ async def test_una_sesion_y_sus_usos_llegan_a_las_tablas(servicios, datos, alta)
         ),
     )
 
-    async with datos.cursor() as cur:
+    # El histórico vive en la PC desde la versión 2.2 del plan (§8.5).
+    async with servicios.cursor() as cur:
         await cur.execute(
-            "select duracion_s, apps_criticas_abiertas, terminada_en"
-            " from public.sesiones where participante_id = %s",
+            f"select duracion_s, apps_criticas_abiertas, terminada_en"
+            f" from {ESQUEMA}.sesiones where participante_id = %s",
             (p,),
         )
         fila = await cur.fetchone()
-        assert fila is not None, "la sesión no se guardó"
+        assert fila is not None, "la sesión no se guardó en la PC"
         assert fila[0] == 184, "sesion.terminada tiene que cerrar la que abrió la otra"
         assert fila[1] == 1
         assert fila[2] is not None
 
         await cur.execute(
-            "select categoria, es_critica, latitud, actividad, paquete_hash"
-            " from public.usos where participante_id = %s",
+            f"select categoria, es_critica, latitud, actividad, paquete_hash"
+            f" from {ESQUEMA}.usos where participante_id = %s",
             (p,),
         )
         uso = await cur.fetchone()
@@ -115,13 +118,14 @@ async def test_una_sesion_y_sus_usos_llegan_a_las_tablas(servicios, datos, alta)
         assert uso[3] == "quieto"
         assert uso[4] is None, "la app está en el catálogo: va el paquete, no el hash"
 
-        # La vista es lo que exporta ml/extraccion.py.
         await cur.execute(
-            "select sesion_duracion_s from public.v_usos_dataset"
-            " where participante_id = %s",
-            (p,),
+            f"select count(*) from {ESQUEMA}.eventos where participante_id = %s", (p,)
         )
-        assert (await cur.fetchone())[0] == 184, "la vista une el uso con su sesión"
+        assert (await cur.fetchone())[0] == 3, "cada sobre deja su copia cruda en la PC"
+
+    async with datos.cursor() as cur:
+        await cur.execute("select count(*) from public.usos where participante_id = %s", (p,))
+        assert (await cur.fetchone())[0] == 0, "usos ya no se escribe en Supabase"
 
 
 async def test_el_mismo_evento_dos_veces_no_duplica(servicios, datos, alta):
@@ -166,9 +170,9 @@ async def test_un_uso_sin_ubicacion_se_guarda_igual(servicios, datos, alta):
             p,
         ),
     )
-    async with datos.cursor() as cur:
+    async with servicios.cursor() as cur:
         await cur.execute(
-            "select paquete, paquete_hash, latitud from public.usos"
+            f"select paquete, paquete_hash, latitud from {ESQUEMA}.usos"
             " where participante_id = %s",
             (p,),
         )
@@ -196,19 +200,94 @@ async def test_retirarse_borra_todo_lo_del_participante(servicios, datos, alta):
     await _ingerir(servicios, datos, retiro)
 
     async with datos.cursor() as cur:
-        for tabla in ("sesiones", "ubicaciones", "usos", "movimiento"):
+        for tabla in ("ubicaciones", "simulacros"):
             await cur.execute(
                 f"select count(*) from public.{tabla} where participante_id = %s", (p,)
             )
-            assert (await cur.fetchone())[0] == 0, f"quedaron filas en {tabla}"
+            assert (await cur.fetchone())[0] == 0, f"quedaron filas en {tabla} (Supabase)"
 
     async with servicios.cursor() as cur:
+        for tabla in ("sesiones", "usos", "movimiento", "eventos"):
+            await cur.execute(
+                f"select count(*) from {ESQUEMA}.{tabla} where participante_id = %s", (p,)
+            )
+            assert (await cur.fetchone())[0] == 0, f"quedaron filas en {tabla} (PC)"
+
         await cur.execute(
             f"select count(*) from {ESQUEMA}.eventos_procesados where participante = %s",
             (p,),
         )
         # Queda solo la marca del propio evento de retiro.
         assert (await cur.fetchone())[0] == 1
+
+
+# --- Barrido del outbox ------------------------------------------------------
+
+
+async def _al_outbox(datos, p: str, *, publicado: str | None) -> str:
+    """Una fila del outbox con `publicado_en` = now() - [publicado] (o nula)."""
+    crudo = sobre("sesion.iniciada.v1", {"sesionId": SESION}, p)
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "insert into public.eventos_entrada"
+            " (id, participante_id, tipo, sobre, recibido_en, publicado_en)"
+            " values (%s, %s, %s, %s, now(),"
+            "  case when %s::text is null then null else now() - %s::interval end)",
+            (crudo["id"], p, crudo["type"], como_json(crudo), publicado, publicado),
+        )
+    return crudo["id"]
+
+
+async def _sigue(datos, evento_id: str) -> bool:
+    async with datos.cursor() as cur:
+        await cur.execute("select 1 from public.eventos_entrada where id = %s", (evento_id,))
+        return await cur.fetchone() is not None
+
+
+async def test_el_barrido_borra_solo_lo_viejo_que_ya_esta_en_la_pc(servicios, datos, alta):
+    """Es lo único que se borra en Supabase: nunca algo que la PC no tenga."""
+    p = alta
+    async with servicios.cursor() as cur:
+        await idempotencia.preparar(cur, ESQUEMA)
+        await almacen_local.preparar(cur)
+
+    viejo_en_pc = await _al_outbox(datos, p, publicado="4 days")
+    viejo_sin_pc = await _al_outbox(datos, p, publicado="4 days")
+    nuevo_en_pc = await _al_outbox(datos, p, publicado="1 hour")
+    sin_publicar = await _al_outbox(datos, p, publicado=None)
+
+    async with servicios.cursor() as cur:
+        for eid in (viejo_en_pc, nuevo_en_pc, sin_publicar):
+            await cur.execute(
+                f"insert into {ESQUEMA}.eventos (id, participante_id, tipo, sobre)"
+                " values (%s, %s, 'pe.uni.contextapp.sesion.iniciada.v1', '{}')",
+                (eid, p),
+            )
+        # Ingerido antes de la 2.2: tiene marca pero no copia. No se puede borrar.
+        await idempotencia.marcar(
+            cur, ESQUEMA, viejo_sin_pc, p, "pe.uni.contextapp.sesion.iniciada.v1"
+        )
+
+    await barrido.barrer(servicios, datos, LOG)
+
+    assert not await _sigue(datos, viejo_en_pc), "publicado hace 4 días y en la PC: se borra"
+    assert await _sigue(datos, viejo_sin_pc), "sin copia en la PC no se borra, aunque tenga marca"
+    assert await _sigue(datos, nuevo_en_pc), "dentro de la ventana de 3 días se queda"
+    assert await _sigue(datos, sin_publicar), "lo que el relay no movió no se toca"
+
+
+async def test_el_barrido_borra_el_outbox_de_un_retirado(servicios, datos, alta):
+    """Sus marcas ya se olvidaron: sin esta regla, su outbox quedaría para siempre."""
+    p = alta
+    eid = await _al_outbox(datos, p, publicado="4 days")
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "update public.participantes set retirado_en = now() where id = %s", (p,)
+        )
+
+    await barrido.barrer(servicios, datos, LOG)
+
+    assert not await _sigue(datos, eid)
 
 
 # --- Relay -------------------------------------------------------------------
