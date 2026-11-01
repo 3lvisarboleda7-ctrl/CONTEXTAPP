@@ -9,7 +9,7 @@
 | **Equipo** | Elvis Arboleda · Steven Cadillo · Juan Medina |
 | **Plataforma** | Android 10+ (Flutter + Kotlin nativo), desarrollado en VS Code |
 | **Arquitectura** | Orientada a eventos en la captura e ingesta → microservicios mínimos (por confirmar) |
-| **Versión** | 2.2 — 01/11/2026. El histórico pasa a la PC del equipo y Supabase queda como puerta de entrada, para soportar hasta 80 participantes en el plan gratuito (§8.5); quien se instala después del 27/10 recolecta hasta completar sus 35 días, con tope el 15/12 (§6.2); se agrega cómo generar confianza al reclutar (§6.6) y se reparten las tareas desde S4 (§13.2). La 2.1 (26/10/2026) corrió el cronograma una semana: la instalación del 13/10 no se realizó y pasó al 27/10. La 2.0 (11/10/2026) reemplazó a la v1.1 (recomendador de apps), tras la revisión del profesor del 06/10/2026 |
+| **Versión** | 2.2 — 01/11/2026. El histórico pasa a la PC del equipo y Supabase queda como puerta de entrada, para soportar hasta 80 participantes en el plan gratuito (§8.5); quien se instala después del 27/10 recolecta hasta completar sus 35 días, con tope el 15/12 (§6.2); se agrega cómo generar confianza al reclutar (§6.6) y se reparten las tareas desde S4 (§13.2). Incluye lo medido en dev con P05 hasta el 01/11: volumen del outbox (§8.5), batería (§11.1) y una cuenta usada en dos celulares (§16). La 2.1 (26/10/2026) corrió el cronograma una semana: la instalación del 13/10 no se realizó y pasó al 27/10. La 2.0 (11/10/2026) reemplazó a la v1.1 (recomendador de apps), tras la revisión del profesor del 06/10/2026 |
 
 > Los diagramas usan Mermaid, que GitHub muestra de forma nativa.
 
@@ -261,6 +261,8 @@ En la clase del 27/10 varios compañeros no quisieron instalar por miedo a un vi
 | "¿Y si me arrepiento?" | Pausar, revocar por tipo de dato y retirarse **dentro de la app**, sin justificar. Desinstalar detiene la captura al instante | Ya existe; se demuestra al instalar |
 | "¿Qué ve exactamente?" | En la app, **Privacidad → "Ver una copia de lo que el servidor tiene de mí"** (`fn_exportar_datos`, derecho de acceso de la Ley 29733). Se le muestra al participante en la propia instalación, con el celular de un integrante | Ya existe; Steven lo incluye en la guía |
 
+Hay además un **video demostrativo** en dos cortes, hecho con Remotion: ~1 min para participantes (qué es, qué recoge, qué no, para qué sirve y por qué es seguro) y ~2 min para el profesor (suma hipótesis, pipeline, arquitectura, modelo y capacidad). Los MP4 y su proyecto los tiene Elvis, fuera del repositorio.
+
 Reglas para quien recluta: nunca instalar con el celular fuera de la vista del dueño, nunca pedir contraseñas ni datos bancarios, y avisar que **cualquiera que pida una clave en nombre del proyecto comete un fraude**.
 
 ---
@@ -275,7 +277,7 @@ Reglas para quien recluta: nunca instalar con el celular fuera de la vista del d
 | Desbloqueo y bloqueo | Eventos `KEYGUARD_HIDDEN` y `SCREEN_NON_INTERACTIVE` | Igual | Define la **sesión**: desde el desbloqueo hasta el bloqueo |
 | Ubicación | Fused Location, precisión equilibrada | Cada 15 min y al cambiar de actividad | En el launcher (v2) se toma **en el momento** de tocar la app crítica |
 | Movimiento | Activity Transition API (quieto, a pie, en vehículo) | Al cambiar | Permiso `ACTIVITY_RECOGNITION` |
-| Batería y tipo de red | APIs del sistema | Cada 15 min | Calidad de datos y consumo |
+| Batería y tipo de red | APIs del sistema | Cada 15 min | Calidad de datos y consumo. **No implementado todavía**, aunque el consentimiento lo menciona (§21) |
 
 **Limitación conocida:** en la fase recolectora, la ubicación de cada apertura de app se aproxima con la muestra más cercana (máximo 15 min de diferencia) o con la parada en curso. En el launcher (v2) es exacta.
 
@@ -419,21 +421,21 @@ La topología que materializa esta tabla está en [infra/rabbitmq/definitions.js
 
 ### 8.5 Capacidad: hasta 80 participantes en el plan gratuito
 
-Cifras estimadas con los datos del piloto: cada participante genera unos **0,6 MB al día** en Supabase, de los que **0,43 MB** son el outbox (`uso.registrado` ronda 0,8 KB en `jsonb`) y el resto las tablas normalizadas. Con 80 personas son unos 48 MB al día: **la base gratuita (500 MB) se llenaría en unos 10 días** y pasaría a solo lectura. Con 25 personas también se llenaría antes del 15/12. Por eso, desde la versión 2.2:
+Cifras medidas en dev con P05 (Redmi, 27/10–01/11, 5 días completos): el outbox crece entre **0,47 y 0,78 MB al día por participante, ≈ 0,55 MB de media** (≈ 700 eventos diarios; `uso.registrado` ronda 0,8 KB en `jsonb`), y las tablas normalizadas suman ≈ 0,13 MB más. Con 80 personas son unos 54 MB al día: **la base gratuita (500 MB) se llenaría en unos 9 días** y pasaría a solo lectura. Con 25 personas también se llenaría antes del 15/12. Por eso, desde la versión 2.2:
 
 | Pieza | Dónde | Volumen con 80 personas | Cómo se mantiene |
 |---|---|---|---|
-| Outbox `eventos_entrada` | Supabase | ≈ 105 MB (3 días) | Barrido diario: borra lo que tiene `publicado_en`, más de 3 días y ya consta como procesado en la PC. Lo no procesado nunca se borra |
+| Outbox `eventos_entrada` | Supabase | ≈ 130 MB (3 días) | Barrido diario: borra lo que tiene `publicado_en`, más de 3 días y ya consta como procesado en la PC. Lo no procesado nunca se borra |
 | `ubicaciones` | Supabase | ≈ 50 MB al final | Se reduce a 3 decimales el 31/12 |
 | Cuentas, consentimientos, perfil, simulacros, modelos | Supabase | < 5 MB | — |
-| **Total en Supabase** | | **≈ 160 MB de 500** | |
+| **Total en Supabase** | | **≈ 190 MB de 500** | |
 | `usos`, `sesiones`, `movimiento` | PC (Postgres, disco D:) | ≈ 0,5 GB | Respaldo diario (§16) |
-| Eventos crudos (copia del outbox) | PC | ≈ 1,7 GB | Permiten reprocesar si un normalizador tenía un error |
+| Eventos crudos (copia del outbox) | PC | ≈ 2,2 GB | Permiten reprocesar si un normalizador tenía un error |
 | Modelos ONNX | Supabase Storage (1 GB, compartido con las APK) | < 2 MB por persona | Se conservan las 3 últimas APK publicadas |
 
-**Transferencia (5 GB al mes).** El relay baja cada evento una vez (≈ 1 GB al mes con 80 personas). Lo caro son las actualizaciones de la APK: 80 descargas de ~30 MB son ≈ 2,4 GB. **Como máximo una actualización para todos al mes**; la v2 del launcher va solo al equipo y voluntarios (§11).
+**Transferencia (5 GB al mes).** El relay baja cada evento una vez (≈ 1,3 GB al mes con 80 personas). Lo caro son las actualizaciones de la APK: 80 descargas de ~30 MB son ≈ 2,4 GB. **Como máximo una actualización para todos al mes**; la v2 del launcher va solo al equipo y voluntarios (§11).
 
-**Si la PC se apaga** no se pierde nada: el outbox sigue creciendo (≈ 34 MB al día) y el barrido no borra lo que no llegó. Hay margen para **unos 10 días** apagada antes de acercarse al límite.
+**Si la PC se apaga** no se pierde nada: el outbox sigue creciendo (≈ 44 MB al día) y el barrido no borra lo que no llegó. Hay margen para **unos 7 días** apagada antes de acercarse al límite.
 
 **Si se supera lo previsto**, el plan Pro de Supabase (25 USD al mes, 8 GB) resuelve todo sin cambiar código.
 
@@ -554,7 +556,7 @@ El motor vive en [backend/adaptacion/](../backend/adaptacion/) en Python, para p
 
 | Requisito | Meta | Cómo se verifica |
 |---|---|---|
-| Batería | ≤ 3 % diario atribuible a la app | Estadísticas de batería de Android en los 3 celulares del equipo durante el piloto |
+| Batería | ≤ 3 % diario atribuible a la app | Estadísticas de batería de Android en los 3 celulares del equipo durante el piloto. **Redmi 15T (P05, dev, 01/11):** tras 5 días capturando, ContextApp no figura entre las apps que más consumen; queda dentro de «Otros», por debajo del 0,68 % del consumo total (≈ < 1 % de batería al día) |
 | Sin notificación permanente | No usa servicio en primer plano | WorkManager + receptores de eventos |
 | Tamaño | ≤ 30 MB (APK arm64) | Artefacto de CI |
 | Datos móviles | ≤ 5 MB al día | Lotes comprimidos |
@@ -848,7 +850,8 @@ group by 1 order by 3 desc;
 | Desconfianza al instalar ("virus", "robo de datos") | Alta | Alto | Carta del profesor, hoja informativa, revisión de permisos en Ajustes y copia de datos en la app (§6.6) |
 | La base gratuita de Supabase se llena (500 MB) y pasa a solo lectura | Alta sin cambios | Alto | Histórico en la PC y barrido del outbox (§8.5); alerta en Grafana al 70 %; plan Pro como salida |
 | La PC del equipo falla o pierde el disco | Baja | Alto | Tras el barrido, la PC tiene la **única** copia del histórico: respaldo diario (`pg_dump`) en el disco D: y copia semanal cifrada en la nube; el outbox conserva los últimos 3 días para reponer |
-| La PC queda apagada varios días | Media | Medio | El barrido no borra lo que no llegó; hay margen de ~10 días (§8.5) |
+| La PC queda apagada varios días | Media | Medio | El barrido no borra lo que no llegó; hay margen de ~7 días (§8.5) |
+| Una misma cuenta en dos celulares | Media | Alto | Pasó en dev: P05 inició sesión en el Redmi 9 de desarrollo y en el Redmi 15T de Elvis. Se mezclarían dos aparatos (o dos personas) en un solo "dueño". En dev, una cuenta por celular; en `recoleccion`, propuesta: el servidor acepta eventos solo de la primera instalación de cada cuenta (identificador aleatorio, no el IMEI) hasta que el equipo la libere |
 | El fabricante mata procesos en segundo plano | Alta | Alto | Guía por marca; pantalla de estado; alertas de cobertura |
 | Android revoca permisos por inactividad de la app | Media | Alto | Paso 6 de la guía; la pantalla de estado lo detecta |
 | Celulares sin Google Play Services | Baja | Medio | Ubicación con `LocationManager`; sin movimiento → modelo LT |
@@ -1039,3 +1042,4 @@ Solanki et al. (2026), Alotaibi y Alotaibi (2025), Qiao et al. (2025), Konsta et
 6. **Simulacros:** validar el protocolo (§6.5), en especial que nunca se inicie sesión en las apps bancarias.
 7. **Recolección extendida (03/11):** que quien se instaló después del 27/10 siga hasta completar 35 días, con tope el 15/12, y que los resultados definitivos se presenten el 22/12 en vez del 08/12 (§6.2).
 8. **Carta de presentación:** pedirle que firme la carta para los participantes (§6.6).
+9. **Batería y tipo de red:** el consentimiento dice que se capturan, pero la app no lo hace (§7.1). O se implementa (sin permisos nuevos) o se quita del texto con una versión nueva del consentimiento; lo segundo obliga a volver a pedirlo.
