@@ -130,6 +130,6 @@ El launcher pide **menos de lo que parece**: no bloquea ni modifica otras apps (
 
 | Semana | Qué |
 |---|---|
-| S8 | Launcher v2 completo y probado en los 3 celulares |
+| S8 | Launcher v2 completo y probado en los 3 celulares. Incluye que se sienta como el celular de siempre: **fondo de pantalla del usuario** (sin permisos nuevos), **fila de favoritas** abajo y **reloj y fecha** arriba. El cajón de apps, solo si sobra tiempo; widgets, no (mucho código y no aporta al modelo) |
 | S9 | **Prueba de campo (5 días)** con el equipo y voluntarios: FRR real (cuántas veces el launcher pidió PIN al dueño), latencia por evaluación y batería. Son tres de los criterios medibles de [PLAN §15](../docs/PLAN.md#15-criterios-de-éxito-medibles) |
 | S10 | Demo para el aula y modo simulacro presentable; ensayo del reto en vivo |
