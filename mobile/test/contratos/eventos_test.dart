@@ -148,6 +148,20 @@ void main() {
     expect((eventos[1].sobre['data']! as Map).containsKey('precisionM'), isFalse);
   });
 
+  test('el estado del celular produce un evento válido fuera de una sesión', () {
+    final r = RegistroCapturado(
+      id: ++siguienteId,
+      tipo: 'celular.muestreado',
+      instante: DateTime.utc(2026, 11, 2, 4, 15),
+      datos: {'bateriaPct': 64, 'cargando': true, 'ahorroEnergia': false, 'red': 'wifi'},
+    );
+    final e = conversor.convertir(r, {})!;
+    validar(e);
+    expect(e.sobre['type'], 'pe.uni.contextapp.celular.muestreado.v1');
+    expect(e.sobre['correlationid'], e.id);
+    expect(e.sobre['data'], {'bateriaPct': 64, 'cargando': true, 'ahorroEnergia': false, 'red': 'wifi'});
+  });
+
   test('en dev los eventos van como prueba', () {
     final dev = ConversorEventos(
       catalogo: const Catalogo(apps: {}),
