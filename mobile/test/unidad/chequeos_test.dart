@@ -95,6 +95,38 @@ void main() {
     expect(c.firstWhere((x) => x.accion == AccionChequeo.actividad).nivel, Nivel.aviso);
   });
 
+  group('autoencendido de Xiaomi (#44)', () {
+    EstadoSistema xiaomi({required bool? autoencendido, bool esXiaomi = true}) => EstadoSistema(
+      permisoUso: true,
+      sinOptimizacionBateria: true,
+      exentaDePausa: true,
+      esXiaomi: esXiaomi,
+      autoencendido: autoencendido,
+    );
+
+    test('apagado es un aviso con el botón a su pantalla', () {
+      final c = evaluar(sistema: xiaomi(autoencendido: false));
+      final aviso = c.firstWhere((x) => x.accion == AccionChequeo.autoencendido);
+      expect(aviso.nivel, Nivel.aviso);
+      expect(aviso.detalle, contains('reiniciar'));
+    });
+
+    test('activado no se reclama', () {
+      expect(evaluar(sistema: xiaomi(autoencendido: true)).single.nivel, Nivel.ok);
+    });
+
+    test('si MIUI no deja leerlo, se avisa igual y se dice por qué', () {
+      final c = evaluar(sistema: xiaomi(autoencendido: null));
+      final aviso = c.firstWhere((x) => x.accion == AccionChequeo.autoencendido);
+      expect(aviso.detalle, contains('no deja comprobarlo'));
+    });
+
+    test('en otras marcas no aparece', () {
+      final c = evaluar(sistema: xiaomi(autoencendido: null, esXiaomi: false));
+      expect(c.any((x) => x.accion == AccionChequeo.autoencendido), isFalse);
+    });
+  });
+
   test('la captura en pausa se puede reanudar desde el estado', () {
     expect(evaluar(capturaActiva: false).first.accion, AccionChequeo.reanudar);
   });

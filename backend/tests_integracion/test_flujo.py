@@ -20,6 +20,7 @@ from conftest import LIMA, SIN_ENTORNO, como_json, sobre
 from contextapp_comun import Publicador, bus, idempotencia
 from contextapp_comun import observabilidad as obs
 from contextapp_comun import sobre as sb
+from ingesta_svc import almacen_local, barrido, rellenar
 from ingesta_svc.consumidor import _procesar
 from ingesta_svc.normalizador import ESQUEMA
 from relay_svc import ida, outbox
@@ -34,6 +35,7 @@ async def _ingerir(servicios, datos, crudo: dict) -> None:  # noqa: ARG001
     """Pasa un sobre por el consumidor de ingesta, sin bus de por medio."""
     async with servicios.cursor() as cur:
         await idempotencia.preparar(cur, ESQUEMA)
+        await almacen_local.preparar(cur)
     datos_tx = await _sin_autocommit()
     await _procesar(servicios, datos_tx, sb.leer(crudo), LOG)
     await datos_tx.close()
@@ -91,21 +93,22 @@ async def test_una_sesion_y_sus_usos_llegan_a_las_tablas(servicios, datos, alta)
         ),
     )
 
-    async with datos.cursor() as cur:
+    # El histórico vive en la PC desde la versión 2.2 del plan (§8.5).
+    async with servicios.cursor() as cur:
         await cur.execute(
-            "select duracion_s, apps_criticas_abiertas, terminada_en"
-            " from public.sesiones where participante_id = %s",
+            f"select duracion_s, apps_criticas_abiertas, terminada_en"
+            f" from {ESQUEMA}.sesiones where participante_id = %s",
             (p,),
         )
         fila = await cur.fetchone()
-        assert fila is not None, "la sesión no se guardó"
+        assert fila is not None, "la sesión no se guardó en la PC"
         assert fila[0] == 184, "sesion.terminada tiene que cerrar la que abrió la otra"
         assert fila[1] == 1
         assert fila[2] is not None
 
         await cur.execute(
-            "select categoria, es_critica, latitud, actividad, paquete_hash"
-            " from public.usos where participante_id = %s",
+            f"select categoria, es_critica, latitud, actividad, paquete_hash"
+            f" from {ESQUEMA}.usos where participante_id = %s",
             (p,),
         )
         uso = await cur.fetchone()
@@ -115,13 +118,14 @@ async def test_una_sesion_y_sus_usos_llegan_a_las_tablas(servicios, datos, alta)
         assert uso[3] == "quieto"
         assert uso[4] is None, "la app está en el catálogo: va el paquete, no el hash"
 
-        # La vista es lo que exporta ml/extraccion.py.
         await cur.execute(
-            "select sesion_duracion_s from public.v_usos_dataset"
-            " where participante_id = %s",
-            (p,),
+            f"select count(*) from {ESQUEMA}.eventos where participante_id = %s", (p,)
         )
-        assert (await cur.fetchone())[0] == 184, "la vista une el uso con su sesión"
+        assert (await cur.fetchone())[0] == 3, "cada sobre deja su copia cruda en la PC"
+
+    async with datos.cursor() as cur:
+        await cur.execute("select count(*) from public.usos where participante_id = %s", (p,))
+        assert (await cur.fetchone())[0] == 0, "usos ya no se escribe en Supabase"
 
 
 async def test_el_mismo_evento_dos_veces_no_duplica(servicios, datos, alta):
@@ -166,9 +170,9 @@ async def test_un_uso_sin_ubicacion_se_guarda_igual(servicios, datos, alta):
             p,
         ),
     )
-    async with datos.cursor() as cur:
+    async with servicios.cursor() as cur:
         await cur.execute(
-            "select paquete, paquete_hash, latitud from public.usos"
+            f"select paquete, paquete_hash, latitud from {ESQUEMA}.usos"
             " where participante_id = %s",
             (p,),
         )
@@ -176,6 +180,27 @@ async def test_un_uso_sin_ubicacion_se_guarda_igual(servicios, datos, alta):
         assert fila[0] is None
         assert fila[1] == "a" * 64, "una app fuera del catálogo va como hash"
         assert fila[2] is None
+
+
+async def test_el_estado_del_celular_llega_a_la_pc(servicios, datos, alta):
+    """El «Estado del celular» que promete el consentimiento (PLAN §7.1)."""
+    p = alta
+    await _ingerir(
+        servicios,
+        datos,
+        sobre(
+            "celular.muestreado.v1",
+            {"bateriaPct": 64, "cargando": True, "ahorroEnergia": False, "red": "wifi"},
+            p,
+        ),
+    )
+    async with servicios.cursor() as cur:
+        await cur.execute(
+            f"select bateria_pct, cargando, ahorro_energia, red"
+            f" from {ESQUEMA}.celular where participante_id = %s",
+            (p,),
+        )
+        assert await cur.fetchone() == (64, True, False, "wifi")
 
 
 async def test_retirarse_borra_todo_lo_del_participante(servicios, datos, alta):
@@ -196,19 +221,152 @@ async def test_retirarse_borra_todo_lo_del_participante(servicios, datos, alta):
     await _ingerir(servicios, datos, retiro)
 
     async with datos.cursor() as cur:
-        for tabla in ("sesiones", "ubicaciones", "usos", "movimiento"):
+        for tabla in ("ubicaciones", "simulacros"):
             await cur.execute(
                 f"select count(*) from public.{tabla} where participante_id = %s", (p,)
             )
-            assert (await cur.fetchone())[0] == 0, f"quedaron filas en {tabla}"
+            assert (await cur.fetchone())[0] == 0, f"quedaron filas en {tabla} (Supabase)"
 
     async with servicios.cursor() as cur:
+        for tabla in ("sesiones", "usos", "movimiento", "celular", "eventos"):
+            await cur.execute(
+                f"select count(*) from {ESQUEMA}.{tabla} where participante_id = %s", (p,)
+            )
+            assert (await cur.fetchone())[0] == 0, f"quedaron filas en {tabla} (PC)"
+
         await cur.execute(
             f"select count(*) from {ESQUEMA}.eventos_procesados where participante = %s",
             (p,),
         )
         # Queda solo la marca del propio evento de retiro.
         assert (await cur.fetchone())[0] == 1
+
+
+# --- Recuperación ------------------------------------------------------------
+
+
+async def test_rellenar_repone_lo_que_se_perdio_en_las_dos_bases(servicios, datos, alta):
+    """La pérdida del 01/11: eventos marcados como procesados pero sin sus
+    filas (una transacción mezclada deshizo las escrituras de otra). Mientras
+    sigan en el outbox, rellenar los repone en la PC y en Supabase."""
+    p = alta
+    uso = sobre(
+        "uso.registrado.v1",
+        {
+            "sesionId": SESION,
+            "paqueteHash": "b" * 64,
+            "categoria": "redes",
+            "esCritica": False,
+            "abiertaEn": "2026-10-28T17:50:00-05:00",
+            "duracionS": 11,
+            "posicionEnSesion": 1,
+            "segundosDesdeDesbloqueo": 2,
+        },
+        p,
+    )
+    ubicacion = sobre(
+        "ubicacion.muestreada.v1", {"latitud": -12.05, "longitud": -77.04, "fuente": "fused"}, p
+    )
+    async with servicios.cursor() as cur:
+        await idempotencia.preparar(cur, ESQUEMA)
+        await almacen_local.preparar(cur)
+    async with datos.cursor() as cur:
+        for s in (uso, ubicacion):
+            await cur.execute(
+                "insert into public.eventos_entrada"
+                " (id, participante_id, tipo, sobre, recibido_en, publicado_en)"
+                " values (%s, %s, %s, %s, now(), now())",
+                (s["id"], p, s["type"], como_json(s)),
+            )
+    # Marcados como procesados, pero sin filas: lo que dejó el error.
+    async with servicios.cursor() as cur:
+        for s in (uso, ubicacion):
+            await idempotencia.marcar(cur, ESQUEMA, s["id"], p, s["type"])
+
+    await rellenar.rellenar()
+
+    async with servicios.cursor() as cur:
+        await cur.execute(f"select count(*) from {ESQUEMA}.usos where evento_id = %s", (uso["id"],))
+        assert (await cur.fetchone())[0] == 1, "el uso perdido vuelve a la PC"
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "select count(*) from public.ubicaciones where evento_id = %s", (ubicacion["id"],)
+        )
+        assert (await cur.fetchone())[0] == 1, "la ubicación perdida vuelve a Supabase"
+
+    await rellenar.rellenar()  # repetirlo no duplica nada
+    async with servicios.cursor() as cur:
+        await cur.execute(f"select count(*) from {ESQUEMA}.usos where evento_id = %s", (uso["id"],))
+        assert (await cur.fetchone())[0] == 1
+
+
+# --- Barrido del outbox ------------------------------------------------------
+
+
+async def _al_outbox(datos, p: str, *, publicado: str | None) -> str:
+    """Una fila del outbox con `publicado_en` = now() - [publicado] (o nula)."""
+    crudo = sobre("sesion.iniciada.v1", {"sesionId": SESION}, p)
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "insert into public.eventos_entrada"
+            " (id, participante_id, tipo, sobre, recibido_en, publicado_en)"
+            " values (%s, %s, %s, %s, now(),"
+            "  case when %s::text is null then null else now() - %s::interval end)",
+            (crudo["id"], p, crudo["type"], como_json(crudo), publicado, publicado),
+        )
+    return crudo["id"]
+
+
+async def _sigue(datos, evento_id: str) -> bool:
+    async with datos.cursor() as cur:
+        await cur.execute("select 1 from public.eventos_entrada where id = %s", (evento_id,))
+        return await cur.fetchone() is not None
+
+
+async def test_el_barrido_borra_solo_lo_viejo_que_ya_esta_en_la_pc(servicios, datos, alta):
+    """Es lo único que se borra en Supabase: nunca algo que la PC no tenga."""
+    p = alta
+    async with servicios.cursor() as cur:
+        await idempotencia.preparar(cur, ESQUEMA)
+        await almacen_local.preparar(cur)
+
+    viejo_en_pc = await _al_outbox(datos, p, publicado="4 days")
+    viejo_sin_pc = await _al_outbox(datos, p, publicado="4 days")
+    nuevo_en_pc = await _al_outbox(datos, p, publicado="1 hour")
+    sin_publicar = await _al_outbox(datos, p, publicado=None)
+
+    async with servicios.cursor() as cur:
+        for eid in (viejo_en_pc, nuevo_en_pc, sin_publicar):
+            await cur.execute(
+                f"insert into {ESQUEMA}.eventos (id, participante_id, tipo, sobre)"
+                " values (%s, %s, 'pe.uni.contextapp.sesion.iniciada.v1', '{}')",
+                (eid, p),
+            )
+        # Ingerido antes de la 2.2: tiene marca pero no copia. No se puede borrar.
+        await idempotencia.marcar(
+            cur, ESQUEMA, viejo_sin_pc, p, "pe.uni.contextapp.sesion.iniciada.v1"
+        )
+
+    await barrido.barrer(servicios, datos, LOG)
+
+    assert not await _sigue(datos, viejo_en_pc), "publicado hace 4 días y en la PC: se borra"
+    assert await _sigue(datos, viejo_sin_pc), "sin copia en la PC no se borra, aunque tenga marca"
+    assert await _sigue(datos, nuevo_en_pc), "dentro de la ventana de 3 días se queda"
+    assert await _sigue(datos, sin_publicar), "lo que el relay no movió no se toca"
+
+
+async def test_el_barrido_borra_el_outbox_de_un_retirado(servicios, datos, alta):
+    """Sus marcas ya se olvidaron: sin esta regla, su outbox quedaría para siempre."""
+    p = alta
+    eid = await _al_outbox(datos, p, publicado="4 days")
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "update public.participantes set retirado_en = now() where id = %s", (p,)
+        )
+
+    await barrido.barrer(servicios, datos, LOG)
+
+    assert not await _sigue(datos, eid)
 
 
 # --- Relay -------------------------------------------------------------------
@@ -302,6 +460,50 @@ async def test_un_sobre_invalido_en_el_outbox_no_se_publica_ni_se_marca(datos, a
         assert (await cur.fetchone())[0] is None, "un sobre inválido no se marca"
 
 
+# --- Bus: de a uno y en orden ------------------------------------------------
+
+
+async def test_el_consumidor_atiende_de_a_uno_y_en_orden(participante):
+    """La regresión del 01/11: con prefetch 20, aio_pika atendía varios
+    mensajes a la vez y sus transacciones se pisaban sobre la misma conexión
+    (OutOfOrderTransactionNesting). Cada uno volvía a la cola, camino de la DLQ.
+    """
+    import aio_pika
+
+    nombre = f"prueba.serie.{uuid.uuid4().hex[:8]}"
+    sobres = [sobre("sesion.iniciada.v1", {"sesionId": SESION}, participante) for _ in range(30)]
+    activos = maximo = 0
+    vistos: list[str] = []
+    parar = asyncio.Event()
+
+    async def manejar(s) -> None:
+        nonlocal activos, maximo
+        activos += 1
+        maximo = max(maximo, activos)
+        await asyncio.sleep(0.01)  # cede el control, como una consulta a la base
+        vistos.append(s.id)
+        activos -= 1
+        if len(vistos) == len(sobres):
+            parar.set()
+
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel()
+        # Durable: RabbitMQ 4 ya no admite colas transitorias no exclusivas, y
+        # exclusiva no sirve porque bus.consumir abre su propia conexión.
+        q = await canal.declare_queue(nombre, durable=True)
+        try:
+            for s in sobres:
+                await canal.default_exchange.publish(
+                    aio_pika.Message(body=como_json(s).encode("utf-8")), routing_key=nombre
+                )
+            await asyncio.wait_for(bus.consumir("prueba", nombre, manejar, parar=parar), 30)
+        finally:
+            await q.delete(if_unused=False, if_empty=False)
+
+    assert maximo == 1, f"hubo {maximo} mensajes atendiéndose a la vez"
+    assert vistos == [s["id"] for s in sobres], "se atendieron fuera de orden"
+
+
 # --- Bus: cola correcta ------------------------------------------------------
 
 
@@ -318,6 +520,11 @@ async def test_cada_evento_llega_a_la_cola_que_le_toca(alta):
             "ubicacion.muestreada.v1",
             {"latitud": -12.0, "longitud": -77.0, "fuente": "gps"},
             ["ingesta.q", "paradas.q"],
+        ),
+        (
+            "celular.muestreado.v1",
+            {"bateriaPct": 41, "cargando": False, "ahorroEnergia": True, "red": "movil"},
+            ["ingesta.q", "calidad.q"],
         ),
     ]
 

@@ -1,4 +1,10 @@
-"""Supabase → parquet en `ml/datos/<código>/<tabla>.parquet` (PLAN §9).
+"""Supabase y la PC → parquet en `ml/datos/<código>/<tabla>.parquet` (PLAN §9).
+
+Desde la versión 2.2 del plan (§8.5) el dataset está repartido en dos bases:
+
+- **Supabase:** `participantes`, `ubicaciones` y `simulacros`.
+- **El Postgres de la PC** (esquema `ingesta`): `usos`, `sesiones` y
+  `movimiento`, el grueso del histórico.
 
 Las horas que importan son las del celular (`abierta_en`, `capturado_en`,
 `cambiado_en`, `iniciada_en`): ingesta las toma del `time` del sobre. `recibido_en`
@@ -6,11 +12,11 @@ solo viaja para que `limpieza.py` detecte relojes mal puestos (issue #17). Todo
 se convierte a America/Lima antes de guardar: un `.hour` sobre UTC corre la hora
 del día 5 horas.
 
-Uso, con la cadena de conexión del proyecto en el entorno (nunca en un archivo
-versionado):
+Uso, con las dos cadenas de conexión en el entorno (nunca en un archivo
+versionado; son las de `infra/.env`):
 
-    $env:SUPABASE_DB_URL = "postgresql://..."
-    uv run python -m contextapp_ml.extraccion
+    cd ml
+    uv run --env-file ../infra/.env python -m contextapp_ml.extraccion
 """
 
 import argparse
@@ -23,38 +29,41 @@ ZONA = "America/Lima"
 DATOS = Path(__file__).resolve().parents[1] / "datos"
 
 # La identidad de la app (paquete, hash) no se extrae: no es variable del
-# modelo (PLAN §9.2), y lo que no sale de Supabase no se puede filtrar.
-CONSULTAS: dict[str, str] = {
-    "participantes": """
-        select id as participante_id, codigo
-        from public.participantes
-    """,
+# modelo (PLAN §9.2), y lo que no sale de la base no se puede filtrar.
+CONSULTAS_PC: dict[str, str] = {
     "usos": """
         select u.participante_id, u.evento_id, u.sesion_id, u.categoria, u.es_critica,
                u.abierta_en, u.duracion_s, u.posicion_en_sesion,
                u.segundos_desde_desbloqueo, u.categoria_anterior,
                u.latitud::float8 as latitud, u.longitud::float8 as longitud,
                u.actividad, u.origen, u.recibido_en
-        from public.usos u
+        from ingesta.usos u
         where u.origen <> 'prueba'
     """,
     "sesiones": """
         select participante_id, sesion_id, iniciada_en, terminada_en, duracion_s,
                apps_abiertas, apps_criticas_abiertas, origen, recibido_en
-        from public.sesiones
+        from ingesta.sesiones
         where origen <> 'prueba'
+    """,
+    "movimiento": """
+        select participante_id, evento_id, cambiado_en, actividad, transicion,
+               velocidad_ms::float8 as velocidad_ms, origen, recibido_en
+        from ingesta.movimiento
+        where origen <> 'prueba'
+    """,
+}
+
+CONSULTAS_SUPABASE: dict[str, str] = {
+    "participantes": """
+        select id as participante_id, codigo
+        from public.participantes
     """,
     "ubicaciones": """
         select participante_id, evento_id, capturado_en,
                latitud::float8 as latitud, longitud::float8 as longitud,
                precision_m::float8 as precision_m, fuente, origen, recibido_en
         from public.ubicaciones
-        where origen <> 'prueba'
-    """,
-    "movimiento": """
-        select participante_id, evento_id, cambiado_en, actividad, transicion,
-               velocidad_ms::float8 as velocidad_ms, origen, recibido_en
-        from public.movimiento
         where origen <> 'prueba'
     """,
     "simulacros": """
@@ -126,26 +135,35 @@ def leer(destino: Path = DATOS) -> dict[str, pd.DataFrame]:
     return {nombre: pd.concat(partes, ignore_index=True) for nombre, partes in tablas.items()}
 
 
-def consultar(url: str) -> dict[str, pd.DataFrame]:
+def _consultar(url: str, consultas: dict[str, str]) -> dict[str, pd.DataFrame]:
     import psycopg
 
     with psycopg.connect(url) as conexion, conexion.cursor() as cur:
         tablas = {}
-        for nombre, sql in CONSULTAS.items():
+        for nombre, sql in consultas.items():
             cur.execute(sql)
             columnas = [c.name for c in cur.description]
             tablas[nombre] = pd.DataFrame(cur.fetchall(), columns=columnas)
     return tablas
 
 
+def consultar(url_supabase: str, url_pc: str) -> dict[str, pd.DataFrame]:
+    """Las seis tablas, cada una de la base donde vive."""
+    return _consultar(url_supabase, CONSULTAS_SUPABASE) | _consultar(url_pc, CONSULTAS_PC)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--destino", type=Path, default=DATOS)
     args = parser.parse_args()
-    url = os.environ.get("SUPABASE_DB_URL")
-    if not url:
-        raise SystemExit("Falta SUPABASE_DB_URL en el entorno.")
-    escritos = guardar(normalizar(consultar(url)), args.destino)
+    faltan = [v for v in ("SUPABASE_DB_URL", "SERVICIOS_DB_URL") if not os.environ.get(v)]
+    if faltan:
+        raise SystemExit(
+            f"Falta {' y '.join(faltan)} en el entorno: "
+            "uv run --env-file ../infra/.env python -m contextapp_ml.extraccion"
+        )
+    tablas = consultar(os.environ["SUPABASE_DB_URL"], os.environ["SERVICIOS_DB_URL"])
+    escritos = guardar(normalizar(tablas), args.destino)
     print(f"{len(escritos)} archivos en {args.destino}")
 
 

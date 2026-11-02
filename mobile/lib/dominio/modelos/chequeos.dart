@@ -3,7 +3,16 @@ import '../../datos/nativo/captura_nativa.dart';
 enum Nivel { ok, aviso, problema }
 
 /// Lo que se puede hacer desde la pantalla de estado para resolver un chequeo.
-enum AccionChequeo { permisoUso, ubicacion, actividad, bateria, pausa, reanudar, enviar }
+enum AccionChequeo {
+  permisoUso,
+  ubicacion,
+  actividad,
+  bateria,
+  pausa,
+  autoencendido,
+  reanudar,
+  enviar,
+}
 
 class Chequeo {
   const Chequeo(this.nivel, this.titulo, {this.detalle, this.accion});
@@ -84,6 +93,19 @@ List<Chequeo> evaluarEstado({
           'Android puede apagar la app si no la abres en un tiempo. En Ajustes, baja hasta '
           'el final y desactiva «Administrar la app si no se usa».',
       accion: AccionChequeo.pausa,
+    ),
+  // MIUI lo trae apagado y Android no lo ve: es lo único que deja a un Xiaomi
+  // en verde sin estarlo (issue #44). Si no se puede leer, se avisa igual.
+  if (sistema.esXiaomi && sistema.autoencendido != true)
+    Chequeo(
+      Nivel.aviso,
+      'Falta activar el autoencendido',
+      detalle: sistema.autoencendido == null
+          ? 'Este Xiaomi no deja comprobarlo. Si ya activaste el interruptor de ContextApp '
+                'en «Autoencendido», puedes ignorar este aviso.'
+          : 'Sin él la captura se detiene al reiniciar el celular. Busca ContextApp en la '
+                'lista y activa su interruptor.',
+      accion: AccionChequeo.autoencendido,
     ),
   ..._envio(pendientes, ultimoEnvio, sinConexion, ahora),
 ];

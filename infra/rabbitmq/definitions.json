@@ -175,6 +175,22 @@
       "vhost": "contextapp",
       "destination": "ingesta.q",
       "destination_type": "queue",
+      "routing_key": "celular.muestreado",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "calidad.q",
+      "destination_type": "queue",
+      "routing_key": "celular.muestreado",
+      "arguments": {}
+    },
+    {
+      "source": "contextapp.eventos",
+      "vhost": "contextapp",
+      "destination": "ingesta.q",
+      "destination_type": "queue",
       "routing_key": "simulacro.iniciado",
       "arguments": {}
     },

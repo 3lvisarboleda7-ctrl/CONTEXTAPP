@@ -13,6 +13,9 @@ on:
     - cron: "0 12 * * *" # todos los días a las 12:00 UTC (07:00 en Lima)
   workflow_dispatch:
 
+# Solo consulta la base con su propio secreto: el token de GitHub no escribe nada.
+permissions: {}
+
 jobs:
   keepalive:
     name: Consulta a ${{ matrix.proyecto }}

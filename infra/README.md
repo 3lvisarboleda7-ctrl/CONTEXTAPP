@@ -13,6 +13,7 @@ infra/
 │   ├── definitions.json          # exchanges, colas quorum, DLX, políticas de reintento
 │   └── enabled_plugins           # management + prometheus
 ├── postgres/init/                # esquemas por servicio (se ejecuta al crear el volumen)
+├── respaldos/respaldar.sh        # respaldo diario del histórico (Postgres de servicios)
 ├── prometheus/prometheus.yml
 └── grafana/
     ├── provisioning/             # datasources y proveedor de paneles
@@ -49,7 +50,35 @@ docker compose -f infra/docker-compose.fase1.yml stop    # dejar
 
 > **Si cambias una variable de `infra/.env`, `start` no basta.** Las variables se fijan al crear el contenedor, así que hay que recrearlo con `up -d`. Con `start` arrancaría con el valor viejo y parecería que el servicio está roto.
 
-**Apagar la PC no pierde nada.** Los eventos se acumulan en el outbox de Supabase con `publicado_en` nulo, y al volver el relay hace un barrido por `seq` y recupera todo en orden. Es el motivo de que el relay esté diseñado así ([ADR 0001](../docs/adr/0001-supabase-entrada-rabbitmq-bus.md)).
+**Apagar la PC no pierde nada.** Los eventos se acumulan en el outbox de Supabase con `publicado_en` nulo, y al volver el relay hace un barrido por `seq` y recupera todo en orden. Es el motivo de que el relay esté diseñado así ([ADR 0001](../docs/adr/0001-supabase-entrada-rabbitmq-bus.md)). Con 80 participantes, el margen es de **unos 7 días** apagada antes de que el outbox se acerque a los 500 MB del plan gratuito ([PLAN §8.5](../docs/PLAN.md#85-capacidad-hasta-80-participantes-en-el-plan-gratuito)).
+
+## El histórico vive aquí: respaldo diario
+
+Desde la versión 2.2 del plan, `usos`, `sesiones`, `movimiento` y una copia de cada evento (`ingesta.eventos`) están **solo** en el Postgres de los servicios: la ingesta borra del outbox de Supabase lo que ya está aquí y tiene más de 3 días. Si este disco falla sin respaldo, se pierde el dataset.
+
+```bash
+bash infra/respaldos/respaldar.sh
+```
+
+Hace un `pg_dump` de `contextapp_servicios` a `D:\respaldos\contextapp\servicios_AAAAMMDD_HHMM.dump`, comprueba que se pueda leer y guarda los 14 más recientes (`RESPALDOS_DIR` y `RESPALDOS_CONSERVAR` los cambian). Necesita la Fase 1 corriendo.
+
+Para que corra solo cada día, crear una tarea en el **Programador de tareas** de Windows:
+
+1. Abrir **Programador de tareas** → **Crear tarea básica**.
+2. Nombre: `ContextApp respaldo`. Desencadenador: **Diariamente**, a una hora en que la PC suela estar prendida.
+3. Acción: **Iniciar un programa**. Programa: `C:\Program Files\Git\bin\bash.exe`. Argumentos: `-lc "bash /d/3lvix/CONTEXTAPP/infra/respaldos/respaldar.sh >> /d/respaldos/contextapp/respaldo.log 2>&1"`.
+4. Al terminar, en sus propiedades marcar **Ejecutar tanto si el usuario inició sesión como si no** solo si Docker Desktop arranca sin sesión; si no, dejarlo como está.
+
+**Restaurar** en una base vacía: `docker compose -f infra/docker-compose.fase1.yml exec -T postgres-servicios pg_restore -U contextapp -d contextapp_servicios --clean --if-exists < servicios_AAAAMMDD_HHMM.dump`.
+
+El respaldo lleva coordenadas a 4 decimales: no copiarlo a una nube ni a un pendrive sin cifrarlo antes.
+
+**`rellenar` vuelve a normalizar todo lo que sigue en el outbox, en la PC y en Supabase.** Se usó al pasar a la versión 2.2 y sirve para recuperar datos que se perdieron en el camino (incidente del 01/11). Es idempotente: repetirlo no duplica nada. Para saber si hace falta, comparar los conteos por tipo del outbox (`eventos_entrada`) con `ingesta.usos`/`sesiones` en la PC y `ubicaciones` en Supabase:
+
+```bash
+cd backend
+uv run --env-file ../infra/.env python -m ingesta_svc.rellenar
+```
 
 ## Levantar todo, de cero
 
@@ -159,8 +188,8 @@ Reutiliza la red y la infraestructura de la Fase 1, así que esa tiene que estar
 
 | Cola | Bindings |
 |---|---|
-| `ingesta.q` | `sesion.iniciada`, `sesion.terminada`, `uso.registrado`, `ubicacion.muestreada`, `movimiento.cambiado`, `simulacro.iniciado`, `simulacro.terminado` |
-| `calidad.q` | `uso.registrado`, `sesion.iniciada`, `sesion.terminada` |
+| `ingesta.q` | `sesion.iniciada`, `sesion.terminada`, `uso.registrado`, `ubicacion.muestreada`, `movimiento.cambiado`, `celular.muestreado`, `simulacro.iniciado`, `simulacro.terminado` |
+| `calidad.q` | `uso.registrado`, `sesion.iniciada`, `sesion.terminada`, `celular.muestreado` (llega cada 15 min aunque no se use el celular: es la mejor señal de que la captura sigue viva) |
 | `paradas.q` | `ubicacion.muestreada` |
 | `registro.q` | (solo los comunes) |
 | `adaptacion.q` | `riesgo.evaluado`, `riesgo.confirmado` |
@@ -176,3 +205,47 @@ Dos detalles que no son obvios:
 ### Pendiente para la Fase 2
 
 Con varias réplicas de un consumidor, una cola compartida reparte los mensajes entre réplicas. Para `adaptacion` eso está bien (cada mensaje lo procesa una sola réplica), pero si alguna réplica necesitara recargar el modelo vigente, cada una tendría que declarar su propia cola exclusiva (*auto-delete*) y, al arrancar, leer la versión vigente del registro de modelos.
+
+## Fallas conocidas y qué hacer
+
+Cada fila es algo que ya pasó o que se vio venir. **Antes de tocar nada, mirar el síntoma en esta tabla.** Al aparecer una falla nueva, agregarla aquí y al registro de abajo; si cambia un riesgo del estudio, también a [PLAN §16](../docs/PLAN.md#16-riesgos-y-mitigaciones).
+
+| Falla | Síntoma | Cómo se detecta | Qué hacer | Prevención |
+|---|---|---|---|---|
+| **Docker Desktop colgado** | La interfaz abre, pero `docker ps` se queda esperando sin error. Relay e ingesta parados: el outbox de Supabase crece y nada llega a la PC | `docker info` con tiempo límite (en PowerShell, dentro de `Start-Job` + `Wait-Job -Timeout 30`). Los procesos `com.docker.backend` llevan días abiertos | Reiniciar Docker Desktop (ícono de la bandeja → *Restart*, o cerrarlo y abrirlo). Después, revisar las filas siguientes: es lo que suele venir detrás | Reiniciar Docker Desktop una vez por semana. Mirar el panel de Grafana a diario: si no se mueve, sospechar de esto. Con 80 participantes hay unos 7 días de margen antes de llenar Supabase (PLAN §8.5) |
+| **`postgres-servicios` en recuperación** tras un apagado sucio | Log: `database system was not properly shut down; automatic recovery in progress` y `FATAL: the database system is in recovery mode`. El `backend` se reinicia en bucle porque no puede conectarse | `docker compose ... ps`: `postgres-servicios` *unhealthy* y `backend` *restarting* | **Esperar.** La recuperación es automática (el 01/11 tardó ~3 min en sincronizar el disco). Cuando el chequeo diga *accepting connections*, el backend se levanta solo. **Nunca** `down -v` ni borrar el volumen para "arreglarlo" | Apagar con `docker compose ... stop` antes de apagar la PC. Respaldo diario (sección de respaldos) |
+| **Mensajes procesados en paralelo sobre una sola conexión** | Log del backend: `se reintenta ...: OutOfOrderTransactionNesting: transaction commit at the wrong nesting level`. Aparece cuando la cola trae muchos mensajes juntos (por ejemplo, después de una caída) | `docker logs contextapp-fase1-backend-1` con avisos que se repiten; `ingesta.q` no baja | **Detener solo el backend** (`docker compose -f infra/docker-compose.fase1.yml --profile servicios stop backend`) para que los mensajes no gasten sus 5 intentos y caigan a la DLQ. **Además puede perder datos sin avisar:** una transacción mezclada deshace las escrituras de otra y el evento queda marcado igual. Después de corregir, comparar conteos del outbox contra las tablas y reponer con `rellenar` (sección de respaldos). Corregido en el PR #57 (`bus.consumir` atiende de a uno) | La prueba `test_el_consumidor_atiende_de_a_uno_y_en_orden`. Todo servicio nuevo usa `bus.consumir`, nunca su propio `q.consume()` |
+| **Mensajes en una DLQ** | `<servicio>.dlq` con mensajes: fallaron 5 veces o eran inválidos | `rabbitmqctl -q -p contextapp list_queues name messages` (ver abajo) | Leer el motivo en el log del servicio. Si era una falla de entorno ya resuelta, devolverlos a su cola (procedimiento abajo). Si el sobre era inválido, **no** devolverlo: corregir la app | Revisar las DLQ en el chequeo diario |
+| **Un participante deja de enviar** | Sin eventos nuevos de un código en el outbox (P11 no envía desde el 28/10/2026) | Panel de cobertura → «A quién llamar»; o `supabase db query --linked --project-ref <real> "..."` con el último `recibido_en` por código | Contactarlo: que abra la app y mire el semáforo (permisos, optimización de batería, autoencendido en Xiaomi, sin internet). Si desinstaló, preguntar si quiere seguir | Guía de instalación por marca; el aviso de autoencendido de la app |
+| **Una cuenta en dos celulares** | Dos modelos de celular para el mismo código, o el modelo guardado no coincide con el que el participante dice tener | `participantes.modelo_celular` distinto del real | En dev, cerrar la sesión en el celular sobrante. En `recoleccion`, avisar al equipo: los datos de ese código mezclan dos aparatos | Una cuenta por celular. Propuesta en PLAN §16: el servidor acepta una sola instalación por cuenta |
+| **Colas sin consumidor que acumulan** | `paradas.q` crece (el servicio `paradas` aún no está escrito). Colas de la v1 (`historial.q`, `contexto.q`, `recomendaciones.q`, `prediccion.q`) siguen en el volumen de RabbitMQ y reciben copias | `list_queues`: colas que solo suben | Purgar `paradas.q` mientras no exista el servicio. Borrar las colas de la v1: importar `definitions.json` agrega, pero no borra lo viejo | Al cambiar la topología, borrar a mano lo que salió de `definitions.json` |
+| **`psql` no está en el PATH** | `command not found` al intentar consultar Supabase | — | Leer con `supabase db query --linked "..."` (dev) o `--linked --project-ref yjzbktkovfjwdsxdmhst` (real). Escribir en el real lo decide Elvis | — |
+
+### Chequeo diario (2 minutos)
+
+```powershell
+docker compose -f infra/docker-compose.fase1.yml --profile servicios ps     # todo healthy
+docker exec contextapp-fase1-rabbitmq-1 rabbitmqctl -q -p contextapp list_queues name messages messages_unacknowledged
+docker logs --since 24h contextapp-fase1-backend-1 2>&1 | Select-String "WARNING|ERROR"
+```
+
+Lo normal: servicios *healthy*, `ingesta.q` y `calidad.q` cerca de 0, todas las `.dlq` en 0 y ningún `ERROR`. Después, el panel de cobertura en Grafana.
+
+### Devolver mensajes de una DLQ a su cola
+
+Solo cuando la causa ya está resuelta: si no, vuelven a fallar 5 veces y regresan a la DLQ.
+
+1. Activar el plugin de *shovel* (no viene activo): `docker exec contextapp-fase1-rabbitmq-1 rabbitmq-plugins enable rabbitmq_shovel rabbitmq_shovel_management`.
+2. Abrir `http://127.0.0.1:15672` → **Queues** → la `.dlq` → **Move messages** → destino: la cola del servicio (por ejemplo, `ingesta.q`).
+3. Comprobar con `list_queues` que la DLQ quedó en 0 y que la cola del servicio se vacía.
+4. Los consumidores deduplican por el `id` del evento: devolver un mensaje que ya se había procesado no duplica nada.
+
+### Registro de incidentes
+
+| Fecha | Qué pasó | Impacto | Qué se hizo |
+|---|---|---|---|
+| 25/10 – 01/11/2026 | Docker Desktop colgado una semana | Relay e ingesta parados; los eventos esperaron en la cola de RabbitMQ y en el outbox. Sin pérdida | Reinicio de Docker Desktop el 01/11 |
+| 01/11/2026 | `postgres-servicios` arrancó en recuperación por el apagado sucio | El backend se reinició en bucle ~3 min | Nada: recuperación automática correcta |
+| 01/11/2026 | La ingesta procesaba hasta 20 mensajes a la vez sobre una conexión (`OutOfOrderTransactionNesting`); error latente desde el principio, visible solo con cola acumulada | Eventos reintentados en bucle; ninguno llegó a la DLQ | Se detuvo el backend, se corrigió (PR #57, de a uno y en orden), se redesplegó: cola en 0, DLQ en 0 |
+| 01/11/2026 | Al desplegar la ingesta nueva y correr `rellenar`, se vio que ese mismo error **había perdido datos sin avisar** en las tablas de Supabase: 28 de 38 usos, 5 de 15 sesiones y 2 de 10 ubicaciones de P11, aunque los eventos figuraban como procesados | Pérdida temporal; el outbox conservaba todo | `rellenar` repuso todo desde el outbox: la PC coincide con el outbox (81 eventos) y Supabase tiene las 10 ubicaciones. Desde el PR de recuperación, `rellenar` repone en las dos bases |
+| 28/10/2026 → | P11, único participante instalado, dejó de enviar | Sin datos reales desde esa fecha | Pendiente: contactarlo |

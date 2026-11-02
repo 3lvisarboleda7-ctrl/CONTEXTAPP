@@ -1,5 +1,7 @@
 package pe.uni.contextapp.canal
 
+import android.app.AppOpsManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -7,6 +9,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.provider.Settings
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -49,7 +52,13 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
         }
         if (llamada.method == "abrirAjustesUso" || llamada.method == "abrirAjustes") {
             val destino = if (llamada.method == "abrirAjustesUso") "uso" else llamada.argument<String>("destino")
-            context.startActivity(intentAjustes(destino).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            try {
+                context.startActivity(intentAjustes(destino).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: Exception) {
+                // La pantalla de autoencendido es de MIUI y cambia de una versión
+                // a otra: si no abre, queda la información de la app.
+                context.startActivity(intentAjustes(null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
             resultado.success(null)
             return
         }
@@ -73,6 +82,8 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
                         "permisoActividad" to movimiento.tienePermiso(),
                         "ubicacionActiva" to buffer.tipoActivo(UbicacionCollector.TIPO),
                         "movimientoActivo" to buffer.tipoActivo(MovimientoCollector.TIPO),
+                        "esXiaomi" to esXiaomi(),
+                        "autoencendido" to autoencendido(),
                     )
                     // Qué tipos de dato aceptó el participante: sin consentimiento
                     // no se captura nada de ese tipo.
@@ -87,6 +98,7 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
                         null
                     }
                     "muestrearUbicacion" -> ubicacion.muestrear()
+                    "appsLanzables" -> AppsLanzables.listar(context)
                     // Para participantes.modelo_celular y version_android: el
                     // fabricante y el modelo, nunca un identificador del aparato.
                     "infoCelular" -> mapOf(
@@ -150,12 +162,49 @@ class CapturaChannel(private val context: Context, messenger: BinaryMessenger) {
             } else {
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paquete)
             }
+            "autoencendido" -> Intent().setComponent(
+                ComponentName(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                )
+            )
             else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paquete)
+        }
+    }
+
+    /** Xiaomi, Redmi y POCO: los tres traen MIUI o HyperOS (issue #44). */
+    private fun esXiaomi() = listOf(Build.MANUFACTURER, Build.BRAND)
+        .any { it.lowercase() in setOf("xiaomi", "redmi", "poco") }
+
+    /**
+     * «Autoencendido en segundo plano» de MIUI. Viene apagado en toda app nueva
+     * y, sin él, la captura no vuelve después de reiniciar el celular. Android
+     * no lo expone: MIUI lo guarda como la operación 10008 de AppOps (la misma
+     * que muestra `adb shell appops get <paquete> 10008`). Se lee por reflexión
+     * porque la variante con número de operación es oculta; no pide permisos.
+     *
+     * Nulo si no es Xiaomi o si esta versión de MIUI no deja leerlo.
+     */
+    private fun autoencendido(): Boolean? {
+        if (!esXiaomi()) return null
+        return try {
+            val ops = context.getSystemService(AppOpsManager::class.java)
+            val consultar = AppOpsManager::class.java.getMethod(
+                "checkOpNoThrow",
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+                String::class.java,
+            )
+            val modo = consultar.invoke(ops, OP_AUTOENCENDIDO_MIUI, Process.myUid(), context.packageName) as Int
+            modo == AppOpsManager.MODE_ALLOWED
+        } catch (e: Exception) {
+            null
         }
     }
 
     companion object {
         const val NOMBRE = "pe.uni.contextapp/captura"
+        private const val OP_AUTOENCENDIDO_MIUI = 10008
         private val hilo = Executors.newSingleThreadExecutor()
         private val principal = Handler(Looper.getMainLooper())
     }
