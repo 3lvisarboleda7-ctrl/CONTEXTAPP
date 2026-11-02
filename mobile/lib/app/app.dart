@@ -10,8 +10,10 @@ import '../datos/remoto/catalogo_remoto.dart';
 import '../datos/remoto/participantes.dart';
 import '../datos/remoto/publicador_eventos.dart';
 import '../datos/remoto/sesion_compartida.dart';
+import '../datos/remoto/simulacros_remoto.dart';
 import '../servicios/onboarding.dart';
 import '../servicios/privacidad.dart';
+import '../servicios/simulacros.dart';
 import '../servicios/sincronizador.dart';
 import '../ui/comun/con_aviso_actualizacion.dart';
 import '../ui/comun/tema.dart';
@@ -60,6 +62,7 @@ Widget _flujo(Entorno entorno) {
       descargarCatalogo: descargarCatalogo,
       entorno: entorno,
       prepararSesion: SesionCompartida().alDia,
+      simulacros: Simulacros(base: base, remoto: SimulacrosSupabase()),
     ),
     privacidad: Privacidad(participantes: participantes, captura: captura, base: base),
   );

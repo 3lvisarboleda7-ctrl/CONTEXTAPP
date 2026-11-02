@@ -6,7 +6,7 @@ Cada servicio es un paquete independiente del workspace. Los servicios **nunca s
 |---|---|---|---|---|
 | `comun/` | `contextapp_comun` | — (sobre, bus, idempotencia, observabilidad, salud, bucle) | Elvis | **escrito** |
 | `relay/` | `relay_svc` | Puente outbox de Supabase ↔ RabbitMQ | Elvis | **escrito** |
-| `ingesta/` | `ingesta_svc` | INGESTA: valida, normaliza y persiste cada evento | Elvis | **escrito** |
+| `ingesta/` | `ingesta_svc` | INGESTA: valida, normaliza y persiste cada evento. Desde el plan 2.2, el histórico (`usos`, `sesiones`, `movimiento` y la copia de cada sobre) va al esquema `ingesta` de la PC y a Supabase solo `ubicaciones` y `simulacros`; una vez por hora barre del outbox lo que ya está en la PC y tiene más de 3 días (`barrido.py`). `python -m ingesta_svc.rellenar` copia a la PC lo ingerido antes del cambio | Elvis | **escrito** |
 | `calidad/` | `calidad_svc` | Cobertura por participante → `calidad.alerta.v1` | Elvis | **escrito** |
 | `paradas/` | `paradas_svc` | PROCESAMIENTO: paradas y lugares habituales diarios | Juan | pendiente |
 | `registro_modelos/` | `registro_svc` | Publica el ONNX, los umbrales y las métricas → `modelo.publicado.v1` | Elvis | pendiente (S3) |

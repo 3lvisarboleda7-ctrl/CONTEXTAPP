@@ -39,7 +39,11 @@ Los bosques de la demostración tienen siete árboles y el autoencoder diez
 
 Las pruebas Python comprueban el exportador en T, LT y LTM y ejecutan los
 archivos congelados de este directorio con ONNX Runtime CPU.
-**La paridad Kotlin/Android aún no está aprobada.**
+**Paridad Kotlin/Android aprobada en emulador x86_64, API 37, ONNX Runtime 1.24.3 (02/11/2026).**
+Siete pruebas, 200 filas por modelo y lotes 1 y 7; error máximo 1.789e-7.
+Evidencia: [resultado_android_emulador.json](resultado_android_emulador.json).
+[Proyecto de prueba y comandos](android/README.md). La verificación en celulares físicos sigue pendiente.
+El campo pendiente del manifiesto original describe el estado al generar la referencia; la evidencia posterior está separada.
 Este lote comprueba puntajes sobre vectores ya calculados; comprobar el
 cálculo de las variables en Kotlin es una tarea adicional.
 

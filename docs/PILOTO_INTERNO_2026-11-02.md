@@ -102,3 +102,41 @@ Por ello se trabajó sobre una copia local de eventos. No se modificaron filas d
 - H1, H2, simulacros oficiales y resultados del artículo siguen pendientes.
 
 Los registros crudos, los perfiles y modelos derivados de personas permanecen fuera del repositorio. El paquete público de paridad contiene únicamente material sintético.
+
+## Ampliación posterior del 02/11
+
+Se incorporó el main actualizado del fork, basado en el plan 2.2 (commit 6595ac4ea6879326b89f8c6404c5c46dc91a7c33), conservando la extracción Supabase + Postgres de la PC, el bloqueo de backups y los cambios del equipo. Los conteos del backend de arriba corresponden a la consulta inicial; no describen por sí solos el estado actual del nuevo histórico en la PC.
+
+### Ensayo de todas las variantes
+
+Con la misma copia de datos y la división 3/2/2 se ejecutaron las siete variantes existentes, con sus configuraciones normales de entrenamiento (no las reducidas de las demostraciones). Se ajustaron 17 modelos: tres del Equipo-A y siete de B y C. Cuatro supervisados de A no tienen las dos clases necesarias. No es S5 con dos semanas ni habilita conclusiones del estudio. Los modelos personales siguen privados y la ampliación no intenta exportarlos todos.
+
+| Alias | Algoritmo | AUC-ROC | FAR medio | FRR medio |
+|---|---|---:|---:|---:|
+| Equipo-A | knn | — | — | 10.0 % |
+| Equipo-A | isolation_forest | — | — | 5.2 % |
+| Equipo-A | autoencoder | — | — | 9.0 % |
+| Equipo-B | regresion_logistica | 0.949 | 62.5 % | 2.7 % |
+| Equipo-B | arbol | 0.524 | 94.8 % | 0.4 % |
+| Equipo-B | bosque | 0.895 | 55.2 % | 7.1 % |
+| Equipo-B | mlp | 0.950 | 86.5 % | 0.0 % |
+| Equipo-B | knn | 0.243 | 71.4 % | 52.2 % |
+| Equipo-B | isolation_forest | 0.839 | 48.4 % | 7.5 % |
+| Equipo-B | autoencoder | 0.322 | 74.0 % | 36.7 % |
+| Equipo-C | regresion_logistica | — | — | 1.4 % |
+| Equipo-C | arbol | — | — | 0.0 % |
+| Equipo-C | bosque | — | — | 0.0 % |
+| Equipo-C | mlp | — | — | 58.2 % |
+| Equipo-C | knn | — | — | 84.4 % |
+| Equipo-C | isolation_forest | — | — | 38.3 % |
+| Equipo-C | autoencoder | — | — | 84.4 % |
+
+El menor FAR medio del Equipo-B sigue siendo 48,4 %: no se declara ningún modelo listo para producción. A y C no tienen impostores en la prueba; sus FAR y AUC ausentes no significan cero.
+
+### Paridad Android y análisis preparados
+
+La prueba Kotlin/Android independiente ejecutó los siete modelos sintéticos sobre 200 filas y lotes 1 y 7, con cero fallos en emulador x86_64 API 37 y ONNX Runtime 1.24.3. Error máximo: 1,789e-7. Ver [evidencia](../ml/paridad/resultado_android_emulador.json). Esto resuelve la comprobación numérica en ese entorno, no la de ARM64 físico, variables desde eventos, latencia o batería.
+
+H1 y H2 ya tienen implementación y pruebas sintéticas. H1 remuestrea pares de participantes y mantiene escenarios separados; H2 omite celdas con menos de cinco personas y guarda la salida en privado. No se ejecutaron como resultados del estudio ni se recopilaron perfiles personales. Ver [procedimiento](HIPOTESIS_JUAN.md).
+
+También se añadió el [protocolo de simulacros](PROTOCOLO_SIMULACROS.md) y se regeneró la guía PDF con los pasos 10 y 11 del Markdown actualizado. Falta revisar el procedimiento con el equipo y ejecutar las rondas reales.

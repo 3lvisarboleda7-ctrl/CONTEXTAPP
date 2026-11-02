@@ -9,6 +9,7 @@ import '../datos/nativo/captura_nativa.dart';
 import '../datos/remoto/publicador_eventos.dart';
 import '../dominio/eventos/conversor.dart';
 import '../dominio/modelos/catalogo.dart';
+import 'simulacros.dart';
 
 /// Buffer nativo → outbox → Supabase. Lo usan la app abierta y el worker de
 /// 15 min (`servicios/segundo_plano.dart`); pueden coincidir, y está hecho para
@@ -21,6 +22,7 @@ class Sincronizador {
     required this.descargarCatalogo,
     required this.entorno,
     this.prepararSesion,
+    this.simulacros,
   });
 
   final BaseLocal base;
@@ -32,10 +34,17 @@ class Sincronizador {
   /// Pone la sesión al día antes de hablar con el servidor (`SesionCompartida`).
   final Future<void> Function()? prepararSesion;
 
+  /// Para cerrar en Supabase el simulacro que llegó al tope aunque nadie abra
+  /// la app. Sin él, los periodos se leen igual de la base local.
+  final Simulacros? simulacros;
+
   static const claveSal = 'sal_hash';
   static const claveCatalogo = 'catalogo';
   static const claveBufferHasta = 'buffer_hasta_id';
   static const claveUltimoEnvio = 'ultimo_envio';
+
+  /// Apps críticas de fuera del catálogo, marcadas solo en este celular.
+  static const claveCriticasLocales = 'criticas_locales';
 
   /// Una sincronización a la vez dentro de este motor de Flutter.
   static Future<void>? _enCurso;
@@ -60,6 +69,11 @@ class Sincronizador {
     } catch (_) {
       // Sin red no se puede renovar: el publicador lo reintenta o espera.
     }
+    try {
+      await simulacros?.alDia();
+    } catch (_) {
+      // Un fallo aquí no debe frenar el envío de lo capturado.
+    }
 
     final catalogo = await _catalogo();
     // Sin catálogo no se sabe qué nombres pueden salir en claro: se espera.
@@ -83,7 +97,12 @@ class Sincronizador {
   /// en vez de convertirlo otra vez con ids nuevos (que el servidor no
   /// reconocería como repetidos).
   Future<void> convertirPendientes(Catalogo catalogo) async {
-    final conversor = ConversorEventos(catalogo: catalogo, sal: await _sal(), entorno: entorno);
+    final conversor = ConversorEventos(
+      catalogo: catalogo,
+      sal: await _sal(),
+      entorno: entorno,
+      simulacros: await Simulacros.leer(base),
+    );
     var ultimoLeido = 0;
     while (true) {
       final lote = await captura.leerPendientes(limite: 300);
@@ -140,8 +159,17 @@ class Sincronizador {
   /// Eventos armados que todavía no llegaron al servidor.
   Future<int> enOutbox() => base.outbox.count().getSingle();
 
-  /// El catálogo del servidor; si no hay red, el último que se descargó.
+  /// El del servidor más las críticas que el participante marcó solo aquí.
+  /// Marcar no es retroactivo: vale para lo que se convierta desde entonces.
   Future<Catalogo?> _catalogo() async {
+    final catalogo = await _catalogoDelServidor();
+    final locales = await base.leerAjuste(claveCriticasLocales);
+    if (catalogo == null || locales == null) return catalogo;
+    return catalogo.conCriticas({...(jsonDecode(locales) as List<Object?>).cast<String>()});
+  }
+
+  /// El catálogo del servidor; si no hay red, el último que se descargó.
+  Future<Catalogo?> _catalogoDelServidor() async {
     try {
       final catalogo = await descargarCatalogo();
       await base.escribirAjuste(claveCatalogo, catalogo.aJson());

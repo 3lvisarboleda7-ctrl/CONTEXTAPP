@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/celular.muestreado.v1.json",
+  "title": "celular.muestreado.v1",
+  "description": "El estado del celular cada 15 minutos: nivel de bateria y tipo de conexion. Es el 'Estado del celular' que promete el consentimiento, para saber si la app gasta bateria (PLAN 7.1, 11.1) y si un hueco en la captura coincide con bateria baja o sin red. No es variable del modelo. Exige el consentimiento de uso_apps, el unico obligatorio, porque el consentimiento lo lista entre los datos que recoge la app sin casilla propia.",
+  "type": "object",
+  "required": [
+    "bateriaPct",
+    "cargando",
+    "ahorroEnergia",
+    "red"
+  ],
+  "properties": {
+    "bateriaPct": {
+      "description": "Nivel de bateria en porcentaje, entero de 0 a 100 (BatteryManager.BATTERY_PROPERTY_CAPACITY).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "cargando": {
+      "description": "Si estaba cargando (BatteryManager.isCharging).",
+      "type": "boolean"
+    },
+    "ahorroEnergia": {
+      "description": "Si el modo de ahorro de energia estaba activo: Android atrasa la captura en ese modo.",
+      "type": "boolean"
+    },
+    "red": {
+      "description": "Tipo de conexion activa. Nunca el nombre de la red ni del operador.",
+      "enum": [
+        "wifi",
+        "movil",
+        "otra",
+        "ninguna"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

@@ -28,10 +28,18 @@
 
     <!-- NO va QUERY_ALL_PACKAGES: es un permiso sensible y no hace falta.
          Para listar las apps lanzables se usa el <queries> de abajo. -->
+    <!-- Sin copia de seguridad: la cola local (con coordenadas) y la sesión
+         de Supabase no salen del celular a Google Drive ni pasan a otro
+         teléfono. Sin allowBackup="false", Android las respalda solo.
+         dataExtractionRules cubre Android 12+, donde allowBackup ya no
+         frena la transferencia directa entre celulares. -->
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/reglas_extraccion">
         <activity
             android:name=".MainActivity"
             android:exported="true"

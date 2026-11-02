@@ -6,7 +6,7 @@
 ml/
 ├── contextapp_ml/
 │   ├── geo.py             # distancia haversine (Python puro, Kotlin la replica)
-│   ├── extraccion.py      # Supabase → parquet (un archivo por participante)
+│   ├── extraccion.py      # Supabase + PC → parquet (un archivo por participante)
 │   ├── limpieza.py        # puntos atípicos del GPS, saneamiento de sesiones
 │   ├── paradas.py         # paradas (65 m, ≥ 5 min), DBSCAN, casa y trabajo
 │   ├── features.py        # variables T, L, M — NUNCA la identidad de la app
@@ -32,11 +32,11 @@ uv sync --locked
 uv run python -m pytest tests
 ```
 
-GitHub Actions ejecuta `ruff` y estas pruebas en cada PR que cambie `ml/` ([workflow ML](../.github/workflows/ml.yml)). No necesita credenciales de Supabase. La paridad Python–ONNX CPU se comprueba con 200 vectores sintéticos. Su ejecución en Kotlin/Android sigue pendiente.
+GitHub Actions ejecuta `ruff` y estas pruebas en cada PR que cambie `ml/` ([workflow ML](../.github/workflows/ml.yml)). No necesita credenciales de Supabase. La paridad Python–ONNX CPU se comprueba con 200 vectores sintéticos. La prueba Kotlin/Android también pasó en emulador; el workflow separado [Paridad Android](../.github/workflows/paridad-android.yml) permite repetirla. Falta probar los celulares físicos.
 
 Las pruebas usan solo datos inventados (`tests/conftest.py`). `python -m pytest` usa el pytest del entorno y sirve si Windows no resuelve el ejecutable de `uv run pytest`.
 
-Implementados: `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos`, `evaluar`, `exportar_onnx` y la referencia sintética `paridad`. Pendientes: `ablacion_h1`, `analisis_h2` y la comprobación Kotlin/Android.
+Implementados: `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos`, `evaluar`, `exportar_onnx` y la referencia sintética `paridad`. También están implementados `ablacion_h1` y `analisis_h2` ([uso y límites](../docs/HIPOTESIS_JUAN.md)); sus resultados del estudio y la comprobación en celulares físicos siguen pendientes.
 
 ### Entrenar y medir
 
@@ -51,11 +51,11 @@ Todos los modelos devuelven un puntaje que crece con la probabilidad de que **no
 ### Sacar el dataset
 
 ```powershell
-$env:SUPABASE_DB_URL = "postgresql://..."   # nunca en un archivo versionado
-uv run python -m contextapp_ml.extraccion   # → ml/datos/<código>/<tabla>.parquet
+cd ml
+uv run --env-file ../infra/.env python -m contextapp_ml.extraccion   # → ml/datos/<código>/<tabla>.parquet
 ```
 
-Lee las tablas normalizadas (`usos`, `sesiones`, `ubicaciones`, `movimiento`) y `simulacros`. **Esas tablas las llena el consumidor de ingesta**: si la Fase 1 está parada en la PC, los eventos esperan en el outbox y las tablas no crecen. Sin el paquete ni el *hash* de la app, sin los eventos de `origen: prueba`, con todas las horas en America/Lima y con `recibido_en` aparte, para detectar relojes mal puestos (#17).
+Necesita dos cadenas de conexión, las de `infra/.env`, que nunca se versiona: `SUPABASE_DB_URL` (participantes, `ubicaciones` y `simulacros`) y `SERVICIOS_DB_URL`, el Postgres de la PC, donde viven `usos`, `sesiones` y `movimiento` desde la versión 2.2 del plan ([§8.5](../docs/PLAN.md#85-capacidad-hasta-80-participantes-en-el-plan-gratuito)). **Esas tablas las llena el consumidor de ingesta**: si la Fase 1 está parada en la PC, los eventos esperan en el outbox y las tablas no crecen. Sin el paquete ni el *hash* de la app, sin los eventos de `origen: prueba`, con todas las horas en America/Lima y con `recibido_en` aparte, para detectar relojes mal puestos (#17).
 
 ### Decisiones de las variables (`features.py`)
 
@@ -90,7 +90,7 @@ Sigue el cronograma del [PLAN §13.2](../docs/PLAN.md#132-detalle-semanal). Adem
 
 **Cómo trabajar.** Una rama por tema (`juan/<tema>`) y *pull request* a `main` ([README → Ramas](../README.md#ramas-y-flujo-de-trabajo)). Para preparar el entorno: `uv sync` en `ml/` y en `backend/`.
 
-> **Fechas corridas una semana (PLAN v2.1):** la recolección va del 27/10 al 01/12 y el dataset se congela el 02/12. Desde el 27/10, Elvis lleva esta hoja de ruta; S1 y S2 (limpieza, paradas, variables y conjuntos) quedaron hechas el 27/10 con datos inventados y falta validarlas con datos reales.
+> **Fechas del plan 2.2 (01/11):** cada participante recolecta 35 días desde su instalación (instalación hasta el 10/11, tope 15/12). El dataset se congela en dos tiempos: el 02/12 el grupo principal (evaluación preliminar) y el 16/12 todos (evaluación definitiva, 16–18/12). El histórico de uso vive en la PC: `extraccion.py` lee de las dos bases. Desde el 27/10, Elvis lleva esta hoja de ruta; S1 y S2 (limpieza, paradas, variables y conjuntos) quedaron hechas el 27/10 con datos inventados y falta validarlas con datos reales.
 
 **Lo que ya existe:**
 - En RabbitMQ ([infra/rabbitmq/definitions.json](../infra/rabbitmq/definitions.json)) está tu cola `paradas.q` con su DLQ, suscrita a `ubicacion.muestreada` (más `consentimiento.cambiado` y `participante.retirado`).
@@ -124,7 +124,7 @@ No estás en el camino crítico, pero sí tienes tres entregables ([PLAN §14.1]
 ### S1 (13–19/10): limpieza y paradas con los datos del piloto
 
 1. Rama `juan/paradas`.
-2. **`extraccion.py`**: Supabase → parquet en `ml/datos/`, un archivo por participante y tipo de dato. Nada de esto entra a git.
+2. **`extraccion.py`**: Supabase y el Postgres de la PC → parquet en `ml/datos/`, un archivo por participante y tipo de dato. Nada de esto entra a git.
 3. **`limpieza.py`** (Pereira y Sofia 2023): descartar muestras con precisión mala, saltos imposibles (velocidad implícita absurda entre dos puntos) y duplicados. Pruebas con casos hechos a mano en `ml/tests/`.
 4. **`paradas.py`**: paradas con radio de 65 m y permanencia mínima de 5 min, descartando las de menos de 120 s; agrupamiento con DBSCAN. Casa = lugar con más tiempo entre 20:00 y 04:00 en días hábiles; trabajo o estudio = más tiempo entre 09:00 y 17:00.
 5. Validarlo con **tus propios datos del piloto**, donde sabes dónde estuviste: si el algoritmo no encuentra tu casa, está mal.
@@ -158,7 +158,7 @@ No estás en el camino crítico, pero sí tienes tres entregables ([PLAN §14.1]
 
 ### S8 (01–07/12): evaluación final
 
-Es tu semana más importante. El dataset se congela el 02/12.
+Es tu semana más importante. El 02/12 se congela el grupo principal y se corre la **evaluación preliminar**; la **definitiva**, con los que se instalaron después del 27/10, va del 16 al 18/12, cuando se congela el resto (plan 2.2).
 
 1. Los tres conjuntos de prueba, reportados **por separado**.
 2. **Ablación H1**: T vs. LT vs. LTM por participante, con la diferencia de AUC y su intervalo de confianza del 95 % por *bootstrap*. **Se reporta sea positiva o no**: un resultado negativo es un hallazgo válido ([ADR 0003](../docs/adr/0003-ubicacion-como-hipotesis.md)).
@@ -183,7 +183,7 @@ precisión de kNN en casos con pocos ejemplos y distancias grandes.
 
 En [paridad/README.md](paridad/README.md) están el contrato, 200 vectores
 sintéticos y siete modelos de demostración. La comprobación Python–ONNX forma
-parte de las pruebas de ML. Kotlin/Android, latencia y batería siguen pendientes.
+parte de las pruebas de ML. Kotlin/Android CPU pasó en un emulador; latencia y batería en celulares físicos siguen pendientes.
 
 Los registros de `origen=prueba` pueden usarse para un ensayo interno explícito.
 No se convierten en `real` ni entran al evaluador oficial.

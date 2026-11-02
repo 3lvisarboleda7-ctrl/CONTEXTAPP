@@ -21,6 +21,9 @@ on:
       - ".github/workflows/supabase-sql.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   sql:
     name: Migraciones y pruebas SQL

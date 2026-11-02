@@ -60,6 +60,8 @@ class EstadoSistema {
     this.permisoActividad = false,
     this.ubicacionActiva = false,
     this.movimientoActivo = false,
+    this.esXiaomi = false,
+    this.autoencendido,
   });
 
   /// "Acceso a datos de uso" concedido.
@@ -85,10 +87,17 @@ class EstadoSistema {
 
   /// El participante aceptó el movimiento y la captura está activa.
   final bool movimientoActivo;
+
+  /// Xiaomi, Redmi o POCO (MIUI o HyperOS).
+  final bool esXiaomi;
+
+  /// «Autoencendido en segundo plano» de MIUI. Nulo si no es Xiaomi o si esta
+  /// versión de MIUI no deja leerlo.
+  final bool? autoencendido;
 }
 
 /// Pantallas de Ajustes que se pueden abrir desde la app.
-enum AjusteSistema { uso, bateria, pausa }
+enum AjusteSistema { uso, bateria, pausa, autoencendido }
 
 /// Lado Dart de `canal/CapturaChannel.kt`. Los nombres de los métodos tienen que
 /// coincidir en los dos archivos.
@@ -124,6 +133,8 @@ class CapturaNativa {
       permisoActividad: mapa['permisoActividad'] as bool? ?? false,
       ubicacionActiva: mapa['ubicacionActiva'] as bool? ?? false,
       movimientoActivo: mapa['movimientoActivo'] as bool? ?? false,
+      esXiaomi: mapa['esXiaomi'] as bool? ?? false,
+      autoencendido: mapa['autoencendido'] as bool?,
     );
   }
 
@@ -135,6 +146,15 @@ class CapturaNativa {
   /// Toma una muestra de ubicación ya (por ejemplo, al conceder el permiso).
   Future<bool> muestrearUbicacion() async =>
       await _canal.invokeMethod<bool>('muestrearUbicacion') ?? false;
+
+  /// Las apps del cajón del celular, por nombre. Nunca salen del celular.
+  Future<List<({String paquete, String nombre})>> appsLanzables() async {
+    final lista = await _canal.invokeListMethod<Object?>('appsLanzables');
+    return [
+      for (final a in (lista ?? const []).cast<Map<Object?, Object?>>())
+        (paquete: a['paquete']! as String, nombre: a['nombre']! as String),
+    ];
+  }
 
   /// Abre [url] en el navegador del celular.
   Future<void> abrirEnlace(String url) => _canal.invokeMethod<void>('abrirEnlace', {'url': url});

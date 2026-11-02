@@ -80,3 +80,5 @@ select build_sha, abi, bytes, publicado_en from apk_publicadas
 ```
 
 La app vuelve a ofrecer esa versión en cuanto alguien abra la pantalla de actualización. Funciona porque cada compilación se guarda en su propia ruta y nunca se sobrescribe; `publicar_apk.sh` conserva las 5 últimas de cada rama y no retira jamás la vigente.
+
+La paridad de inferencia Kotlin/Android se verifica por separado en [paridad-android.yml](paridad-android.yml), sobre un emulador API 35. No valida las variables Kotlin ni la batería de los celulares físicos.

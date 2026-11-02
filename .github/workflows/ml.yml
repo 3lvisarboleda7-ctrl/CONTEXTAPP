@@ -56,3 +56,5 @@ jobs:
         run: |
           uv run --locked python -m contextapp_ml.evaluar --help
           uv run --locked python -m contextapp_ml.paridad --help
+          uv run --locked python -m contextapp_ml.ablacion_h1 --help
+          uv run --locked python -m contextapp_ml.analisis_h2 --help
