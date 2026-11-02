@@ -20,7 +20,7 @@ from conftest import LIMA, SIN_ENTORNO, como_json, sobre
 from contextapp_comun import Publicador, bus, idempotencia
 from contextapp_comun import observabilidad as obs
 from contextapp_comun import sobre as sb
-from ingesta_svc import almacen_local, barrido
+from ingesta_svc import almacen_local, barrido, rellenar
 from ingesta_svc.consumidor import _procesar
 from ingesta_svc.normalizador import ESQUEMA
 from relay_svc import ida, outbox
@@ -239,6 +239,64 @@ async def test_retirarse_borra_todo_lo_del_participante(servicios, datos, alta):
             (p,),
         )
         # Queda solo la marca del propio evento de retiro.
+        assert (await cur.fetchone())[0] == 1
+
+
+# --- Recuperación ------------------------------------------------------------
+
+
+async def test_rellenar_repone_lo_que_se_perdio_en_las_dos_bases(servicios, datos, alta):
+    """La pérdida del 01/11: eventos marcados como procesados pero sin sus
+    filas (una transacción mezclada deshizo las escrituras de otra). Mientras
+    sigan en el outbox, rellenar los repone en la PC y en Supabase."""
+    p = alta
+    uso = sobre(
+        "uso.registrado.v1",
+        {
+            "sesionId": SESION,
+            "paqueteHash": "b" * 64,
+            "categoria": "redes",
+            "esCritica": False,
+            "abiertaEn": "2026-10-28T17:50:00-05:00",
+            "duracionS": 11,
+            "posicionEnSesion": 1,
+            "segundosDesdeDesbloqueo": 2,
+        },
+        p,
+    )
+    ubicacion = sobre(
+        "ubicacion.muestreada.v1", {"latitud": -12.05, "longitud": -77.04, "fuente": "fused"}, p
+    )
+    async with servicios.cursor() as cur:
+        await idempotencia.preparar(cur, ESQUEMA)
+        await almacen_local.preparar(cur)
+    async with datos.cursor() as cur:
+        for s in (uso, ubicacion):
+            await cur.execute(
+                "insert into public.eventos_entrada"
+                " (id, participante_id, tipo, sobre, recibido_en, publicado_en)"
+                " values (%s, %s, %s, %s, now(), now())",
+                (s["id"], p, s["type"], como_json(s)),
+            )
+    # Marcados como procesados, pero sin filas: lo que dejó el error.
+    async with servicios.cursor() as cur:
+        for s in (uso, ubicacion):
+            await idempotencia.marcar(cur, ESQUEMA, s["id"], p, s["type"])
+
+    await rellenar.rellenar()
+
+    async with servicios.cursor() as cur:
+        await cur.execute(f"select count(*) from {ESQUEMA}.usos where evento_id = %s", (uso["id"],))
+        assert (await cur.fetchone())[0] == 1, "el uso perdido vuelve a la PC"
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "select count(*) from public.ubicaciones where evento_id = %s", (ubicacion["id"],)
+        )
+        assert (await cur.fetchone())[0] == 1, "la ubicación perdida vuelve a Supabase"
+
+    await rellenar.rellenar()  # repetirlo no duplica nada
+    async with servicios.cursor() as cur:
+        await cur.execute(f"select count(*) from {ESQUEMA}.usos where evento_id = %s", (uso["id"],))
         assert (await cur.fetchone())[0] == 1
 
 
