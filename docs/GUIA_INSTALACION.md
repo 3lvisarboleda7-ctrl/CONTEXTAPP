@@ -1,6 +1,6 @@
 # ContextApp: guía de instalación y uso inicial
 
-Para los participantes de la recolección (27/10 – 01/12/2026). Basada en las 15 capturas de Juan en un **TECNO KJ5 / Android 13** con la versión de prueba: [PDF con los pasos y las capturas](entrega/GUIA_INSTALACION_PILOTO.pdf). En esas capturas la app se llama «ContextApp Dev» y lleva una cinta «DEV»; la de los participantes se llama **ContextApp**, sin cinta, y los pasos son los mismos.
+Para los participantes de la recolección: unas 5 semanas desde tu instalación, a más tardar hasta el 15/12/2026. Basada en las 15 capturas de Juan en un **TECNO KJ5 / Android 13** con la versión de prueba: [PDF con los pasos y las capturas](entrega/GUIA_INSTALACION_PILOTO.pdf). En esas capturas la app se llama «ContextApp Dev» y lleva una cinta «DEV»; la de los participantes se llama **ContextApp**, sin cinta, y los pasos son los mismos.
 
 ## Antes de comenzar
 

@@ -11,6 +11,8 @@ import '../datos/nativo/captura_nativa.dart';
 import '../datos/remoto/catalogo_remoto.dart';
 import '../datos/remoto/publicador_eventos.dart';
 import '../datos/remoto/sesion_compartida.dart';
+import '../datos/remoto/simulacros_remoto.dart';
+import 'simulacros.dart';
 import 'sincronizador.dart';
 
 /// Canal por el que el worker sabe que Dart terminó. El otro lado es
@@ -63,6 +65,8 @@ Future<void> sincronizarEnSegundoPlano() async {
         publicador: PublicadorEventos.supabase(base),
         descargarCatalogo: descargarCatalogo,
         entorno: entorno,
+        // Cierra en Supabase el simulacro olvidado aunque nadie abra la app.
+        simulacros: Simulacros(base: base, remoto: SimulacrosSupabase()),
         // El worker ya capturó justo antes de despertar a Dart.
       ).sincronizar(capturarAntes: false);
       enviados = resultado.enviados;

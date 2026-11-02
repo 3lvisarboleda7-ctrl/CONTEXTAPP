@@ -1,0 +1,116 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Qué es ContextApp
+
+Modelo predictivo de seguridad móvil: detecta si el uso del celular (ubicación, tiempo, aplicación) es del dueño o de otra persona, y pide PIN u oculta apps críticas en un launcher. **El modelo es el núcleo; la APK es el instrumento de recolección.** Proyecto académico (UNI, FIIS), equipo de 3: Elvis (backend/infra/supabase), Steven (mobile), Juan (ml).
+
+Versión 2 desde el 2026-10-11 (giro de "recomendador de apps" a "seguridad"); plan 2.2 desde el 01/11 (capacidad para 80 participantes con el histórico en la PC, 35 días por participante desde su instalación, tope 15/12). El plan completo, con cronograma semana a semana, está en `docs/PLAN.md` (21 secciones) — léelo antes de tocar algo que no esté resumido aquí. Cada carpeta tiene su propio README con detalle y hoja de ruta de su dueño; este archivo es el resumen de alto nivel para no tener que releerlos todos.
+
+## Arquitectura
+
+```
+Celular (Flutter + Kotlin) ──RPC──▶ Supabase (fuente de verdad, outbox)
+                                        │ LISTEN/NOTIFY + barrido del outbox
+                                        ▼
+    PC del equipo: relay ──▶ RabbitMQ ──▶ ingesta · calidad · paradas
+                                        │             └──▶ Postgres ──▶ Grafana
+                                        ▼
+                      ml/ (entrenamiento por lotes) ──▶ registro de modelos
+                                        │
+                                        ▼
+Celular ◀── ONNX + umbrales ── Supabase Storage        (launcher: PIN u ocultar)
+```
+
+**Dónde vive cada dato (plan 2.2, §8.5):** `usos`, `sesiones`, `movimiento` y una copia de cada sobre van al esquema `ingesta` del Postgres de la PC; en Supabase quedan identidad, consentimientos, `ubicaciones`, `simulacros`, modelos y un outbox de 3 días (la ingesta barre lo publicado que ya tiene copia en la PC). La PC tiene la única copia del histórico: respaldo diario con `infra/respaldos/respaldar.sh`.
+
+Pipeline del curso: **CONTEXTO → PROCESAMIENTO → DECISIÓN → ADAPTACIÓN**. Captura e ingesta van por eventos CloudEvents (contrato único en `contracts/`); el entrenamiento es por lotes; **la inferencia corre en el celular** (ONNX Runtime), nunca en el servidor.
+
+Reglas de fondo que explican casi todas las decisiones del repo:
+- **El celular nunca es autoridad** sobre nada que afecte el modelo, la privacidad o la identidad (Supabase lo es).
+- **Ninguna variable del modelo usa la identidad de la app** (ni el paquete ni su hash): un impostor cruzado se delataría por tener apps distintas, y el modelo aprendería a reconocer *otro celular*, no *otra persona*.
+- **Los datos de participantes nunca entran a git** (parquet, exportaciones, capturas con coordenadas). Van en `ml/datos/`, ignorado.
+- `contracts/` es la fuente única: ningún productor/consumidor (Dart o Python) se implementa sin su schema.
+
+## Estructura del repositorio
+
+| Carpeta | Contenido | Dueño | Detalle |
+|---|---|---|---|
+| `contracts/` | JSON Schema de los 13 eventos (CloudEvents 1.0) | Compartido | `contracts/README.md` |
+| `mobile/` | App Flutter + captura nativa Kotlin + launcher ONNX | Steven | `mobile/README.md` |
+| `backend/` | Workspace uv: `comun`, `relay`, `ingesta`, `calidad`, `paradas`, `registro_modelos`, `adaptacion` | Elvis/Juan | `backend/README.md` |
+| `ml/` | Limpieza, paradas, variables, 6 algoritmos, evaluación, exportación ONNX | Juan | `ml/README.md` |
+| `supabase/` | Migraciones, RLS, pruebas SQL | Elvis | `supabase/README.md` |
+| `infra/` | Docker Compose: RabbitMQ, Postgres, Prometheus, Grafana | Elvis | `infra/README.md` |
+| `paper/` | Borrador del artículo científico | Todos | — |
+| `docs/` | Plan, ADRs, consentimiento, privacidad | Todos | `docs/README.md` |
+
+Cada módulo grande tiene su propio `CLAUDE.md` con comandos y gotchas específicos — se carga solo al trabajar ahí.
+
+## Comandos más usados
+
+```powershell
+# Backend (Python, uv workspace)
+cd backend; uv sync
+uv run ruff check .
+uv run pytest                              # unitarias; las de integración se saltean sin AMQP_URL/SUPABASE_DB_URL/SERVICIOS_DB_URL
+bash backend/tests_integracion/levantar.sh # integración real — SIEMPRE antes de un push, pytest solo no basta
+
+# ML (Python, uv)
+cd ml; uv sync --locked
+uv run python -m pytest tests
+uv run --env-file ../infra/.env python -m contextapp_ml.extraccion   # dataset: Supabase + PC → ml/datos/
+
+# Leer una base de Supabase sin psql (no está en el PATH); solo lectura
+supabase db query --linked "select ..."                                  # dev (enlazado)
+supabase db query --linked --project-ref yjzbktkovfjwdsxdmhst "select ..."  # real
+
+# Mobile (Flutter)
+cd mobile; flutter pub get
+flutter run --flavor dev -t lib/main_dev.dart   # -t es obligatorio en Windows o falla el build
+flutter test
+
+# Contratos (valida los 13 JSON Schema + ejemplos)
+uv run --with jsonschema --with rfc3339-validator contracts/validar.py
+
+# Supabase (pruebas SQL, necesita Docker)
+bash supabase/tests/ejecutar.sh
+
+# Infra / Fase 1 (RabbitMQ, Postgres, Prometheus, Grafana)
+docker compose -f infra/docker-compose.fase1.yml up -d        # primera vez o tras cambiar .env
+docker compose -f infra/docker-compose.fase1.yml start        # día a día
+docker compose -f infra/docker-compose.fase1.yml stop
+bash infra/grafana/dashboards/verificar.sh                     # paneles de Grafana sin SQL roto
+bash infra/respaldos/respaldar.sh                              # respaldo del histórico de la PC
+```
+
+CI (`.github/workflows/`): `backend.yml`, `ml.yml`, `contratos.yml`, `permisos.yml` (congela el manifiesto Android), `supabase-sql.yml`, `supabase-keepalive.yml`, `apk.yml` (compila y publica el APK solo si el cambio toca `mobile/`, `contracts/` o el propio workflow).
+
+## Gotchas transversales (ya costaron tiempo real)
+
+- **Windows: `127.0.0.1`, nunca `localhost`.** `localhost` resuelve `::1` antes que `127.0.0.1`; Docker publica solo IPv4; psycopg async se cuelga **sin error ni timeout**. Todas las URL de `infra/.env` van con IP literal.
+- **Windows: `asyncio.run()` rompe psycopg async** (usa `ProactorEventLoop`). Resuelto una sola vez en `backend/comun/contextapp_comun/bucle.py`; todo punto de entrada usa `bucle.ejecutar(main())`, nunca `asyncio.run()`.
+- **Puertos de métricas:** 9110 lanzador, 9101 relay, 9102–9106 ingesta/calidad/paradas/registro/adaptación. **9100 NO se usa** (es Flutter DevTools + node_exporter). Mapa en `backend/comun/contextapp_comun/salud.py`.
+- **`prometheus_client` agrega `_total` a todo `Counter`** — una consulta a `contextapp_eventos_procesados` no encuentra nada; la serie real es `contextapp_eventos_procesados_total`.
+- **Supabase: cada migración debe dar sus propios `grant`** (incluido a `service_role`) y activar RLS. Nada nace con permisos, ni siquiera para `service_role`.
+- **Coordenadas: 4 decimales se imponen en `numeric(6,4)`/`numeric(7,4)` de la migración, no en el JSON Schema** (`multipleOf: 0.0001` falla por punto flotante y rechaza coordenadas válidas).
+- **Toda fecha/hora del backend lleva zona horaria y se convierte a `America/Lima` antes de contar días/ventanas.** `recibido_en` viene en UTC; en UTC el día de un limeño se corta a las 19:00. En SQL: `(now() at time zone 'America/Lima')::date`.
+- **`ml/` y los datos de participantes nunca entran a git.** Con 20+ personas y coordenadas, un parquet subido por error es una brecha de datos (Ley 29733), no un descuido.
+- **No usar el IMEI** (Android 10+ no lo deja leer; tampoco es anónimo) — identificador es UUID + código `P01…` (ver ADR 0005). Las coordenadas sí viajan al servidor, a propósito (ADR 0004) — ambas decisiones hay que poder defenderlas ante el profesor, está en `docs/PLAN.md §14.2`.
+- **Nunca `git reset --hard` con trabajo sin commitear.** Ya costó perder 14 archivos escritos. Commitear antes de sincronizar con el remoto.
+- **Ante cualquier falla de la PC (Docker, Postgres, colas, DLQ), mirar primero `infra/README.md` → «Fallas conocidas y qué hacer»**: síntoma, detección, contingencia y el registro de incidentes. Una falla nueva se agrega ahí.
+- **Docker Desktop puede estar abierto sin responder.** `docker ps` se cuelga sin error: probar `docker info` con un tiempo límite antes de asumir que la Fase 1 corre. Sin ella, nada sale del outbox de Supabase.
+- **Una cuenta, un celular.** Iniciar sesión con la misma cuenta en dos celulares mezcla dos aparatos en un solo "dueño" (pasó con P05 en dev). En dev, una cuenta por celular de prueba.
+
+## Flujo de ramas
+
+`<nombre>/<tema>` → PR a `main` (squash, CI en verde, CODEOWNERS avisa pero no bloquea) → `recoleccion` es la rama de producción (merge commit, no squash) que actualiza la APK de los 20+ participantes reales — **nunca se le hace push directo** y no se publica sin avisar antes al grupo. Detalle completo, incluido el diagrama de ramas, en `README.md → Ramas y flujo de trabajo`.
+
+## Dónde mirar según la tarea
+
+- **Nuevo tipo de evento / cambiar un schema** → `contracts/README.md` primero (convenciones de nombres, versionado); un cambio aquí rompe app y backend a la vez.
+- **Tocar RLS, una tabla o una función de Supabase** → `supabase/README.md` (sección "Permisos: cada migración da los suyos" y la suite `tests/05_seguridad.sql`).
+- **Variables del modelo (`features.py`)** → tienen que coincidir con el Kotlin de `mobile/.../inferencia/Features.kt`, verificado por los 200 vectores de `ml/paridad/` (tolerancia < 1e-4). No hay paquete Python compartido entre `backend/` y `ml/` a propósito.
+- **Arrancar/parar la infraestructura local** → `infra/README.md → Arrancar y parar`.
+- **Entender qué cambió de la v1 a la v2** → `README.md` (encabezado) y `docs/PLAN.md §1`.

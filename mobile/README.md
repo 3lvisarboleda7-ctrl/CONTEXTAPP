@@ -103,14 +103,15 @@ El detalle con criterio de "listo" por tarea está en [PLAN §14.1](../docs/PLAN
 - Medir el consumo real con las estadísticas de batería de Android. Meta: ≤ 3 % diario ([PLAN §11.1](../docs/PLAN.md#111-requisitos-de-apk-ligera)).
 - Corregir los huecos de captura que aparezcan en el panel de cobertura de Elvis.
 
-### S2–S3 (20/10–02/11): APK v1
+### S2–S4 (20/10–09/11): APK v1
 
 - **Modo simulacro** (`ui/simulacro/`): un interruptor que marca todo lo capturado con `origen: simulacro` y el escenario (A o B), y emite `simulacro.iniciado` / `simulacro.terminado`. Es lo que genera las etiquetas de la evaluación: si falla, no hay conjuntos de prueba A y B.
 - **Marcar apps críticas propias:** el participante puede añadir apps a su lista de críticas, además del catálogo.
 - **Aviso de cobertura baja:** si `calidad.alerta` llegó para este participante, mostrarlo en la pantalla de estado con qué revisar.
-- Publicar la v1 el **03/11** por *pull request* a `recoleccion`, avisando antes al grupo.
+- **Estado al 02/11:** modo simulacro (#49), apps críticas propias (#50), aviso de autoencendido en Xiaomi (#48) y batería y tipo de conexión (`celular.muestreado`, #58) ya en `main`. El aviso de cobertura baja sigue pendiente.
+- Publicar la v1 el **10/11** (plan 2.2) por *pull request* a `recoleccion`, avisando antes al grupo.
 
-### S4–S7 (03/11–30/11): launcher e inferencia
+### S5–S7 (10/11–30/11): launcher e inferencia
 
 | Semana | Qué | Dónde |
 |---|---|---|

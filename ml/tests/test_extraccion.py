@@ -3,7 +3,15 @@ from datetime import UTC, datetime
 import pandas as pd
 import pytest
 
-from contextapp_ml.extraccion import a_lima, guardar, leer, normalizar
+from contextapp_ml.extraccion import (
+    COLUMNAS_HORA,
+    CONSULTAS_PC,
+    CONSULTAS_SUPABASE,
+    a_lima,
+    guardar,
+    leer,
+    normalizar,
+)
 
 P = "11111111-1111-1111-1111-111111111111"
 
@@ -17,6 +25,15 @@ def test_utc_pasa_a_hora_de_lima():
 def test_rechaza_horas_sin_zona():
     with pytest.raises(ValueError):
         a_lima(pd.DataFrame({"t": [datetime(2026, 10, 13, 2, 0)]}), ["t"])  # noqa: DTZ001
+
+
+def test_cada_tabla_se_lee_de_la_base_donde_vive():
+    """Plan 2.2 (§8.5): el histórico en la PC, el resto en Supabase."""
+    assert set(CONSULTAS_PC) == {"usos", "sesiones", "movimiento"}
+    assert set(CONSULTAS_SUPABASE) == {"participantes", "ubicaciones", "simulacros"}
+    assert all("from ingesta." in sql for sql in CONSULTAS_PC.values())
+    assert all("from public." in sql for sql in CONSULTAS_SUPABASE.values())
+    assert set(COLUMNAS_HORA) <= set(CONSULTAS_PC) | set(CONSULTAS_SUPABASE)
 
 
 def test_una_tabla_vacia_no_rompe_la_extraccion():

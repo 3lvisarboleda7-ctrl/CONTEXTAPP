@@ -98,6 +98,8 @@ supabase db push      # luego, enlazado al proyecto real
 | `0011_datos.sql` | `sesiones`, `usos` y `movimiento`, más la vista `v_usos_dataset` que exporta `ml/extraccion.py`. Mismo trato que `ubicaciones`: restringidas, el participante no las lee | Nueva (apareció al escribir la ingesta) |
 | `0012_apk.sql` | `apk_publicadas` (historial de binarios, con `sha256` y tamaño) y las cuatro funciones que lo manejan: `fn_registrar_apk`, `fn_apk_vigente` (publicar **y** volver atrás), `fn_apk_a_retirar`, `fn_apk_retirar` | Nueva ([issue #20](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/issues/20)) |
 | `0013_apk_alias.sql` | Un check: el historial no admite la URL del alias `<rama>/ultima/`, que se sobrescribe | Nueva |
+| `0014_limite_eventos.sql` | Trigger en `eventos_entrada`: como máximo 5000 eventos de la app por participante en 24 h (≈ 7 veces lo normal). Evita que una cuenta llene la base gratuita | Nueva (auditoría del 27/10) |
+| `0015_estado_celular.sql` | `celular.muestreado.v1` en la lista blanca, con el consentimiento de `uso_apps`: batería y tipo de conexión cada 15 min, el «Estado del celular» que el consentimiento ya prometía | Nueva |
 
 La CLI no aplica una migración con un número menor que la última que ya está en el proyecto: por eso el reset en dev, y por eso los números siguen el orden en que se crean.
 
@@ -146,6 +148,7 @@ Si `fn_publicar_evento` rechaza un evento, el `hint` del error dice qué hacer c
 | `no_autenticado` | Renueva la sesión y reintenta |
 | `sin_consentimiento` | Descarta el evento: el usuario no autorizó ese dato |
 | `sobre_invalido`, `tipo_no_permitido`, `subject_ajeno`, `id_repetido` | Error de la app: descarta el evento y lo registra en el log |
+| `limite_excedido` | Más de 5000 eventos del participante en 24 h (`0014`). La app lo trata como cualquier pista desconocida: deja el evento en su cola y reintenta en la próxima sincronización, así que no se pierde nada |
 
 **Consentimiento por campo.** Un evento puede exigir consentimiento como un todo (`uso.registrado` necesita `uso_apps`) o solo en algunos campos. `ubicacion.muestreada` exige `ubicacion` como evento completo, porque sin coordenadas no tiene contenido. En cambio `uso.registrado` se acepta sin el consentimiento de ubicación: el modelo T (tiempo + app) sigue funcionando sin ella, que es la degradación elegante de [PLAN §10](../docs/PLAN.md#10-capa-adaptativa-política-de-protección). Los nombres de los campos tienen que coincidir **exactamente** con los de `contracts/eventos/`; si el schema cambia un nombre, hay que cambiar `campos_con_consentimiento` con una migración.
 
@@ -155,6 +158,7 @@ Si `fn_publicar_evento` rechaza un evento, el `hint` del error dice qué hacer c
 - `NOTIFY` solo **despierta** al relay: si la PC estaba apagada, las notificaciones se pierden. Por eso, al arrancar y cada minuto, publica las filas con `publicado_en IS NULL` en orden de `seq`.
 - Publica la columna `sobre` tal cual: ya trae el `subject` de la sesión y el `recibidoen` de Supabase.
 - Marca `publicado_en` cuando RabbitMQ confirma la publicación.
+- **El outbox es una ventana de 3 días** (PLAN §8.5, desde la versión 2.2). La ingesta, que también entra como `postgres`, borra una vez por hora las filas publicadas hace más de 3 días cuya copia ya está en la PC (`ingesta.eventos`), y las de participantes retirados. Lo no publicado no se borra nunca. Un reintento de la app con un `id` ya barrido vuelve a entrar, y los consumidores lo deduplican.
 - **De vuelta:** consume `relay.salida.q` (`modelo.publicado`, `calidad.alerta`) y escribe en las tablas que la app lee.
 
 ## Storage: el bucket `apk`

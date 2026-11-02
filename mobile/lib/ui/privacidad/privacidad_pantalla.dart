@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/errores.dart';
+import '../../datos/remoto/apps_criticas_remoto.dart';
 import '../../dominio/modelos/consentimiento.dart';
+import '../../servicios/apps_criticas.dart';
 import '../../servicios/privacidad.dart';
+import 'apps_criticas_pantalla.dart';
 
 /// Los derechos del participante (CONSENTIMIENTO.md → Tus derechos).
 class PrivacidadPantalla extends StatefulWidget {
@@ -135,6 +138,27 @@ class _PrivacidadPantallaState extends State<PrivacidadPantalla> {
                 ],
               );
             },
+          ),
+          const Divider(height: 32),
+          Text('Apps críticas', style: estilos.titleMedium),
+          const SizedBox(height: 4),
+          const Text('Las que te preocuparía que otra persona abra en tu celular.'),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            key: const Key('abrir_apps_criticas'),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => AppsCriticasPantalla(
+                  appsCriticas: AppsCriticas(
+                    base: _p.base,
+                    captura: _p.captura,
+                    remoto: AppsCriticasSupabase(),
+                  ),
+                ),
+              ),
+            ),
+            child: const Text('Marcar mis apps críticas'),
           ),
           const Divider(height: 32),
           Text('Tus datos', style: estilos.titleMedium),

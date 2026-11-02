@@ -1,0 +1,20 @@
+{
+  "specversion": "1.0",
+  "id": "1a2b3c4d-0000-4000-8000-0000000000c2",
+  "source": "/contextapp/mobile",
+  "type": "pe.uni.contextapp.celular.muestreado.v1",
+  "time": "2026-11-01T23:15:00-05:00",
+  "subject": "11111111-1111-1111-1111-111111111111",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts/eventos/celular.muestreado.v1.json",
+  "correlationid": "1a2b3c4d-0000-4000-8000-0000000000c2",
+  "origen": "real",
+  "recibidoen": "2026-11-02T04:15:03.120Z",
+  "data": {
+    "bateriaPct": 64,
+    "cargando": true,
+    "ahorroEnergia": false,
+    "red": "wifi",
+    "ssid": "Casa-Familia-Perez"
+  }
+}
