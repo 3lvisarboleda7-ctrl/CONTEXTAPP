@@ -1,0 +1,33 @@
+# CLAUDE.md — infra/
+
+Dueño: Elvis. Todo lo que corre en la PC del equipo con Docker Desktop (WSL2). Solo conexiones de salida (a Supabase); ningún puerto expuesto fuera de `127.0.0.1`. Ver `infra/README.md` para el detalle completo de topología RabbitMQ y el panel de cobertura.
+
+## Comandos
+
+```powershell
+docker compose -f infra/docker-compose.fase1.yml up -d        # primera vez, o tras cambiar infra/.env
+docker compose -f infra/docker-compose.fase1.yml start         # día a día: volver
+docker compose -f infra/docker-compose.fase1.yml stop          # día a día: dejar (conserva todo)
+docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --build   # relay/ingesta/calidad
+docker compose -f infra/docker-compose.fase1.yml --profile servicios ps
+docker compose -f infra/docker-compose.fase1.yml logs -f relay
+bash infra/grafana/dashboards/verificar.sh      # paneles con SQL roto no fallan al provisionarse — esto los detecta
+```
+
+| `down` | Borra contenedores, **conserva volúmenes** (no se pierden datos) |
+| `down -v` | Borra también volúmenes — **esto sí borra todo**, pedir confirmación antes de sugerirlo |
+
+## Invariantes
+
+- **`postgres-servicios` tiene la ÚNICA copia del histórico** desde el plan 2.2 (`usos`, `sesiones`, `movimiento` y la copia cruda de cada evento, esquema `ingesta`): la ingesta borra del outbox de Supabase lo que ya está aquí. Respaldo diario con `bash infra/respaldos/respaldar.sh` (pasos para programarlo en `infra/README.md`). Nunca `down -v` sin un respaldo verificado.
+- `SUPABASE_DB_URL` lleva `?sslmode=require`: sin él psycopg acepta caer a una conexión sin cifrar.
+- **Cambiar una variable de `infra/.env` exige `up -d`, no `start`.** Las variables se fijan al crear el contenedor; `start` deja el valor viejo y el servicio parece roto sin estarlo.
+- **`SUPABASE_DB_URL` es la única pieza con la clave de Supabase para el relay.** Si apunta al proyecto real mientras los datos están en dev (o viceversa), el relay no encuentra nada que publicar y el panel de Grafana queda vacío **sin dar error**.
+- **`postgres/init/` solo corre al crear el volumen.** Si ya existe el volumen con esquemas viejos, los nuevos no aparecen solos — aplicar a mano con `exec -T postgres-servicios psql -f /docker-entrypoint-initdb.d/01_esquemas.sql`, o recrear el volumen solo si no hay datos de participantes.
+- **9100 nunca se usa** (Flutter DevTools + node_exporter conviven en esta misma PC). Mapa completo de puertos de métricas en `backend/comun/contextapp_comun/salud.py`; mirarlo antes de asignar uno nuevo.
+- `prometheus_client` agrega `_total` a todo `Counter` — una consulta de panel a `contextapp_eventos_procesados` no encuentra nada; la serie real es `contextapp_eventos_procesados_total`. `Gauge` no lleva sufijo.
+- El contexto de build del `Dockerfile` de backend es la **raíz del repo**, no `backend/` — necesita `contracts/` copiado dentro de la imagen (no montado, para no validar contra una versión distinta de la probada).
+- **No hacer `chown -R` del venv en el Dockerfile** — costaba 394s en Docker Desktop/Windows; sin él, build limpio en ~50s.
+- Una *quorum queue* por consumidor; reintentos/DLQ se configuran por **política** (`reintentos-<servicio>`), no por argumentos de cola. Tras 5 entregas fallidas, el mensaje va a `contextapp.dlx` → `<servicio>.dlq`.
+- `registro.q` **no** recibe `modelo.publicado` (lo produce, suscribirse causaría un ciclo). No hay cola con wildcard `#` a propósito — acumularía mensajes que nadie procesa.
+- El panel de cobertura (`grafana/dashboards/cobertura.json`) usa umbrales fijos de 70% y 28 días (los del plan, no "aviso temprano") — no bajarlos para silenciar ruido, el equipo depende de ver rojo solo cuando realmente importa.
