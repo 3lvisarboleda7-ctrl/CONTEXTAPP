@@ -90,7 +90,7 @@ Sigue el cronograma del [PLAN §13.2](../docs/PLAN.md#132-detalle-semanal). Adem
 
 **Cómo trabajar.** Una rama por tema (`juan/<tema>`) y *pull request* a `main` ([README → Ramas](../README.md#ramas-y-flujo-de-trabajo)). Para preparar el entorno: `uv sync` en `ml/` y en `backend/`.
 
-> **Fechas corridas una semana (PLAN v2.1):** la recolección va del 27/10 al 01/12 y el dataset se congela el 02/12. Desde el 27/10, Elvis lleva esta hoja de ruta; S1 y S2 (limpieza, paradas, variables y conjuntos) quedaron hechas el 27/10 con datos inventados y falta validarlas con datos reales.
+> **Fechas del plan 2.2 (01/11):** cada participante recolecta 35 días desde su instalación (instalación hasta el 10/11, tope 15/12). El dataset se congela en dos tiempos: el 02/12 el grupo principal (evaluación preliminar) y el 16/12 todos (evaluación definitiva, 16–18/12). El histórico de uso vive en la PC: `extraccion.py` lee de las dos bases. Desde el 27/10, Elvis lleva esta hoja de ruta; S1 y S2 (limpieza, paradas, variables y conjuntos) quedaron hechas el 27/10 con datos inventados y falta validarlas con datos reales.
 
 **Lo que ya existe:**
 - En RabbitMQ ([infra/rabbitmq/definitions.json](../infra/rabbitmq/definitions.json)) está tu cola `paradas.q` con su DLQ, suscrita a `ubicacion.muestreada` (más `consentimiento.cambiado` y `participante.retirado`).
@@ -158,7 +158,7 @@ No estás en el camino crítico, pero sí tienes tres entregables ([PLAN §14.1]
 
 ### S8 (01–07/12): evaluación final
 
-Es tu semana más importante. El dataset se congela el 02/12.
+Es tu semana más importante. El 02/12 se congela el grupo principal y se corre la **evaluación preliminar**; la **definitiva**, con los que se instalaron después del 27/10, va del 16 al 18/12, cuando se congela el resto (plan 2.2).
 
 1. Los tres conjuntos de prueba, reportados **por separado**.
 2. **Ablación H1**: T vs. LT vs. LTM por participante, con la diferencia de AUC y su intervalo de confianza del 95 % por *bootstrap*. **Se reporta sea positiva o no**: un resultado negativo es un hallazgo válido ([ADR 0003](../docs/adr/0003-ubicacion-como-hipotesis.md)).

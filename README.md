@@ -114,7 +114,7 @@ gitGraph
 
 1. Cuando `main` lleva unos días funcionando bien en ContextApp Dev: *pull request* de `main` → `recoleccion`, titulado "Versión AAAA-MM-DD".
 2. Se integra con **Create a merge commit**, no con *squash*. Así las dos ramas comparten historial y el siguiente *pull request* no repite cambios ya pasados. Se elige en la flechita ▾ del botón de merge: GitHub recuerda el último método usado, y en `main` siempre es *squash*.
-3. Durante la recolección oficial (27/10 – 01/12), **no se publica una versión nueva sin avisar antes al grupo de participantes**: una actualización que no se instala deja al participante con la versión vieja, y una que falla le corta los datos.
+3. Durante la recolección (27/10 – 15/12), **no se publica una versión nueva sin avisar antes al grupo de participantes**: una actualización que no se instala deja al participante con la versión vieja, y una que falla le corta los datos.
 
 **Arreglo urgente en recolección:** rama `fix/<tema>` desde `recoleccion` → *pull request* a `recoleccion` → después un *pull request* de `recoleccion` → `main`, para que `main` no pierda el arreglo. Ese último también va con **Create a merge commit**: con *squash*, el siguiente *pull request* de `main` → `recoleccion` vuelve a mostrar el arreglo como cambio nuevo y puede dar conflictos.
 
