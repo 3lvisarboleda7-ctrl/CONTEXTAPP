@@ -1,13 +1,22 @@
-"""Copia a la PC lo que ya se había ingerido en Supabase. Se corre UNA vez.
+"""Vuelve a normalizar lo que está en el outbox, en la PC y en Supabase.
 
-Hasta la versión 2.2 del plan, `usos`, `sesiones` y `movimiento` se escribían
-en Supabase. Los eventos de esa época tienen marca de idempotencia, así que el
-consumidor nuevo los ignoraría: este script los vuelve a pasar por `a_la_pc`
-leyéndolos del outbox, que todavía los guarda todos.
+Dos usos:
 
+1. **Al pasar a la versión 2.2 del plan** (una vez): hasta entonces `usos`,
+   `sesiones` y `movimiento` se escribían en Supabase, y esos eventos tienen
+   marca de idempotencia, así que el consumidor nuevo los ignoraría.
+2. **Para recuperar datos perdidos.** El 01/11/2026 se vio que el error de los
+   mensajes en paralelo (PR #57) no solo reintentaba: cuando dos transacciones
+   se mezclaban en la misma conexión, una deshacía las escrituras de la otra y
+   el evento quedaba marcado igual. Se perdieron 28 de 38 usos, 5 de 15
+   sesiones y 2 de 10 ubicaciones de P11. Este script los repuso desde el
+   outbox (`infra/README.md` → «Fallas conocidas»).
+
+Cada evento pasa por `a_la_pc` (copia cruda, usos, sesiones, movimiento) y por
+`a_supabase` (ubicaciones, simulacros), las mismas funciones del consumidor.
 Es idempotente (todas las escrituras llevan `on conflict do nothing`), así que
-se puede repetir sin miedo. Tiene que correr antes de que el barrido borre algo
-de esa época; el barrido, por su lado, nunca borra un evento sin marca.
+se puede repetir sin miedo. Solo ve lo que sigue en el outbox: lo barrido hace
+más de 3 días ya tiene su copia en la PC.
 
     cd backend
     uv run python -m ingesta_svc.rellenar
@@ -26,7 +35,7 @@ from contextapp_comun import sobre as sb
 
 from . import almacen_local
 from .consumidor import url_servicios, url_supabase
-from .normalizador import ESQUEMA, a_la_pc
+from .normalizador import ESQUEMA, a_la_pc, a_supabase
 
 LOTE = 500
 
@@ -66,12 +75,16 @@ async def rellenar() -> tuple[int, int]:
                     invalidos += 1
                     log.warning("sobre inválido en el outbox, se salta: %s", e)
                     continue
+                # Mismo orden que el consumidor: Supabase primero, después la
+                # PC con la marca en su transacción.
+                async with datos.transaction(), datos.cursor() as cur:
+                    await a_supabase(cur, s, log)
                 async with local.transaction(), local.cursor() as cur:
                     await a_la_pc(cur, s, log)
                     await idempotencia.marcar(cur, ESQUEMA, s.id, s.participante, s.tipo)
                 copiados += 1
 
-    log.info("copiados a la PC: %d evento(s); inválidos: %d", copiados, invalidos)
+    log.info("normalizados de nuevo: %d evento(s); inválidos: %d", copiados, invalidos)
     return copiados, invalidos
 
 
