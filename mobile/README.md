@@ -122,6 +122,10 @@ El detalle con criterio de "listo" por tarea está en [PLAN §14.1](../docs/PLAN
 
 El launcher pide **menos de lo que parece**: no bloquea ni modifica otras apps (una app normal no puede). Solo decide qué íconos muestra y pide su propio PIN ([PLAN §4.2](../docs/PLAN.md#42-fuera-del-alcance)).
 
+**Solo en dev.** `LauncherActivity`, `LauncherChannel` y `PoliticaProteccion` viven en `android/app/src/dev/`, y su manifiesto es el único con el filtro `HOME`: la APK de `recoleccion` no los trae aunque el código esté en `main`, así que un arreglo urgente de `main` a `recoleccion` no les lleva el launcher a los participantes. La pantalla (`lib/ui/launcher/`) arranca en su propio motor con `principalLauncher` de `lib/main_dev.dart`, sin Supabase: las críticas salen del catálogo guardado en la base local. Para probarlo: Ajustes → Apps predeterminadas → App de inicio → «ContextApp Dev · Inicio»; el engranaje del launcher vuelve a esa pantalla.
+
+- **Estado al 02/11:** esqueleto hecho (lista, críticas aparte, buscador, `PoliticaProteccion` que siempre responde «normal»). Falta conectar ONNX (S6) y el PIN y el ocultamiento (S7).
+
 ### S8–S10 (01–21/12)
 
 | Semana | Qué |
