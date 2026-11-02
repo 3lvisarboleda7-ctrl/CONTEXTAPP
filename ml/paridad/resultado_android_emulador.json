@@ -1,0 +1,77 @@
+{
+  "estado": "aprobado_emulador_no_celular_fisico",
+  "fecha": "2026-11-02",
+  "origen": "sintetico",
+  "modelos": [
+    {
+      "algoritmo": "regresion_logistica",
+      "filas": 200,
+      "lotes": "200,1,7",
+      "error_maximo_absoluto": 1.1920928955078125e-7,
+      "modelo_sha256": "f2bedc86198fec49f285a5ce93f676dd8823551617a211d9de96723ee787c0e2",
+      "onnxruntime": "1.24.3",
+      "dispositivo": "sdk_gphone16k_x86_64",
+      "api": 37
+    },
+    {
+      "algoritmo": "arbol",
+      "filas": 200,
+      "lotes": "200,1,7",
+      "error_maximo_absoluto": 0,
+      "modelo_sha256": "7eef56ad3590e72ca8bdb8955632366f8f28bb00b37842f8c884cf00eb7601ee",
+      "onnxruntime": "1.24.3",
+      "dispositivo": "sdk_gphone16k_x86_64",
+      "api": 37
+    },
+    {
+      "algoritmo": "bosque",
+      "filas": 200,
+      "lotes": "200,1,7",
+      "error_maximo_absoluto": 3.892548228190407e-8,
+      "modelo_sha256": "c641e75de378e990a40cf833cbd0a563a0b4e3920ff74ed29bc5b9e30aa32a22",
+      "onnxruntime": "1.24.3",
+      "dispositivo": "sdk_gphone16k_x86_64",
+      "api": 37
+    },
+    {
+      "algoritmo": "mlp",
+      "filas": 200,
+      "lotes": "200,1,7",
+      "error_maximo_absoluto": 1.7881393432617188e-7,
+      "modelo_sha256": "08f11876a36f1e352636454c6e82a210f531d993703ceb149633df0435ffba44",
+      "onnxruntime": "1.24.3",
+      "dispositivo": "sdk_gphone16k_x86_64",
+      "api": 37
+    },
+    {
+      "algoritmo": "knn",
+      "filas": 200,
+      "lotes": "200,1,7",
+      "error_maximo_absoluto": 2.9802763812369903e-8,
+      "modelo_sha256": "7b1c4e214248054ebe6224125456e367185e9f83c4a72bab9fd162bf2dd28deb",
+      "onnxruntime": "1.24.3",
+      "dispositivo": "sdk_gphone16k_x86_64",
+      "api": 37
+    },
+    {
+      "algoritmo": "isolation_forest",
+      "filas": 200,
+      "lotes": "200,1,7",
+      "error_maximo_absoluto": 8.296870768198517e-8,
+      "modelo_sha256": "ad838be992fc94997bae4bae81d7e2cd3a89608e9616247146a6c8b249b7c0a1",
+      "onnxruntime": "1.24.3",
+      "dispositivo": "sdk_gphone16k_x86_64",
+      "api": 37
+    },
+    {
+      "algoritmo": "autoencoder",
+      "filas": 200,
+      "lotes": "200,1,7",
+      "error_maximo_absoluto": 1.1920928955078125e-7,
+      "modelo_sha256": "73b874a8ae6753fb8e152fd810a8b2eb92edb9ddb549d22067deee2e226718ec",
+      "onnxruntime": "1.24.3",
+      "dispositivo": "sdk_gphone16k_x86_64",
+      "api": 37
+    }
+  ]
+}
