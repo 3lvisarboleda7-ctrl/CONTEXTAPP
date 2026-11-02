@@ -157,6 +157,7 @@ Si `fn_publicar_evento` rechaza un evento, el `hint` del error dice qué hacer c
 - `NOTIFY` solo **despierta** al relay: si la PC estaba apagada, las notificaciones se pierden. Por eso, al arrancar y cada minuto, publica las filas con `publicado_en IS NULL` en orden de `seq`.
 - Publica la columna `sobre` tal cual: ya trae el `subject` de la sesión y el `recibidoen` de Supabase.
 - Marca `publicado_en` cuando RabbitMQ confirma la publicación.
+- **El outbox es una ventana de 3 días** (PLAN §8.5, desde la versión 2.2). La ingesta, que también entra como `postgres`, borra una vez por hora las filas publicadas hace más de 3 días cuya copia ya está en la PC (`ingesta.eventos`), y las de participantes retirados. Lo no publicado no se borra nunca. Un reintento de la app con un `id` ya barrido vuelve a entrar, y los consumidores lo deduplican.
 - **De vuelta:** consume `relay.salida.q` (`modelo.publicado`, `calidad.alerta`) y escribe en las tablas que la app lee.
 
 ## Storage: el bucket `apk`
