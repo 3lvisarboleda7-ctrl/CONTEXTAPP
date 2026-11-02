@@ -302,6 +302,50 @@ async def test_un_sobre_invalido_en_el_outbox_no_se_publica_ni_se_marca(datos, a
         assert (await cur.fetchone())[0] is None, "un sobre inválido no se marca"
 
 
+# --- Bus: de a uno y en orden ------------------------------------------------
+
+
+async def test_el_consumidor_atiende_de_a_uno_y_en_orden(participante):
+    """La regresión del 01/11: con prefetch 20, aio_pika atendía varios
+    mensajes a la vez y sus transacciones se pisaban sobre la misma conexión
+    (OutOfOrderTransactionNesting). Cada uno volvía a la cola, camino de la DLQ.
+    """
+    import aio_pika
+
+    nombre = f"prueba.serie.{uuid.uuid4().hex[:8]}"
+    sobres = [sobre("sesion.iniciada.v1", {"sesionId": SESION}, participante) for _ in range(30)]
+    activos = maximo = 0
+    vistos: list[str] = []
+    parar = asyncio.Event()
+
+    async def manejar(s) -> None:
+        nonlocal activos, maximo
+        activos += 1
+        maximo = max(maximo, activos)
+        await asyncio.sleep(0.01)  # cede el control, como una consulta a la base
+        vistos.append(s.id)
+        activos -= 1
+        if len(vistos) == len(sobres):
+            parar.set()
+
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel()
+        # Durable: RabbitMQ 4 ya no admite colas transitorias no exclusivas, y
+        # exclusiva no sirve porque bus.consumir abre su propia conexión.
+        q = await canal.declare_queue(nombre, durable=True)
+        try:
+            for s in sobres:
+                await canal.default_exchange.publish(
+                    aio_pika.Message(body=como_json(s).encode("utf-8")), routing_key=nombre
+                )
+            await asyncio.wait_for(bus.consumir("prueba", nombre, manejar, parar=parar), 30)
+        finally:
+            await q.delete(if_unused=False, if_empty=False)
+
+    assert maximo == 1, f"hubo {maximo} mensajes atendiéndose a la vez"
+    assert vistos == [s["id"] for s in sobres], "se atendieron fuera de orden"
+
+
 # --- Bus: cola correcta ------------------------------------------------------
 
 

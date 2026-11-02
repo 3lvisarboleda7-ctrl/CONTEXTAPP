@@ -112,6 +112,16 @@ async def consumir(
     cola; cualquier otra excepción se trata como transitoria también, porque un
     error que no previmos es más probable que sea un fallo de entorno que un
     dato imposible. Solo Permanente y SobreInvalido van directo a la DLQ.
+
+    **Un mensaje a la vez, en el orden en que llegan.** aio_pika atiende cada
+    mensaje en su propia tarea, hasta `prefetch` a la vez, y los manejadores
+    comparten una sola conexión a la base: dos transacciones intercaladas en la
+    misma conexión fallan con `OutOfOrderTransactionNesting`. Pasó el 01/11 al
+    vaciar la cola que se acumuló con Docker colgado: cada evento fallaba y
+    volvía a la cola, camino de la DLQ. El orden también importa:
+    `sesion.iniciada` antes que los `uso.registrado` que la citan. Con menos de
+    un evento por segundo no hace falta paralelismo; el `prefetch` sigue
+    sirviendo para no esperar un viaje a RabbitMQ entre mensaje y mensaje.
     """
     log = obs.configurar_log(servicio)
     parar = parar or asyncio.Event()
@@ -131,9 +141,17 @@ async def consumir(
                 f"up rabbitmq-topologia ({e})"
             ) from e
 
-        log.info("escuchando %s (prefetch %d)", cola, prefetch)
+        log.info("escuchando %s (prefetch %d, de a uno)", cola, prefetch)
+
+        # asyncio.Lock despierta a quien espera en el orden en que llegó, así
+        # que los mensajes se atienden en el orden de entrega.
+        candado = asyncio.Lock()
 
         async def atender(mensaje: AbstractIncomingMessage) -> None:
+            async with candado:
+                await _atender(mensaje)
+
+        async def _atender(mensaje: AbstractIncomingMessage) -> None:
             try:
                 sobre = leer(mensaje.body)
             except SobreInvalido as e:

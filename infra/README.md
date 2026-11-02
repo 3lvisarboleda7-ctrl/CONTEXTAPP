@@ -176,3 +176,46 @@ Dos detalles que no son obvios:
 ### Pendiente para la Fase 2
 
 Con varias réplicas de un consumidor, una cola compartida reparte los mensajes entre réplicas. Para `adaptacion` eso está bien (cada mensaje lo procesa una sola réplica), pero si alguna réplica necesitara recargar el modelo vigente, cada una tendría que declarar su propia cola exclusiva (*auto-delete*) y, al arrancar, leer la versión vigente del registro de modelos.
+
+## Fallas conocidas y qué hacer
+
+Cada fila es algo que ya pasó o que se vio venir. **Antes de tocar nada, mirar el síntoma en esta tabla.** Al aparecer una falla nueva, agregarla aquí y al registro de abajo; si cambia un riesgo del estudio, también a [PLAN §16](../docs/PLAN.md#16-riesgos-y-mitigaciones).
+
+| Falla | Síntoma | Cómo se detecta | Qué hacer | Prevención |
+|---|---|---|---|---|
+| **Docker Desktop colgado** | La interfaz abre, pero `docker ps` se queda esperando sin error. Relay e ingesta parados: el outbox de Supabase crece y nada llega a la PC | `docker info` con tiempo límite (en PowerShell, dentro de `Start-Job` + `Wait-Job -Timeout 30`). Los procesos `com.docker.backend` llevan días abiertos | Reiniciar Docker Desktop (ícono de la bandeja → *Restart*, o cerrarlo y abrirlo). Después, revisar las filas siguientes: es lo que suele venir detrás | Reiniciar Docker Desktop una vez por semana. Mirar el panel de Grafana a diario: si no se mueve, sospechar de esto. Con 80 participantes hay unos 7 días de margen antes de llenar Supabase (PLAN §8.5) |
+| **`postgres-servicios` en recuperación** tras un apagado sucio | Log: `database system was not properly shut down; automatic recovery in progress` y `FATAL: the database system is in recovery mode`. El `backend` se reinicia en bucle porque no puede conectarse | `docker compose ... ps`: `postgres-servicios` *unhealthy* y `backend` *restarting* | **Esperar.** La recuperación es automática (el 01/11 tardó ~3 min en sincronizar el disco). Cuando el chequeo diga *accepting connections*, el backend se levanta solo. **Nunca** `down -v` ni borrar el volumen para "arreglarlo" | Apagar con `docker compose ... stop` antes de apagar la PC. Respaldo diario (sección de respaldos) |
+| **Mensajes procesados en paralelo sobre una sola conexión** | Log del backend: `se reintenta ...: OutOfOrderTransactionNesting: transaction commit at the wrong nesting level`. Aparece cuando la cola trae muchos mensajes juntos (por ejemplo, después de una caída) | `docker logs contextapp-fase1-backend-1` con avisos que se repiten; `ingesta.q` no baja | **Detener solo el backend** (`docker compose -f infra/docker-compose.fase1.yml --profile servicios stop backend`) para que los mensajes no gasten sus 5 intentos y caigan a la DLQ. Corregido en el PR #57 (`bus.consumir` atiende de a uno) | La prueba `test_el_consumidor_atiende_de_a_uno_y_en_orden`. Todo servicio nuevo usa `bus.consumir`, nunca su propio `q.consume()` |
+| **Mensajes en una DLQ** | `<servicio>.dlq` con mensajes: fallaron 5 veces o eran inválidos | `rabbitmqctl -q -p contextapp list_queues name messages` (ver abajo) | Leer el motivo en el log del servicio. Si era una falla de entorno ya resuelta, devolverlos a su cola (procedimiento abajo). Si el sobre era inválido, **no** devolverlo: corregir la app | Revisar las DLQ en el chequeo diario |
+| **Un participante deja de enviar** | Sin eventos nuevos de un código en el outbox (P11 no envía desde el 28/10/2026) | Panel de cobertura → «A quién llamar»; o `supabase db query --linked --project-ref <real> "..."` con el último `recibido_en` por código | Contactarlo: que abra la app y mire el semáforo (permisos, optimización de batería, autoencendido en Xiaomi, sin internet). Si desinstaló, preguntar si quiere seguir | Guía de instalación por marca; el aviso de autoencendido de la app |
+| **Una cuenta en dos celulares** | Dos modelos de celular para el mismo código, o el modelo guardado no coincide con el que el participante dice tener | `participantes.modelo_celular` distinto del real | En dev, cerrar la sesión en el celular sobrante. En `recoleccion`, avisar al equipo: los datos de ese código mezclan dos aparatos | Una cuenta por celular. Propuesta en PLAN §16: el servidor acepta una sola instalación por cuenta |
+| **Colas sin consumidor que acumulan** | `paradas.q` crece (el servicio `paradas` aún no está escrito). Colas de la v1 (`historial.q`, `contexto.q`, `recomendaciones.q`, `prediccion.q`) siguen en el volumen de RabbitMQ y reciben copias | `list_queues`: colas que solo suben | Purgar `paradas.q` mientras no exista el servicio. Borrar las colas de la v1: importar `definitions.json` agrega, pero no borra lo viejo | Al cambiar la topología, borrar a mano lo que salió de `definitions.json` |
+| **`psql` no está en el PATH** | `command not found` al intentar consultar Supabase | — | Leer con `supabase db query --linked "..."` (dev) o `--linked --project-ref yjzbktkovfjwdsxdmhst` (real). Escribir en el real lo decide Elvis | — |
+
+### Chequeo diario (2 minutos)
+
+```powershell
+docker compose -f infra/docker-compose.fase1.yml --profile servicios ps     # todo healthy
+docker exec contextapp-fase1-rabbitmq-1 rabbitmqctl -q -p contextapp list_queues name messages messages_unacknowledged
+docker logs --since 24h contextapp-fase1-backend-1 2>&1 | Select-String "WARNING|ERROR"
+```
+
+Lo normal: servicios *healthy*, `ingesta.q` y `calidad.q` cerca de 0, todas las `.dlq` en 0 y ningún `ERROR`. Después, el panel de cobertura en Grafana.
+
+### Devolver mensajes de una DLQ a su cola
+
+Solo cuando la causa ya está resuelta: si no, vuelven a fallar 5 veces y regresan a la DLQ.
+
+1. Activar el plugin de *shovel* (no viene activo): `docker exec contextapp-fase1-rabbitmq-1 rabbitmq-plugins enable rabbitmq_shovel rabbitmq_shovel_management`.
+2. Abrir `http://127.0.0.1:15672` → **Queues** → la `.dlq` → **Move messages** → destino: la cola del servicio (por ejemplo, `ingesta.q`).
+3. Comprobar con `list_queues` que la DLQ quedó en 0 y que la cola del servicio se vacía.
+4. Los consumidores deduplican por el `id` del evento: devolver un mensaje que ya se había procesado no duplica nada.
+
+### Registro de incidentes
+
+| Fecha | Qué pasó | Impacto | Qué se hizo |
+|---|---|---|---|
+| 25/10 – 01/11/2026 | Docker Desktop colgado una semana | Relay e ingesta parados; los eventos esperaron en la cola de RabbitMQ y en el outbox. Sin pérdida | Reinicio de Docker Desktop el 01/11 |
+| 01/11/2026 | `postgres-servicios` arrancó en recuperación por el apagado sucio | El backend se reinició en bucle ~3 min | Nada: recuperación automática correcta |
+| 01/11/2026 | La ingesta procesaba hasta 20 mensajes a la vez sobre una conexión (`OutOfOrderTransactionNesting`); error latente desde el principio, visible solo con cola acumulada | Eventos reintentados en bucle; ninguno llegó a la DLQ | Se detuvo el backend, se corrigió (PR #57, de a uno y en orden), se redesplegó: cola en 0, DLQ en 0 |
+| 28/10/2026 → | P11, único participante instalado, dejó de enviar | Sin datos reales desde esa fecha | Pendiente: contactarlo |
