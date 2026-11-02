@@ -1,0 +1,22 @@
+package pe.uni.contextapp.launcher
+
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+
+/**
+ * La pantalla de inicio del launcher v2 (PLAN §10). Solo existe en el flavor
+ * dev: ver `src/dev/AndroidManifest.xml`.
+ *
+ * Corre en su propio motor de Flutter, con la entrada `principalLauncher` de
+ * `lib/main_dev.dart` en vez de `main`: así no arrastra el onboarding ni la
+ * pantalla de estado, y la captura sigue igual con o sin launcher.
+ */
+class LauncherActivity : FlutterActivity() {
+
+    override fun getDartEntrypointFunctionName(): String = "principalLauncher"
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        LauncherChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+    }
+}

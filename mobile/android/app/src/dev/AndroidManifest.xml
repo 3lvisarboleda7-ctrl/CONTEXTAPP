@@ -1,0 +1,31 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Solo en dev: el launcher v2 va al equipo y a voluntarios, nunca a la
+         APK de la recolección (PLAN §11). Este archivo se fusiona con el de
+         main al compilar el flavor dev; la APK de `recoleccion` no trae la
+         actividad ni el filtro HOME, así que ni siquiera puede elegirse como
+         pantalla de inicio. No pide permisos: usa el <queries> de main. -->
+    <application>
+        <activity
+            android:name=".launcher.LauncherActivity"
+            android:exported="true"
+            android:label="ContextApp Dev · Inicio"
+            android:launchMode="singleTask"
+            android:taskAffinity="pe.uni.contextapp.launcher"
+            android:stateNotNeeded="true"
+            android:clearTaskOnLaunch="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
