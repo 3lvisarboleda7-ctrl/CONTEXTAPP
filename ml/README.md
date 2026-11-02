@@ -32,11 +32,11 @@ uv sync --locked
 uv run python -m pytest tests
 ```
 
-GitHub Actions ejecuta `ruff` y estas pruebas en cada PR que cambie `ml/` ([workflow ML](../.github/workflows/ml.yml)). No necesita credenciales de Supabase. La paridad Python–Kotlin se incorporará cuando existan la exportación ONNX y los 200 vectores.
+GitHub Actions ejecuta `ruff` y estas pruebas en cada PR que cambie `ml/` ([workflow ML](../.github/workflows/ml.yml)). No necesita credenciales de Supabase. La paridad Python–ONNX CPU se comprueba con 200 vectores sintéticos. Su ejecución en Kotlin/Android sigue pendiente.
 
 Las pruebas usan solo datos inventados (`tests/conftest.py`). `python -m pytest` usa el pytest del entorno y sirve si Windows no resuelve el ejecutable de `uv run pytest`.
 
-Implementados: `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos` y `evaluar`. Pendientes: `ablacion_h1`, `analisis_h2` y `exportar_onnx`.
+Implementados: `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos`, `evaluar`, `exportar_onnx` y la referencia sintética `paridad`. Pendientes: `ablacion_h1`, `analisis_h2` y la comprobación Kotlin/Android.
 
 ### Entrenar y medir
 
@@ -152,7 +152,7 @@ No estás en el camino crítico, pero sí tienes tres entregables ([PLAN §14.1]
 
 ### S6–S7 (17–30/11): ONNX y paridad
 
-1. **`exportar_onnx.py`**: `skl2onnx` para los de scikit-learn, `torch.onnx` para el autoencoder.
+1. **`exportar_onnx.py`**: implementado con `skl2onnx` para clasificadores e Isolation Forest y grafos ONNX equivalentes para kNN y la red Linear/ReLU/MSE del autoencoder, comprobados numéricamente contra Python.
 2. **Los 200 vectores de paridad** en `ml/paridad/`: entrada y puntaje esperado, en un formato que Kotlin pueda leer (JSON o CSV). Es el contrato con Steven ([PLAN §12.1](../docs/PLAN.md#121-interfaces-entre-integrantes)) y una prueba de `ml.yml`. Tolerancia < 1e-4.
 3. Pipeline final cerrado antes del **02/12**, para que la evaluación final no sea también depuración.
 
@@ -172,3 +172,20 @@ Es tu semana más importante. El dataset se congela el 02/12.
 | S9 | Selección del modelo (por FAR, FRR y AUC, no por *accuracy*), interpretabilidad (importancia de variables del Random Forest) y figuras | `reportes/`, `paper/` |
 | S10 | Redacción de métodos y resultados del artículo | `paper/` |
 | S11 | Discusión y limitaciones: muestreo por conveniencia, n pequeño, escenario B, impostores cruzados como aproximación | `paper/` |
+
+## Exportación ONNX y referencia para Android
+
+`contextapp_ml.exportar_onnx.exportar` exporta un modelo ya ajustado con
+su escalado y comprueba sus puntajes contra ONNX Runtime CPU antes de escribirlo.
+Soporta las siete variantes de `modelos.py`, incluyendo kNN y autoencoder.
+La entrada es float32; el puntaje de salida usa float64 para preservar la
+precisión de kNN en casos con pocos ejemplos y distancias grandes.
+
+En [paridad/README.md](paridad/README.md) están el contrato, 200 vectores
+sintéticos y siete modelos de demostración. La comprobación Python–ONNX forma
+parte de las pruebas de ML. Kotlin/Android, latencia y batería siguen pendientes.
+
+Los registros de `origen=prueba` pueden usarse para un ensayo interno explícito.
+No se convierten en `real` ni entran al evaluador oficial.
+El [informe del piloto del 02/11](../docs/PILOTO_INTERNO_2026-11-02.md)
+describe un ensayo temporal reducido de 3/2/2 días y sus límites.
