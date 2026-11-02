@@ -1,1 +1,226 @@
-"""Exporta el mejor modelo de cada participante a ONNX (skl2onnx; torch.onnx para el autoencoder) y genera los 200 vectores de paridad (PLAN §9.8)."""
+"""Exportación ONNX del puntaje de riesgo, con comprobación numérica previa.
+
+Contrato: entrada float32 [N, d], salida puntaje float64 [N]; un puntaje
+mayor significa mayor anomalía. La exportación no selecciona un ganador
+ni inventa umbrales: debe recibir un modelo ya ajustado y vectores de control.
+"""
+
+from hashlib import sha256
+from pathlib import Path
+
+import numpy as np
+import onnx
+import onnxruntime as ort
+from onnx import TensorProto, helper, numpy_helper
+from skl2onnx import convert_sklearn
+from skl2onnx.common.data_types import FloatTensorType
+
+from contextapp_ml import features
+from contextapp_ml.modelos import Autoencoder, BosqueAislamiento, KVecinos, Supervisado
+
+OPSET = 17
+TOLERANCIA = 1e-4
+TAMANO_MAXIMO = 5 * 1024 * 1024
+
+
+def _constante(nombre, valor):
+    return numpy_helper.from_array(np.asarray(valor), nombre)
+
+
+def _escala(modelo, inicializadores, nodos):
+    escala = modelo.escala
+    dtype = np.float64 if isinstance(modelo, KVecinos) else np.float32
+    inicializadores.extend([
+        _constante("media", escala.mean_.astype(dtype)),
+        _constante("escala", escala.scale_.astype(dtype)),
+    ])
+    entrada = "entrada"
+    if isinstance(modelo, KVecinos):
+        # Coincide con KVecinos.puntaje: evita redondeos dependientes del tipo
+        # cuando pocas filas de entrenamiento producen distancias grandes.
+        entrada = "entrada64"
+        nodos.append(helper.make_node("Cast", ["entrada"], [entrada], to=TensorProto.DOUBLE))
+    nodos.extend([
+        helper.make_node("Sub", [entrada, "media"], ["centrada"]),
+        helper.make_node("Div", ["centrada", "escala"], ["normalizada"]),
+    ])
+
+
+def _grafo_propio(modelo, d):
+    inicializadores, nodos = [], []
+    _escala(modelo, inicializadores, nodos)
+    if isinstance(modelo, KVecinos):
+        referencias = np.asarray(modelo.vecinos._fit_X, dtype=np.float64)
+        inicializadores.extend([
+            _constante("referencias", referencias[None, :, :]),
+            _constante("eje_uno", np.array([1], dtype=np.int64)),
+            _constante("eje_distancia", np.array([2], dtype=np.int64)),
+            _constante("k", np.array([modelo.k_real], dtype=np.int64)),
+        ])
+        nodos.extend([
+            helper.make_node("Unsqueeze", ["normalizada", "eje_uno"], ["consulta"]),
+            helper.make_node("Sub", ["consulta", "referencias"], ["diferencia"]),
+            helper.make_node("Mul", ["diferencia", "diferencia"], ["cuadrados"]),
+            helper.make_node("ReduceSum", ["cuadrados", "eje_distancia"],
+                             ["distancia2"], keepdims=0),
+            helper.make_node("Sqrt", ["distancia2"], ["distancias"]),
+            helper.make_node("TopK", ["distancias", "k"], ["cercanas", "indices"],
+                             axis=1, largest=0, sorted=1),
+            helper.make_node("ReduceMean", ["cercanas"], ["riesgo_base"],
+                             axes=[1], keepdims=0),
+        ])
+    elif isinstance(modelo, Autoencoder):
+        import torch
+
+        anterior = "normalizada"
+        for i, capa in enumerate(modelo.red):
+            siguiente = f"capa_{i}"
+            if isinstance(capa, torch.nn.Linear):
+                peso, sesgo = f"peso_{i}", f"sesgo_{i}"
+                inicializadores.extend([
+                    _constante(peso, capa.weight.detach().cpu().numpy().T.copy()),
+                    _constante(sesgo, capa.bias.detach().cpu().numpy().copy()),
+                ])
+                nodos.append(helper.make_node("Gemm", [anterior, peso, sesgo], [siguiente]))
+            elif isinstance(capa, torch.nn.ReLU):
+                nodos.append(helper.make_node("Relu", [anterior], [siguiente]))
+            else:
+                raise TypeError(f"Capa no soportada por el exportador: {type(capa).__name__}")
+            anterior = siguiente
+        nodos.extend([
+            helper.make_node("Sub", [anterior, "normalizada"], ["error"]),
+            helper.make_node("Mul", ["error", "error"], ["error2"]),
+            helper.make_node("ReduceMean", ["error2"], ["riesgo_base"], axes=[1], keepdims=0),
+        ])
+    else:
+        raise TypeError("Modelo no soportado")
+    grafo = helper.make_graph(
+        nodos, "ContextApp_riesgo",
+        [helper.make_tensor_value_info("entrada", TensorProto.FLOAT, [None, d])],
+        [helper.make_tensor_value_info("riesgo_base", TensorProto.DOUBLE if isinstance(modelo, KVecinos) else TensorProto.FLOAT, [None])],
+        initializer=inicializadores,
+    )
+    return helper.make_model(
+        grafo, producer_name="ContextApp", opset_imports=[helper.make_opsetid("", OPSET)],
+        ir_version=8,
+    )
+
+
+def _grafo_sklearn(modelo, d):
+    estimador = modelo.tuberia[-1]
+    if isinstance(modelo, Supervisado):
+        if not np.array_equal(estimador.classes_, np.array([0, 1])):
+            raise ValueError("El clasificador debe usar 0=dueño y 1=otra persona")
+        opciones = {id(estimador): {"zipmap": False}}
+    else:
+        opciones = {id(estimador): {"score_samples": True}}
+    proto = convert_sklearn(
+        modelo.tuberia, initial_types=[("entrada", FloatTensorType([None, d]))],
+        target_opset={"": OPSET, "ai.onnx.ml": 3}, options=opciones,
+    )
+    if isinstance(modelo, Supervisado):
+        probabilidades = proto.graph.output[1].name
+        proto.graph.initializer.append(
+            _constante("contextapp_clase_uno", np.array(1, dtype=np.int64))
+        )
+        proto.graph.node.append(helper.make_node(
+            "Gather", [probabilidades, "contextapp_clase_uno"], ["riesgo_base"], axis=1
+        ))
+    else:
+        muestras = proto.graph.output[2].name
+        proto.graph.initializer.append(
+            _constante("contextapp_vector", np.array([-1], dtype=np.int64))
+        )
+        proto.graph.node.extend([
+            helper.make_node("Neg", [muestras], ["contextapp_anomalia"]),
+            helper.make_node("Reshape", ["contextapp_anomalia", "contextapp_vector"], ["riesgo_base"]),
+        ])
+    del proto.graph.output[:]
+    proto.graph.output.append(
+        helper.make_tensor_value_info("riesgo_base", TensorProto.FLOAT, [None])
+    )
+    return proto
+
+
+def convertir(modelo, grupo="LTM"):
+    """Construye el grafo del modelo ajustado, incluyendo su escalado."""
+    if grupo not in features.GRUPOS:
+        raise ValueError(f"Grupo desconocido: {grupo}")
+    if isinstance(modelo, (Supervisado, BosqueAislamiento)):
+        if getattr(modelo, "tuberia", None) is None:
+            raise ValueError("El modelo debe ajustarse antes de exportarlo")
+        escala = modelo.tuberia[0]
+    elif isinstance(modelo, (KVecinos, Autoencoder)):
+        escala = getattr(modelo, "escala", None)
+        if escala is None:
+            raise ValueError("El modelo debe ajustarse antes de exportarlo")
+    else:
+        raise TypeError(f"Modelo no soportado: {type(modelo).__name__}")
+    d = len(features.nombres(grupo))
+    if escala.n_features_in_ != d:
+        raise ValueError("La dimensión del modelo no coincide con el grupo")
+    proto = (_grafo_sklearn(modelo, d) if isinstance(modelo, (Supervisado, BosqueAislamiento))
+             else _grafo_propio(modelo, d))
+    # Un contrato de salida único para todos los algoritmos, también en Android.
+    if proto.graph.output[0].type.tensor_type.elem_type == TensorProto.DOUBLE:
+        proto.graph.node.append(helper.make_node("Identity", ["riesgo_base"], ["puntaje"]))
+    else:
+        proto.graph.node.append(helper.make_node(
+            "Cast", ["riesgo_base"], ["puntaje"], to=TensorProto.DOUBLE
+        ))
+    del proto.graph.output[:]
+    proto.graph.output.append(
+        helper.make_tensor_value_info("puntaje", TensorProto.DOUBLE, [None])
+    )
+    helper.set_model_props(proto, {
+        "contextapp.grupo": grupo,
+        "contextapp.algoritmo": modelo.nombre,
+        "contextapp.puntaje": "mayor=mas_anomalo",
+        "contextapp.escalado": "incluido",
+    })
+    onnx.checker.check_model(proto)
+    return proto
+
+
+def comprobar(modelo, proto, vectores, tolerancia=TOLERANCIA):
+    """Compara Python y ONNX Runtime CPU; no mide rendimiento de autenticación."""
+    if not np.isfinite(tolerancia) or tolerancia <= 0:
+        raise ValueError("La tolerancia debe ser positiva y finita")
+    x = np.asarray(vectores, dtype=np.float32)
+    d = proto.graph.input[0].type.tensor_type.shape.dim[1].dim_value
+    if x.ndim != 2 or x.shape[0] == 0 or x.shape[1] != d or not np.isfinite(x).all():
+        raise ValueError("Los vectores deben ser una matriz finita no vacía del grupo")
+    opciones = ort.SessionOptions()
+    opciones.intra_op_num_threads = 1
+    opciones.inter_op_num_threads = 1
+    sesion = ort.InferenceSession(
+        proto.SerializeToString(), sess_options=opciones, providers=["CPUExecutionProvider"]
+    )
+    esperado = np.asarray(modelo.puntaje(x), dtype=float).reshape(-1)
+    obtenido = np.asarray(sesion.run(["puntaje"], {"entrada": x})[0], dtype=float).reshape(-1)
+    if (esperado.shape != (len(x),) or obtenido.shape != esperado.shape
+            or not np.isfinite(esperado).all() or not np.isfinite(obtenido).all()):
+        raise ValueError("Python u ONNX devolvió puntajes inválidos")
+    error = float(np.max(np.abs(esperado - obtenido)))
+    if error >= tolerancia:
+        raise ValueError(f"Paridad fallida: error máximo {error:.8g} >= {tolerancia:.8g}")
+    return {"vectores": len(x), "error_maximo_absoluto": error}
+
+
+def exportar(modelo, ruta, vectores, grupo="LTM"):
+    """Guarda solo después de validar el grafo, tamaño y sus puntajes."""
+    proto = convertir(modelo, grupo)
+    control = comprobar(modelo, proto, vectores)
+    contenido = proto.SerializeToString()
+    if len(contenido) >= TAMANO_MAXIMO:
+        raise ValueError("El modelo alcanza o supera la meta de 5 MiB")
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    temporal = ruta.with_name(ruta.name + ".tmp")
+    temporal.write_bytes(contenido)
+    temporal.replace(ruta)
+    return {
+        "algoritmo": modelo.nombre, "grupo": grupo, "entrada": "entrada",
+        "salida": "puntaje", "tipo_entrada": "float32", "tipo_salida": "float64", "dimension": len(features.nombres(grupo)),
+        "tamano_bytes": len(contenido), "sha256": sha256(contenido).hexdigest(), **control,
+    }

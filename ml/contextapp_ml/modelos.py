@@ -95,7 +95,9 @@ class KVecinos:
         return self
 
     def puntaje(self, X: np.ndarray) -> np.ndarray:
-        distancias, _ = self.vecinos.kneighbors(self.escala.transform(X))
+        # El puntaje se calcula en doble precisión, incluso si Android entrega float32.
+        consulta = np.asarray(X, dtype=np.float64)
+        distancias, _ = self.vecinos.kneighbors(self.escala.transform(consulta))
         return distancias.mean(axis=1)
 
 

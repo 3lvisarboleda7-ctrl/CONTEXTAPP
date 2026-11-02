@@ -2,8 +2,9 @@
 
 Contrato con `mobile/.../inferencia/Features.kt`: el launcher calcula este mismo
 vector en el celular, así que el cálculo por evento es Python puro, sin pandas
-ni numpy, y en el orden de `nombres()`. Los 200 vectores de `ml/paridad/` lo
-verifican (< 1e-4).
+ni numpy, y en el orden de `nombres()`. Los vectores de `ml/paridad/` comprueban
+la inferencia sobre entradas ya calculadas; todavía no verifican que Kotlin
+construya las mismas variables desde los eventos.
 
 Dos reglas que no se negocian:
 - **Ninguna variable usa la identidad de la app** (paquete ni hash): solo

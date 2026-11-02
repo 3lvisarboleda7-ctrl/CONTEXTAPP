@@ -1,8 +1,8 @@
 # CLAUDE.md — ml/
 
-Dueño: Juan, pero **desde el 27/10 lo lleva Elvis** (Juan le pasó la batuta): commits con autoría de Elvis. Ver `ml/README.md` para el detalle y la hoja de ruta (fechas de PLAN 2.2: 35 días por participante desde su instalación, congelamiento 02/12 del grupo principal y 16/12 de todos).
+Dueño: Juan. Elvis realizó avances anteriores; Juan retoma la revisión del piloto, exportación y análisis en este avance. Se conserva la autoría histórica de cada integrante. Ver `ml/README.md` para el detalle y la hoja de ruta (fechas de PLAN 2.2: 35 días por participante desde su instalación, congelamiento 02/12 del grupo principal y 16/12 de todos).
 
-**Estado:** `geo`, `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos` y `evaluar` implementados y probados con datos inventados (`tests/conftest.py`), sin validar aún con datos reales. Pendientes: `ablacion_h1`, `analisis_h2`, `exportar_onnx`, `paridad/`. CI: `ml.yml` (ruff + pytest). Las decisiones de diseño de las variables están en `ml/README.md → Decisiones de las variables`.
+**Estado:** `geo`, `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos` y `evaluar` implementados y probados con datos inventados (`tests/conftest.py`), validados adicionalmente con capturas de desarrolladores en un piloto interno, sin resultados oficiales del estudio. `ablacion_h1`, `analisis_h2`, `exportar_onnx` y `paridad/` están implementados. La inferencia Kotlin/Android pasó en emulador; faltan celulares físicos y variables Kotlin desde eventos. CI: `ml.yml` y `paridad-android.yml`. H1/H2 todavía requieren datos oficiales y perfiles autorizados. Las decisiones de diseño de las variables están en `ml/README.md → Decisiones de las variables`.
 
 ## Comandos
 

@@ -49,3 +49,6 @@ desktop.ini
 *.swp
 .idea/
 *.iml
+
+# Salida regenerable de demostracion ONNX (referencias congeladas en ml/paridad/)
+ml/paridad/demo/
