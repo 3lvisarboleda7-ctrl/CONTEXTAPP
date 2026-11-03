@@ -115,10 +115,9 @@ El detalle con criterio de "listo" por tarea está en [PLAN §14.1](../docs/PLAN
 
 | Semana | Qué | Dónde |
 |---|---|---|
-| S4 | Esqueleto del launcher: `LauncherActivity` que lista las apps con `<queries>`, agrupa las críticas y pide su propio PIN | `launcher/` |
-| S5 | ONNX Runtime para Android con un modelo de prueba de Juan. **Primero la paridad:** `Features.kt` tiene que dar lo mismo que `features.py` en los 200 vectores de [ml/paridad/](../ml/paridad/), diferencia < 1e-4 | `inferencia/` |
-| S6 | Interfaz de PIN y ocultamiento, con la explicación ("Lugar no habitual a esta hora") y el botón "Fui yo". Cada decisión emite `riesgo.evaluado` con la versión del modelo | `launcher/`, `ui/launcher/` |
-| S7 | Integrar los modelos reales por participante, descargados de Storage | `inferencia/` |
+| S5 | Esqueleto del launcher: `LauncherActivity` que lista las apps con `<queries>`, agrupa las críticas y pregunta a `PoliticaProteccion` antes de abrir | `launcher/` |
+| S6 | ONNX Runtime para Android con un modelo de prueba de Juan. **Primero la paridad:** `Features.kt` tiene que dar lo mismo que `features.py` en los 200 vectores de [ml/paridad/](../ml/paridad/), diferencia < 1e-4 | `inferencia/` |
+| S7 | Interfaz de PIN y ocultamiento, con la explicación ("Lugar no habitual a esta hora") y el botón "Fui yo". Cada decisión emite `riesgo.evaluado` con la versión del modelo | `launcher/`, `ui/launcher/` |
 
 El launcher pide **menos de lo que parece**: no bloquea ni modifica otras apps (una app normal no puede). Solo decide qué íconos muestra y pide su propio PIN ([PLAN §4.2](../docs/PLAN.md#42-fuera-del-alcance)).
 
@@ -126,10 +125,11 @@ El launcher pide **menos de lo que parece**: no bloquea ni modifica otras apps (
 
 - **Estado al 02/11:** esqueleto hecho (lista, críticas aparte, buscador, `PoliticaProteccion` que siempre responde «normal»). Falta conectar ONNX (S6) y el PIN y el ocultamiento (S7).
 
-### S8–S10 (01–21/12)
+### S8–S11 (01–28/12)
 
 | Semana | Qué |
 |---|---|
-| S8 | Launcher v2 completo y probado en los 3 celulares |
-| S9 | **Prueba de campo (5 días)** con el equipo y voluntarios: FRR real (cuántas veces el launcher pidió PIN al dueño), latencia por evaluación y batería. Son tres de los criterios medibles de [PLAN §15](../docs/PLAN.md#15-criterios-de-éxito-medibles) |
-| S10 | Demo para el aula y modo simulacro presentable; ensayo del reto en vivo |
+| S8 | Integrar los modelos reales por participante, descargados de Storage (`inferencia/`) |
+| S9 | Launcher v2 completo y probado en los 3 celulares. Incluye que se sienta como el celular de siempre, para que el voluntario no lo abandone a mitad de la prueba de campo: **fondo de pantalla del usuario** con `android:windowShowWallpaper="true"` y la actividad transparente, para que lo dibuje el sistema (**no** `WallpaperManager.getDrawable()`, que en Android 13+ pide permiso de almacenamiento y contradice el paso 10 de la guía); **fila de favoritas** abajo, que pasa por `PoliticaProteccion` igual que la lista (una crítica oculta o con PIN no se abre libre desde ahí) y se guarda solo en el celular, sin ir a Supabase ni al modelo; y **reloj y fecha** arriba. El cajón de apps, solo si sobra tiempo; widgets, no (mucho código y no aporta al modelo) |
+| S10 | **Prueba de campo (5 días)** con el equipo y voluntarios: FRR real (cuántas veces el launcher pidió PIN al dueño), latencia por evaluación y batería. Son tres de los criterios medibles de [PLAN §15](../docs/PLAN.md#15-criterios-de-éxito-medibles) |
+| S11 | Demo para el aula y modo simulacro presentable; ensayo del reto en vivo |
