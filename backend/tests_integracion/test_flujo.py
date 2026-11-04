@@ -20,7 +20,7 @@ from conftest import LIMA, SIN_ENTORNO, como_json, sobre
 from contextapp_comun import Publicador, bus, idempotencia
 from contextapp_comun import observabilidad as obs
 from contextapp_comun import sobre as sb
-from ingesta_svc import almacen_local, barrido, rellenar
+from ingesta_svc import almacen_local, barrido, consumidor, rellenar
 from ingesta_svc.consumidor import _procesar
 from ingesta_svc.normalizador import ESQUEMA
 from relay_svc import ida, outbox
@@ -502,6 +502,121 @@ async def test_el_consumidor_atiende_de_a_uno_y_en_orden(participante):
 
     assert maximo == 1, f"hubo {maximo} mensajes atendiéndose a la vez"
     assert vistos == [s["id"] for s in sobres], "se atendieron fuera de orden"
+
+
+# --- Conexiones que se cortan ---------------------------------------------------
+
+
+async def _esperar_guardado(servicios, evento_id: str, tiempo_s: float = 20) -> bool:
+    async with servicios.cursor() as cur:
+        for _ in range(int(tiempo_s / 0.2)):
+            await cur.execute(f"select 1 from {ESQUEMA}.eventos where id = %s", (evento_id,))
+            if await cur.fetchone():
+                return True
+            await asyncio.sleep(0.2)
+    return False
+
+
+async def test_la_ingesta_se_recupera_si_se_corta_la_conexion(
+    servicios, datos, alta, monkeypatch
+):
+    """La falla del 03/11: un corte dejó muerta la conexión a Supabase, y como
+    la ingesta la abría una sola vez, reintentó con ella hasta que alguien
+    reinició el servicio. Los eventos no se perdían, pero tampoco entraban.
+    """
+    monkeypatch.setattr(bus, "ESPERA_TRANSITORIO_S", 0.1)
+    p = alta
+    antes = sobre(
+        "ubicacion.muestreada.v1",
+        {"latitud": -12.0, "longitud": -77.0, "fuente": "gps"},
+        p,
+        momento=datetime(2026, 10, 20, 8, 15, 0, tzinfo=LIMA),
+    )
+    despues = sobre(
+        "ubicacion.muestreada.v1",
+        {"latitud": -12.1, "longitud": -77.1, "fuente": "gps"},
+        p,
+        momento=datetime(2026, 10, 20, 8, 30, 0, tzinfo=LIMA),
+    )
+
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel(publisher_confirms=True)
+        await (await canal.declare_queue("ingesta.q", passive=True)).purge()
+        pub = Publicador(canal)
+        await pub.preparar()
+
+        parar = asyncio.Event()
+        tarea = asyncio.create_task(consumidor.correr(parar))
+        try:
+            await pub.publicar(sb.leer(antes))
+            assert await _esperar_guardado(servicios, antes["id"]), "ni siquiera sin corte"
+
+            async with datos.cursor() as cur:
+                await cur.execute(
+                    "select count(pg_terminate_backend(pid)) from pg_stat_activity"
+                    " where backend_type = 'client backend' and pid <> all(%s)",
+                    ([datos.info.backend_pid, servicios.info.backend_pid],),
+                )
+                assert (await cur.fetchone())[0] >= 2, "no se cortaron las dos conexiones"
+
+            await pub.publicar(sb.leer(despues))
+            assert await _esperar_guardado(servicios, despues["id"]), "no se recuperó del corte"
+        finally:
+            parar.set()
+            await asyncio.wait_for(tarea, 15)
+
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "select count(*) from public.ubicaciones where participante_id = %s", (p,)
+        )
+        assert (await cur.fetchone())[0] == 2, "el segundo evento no llegó a Supabase"
+
+
+async def test_un_transitorio_sigue_en_la_cola_y_no_va_a_la_dlq(alta, monkeypatch):
+    """En RabbitMQ 4, un `nack` con `requeue` no cuenta para el `delivery-limit`.
+
+    Si esto cambia (otra versión del broker, otra política), un corte largo
+    mandaría eventos sanos a la DLQ: hay que enterarse. Y sin la pausa, cada
+    reintento vuelve al instante.
+    """
+    espera = 0.5  # sin pausa, cada ciclo tarda ~0,2 s: una más corta no prueba nada
+    monkeypatch.setattr(bus, "ESPERA_TRANSITORIO_S", espera)
+    crudo = sobre("sesion.iniciada.v1", {"sesionId": SESION}, alta)
+    intentos = 8  # más que los 5 de la política
+    vistos = 0
+    parar = asyncio.Event()
+
+    async def fallar(_s) -> None:
+        nonlocal vistos
+        vistos += 1
+        if vistos >= intentos:
+            parar.set()
+        raise RuntimeError("base caída")
+
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel(publisher_confirms=True)
+        cola = await canal.declare_queue("ingesta.q", passive=True)
+        dlq = await canal.declare_queue("ingesta.dlq", passive=True)
+        await cola.purge()
+        await dlq.purge()
+        pub = Publicador(canal)
+        await pub.preparar()
+        await pub.publicar(sb.leer(crudo))
+
+        inicio = asyncio.get_running_loop().time()
+        await asyncio.wait_for(bus.consumir("prueba", "ingesta.q", fallar, parar=parar), 15)
+        duracion = asyncio.get_running_loop().time() - inicio
+        await asyncio.sleep(1.0)
+
+        async with conexion.channel() as medidor:
+            en_dlq = await medidor.declare_queue("ingesta.dlq", passive=True)
+            en_cola = await medidor.declare_queue("ingesta.q", passive=True)
+            assert en_dlq.declaration_result.message_count == 0, "se fue a la DLQ"
+            assert en_cola.declaration_result.message_count == 1, "se perdió"
+        await cola.purge()
+
+    assert vistos == intentos
+    assert duracion >= espera * (intentos - 1), "reintentó sin hacer la pausa"
 
 
 # --- Bus: cola correcta ------------------------------------------------------

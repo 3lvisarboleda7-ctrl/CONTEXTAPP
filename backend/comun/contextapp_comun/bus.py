@@ -12,8 +12,13 @@ La distinción que importa está en `Permanente` y `Transitorio`:
 - **Permanente** (sobre inválido, schema desconocido, un `data` que no cumple
   su contrato): reintentar da exactamente el mismo resultado cinco veces y
   retrasa todo lo que viene detrás. Va directo a la DLQ.
-- **Transitorio** (la base no responde, se cayó la red): se devuelve a la cola.
-  Tras 5 entregas, la política del bus lo manda a la DLQ.
+- **Transitorio** (la base no responde, se cayó la red): se devuelve a la cola
+  tras una pausa, y sigue ahí hasta que se pueda procesar. El `delivery-limit`
+  de la política no lo manda a la DLQ: en RabbitMQ 4 un `nack` con `requeue` no
+  cuenta para ese límite (medido el 03/11, prueba
+  `test_un_transitorio_sigue_en_la_cola_y_no_va_a_la_dlq`). Es lo que conviene
+  en un corte largo, pero un error que no se arregla solo se reintenta para
+  siempre: se ve en el log y hay que atenderlo.
 
 Confundirlas tiene las dos consecuencias malas: tratar un permanente como
 transitorio atasca la cola, y un transitorio como permanente pierde datos que
@@ -35,6 +40,12 @@ from . import observabilidad as obs
 from .sobre import Sobre, SobreInvalido, leer
 
 EXCHANGE = "contextapp.eventos"
+
+# Sin esta pausa, un transitorio vuelve al instante: el 03/11 fueron unos 10
+# reintentos por segundo durante un corte. Como los mensajes se atienden de a
+# uno, también frena a los que esperan, y eso está bien: si la base no responde,
+# tampoco les iba a responder a ellos.
+ESPERA_TRANSITORIO_S = 5.0
 
 
 class Permanente(Exception):
@@ -175,6 +186,7 @@ async def consumir(
             except Exception as e:
                 obs.EVENTOS_REINTENTADOS.labels(servicio).inc()
                 log.warning("se reintenta %s: %s: %s", sobre, type(e).__name__, e)
+                await asyncio.sleep(ESPERA_TRANSITORIO_S)
                 await mensaje.nack(requeue=True)
             else:
                 obs.EVENTOS_PROCESADOS.labels(servicio, tipo).inc()

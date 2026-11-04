@@ -78,7 +78,7 @@ EVENTOS_DESCARTADOS = Counter(
 EVENTOS_REINTENTADOS = Counter(
     "contextapp_eventos_reintentados",
     "Eventos devueltos a la cola por un fallo transitorio (la base no responde). "
-    "Tras 5 entregas el bus los manda a la DLQ.",
+    "Siguen en la cola hasta que se puedan procesar: no van a la DLQ.",
     ["servicio"],
 )
 
