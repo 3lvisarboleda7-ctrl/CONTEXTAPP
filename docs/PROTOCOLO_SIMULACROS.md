@@ -1,12 +1,19 @@
-# Protocolo operativo de simulacros — revisión de Juan
+# Protocolo operativo de simulacros
 
-Estado: propuesta operativa conforme a PLAN §6.5 y a los contratos existentes. No acredita simulacros ejecutados ni valida el consentimiento de una persona concreta.
+Estado: **propuesta por aprobar**, conforme a PLAN §6.5 y a los contratos existentes; falta validarla con el profesor (PLAN §21). No acredita simulacros ejecutados ni valida el consentimiento de una persona concreta.
 
 ## Condiciones previas
 
 El dueño debe haber aceptado específicamente los simulacros y estar presente. Se puede detener la actividad en cualquier momento. Verificar la cuenta y el entorno de la APK: una prueba técnica en dev no se convierte en dato del estudio. No compartir contraseñas ni anotarlas en esta ficha.
 
 El main actualizado ya implementa el modo simulacro. En Estado, pulsar **Iniciar un simulacro**, elegir A o B y después **Terminar simulacro**. Hace falta red para iniciar y consentimiento vigente. El límite automático es de 60 minutos; no reemplaza el cierre manual. Confirmar con Steven que la APK instalada incluye esa versión y conserva el estado durante la captura. Si esa función todavía no está lista, se puede ensayar el procedimiento en dev, pero no etiquetar manualmente eventos reales para hacerlos pasar por un simulacro oficial.
+
+## Calendario y responsables
+
+- **Cuándo:** entre el 17/11 y el 15/12, en la semana de prueba de cada participante: los días 29 a 35 desde su instalación (PLAN §6.2).
+- **Cuántos:** al menos 2 del escenario A y 2 del B por participante.
+- **Cuánto dura una ronda:** *propuesta:* de 5 a 10 minutos. Basta para abrir las apps del guion, y queda lejos del límite automático de 60 minutos.
+- **Quién coordina:** *por definir.* Una persona del equipo agenda las rondas, lleva las fichas y comprueba la recepción.
 
 ## Escenarios y rondas
 
@@ -27,6 +34,16 @@ La identidad del usuario cambia en ambos casos; la diferencia entre A y B es el 
 6. Revisar recepción e integridad antes de dar la ronda por válida. No prolongar ni modificar retrospectivamente los tiempos para incluir eventos.
 
 No se simula violencia ni se realizan recorridos en zonas de riesgo. El escenario A puede usar un lugar conocido y seguro o un horario distinto acordado.
+
+**Siempre de día y nunca en la vía pública de noche.** El consentimiento firmado promete «en un lugar seguro y de día», así que una «hora inusual» del escenario A tiene que ser una hora inusual **con luz de día**.
+
+**Prohibido, en cualquier escenario:**
+
+- Abrir mensajes, fotos, correos o archivos personales. Si una app no crítica del guion muestra contenido personal al abrirla, se cierra sin leerlo; por eso conviene acordar antes con el dueño qué apps se abren.
+- Iniciar sesión, hacer transacciones o pedir claves.
+- Hacer cualquier cosa fuera del guion.
+
+**Si alguien olvida cerrar el modo simulacro:** el límite automático lo cierra a los 60 minutos. Lo capturado mientras el dueño ya usaba su celular quedaría marcado como simulacro, así que esa ronda se anota como *incompleta* en la ficha, con el motivo, y no entra a la evaluación. Se repite otro día.
 
 ## Comprobación técnica
 
@@ -54,6 +71,6 @@ Guardar la ficha identificable en el espacio restringido del estudio, no en Git.
 
 ## Pendientes que este documento no resuelve
 
-Verificar la pantalla y el circuito de inicio/cierre con Steven; ejecutar las rondas con los participantes que hayan aceptado; comprobar en backend la ingesta y los intervalos; medir los resultados cuando existan datos. El issue #42 del repositorio original no fue accesible desde esta conexión, por lo que no se declara cerrado.
+Verificar la pantalla y el circuito de inicio/cierre con Steven; ejecutar las rondas con los participantes que hayan aceptado; comprobar en backend la ingesta y los intervalos; medir los resultados cuando existan datos.
 
 Referencias internas: [PLAN §6.5](PLAN.md), [tabla y restricciones](../supabase/migrations/0007_simulacros.sql), [inicio](../contracts/eventos/simulacro.iniciado.v1.json), [cierre](../contracts/eventos/simulacro.terminado.v1.json), [conjuntos de evaluación](../ml/contextapp_ml/conjuntos.py).
