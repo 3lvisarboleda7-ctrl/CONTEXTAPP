@@ -24,6 +24,8 @@ La hoja de ruta de `paradas/` está en [ml/README.md](../ml/README.md#hoja-de-ru
 - Cada servicio escribe solo en **su esquema** de `postgres-servicios` (`ingesta`, `calidad`, `paradas`, `registro`, `adaptacion`).
 - Todo consumidor es idempotente (deduplica por `id` del evento) y su cola con DLQ está en [infra/rabbitmq/definitions.json](../infra/rabbitmq/definitions.json).
 - Todo consumidor atiende `participante.retirado` borrando lo suyo (coreografía, [PLAN §8.3](../docs/PLAN.md#83-catálogo-de-eventos-cloudevents-10-prefijo-peunicontextapp)) y deja de usar un tipo de dato cuando llega `consentimiento.cambiado` con el consentimiento revocado.
+- `ingesta` borra además las tablas del participante en Supabase. Si una migración agrega una tabla con `participante_id`, hay que decidir su destino en `TABLAS_SUPABASE_DEL_PARTICIPANTE`: `test_derechos.py` falla hasta entonces.
+- Toda tabla nueva de un servicio con `participante_id` o `participante` entra sola en la copia completa (`ingesta_svc/copia.py`, [infra/README](../infra/README.md#si-un-participante-pide-sus-datos-o-se-retira)).
 - Cada servicio tiene su carpeta `tests/`. En la Fase 2 cada uno tendrá su `Dockerfile`.
 
 ## Uso

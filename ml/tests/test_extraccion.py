@@ -7,7 +7,9 @@ from contextapp_ml.extraccion import (
     COLUMNAS_HORA,
     CONSULTAS_PC,
     CONSULTAS_SUPABASE,
+    _sin_retirados,
     a_lima,
+    borrar_retirados,
     guardar,
     leer,
     normalizar,
@@ -61,3 +63,44 @@ def test_un_parquet_por_participante_y_se_vuelve_a_leer(tmp_path):
     leido = leer(tmp_path)["ubicaciones"]
     assert leido.loc[0, "codigo"] == "P01"
     assert str(leido["capturado_en"].dt.tz) == "America/Lima"
+
+
+def _participantes():
+    t = datetime(2026, 11, 4, 15, 0, tzinfo=UTC)
+    return pd.DataFrame(
+        {"participante_id": [P, "otro"], "codigo": ["P01", "P02"], "retirado_en": [t, None]}
+    )
+
+
+def test_borra_la_carpeta_de_quien_se_retiro_y_nada_mas(tmp_path):
+    for codigo in ("P01", "P02"):
+        (tmp_path / codigo).mkdir()
+        (tmp_path / codigo / "usos.parquet").write_bytes(b"x")
+
+    assert borrar_retirados(_participantes(), tmp_path) == ["P01"]
+
+    assert not (tmp_path / "P01").exists()
+    assert (tmp_path / "P02" / "usos.parquet").exists()
+
+
+def test_un_retirado_sin_carpeta_no_es_un_error(tmp_path):
+    assert borrar_retirados(_participantes(), tmp_path) == []
+
+
+def test_lo_de_un_retirado_no_se_vuelve_a_escribir(tmp_path):
+    """Si la ingesta aún no procesó el retiro, sus filas siguen en las bases."""
+    t = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)
+    tablas = {
+        "participantes": _participantes(),
+        "ubicaciones": pd.DataFrame(
+            {
+                "participante_id": [P, "otro"],
+                "evento_id": ["e1", "e2"],
+                "capturado_en": [t, t],
+                "recibido_en": [t, t],
+            }
+        ),
+    }
+    retirados = _participantes().iloc[[0]]
+    escritos = guardar(_sin_retirados(normalizar(tablas), retirados), tmp_path)
+    assert escritos == [tmp_path / "P02" / "ubicaciones.parquet"]
