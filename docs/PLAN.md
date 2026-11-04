@@ -432,6 +432,7 @@ Cifras medidas en dev con P05 (Redmi, 27/10–01/11, 5 días completos): el outb
 | **Total en Supabase** | | **≈ 190 MB de 500** | |
 | `usos`, `sesiones`, `movimiento` | PC (Postgres, disco D:) | ≈ 0,5 GB | Respaldo diario (§16) |
 | Eventos crudos (copia del outbox) | PC | ≈ 2,2 GB | Permiten reprocesar si un normalizador tenía un error |
+| Esquema `paradas` (puntos, paradas, lugares) | PC | Menos que `usos` | Vista para vigilar la recolección; `ml/` no la usa. Se reduce a 3 decimales el 31/12 |
 | Modelos ONNX | Supabase Storage (1 GB, compartido con las APK) | < 2 MB por persona | Se conservan las 3 últimas APK publicadas |
 
 **Transferencia (5 GB al mes).** El relay baja cada evento una vez (≈ 1,3 GB al mes con 80 personas). Lo caro son las actualizaciones de la APK: 80 descargas de ~30 MB son ≈ 2,4 GB. **Como máximo una actualización para todos al mes**; la v2 del launcher va solo al equipo y voluntarios (§11).

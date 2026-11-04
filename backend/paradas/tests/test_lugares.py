@@ -43,9 +43,9 @@ def test_la_ventana_de_casa_salta_el_fin_de_semana():
 
 
 def test_la_ventana_se_cuenta_en_hora_de_lima_aunque_llegue_en_utc():
-    """Las 01:00 UTC del martes son las 20:00 del lunes en Lima."""
-    inicio = datetime(2026, 11, 3, 1, 0, tzinfo=UTC)
-    assert segundos_en_ventana(inicio, inicio + timedelta(hours=1), VENTANA_CASA) == 3600
+    """Las 22:00 UTC del lunes son las 17:00 en Lima: la noche todavía no empieza."""
+    inicio = datetime(2026, 11, 2, 22, 0, tzinfo=UTC)
+    assert segundos_en_ventana(inicio, inicio + timedelta(hours=1), VENTANA_CASA) == 0
 
 
 def test_encuentra_la_casa_y_la_uni():

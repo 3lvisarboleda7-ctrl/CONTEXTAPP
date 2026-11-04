@@ -29,7 +29,7 @@ Levanta RabbitMQ + Postgres (misma imagen que Supabase) en puertos aparte (5434/
 | `relay/` | Puente outbox de Supabase ↔ RabbitMQ | escrito |
 | `ingesta/` | INGESTA: valida, normaliza y persiste cada evento. Histórico en la PC, barrido del outbox, `rellenar.py` | escrito |
 | `calidad/` | Cobertura por participante → `calidad.alerta.v1` | escrito |
-| `paradas/` | PROCESAMIENTO: paradas y lugares habituales | pendiente |
+| `paradas/` | PROCESAMIENTO: paradas y lugares habituales. Vista para vigilar la recolección, no alimenta el modelo | escrito |
 | `registro_modelos/` | Publica ONNX + umbrales + métricas → `modelo.publicado.v1` | pendiente (S5) |
 | `adaptacion/` | ADAPTACIÓN: "fui yo", recalibración | pendiente (S6) |
 

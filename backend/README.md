@@ -8,7 +8,7 @@ Cada servicio es un paquete independiente del workspace. Los servicios **nunca s
 | `relay/` | `relay_svc` | Puente outbox de Supabase ↔ RabbitMQ | Elvis | **escrito** |
 | `ingesta/` | `ingesta_svc` | INGESTA: valida, normaliza y persiste cada evento. Desde el plan 2.2, el histórico (`usos`, `sesiones`, `movimiento` y la copia de cada sobre) va al esquema `ingesta` de la PC y a Supabase solo `ubicaciones` y `simulacros`; una vez por hora barre del outbox lo que ya está en la PC y tiene más de 3 días (`barrido.py`). `python -m ingesta_svc.rellenar` copia a la PC lo ingerido antes del cambio | Elvis | **escrito** |
 | `calidad/` | `calidad_svc` | Cobertura por participante → `calidad.alerta.v1` | Elvis | **escrito** |
-| `paradas/` | `paradas_svc` | PROCESAMIENTO: paradas y lugares habituales diarios | Juan | pendiente |
+| `paradas/` | `paradas_svc` | PROCESAMIENTO: paradas y lugares habituales diarios, en el esquema `paradas` de la PC. Es una vista para vigilar la recolección: `ml/` calcula los suyos solo con los días de entrenamiento | Elvis | **escrito** |
 | `registro_modelos/` | `registro_svc` | Publica el ONNX, los umbrales y las métricas → `modelo.publicado.v1` | Elvis | pendiente (S3) |
 | `adaptacion/` | `adaptacion_svc` | ADAPTACIÓN: "fui yo", recalibración, cambio de hábitos | Elvis | pendiente (S5) |
 | `lanzador_fase1.py` | — | Fase 1: los consumidores en un proceso; saltea los que no existen | Elvis | **escrito** |
