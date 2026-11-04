@@ -101,6 +101,11 @@ CI (`.github/workflows/`): `backend.yml`, `ml.yml`, `contratos.yml`, `permisos.y
 - **Nunca `git reset --hard` con trabajo sin commitear.** Ya costó perder 14 archivos escritos. Commitear antes de sincronizar con el remoto.
 - **Ante cualquier falla de la PC (Docker, Postgres, colas, DLQ), mirar primero `infra/README.md` → «Fallas conocidas y qué hacer»**: síntoma, detección, contingencia y el registro de incidentes. Una falla nueva se agrega ahí.
 - **Docker Desktop puede estar abierto sin responder.** `docker ps` se cuelga sin error: probar `docker info` con un tiempo límite antes de asumir que la Fase 1 corre. Sin ella, nada sale del outbox de Supabase.
+- **_Healthy_ no significa que los datos lleguen.** El 03/11 la ingesta llevaba horas sin poder escribir y el contenedor seguía *healthy*. Para comprobar la cadena, seguir un evento real: `publicado_en` en el outbox → `ingesta.q` en 0 → `ingesta.eventos`, y comparar conteos.
+- **Los logs de Docker están en UTC:** restar 5 h, y comparar con la hora del último reinicio antes de creer que un error es de ahora.
+- **El `delivery-limit: 5` no frena los reintentos:** en RabbitMQ 4 un `nack` con `requeue` no cuenta. Los fallos pasajeros se quedan en la cola reintentando cada 5 s; a la DLQ solo llega lo rechazado sin reencolar.
+- **Antes de informar el estado o de tocar un archivo, `git fetch` y mirar `origin/main`.** El 02/11 un PDF se regeneró en paralelo por dos personas, y el estado de ML se informó mal por leer un `main` local atrasado.
+- **Toda prueba nueva se comprueba rompiendo el código:** tiene que fallar. El 03/11 una prueba de pausa pasaba también sin la pausa.
 - **Una cuenta, un celular.** Iniciar sesión con la misma cuenta en dos celulares mezcla dos aparatos en un solo "dueño" (pasó con P05 en dev). En dev, una cuenta por celular de prueba.
 
 ## Flujo de ramas
