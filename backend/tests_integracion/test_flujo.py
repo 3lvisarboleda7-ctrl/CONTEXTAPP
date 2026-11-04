@@ -581,6 +581,11 @@ async def test_calidad_se_recupera_si_se_corta_la_conexion(servicios, datos, alt
     antes = sobre("sesion.iniciada.v1", {"sesionId": SESION}, alta)
     despues = sobre("sesion.iniciada.v1", {"sesionId": SESION}, alta)
 
+    # Si no, la espera de abajo puede consultar la tabla antes de que el
+    # consumidor la cree (pasó en el CI, no en Windows).
+    async with servicios.cursor() as cur:
+        await idempotencia.preparar(cur, consumidor_calidad.ESQUEMA)
+
     async def contado(evento_id: str) -> bool:
         async with servicios.cursor() as cur:
             for _ in range(100):
