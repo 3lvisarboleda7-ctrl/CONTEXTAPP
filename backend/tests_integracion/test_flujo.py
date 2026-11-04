@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 import psycopg
 import pytest
 from calidad_svc import cobertura
+from calidad_svc import consumidor as consumidor_calidad
 from conftest import LIMA, SIN_ENTORNO, como_json, sobre
 from contextapp_comun import Publicador, bus, idempotencia
 from contextapp_comun import observabilidad as obs
@@ -570,6 +571,52 @@ async def test_la_ingesta_se_recupera_si_se_corta_la_conexion(
             "select count(*) from public.ubicaciones where participante_id = %s", (p,)
         )
         assert (await cur.fetchone())[0] == 2, "el segundo evento no llegó a Supabase"
+
+
+async def test_calidad_se_recupera_si_se_corta_la_conexion(servicios, datos, alta, monkeypatch):
+    """El mismo patrón de la ingesta, con su conexión a la PC: tras un reinicio
+    de Postgres, la cobertura dejaría de contarse sin que nada lo avisara.
+    """
+    monkeypatch.setattr(bus, "ESPERA_TRANSITORIO_S", 0.1)
+    antes = sobre("sesion.iniciada.v1", {"sesionId": SESION}, alta)
+    despues = sobre("sesion.iniciada.v1", {"sesionId": SESION}, alta)
+
+    async def contado(evento_id: str) -> bool:
+        async with servicios.cursor() as cur:
+            for _ in range(100):
+                await cur.execute(
+                    "select 1 from calidad.eventos_procesados where evento_id = %s", (evento_id,)
+                )
+                if await cur.fetchone():
+                    return True
+                await asyncio.sleep(0.2)
+        return False
+
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel(publisher_confirms=True)
+        await (await canal.declare_queue("calidad.q", passive=True)).purge()
+        pub = Publicador(canal)
+        await pub.preparar()
+
+        parar = asyncio.Event()
+        tarea = asyncio.create_task(consumidor_calidad.correr(parar))
+        try:
+            await pub.publicar(sb.leer(antes))
+            assert await contado(antes["id"]), "ni siquiera sin corte"
+
+            async with datos.cursor() as cur:
+                await cur.execute(
+                    "select count(pg_terminate_backend(pid)) from pg_stat_activity"
+                    " where backend_type = 'client backend' and pid <> all(%s)",
+                    ([datos.info.backend_pid, servicios.info.backend_pid],),
+                )
+                assert (await cur.fetchone())[0] >= 1, "no se cortó la conexión"
+
+            await pub.publicar(sb.leer(despues))
+            assert await contado(despues["id"]), "no se recuperó del corte"
+        finally:
+            parar.set()
+            await asyncio.wait_for(tarea, 15)
 
 
 async def test_un_transitorio_sigue_en_la_cola_y_no_va_a_la_dlq(alta, monkeypatch):

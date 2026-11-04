@@ -35,11 +35,15 @@ def url_servicios() -> str:
     raise RuntimeError("Falta SERVICIOS_DB_URL. Copiar infra/.env.example a infra/.env.")
 
 
+async def _conectar() -> psycopg.AsyncConnection:
+    return await psycopg.AsyncConnection.connect(url_servicios(), autocommit=False)
+
+
 async def correr(parar: asyncio.Event | None = None) -> None:
     log = obs.configurar_log(SERVICIO)
     parar = parar or asyncio.Event()
 
-    con = await psycopg.AsyncConnection.connect(url_servicios(), autocommit=False)
+    con = await _conectar()
     async with con.transaction(), con.cursor() as cur:
         await idempotencia.preparar(cur, ESQUEMA)
         await cobertura.preparar(cur)
@@ -51,6 +55,12 @@ async def correr(parar: asyncio.Event | None = None) -> None:
         await publicador.preparar()
 
         async def manejar(s: Sobre) -> None:
+            # Una conexión cortada no se recupera sola, y el error no tumba el
+            # servicio: solo devuelve el evento a la cola (ver ingesta_svc).
+            nonlocal con
+            if con.closed:
+                log.warning("se cortó la conexión a la PC: reconectando")
+                con = await _conectar()
             async with con.transaction(), con.cursor() as cur:
                 if not await idempotencia.marcar(
                     cur, ESQUEMA, s.id, s.participante, s.tipo
@@ -78,7 +88,12 @@ async def correr(parar: asyncio.Event | None = None) -> None:
         async def revisar_periodicamente() -> None:
             while not parar.is_set():
                 try:
-                    async with con.transaction(), con.cursor() as cur:
+                    # Conexión propia: la del consumidor no se puede usar a la vez.
+                    async with (
+                        await _conectar() as propia,
+                        propia.transaction(),
+                        propia.cursor() as cur,
+                    ):
                         await alertas.revisar(cur, publicador, log)
                 except Exception as e:
                     # Que falle la revisión no debe tumbar el conteo: lo que no
