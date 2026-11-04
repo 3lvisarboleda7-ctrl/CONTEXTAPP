@@ -119,3 +119,5 @@ CI (`.github/workflows/`): `backend.yml`, `ml.yml`, `contratos.yml`, `permisos.y
 - **Variables del modelo (`features.py`)** → tienen que coincidir con el Kotlin de `mobile/.../inferencia/Features.kt`, verificado por los 200 vectores de `ml/paridad/` (tolerancia < 1e-4). No hay paquete Python compartido entre `backend/` y `ml/` a propósito.
 - **Arrancar/parar la infraestructura local** → `infra/README.md → Arrancar y parar`.
 - **Entender qué cambió de la v1 a la v2** → `README.md` (encabezado) y `docs/PLAN.md §1`.
+- **Saber qué falta** → `docs/PENDIENTES.md`, la lista con casillas: marcar lo que se termine y agregar lo nuevo.
+- **Pruebas, hallazgos y soluciones** → `docs/HALLAZGOS.md`, antes de investigar algo que quizá ya se descartó. Lo nuevo se anota ahí, con su evidencia, y solo si resistió las pruebas.
