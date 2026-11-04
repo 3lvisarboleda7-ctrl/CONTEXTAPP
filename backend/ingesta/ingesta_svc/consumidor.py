@@ -41,12 +41,21 @@ def url_supabase() -> str:
     raise RuntimeError("Falta SUPABASE_DB_URL.")
 
 
+async def _conectar_local() -> psycopg.AsyncConnection:
+    return await psycopg.AsyncConnection.connect(url_servicios(), autocommit=True)
+
+
+async def _conectar_datos() -> psycopg.AsyncConnection:
+    """_procesar abre transacciones, así que necesita autocommit apagado."""
+    return await psycopg.AsyncConnection.connect(url_supabase(), autocommit=False)
+
+
 async def correr(parar: asyncio.Event | None = None) -> None:
     log = obs.configurar_log(SERVICIO)
     parar = parar or asyncio.Event()
 
-    con_local = await psycopg.AsyncConnection.connect(url_servicios(), autocommit=True)
-    con_datos = await psycopg.AsyncConnection.connect(url_supabase(), autocommit=False)
+    con_local = await _conectar_local()
+    con_datos = await _conectar_datos()
 
     async with con_local.cursor() as cur:
         await idempotencia.preparar(cur, ESQUEMA)
@@ -54,6 +63,16 @@ async def correr(parar: asyncio.Event | None = None) -> None:
     log.info("esquema %s listo", ESQUEMA)
 
     async def manejar(s: Sobre) -> None:
+        # Una conexión cortada no se recupera sola, y el error no tumba el
+        # servicio: solo devuelve el evento a la cola. Sin reabrirla aquí se
+        # reintenta para siempre (pasó el 03/11, con el contenedor en healthy).
+        nonlocal con_local, con_datos
+        if con_local.closed:
+            log.warning("se cortó la conexión a la PC: reconectando")
+            con_local = await _conectar_local()
+        if con_datos.closed:
+            log.warning("se cortó la conexión a Supabase: reconectando")
+            con_datos = await _conectar_datos()
         await _procesar(con_local, con_datos, s, log)
 
     tarea_barrido = asyncio.create_task(_barrer_cada_hora(parar, log), name="barrido")

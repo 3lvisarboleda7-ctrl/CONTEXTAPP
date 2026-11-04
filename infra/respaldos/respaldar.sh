@@ -9,7 +9,8 @@
 #     bash infra/respaldos/respaldar.sh
 #
 # Variables (opcionales):
-#   RESPALDOS_DIR        carpeta destino (por defecto /d/respaldos/contextapp)
+#   RESPALDOS_DIR        carpeta destino (por defecto /c/respaldos/contextapp: el SSD,
+#                        otro disco físico que el de los datos de Docker, en D:)
 #   RESPALDOS_CONSERVAR  cuántos respaldos guardar (por defecto 14)
 #
 # Necesita la Fase 1 corriendo (el contenedor postgres-servicios). El respaldo
@@ -19,7 +20,7 @@
 set -euo pipefail
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-destino="${RESPALDOS_DIR:-/d/respaldos/contextapp}"
+destino="${RESPALDOS_DIR:-/c/respaldos/contextapp}"
 conservar="${RESPALDOS_CONSERVAR:-14}"
 
 compose() { docker compose -f "$raiz/infra/docker-compose.fase1.yml" "$@"; }
