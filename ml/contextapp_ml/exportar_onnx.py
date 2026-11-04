@@ -3,6 +3,10 @@
 Contrato: entrada float32 [N, d], salida puntaje float64 [N]; un puntaje
 mayor significa mayor anomalía. La exportación no selecciona un ganador
 ni inventa umbrales: debe recibir un modelo ya ajustado y vectores de control.
+
+Con NaN o infinito en la entrada, varios modelos devuelven NaN, y una comparación
+con NaN siempre es falsa: el launcher dejaría pasar sin pedir PIN. Quien lea el
+puntaje en el celular tiene que tratar un NaN como riesgo alto, no como bajo.
 """
 
 from hashlib import sha256
@@ -21,6 +25,12 @@ from contextapp_ml.modelos import Autoencoder, BosqueAislamiento, KVecinos, Supe
 OPSET = 17
 TOLERANCIA = 1e-4
 TAMANO_MAXIMO = 5 * 1024 * 1024
+# `familia` de contracts/eventos/modelo.publicado.v1.json y de public.modelos.
+FAMILIA_CONTRATO = {"bosque": "random_forest"}
+
+
+def familia_contrato(nombre: str) -> str:
+    return FAMILIA_CONTRATO.get(nombre, nombre)
 
 
 def _constante(nombre, valor):
@@ -220,7 +230,8 @@ def exportar(modelo, ruta, vectores, grupo="LTM"):
     temporal.write_bytes(contenido)
     temporal.replace(ruta)
     return {
-        "algoritmo": modelo.nombre, "grupo": grupo, "entrada": "entrada",
+        "algoritmo": modelo.nombre, "familia": familia_contrato(modelo.nombre),
+        "grupo": grupo, "entrada": "entrada",
         "salida": "puntaje", "tipo_entrada": "float32", "tipo_salida": "float64", "dimension": len(features.nombres(grupo)),
         "tamano_bytes": len(contenido), "sha256": sha256(contenido).hexdigest(), **control,
     }

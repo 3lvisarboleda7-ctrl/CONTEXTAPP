@@ -100,3 +100,41 @@ def test_conjuntos_vacios_conservan_el_formato_sin_fallar():
     conjuntos = armar_conjuntos(usos, SIN_SIMULACROS, DUENO)
     assert all(tabla.empty for tabla in conjuntos.values())
     assert all("etiqueta" in tabla.columns for tabla in conjuntos.values())
+
+
+def test_el_corte_de_semanas_usa_el_dia_de_lima():
+    """Las 20:00 en Lima ya son el día siguiente en UTC: el corte no puede depender de eso."""
+    inicio = uso(DUENO, LUNES + timedelta(hours=10))
+    ultimo_dia_entrena = uso(DUENO, LUNES + timedelta(days=20, hours=20))
+    assert asignar_division(usos_de([inicio, ultimo_dia_entrena])).tolist() == [
+        "entrenamiento",
+        "entrenamiento",
+    ]
+
+
+def test_un_simulacro_anterior_no_corre_el_inicio_del_participante():
+    """Los días se cuentan desde el primer uso REAL (el docstring de asignar_division)."""
+    simulado = uso(DUENO, LUNES - timedelta(days=10), "banca", origen="simulacro")
+    real = uso(DUENO, LUNES + timedelta(hours=10))
+    assert asignar_division(usos_de([simulado, real])).iloc[1] == "entrenamiento"
+    real_tardio = uso(DUENO, LUNES + timedelta(days=15, hours=10))
+    division = asignar_division(usos_de([simulado, real, real_tardio]))
+    assert division.iloc[2] == "entrenamiento"
+
+
+def test_el_simulacro_de_otro_no_es_un_impostor_cruzado():
+    filas = un_mes(DUENO) + [
+        uso(OTRO, LUNES + timedelta(days=d, hours=10), "mensajeria", origen="simulacro")
+        for d in range(35)
+    ]
+    conjuntos = armar_conjuntos(usos_de(filas), SIN_SIMULACROS, DUENO)
+    for nombre in ("entrenamiento", "validacion", "prueba_cruzados"):
+        assert (conjuntos[nombre]["etiqueta"] == 1).sum() == 0, nombre
+
+
+def test_las_categorias_del_dueno_salen_solo_de_su_entrenamiento():
+    """Si salieran también de la prueba, el conjunto de prueba decidiría a sus impostores."""
+    del_dueno = un_mes(DUENO) + [uso(DUENO, LUNES + timedelta(days=30, hours=15), "compras")]
+    ajenos = [uso(OTRO, LUNES + timedelta(days=30, hours=16), "compras")]
+    conjuntos = armar_conjuntos(usos_de(del_dueno + ajenos), SIN_SIMULACROS, DUENO)
+    assert (conjuntos["prueba_cruzados"]["etiqueta"] == 1).sum() == 0

@@ -8,6 +8,7 @@ import numpy as np
 import onnxruntime as ort
 import pytest
 
+from contextapp_ml import exportar_onnx
 from contextapp_ml.exportar_onnx import comprobar, convertir, exportar
 from contextapp_ml.modelos import ALGORITMOS, crear
 from contextapp_ml.paridad import modelo_demo, vectores_demo
@@ -37,6 +38,29 @@ def test_exportacion_invalida_conserva_archivo_existente(tmp_path):
     with pytest.raises(ValueError, match="matriz"):
         exportar(modelo, salida, x[:, :2], "LTM")
     assert salida.read_bytes() == b"anterior"
+
+
+def test_rechaza_un_grafo_que_no_da_lo_mismo_que_el_modelo():
+    """Es la garantía de paridad: un grafo de otro modelo no se puede publicar."""
+    x = vectores_demo()
+    modelo = crear("knn").ajustar(x[:20])
+    otro = crear("knn").ajustar(x[100:120])
+    with pytest.raises(ValueError, match="Paridad fallida"):
+        comprobar(modelo, convertir(otro), x)
+
+
+def test_la_meta_de_tamano_es_la_del_plan():
+    assert exportar_onnx.TAMANO_MAXIMO == 5 * 1024 * 1024
+
+
+def test_rechaza_un_modelo_que_no_cabe_y_no_deja_archivo(tmp_path, monkeypatch):
+    x = vectores_demo()
+    modelo = crear("knn").ajustar(x[:20])
+    monkeypatch.setattr(exportar_onnx, "TAMANO_MAXIMO", 10)
+    salida = tmp_path / "modelo.onnx"
+    with pytest.raises(ValueError, match="5 MiB"):
+        exportar(modelo, salida, x)
+    assert not salida.exists()
 
 
 @pytest.mark.parametrize("nombre", ["regresion_logistica", "knn", "isolation_forest", "autoencoder"])
