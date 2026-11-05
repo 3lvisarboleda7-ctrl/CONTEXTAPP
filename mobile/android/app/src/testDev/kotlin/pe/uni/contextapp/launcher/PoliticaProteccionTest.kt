@@ -1,0 +1,56 @@
+package pe.uni.contextapp.launcher
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class PoliticaProteccionTest {
+
+    private val umbrales = Umbrales(p95 = 0.6, p99 = 0.9)
+
+    private fun nivel(puntaje: Double, critica: Boolean = true) =
+        PoliticaProteccion.nivel(puntaje, umbrales, critica)
+
+    @Test
+    fun bajoElP95SeAbre() {
+        assertEquals(NivelProteccion.NORMAL, nivel(0.1))
+        assertEquals(NivelProteccion.NORMAL, nivel(0.6)) // El borde todavía es del dueño.
+    }
+
+    @Test
+    fun entreP95yP99PideElPin() {
+        assertEquals(NivelProteccion.PIN, nivel(0.61))
+        assertEquals(NivelProteccion.PIN, nivel(0.9))
+    }
+
+    @Test
+    fun sobreElP99Oculta() {
+        assertEquals(NivelProteccion.OCULTA, nivel(0.91))
+    }
+
+    @Test
+    fun unPuntajeQueNoEsNumeroEsRiesgoAlto() {
+        assertEquals(NivelProteccion.OCULTA, nivel(Double.NaN))
+        assertEquals(NivelProteccion.OCULTA, nivel(Double.POSITIVE_INFINITY))
+        assertEquals(NivelProteccion.OCULTA, nivel(Double.NEGATIVE_INFINITY))
+    }
+
+    @Test
+    fun lasAppsNoCriticasSeAbrenSiempre() {
+        assertEquals(NivelProteccion.NORMAL, nivel(5.0, critica = false))
+        assertEquals(NivelProteccion.NORMAL, nivel(Double.NaN, critica = false))
+    }
+
+    @Test
+    fun usaLosUmbralesDelMovimiento() {
+        val porMovimiento = UmbralesPorMovimiento(quieto = umbrales, enMovimiento = Umbrales(0.8, 0.95))
+        assertEquals(NivelProteccion.PIN, PoliticaProteccion.nivel(0.7, porMovimiento.para(enMovimiento = false), true))
+        assertEquals(NivelProteccion.NORMAL, PoliticaProteccion.nivel(0.7, porMovimiento.para(enMovimiento = true), true))
+    }
+
+    @Test
+    fun rechazaUmbralesInvalidos() {
+        assertThrows(IllegalArgumentException::class.java) { Umbrales(0.9, 0.6) }
+        assertThrows(IllegalArgumentException::class.java) { Umbrales(Double.NaN, 0.9) }
+    }
+}
