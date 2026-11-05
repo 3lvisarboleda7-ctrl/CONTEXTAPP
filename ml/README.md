@@ -75,6 +75,7 @@ Estado y limitaciones locales: [ENTREGA_JUAN.md](../docs/apoyo/ENTREGA_JUAN.md#e
 
 ## Reglas
 
+- **Si dueño e impostor se comportan igual, el AUC tiene que rondar 0,5.** Lo comprueba `tests/test_controles.py` con el pipeline completo: fuera de ahí hay una fuga, no un buen modelo. Tiene que seguir pasando después de tocar `conjuntos.py`, `features.py` o `evaluar.py`. Los hallazgos de estas pruebas están en [docs/HALLAZGOS.md](../docs/HALLAZGOS.md).
 - **Los datos reales nunca entran a git.** Van en `ml/datos/`. Con 20+ participantes y coordenadas, un parquet subido por error es una brecha de datos personales (Ley 29733), no un descuido.
 - **Ninguna variable usa la identidad de la app** (paquete ni *hash*). Si se usara, un impostor cruzado se delataría solo por tener apps distintas y el modelo aprendería a reconocer *otro celular*, no *otra persona* ([PLAN §9.2](../docs/PLAN.md#92-variables)).
 - **División temporal, nunca aleatoria:** semanas 1–3 entrenar, semana 4 validar y fijar umbrales, semana 5 probar. La escala de variables y el remuestreo se ajustan **solo** con los datos de entrenamiento.

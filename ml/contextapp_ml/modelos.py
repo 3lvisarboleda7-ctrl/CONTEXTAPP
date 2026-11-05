@@ -38,9 +38,14 @@ def _clasificador(nombre: str):
                 max_depth=8, min_samples_leaf=5, class_weight="balanced", random_state=SEMILLA
             )
         case "bosque":
+            # Limitado para caber en la meta de 5 MiB (PLAN §9.8): con 200 árboles sin tope de
+            # profundidad pesaba de 17 a 31 MiB y `exportar` lo rechazaba. Con datos inventados el
+            # AUC no cambió; en dev, con un solo dueño, LTM bajó de 0,91 a 0,86 y LT quedó igual.
+            # Volver a compararlo al congelar el dataset (docs/HALLAZGOS.md).
             return RandomForestClassifier(
-                n_estimators=200,
-                min_samples_leaf=3,
+                n_estimators=100,
+                max_depth=12,
+                min_samples_leaf=5,
                 class_weight="balanced",
                 n_jobs=-1,
                 random_state=SEMILLA,
