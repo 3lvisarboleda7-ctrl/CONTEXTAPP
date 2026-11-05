@@ -124,10 +124,33 @@ def _grafo_sklearn(modelo, d):
         opciones = {id(estimador): {"zipmap": False}}
     else:
         opciones = {id(estimador): {"score_samples": True}}
+    es_bosque = isinstance(modelo, Supervisado) and modelo.nombre == "bosque"
     proto = convert_sklearn(
-        modelo.tuberia, initial_types=[("entrada", FloatTensorType([None, d]))],
+        estimador if es_bosque else modelo.tuberia,
+        initial_types=[("normalizada" if es_bosque else "entrada",
+                        FloatTensorType([None, d]))],
         target_opset={"": OPSET, "ai.onnx.ml": 3}, options=opciones,
     )
+    if es_bosque:
+        # En la versión de scikit-learn fijada por uv.lock, StandardScaler
+        # convierte media y escala al dtype de entrada y hace Sub y Div.
+        # ONNX Scaler multiplica por el inverso: un ULP puede cambiar de hoja.
+        # Replicamos las operaciones float32, sin cambiar el bosque entrenado.
+        escala = modelo.tuberia[0]
+        proto.graph.input[0].name = "entrada"
+        proto.graph.initializer.extend([
+            _constante("contextapp_media32", escala.mean_.astype(np.float32)),
+            _constante("contextapp_escala32", escala.scale_.astype(np.float32)),
+        ])
+        nodos = [
+            helper.make_node("Sub", ["entrada", "contextapp_media32"],
+                             ["contextapp_centrada32"]),
+            helper.make_node("Div", ["contextapp_centrada32", "contextapp_escala32"],
+                             ["normalizada"]),
+        ]
+        originales = list(proto.graph.node)
+        del proto.graph.node[:]
+        proto.graph.node.extend(nodos + originales)
     if isinstance(modelo, Supervisado):
         probabilidades = proto.graph.output[1].name
         proto.graph.initializer.append(
