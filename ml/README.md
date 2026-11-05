@@ -32,11 +32,11 @@ uv sync --locked
 uv run python -m pytest tests
 ```
 
-GitHub Actions ejecuta `ruff` y estas pruebas en cada PR que cambie `ml/` ([workflow ML](../.github/workflows/ml.yml)). No necesita credenciales de Supabase. La paridad Python–Kotlin se incorporará cuando existan la exportación ONNX y los 200 vectores.
+GitHub Actions ejecuta `ruff` y estas pruebas en cada PR que cambie `ml/` ([workflow ML](../.github/workflows/ml.yml)). No necesita credenciales de Supabase. La paridad Python–ONNX CPU se comprueba con 200 vectores sintéticos. La prueba Kotlin/Android también pasó en emulador; el workflow separado [Paridad Android](../.github/workflows/paridad-android.yml) permite repetirla. Falta probar los celulares físicos.
 
 Las pruebas usan solo datos inventados (`tests/conftest.py`). `python -m pytest` usa el pytest del entorno y sirve si Windows no resuelve el ejecutable de `uv run pytest`.
 
-Implementados: `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos` y `evaluar`. Pendientes: `ablacion_h1`, `analisis_h2` y `exportar_onnx`.
+Implementados: `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos`, `evaluar`, `exportar_onnx` y la referencia sintética `paridad`. También están implementados `ablacion_h1` y `analisis_h2` ([uso y límites](../docs/HIPOTESIS_JUAN.md)); sus resultados del estudio y la comprobación en celulares físicos siguen pendientes.
 
 ### Entrenar y medir
 
@@ -75,6 +75,7 @@ Estado y limitaciones locales: [ENTREGA_JUAN.md](../docs/apoyo/ENTREGA_JUAN.md#e
 
 ## Reglas
 
+- **Si dueño e impostor se comportan igual, el AUC tiene que rondar 0,5.** Lo comprueba `tests/test_controles.py` con el pipeline completo: fuera de ahí hay una fuga, no un buen modelo. Tiene que seguir pasando después de tocar `conjuntos.py`, `features.py` o `evaluar.py`. Los hallazgos de estas pruebas están en [docs/HALLAZGOS.md](../docs/HALLAZGOS.md).
 - **Los datos reales nunca entran a git.** Van en `ml/datos/`. Con 20+ participantes y coordenadas, un parquet subido por error es una brecha de datos personales (Ley 29733), no un descuido.
 - **Ninguna variable usa la identidad de la app** (paquete ni *hash*). Si se usara, un impostor cruzado se delataría solo por tener apps distintas y el modelo aprendería a reconocer *otro celular*, no *otra persona* ([PLAN §9.2](../docs/PLAN.md#92-variables)).
 - **División temporal, nunca aleatoria:** semanas 1–3 entrenar, semana 4 validar y fijar umbrales, semana 5 probar. La escala de variables y el remuestreo se ajustan **solo** con los datos de entrenamiento.
@@ -152,7 +153,7 @@ No estás en el camino crítico, pero sí tienes tres entregables ([PLAN §14.1]
 
 ### S6–S7 (17–30/11): ONNX y paridad
 
-1. **`exportar_onnx.py`**: `skl2onnx` para los de scikit-learn, `torch.onnx` para el autoencoder.
+1. **`exportar_onnx.py`**: implementado con `skl2onnx` para clasificadores e Isolation Forest y grafos ONNX equivalentes para kNN y la red Linear/ReLU/MSE del autoencoder, comprobados numéricamente contra Python.
 2. **Los 200 vectores de paridad** en `ml/paridad/`: entrada y puntaje esperado, en un formato que Kotlin pueda leer (JSON o CSV). Es el contrato con Steven ([PLAN §12.1](../docs/PLAN.md#121-interfaces-entre-integrantes)) y una prueba de `ml.yml`. Tolerancia < 1e-4.
 3. Pipeline final cerrado antes del **02/12**, para que la evaluación final no sea también depuración.
 
@@ -172,3 +173,20 @@ Es tu semana más importante. El 02/12 se congela el grupo principal y se corre 
 | S9 | Selección del modelo (por FAR, FRR y AUC, no por *accuracy*), interpretabilidad (importancia de variables del Random Forest) y figuras | `reportes/`, `paper/` |
 | S10 | Redacción de métodos y resultados del artículo | `paper/` |
 | S11 | Discusión y limitaciones: muestreo por conveniencia, n pequeño, escenario B, impostores cruzados como aproximación | `paper/` |
+
+## Exportación ONNX y referencia para Android
+
+`contextapp_ml.exportar_onnx.exportar` exporta un modelo ya ajustado con
+su escalado y comprueba sus puntajes contra ONNX Runtime CPU antes de escribirlo.
+Soporta las siete variantes de `modelos.py`, incluyendo kNN y autoencoder.
+La entrada es float32; el puntaje de salida usa float64 para preservar la
+precisión de kNN en casos con pocos ejemplos y distancias grandes.
+
+En [paridad/README.md](paridad/README.md) están el contrato, 200 vectores
+sintéticos y siete modelos de demostración. La comprobación Python–ONNX forma
+parte de las pruebas de ML. Kotlin/Android CPU pasó en un emulador; latencia y batería en celulares físicos siguen pendientes.
+
+Los registros de `origen=prueba` pueden usarse para un ensayo interno explícito.
+No se convierten en `real` ni entran al evaluador oficial.
+El [informe del piloto del 02/11](../docs/PILOTO_INTERNO_2026-11-02.md)
+describe un ensayo temporal reducido de 3/2/2 días y sus límites.

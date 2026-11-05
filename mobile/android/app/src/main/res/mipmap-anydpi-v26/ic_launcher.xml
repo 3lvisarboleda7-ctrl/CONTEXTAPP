@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícono adaptable de ContextApp. Las capas salen de mobile/icono/ con
+     generar.py; el color de fondo cambia en dev (src/dev/res/values). -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_fondo" />
+    <foreground android:drawable="@mipmap/ic_launcher_figura" />
+    <monochrome android:drawable="@mipmap/ic_launcher_monocromo" />
+</adaptive-icon>

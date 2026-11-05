@@ -5,7 +5,15 @@ import pandas as pd
 import pytest
 from conftest import CASA, LUNES, UNI, puntos, uso
 
-from contextapp_ml.evaluar import eer, evaluar_dueno, far_frr, metricas, resumen, umbrales
+from contextapp_ml.evaluar import (
+    eer,
+    evaluar_dueno,
+    far_frr,
+    metricas,
+    perfil_del_dueno,
+    resumen,
+    umbrales,
+)
 
 PARTICIPANTES = [
     ("11111111-1111-1111-1111-111111111111", "P01", 8),
@@ -20,6 +28,32 @@ def test_far_y_frr_en_el_umbral():
     far, frr = far_frr(y, s, 0.5)
     assert far == 0.25  # un impostor de 4 pasó como dueño
     assert frr == 0.25  # un uso del dueño de 4 fue rechazado
+
+
+def test_un_puntaje_justo_en_el_umbral_pasa_como_dueno():
+    """El límite exacto define el FAR y el FRR: tiene que ser el mismo en todo el proyecto."""
+    y = np.array([0, 1])
+    s = np.array([0.5, 0.5])
+    assert far_frr(y, s, 0.5) == (1.0, 0.0)
+
+
+def test_el_perfil_del_dueno_no_incluye_las_ubicaciones_de_un_simulacro():
+    """El simulacro es la prueba: si entrara al perfil, ese lugar ya sería habitual."""
+    pid = "11111111-1111-1111-1111-111111111111"
+    inicio = LUNES + timedelta(hours=10)
+    usos = pd.DataFrame([uso(pid, inicio)])
+    usos["abierta_en"] = pd.to_datetime(usos["abierta_en"])
+    filas = [
+        {**p, "participante_id": pid, "origen": "real"} for p in puntos(inicio, 2, UNI)
+    ] + [
+        {**p, "participante_id": pid, "origen": "simulacro"}
+        for p in puntos(inicio + timedelta(hours=3), 2, CASA)
+    ]
+    ubicaciones = pd.DataFrame(filas)
+    ubicaciones["capturado_en"] = pd.to_datetime(ubicaciones["capturado_en"])
+    perfil = perfil_del_dueno(ubicaciones, usos, pid)
+    assert perfil.historial, "tiene que haber historial real"
+    assert all(abs(lat - UNI[0]) < 1e-6 for lat, _ in perfil.historial)
 
 
 def test_eer_cero_si_separa_perfecto_y_medio_si_es_azar():

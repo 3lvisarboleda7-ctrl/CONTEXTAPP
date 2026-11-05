@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- azulContextApp de lib/ui/comun/tema.dart: el mismo azul del login y
+         de la guía impresa. -->
+    <color name="ic_launcher_fondo">#14213D</color>
+</resources>

@@ -76,3 +76,25 @@ Usa el teléfono. Si Estado muestra registros pendientes, pulsa **Enviar** con i
 Toca el escudo para abrir **Privacidad**. En **Captura**, desactiva el interruptor y comprueba que diga **En pausa**. Al volver a Estado aparecerá **La captura está en pausa**.
 
 Para retomar, activa el interruptor en Privacidad o pulsa **Reanudar** en Estado. La pausa detiene registros nuevos; los registros que ya estaban guardados pueden enviarse.
+
+## 10. Comprobar que la app no puede leer tus mensajes ni tus fotos
+
+ContextApp no viene de Play Store, así que es razonable preguntarse si es un virus. Puedes comprobarlo tú mismo en tu celular, sin confiar en nuestra palabra:
+
+1. Abre **Ajustes → Aplicaciones → ContextApp → Permisos**.
+2. Android solo muestra los permisos que la app pide. En ContextApp verás como mucho **Ubicación** y **Actividad física**, y solo si los aceptaste en el consentimiento.
+3. **No aparecen** SMS, Contactos, Cámara, Micrófono, Teléfono ni Archivos y multimedia: la app no los pide y Android no se los puede dar. Son los que usan las apps maliciosas para robar cuentas bancarias.
+4. Abre **Ajustes → Accesibilidad**. ContextApp **no aparece** entre los servicios instalados: no puede leer ni tocar lo que ves en la pantalla.
+
+El **Acceso a datos de uso** del paso 3 está en otra pantalla (**Acceso especial**) y solo deja saber qué app se abrió y cuánto tiempo, no lo que haces dentro de ella. La lista de permisos de la app está fija desde el inicio del estudio: una actualización no puede agregar uno nuevo sin pedirte otra vez el consentimiento.
+
+## 11. Ver lo que el servidor tiene de ti
+
+En cualquier momento puedes pedir una copia de lo que el servidor guarda a tu nombre:
+
+1. En ContextApp, toca el **escudo** (arriba a la derecha) para abrir **Privacidad**.
+2. Pulsa **Ver una copia de lo que el servidor tiene de mí**.
+3. Verás tu código de participante y el modelo de tu celular, tu perfil, tus consentimientos (con la fecha de cada cambio), las apps que marcaste como críticas, tus ubicaciones (redondeadas a unos 110 metros) y cuántos eventos de cada tipo llegaron en los últimos días.
+4. Con **Copiar** puedes guardarla o enviárnosla si tienes dudas.
+
+No aparece tu nombre ni tu correo personal: en el estudio eres un código. En la misma pantalla de Privacidad puedes pausar la captura, quitar un tipo de dato o retirarte del estudio, sin dar explicaciones.

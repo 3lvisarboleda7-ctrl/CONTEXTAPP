@@ -10,7 +10,7 @@
 | `permisos.yml` | Nuevo, **hecho** | PR y push a `main` o `recoleccion` que toque `mobile/android/` | Compara los permisos del manifiesto con la lista congelada y **falla** si se agregó, se quitó uno o apareció `QUERY_ALL_PACKAGES` |
 | `contratos.yml` | Nuevo, **hecho** | PR y push que toque `contracts/` | Valida los ejemplos contra los JSON Schema en las dos capas, exige que cada schema tenga ejemplos, que los inválidos sigan siendo rechazados y que cada tipo del outbox tenga su schema |
 | `backend.yml` | Nuevo, **hecho** | PR y push que toque `backend/`, `contracts/`, las migraciones o la topología | `ruff` + unitarias, y el flujo completo contra RabbitMQ y una base con la misma imagen de Supabase y las migraciones aplicadas. Además comprueba que `lanzador_fase1.py` arranca de verdad |
-| `ml.yml` | Nuevo, **hecho para el pipeline** | PR y push a `main` o `recoleccion` que toque `ml/` o el workflow; manual | Instala con `uv sync --locked`, ejecuta `ruff`, las pruebas con datos inventados y la ayuda del evaluador. La paridad Python–Kotlin queda pendiente de ONNX y de los 200 vectores |
+| `ml.yml` | Nuevo, **hecho para el pipeline** | PR y push a `main` o `recoleccion` que toque `ml/` o el workflow; manual | Instala con `uv sync --locked`, ejecuta `ruff`, las pruebas con datos sintéticos, la paridad Python–ONNX CPU sobre 200 vectores y la ayuda de los comandos. La ejecución de esas referencias en Kotlin/Android sigue pendiente |
 
 **Minutos de Actions:** en un repo privado gratuito hay 2000 minutos al mes. Una APK tarda unos 10 minutos y cada PR unos 3. Por eso los workflows solo corren cuando el cambio toca su carpeta, y la APK se compila una sola vez por merge.
 
@@ -80,3 +80,5 @@ select build_sha, abi, bytes, publicado_en from apk_publicadas
 ```
 
 La app vuelve a ofrecer esa versión en cuanto alguien abra la pantalla de actualización. Funciona porque cada compilación se guarda en su propia ruta y nunca se sobrescribe; `publicar_apk.sh` conserva las 5 últimas de cada rama y no retira jamás la vigente.
+
+La paridad de inferencia Kotlin/Android se verifica por separado en [paridad-android.yml](paridad-android.yml), sobre un emulador API 35. No valida las variables Kotlin ni la batería de los celulares físicos.

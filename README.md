@@ -11,6 +11,8 @@ Cuando el delincuente obliga a la víctima a desbloquear el celular, el bloqueo 
 
 ## Arquitectura
 
+![Arquitectura de ContextApp](docs/arquitectura/diagrama.png)
+
 ```
 Celular (Flutter + Kotlin) ──RPC──▶ Supabase (fuente de verdad, outbox)
                                         │ LISTEN/NOTIFY + barrido del outbox
