@@ -32,6 +32,7 @@ En [apoyo/](apoyo/) se conservan las comprobaciones y pendientes del equipo:
 | [adr/](adr/) | Quien toma la decisión | Decisiones 0001-0005 |
 | `PRIVACIDAD.md` | Elvis | Pendiente para S2, 26/10: tratamiento, derechos ARCO, retención e incidentes |
 | `PROTOCOLO_SIMULACROS.md` | Todos | Pendiente para S4, 09/11; detalle operativo en PLAN §6.5 |
+| [Diagrama de arquitectura](arquitectura/diagrama.png) | Steven | 05/11: celular, Supabase, PC del equipo, `ml/` y publicación; también [oscuro](arquitectura/diagrama-oscuro.png) y [HTML](arquitectura/diagrama.html) |
 | `ARQUITECTURA.md` | Elvis | Pendiente para S10 |
 
 Las buenas prácticas están en [PLAN §18](PLAN.md#18-buenas-prácticas), [ramas y flujo de trabajo](../README.md#ramas-y-flujo-de-trabajo), [supabase/README.md](../supabase/README.md) y [contracts/README.md](../contracts/README.md). El catálogo de eventos está en [PLAN §8.3](PLAN.md#83-catálogo-de-eventos-cloudevents-10-prefijo-peunicontextapp) y los schemas en [contracts/](../contracts/).
