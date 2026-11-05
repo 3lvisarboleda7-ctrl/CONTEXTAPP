@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- naranjaContextApp de lib/ui/comun/tema.dart. ContextApp y ContextApp
+         Dev conviven en el mismo celular: con el mismo fondo no se
+         distinguían a 48 px. -->
+    <color name="ic_launcher_fondo">#B4561B</color>
+</resources>
