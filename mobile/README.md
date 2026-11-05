@@ -2,6 +2,8 @@
 
 **Dueño:** Steven. Solo Android 10+ (el evento `ACTIVITY_RESUMED` no existe antes). Paquete: `pe.uni.contextapp`.
 
+![Arquitectura de ContextApp](../docs/arquitectura/diagrama.png)
+
 ```
 mobile/
 ├── android/app/src/main/kotlin/pe/uni/contextapp/
