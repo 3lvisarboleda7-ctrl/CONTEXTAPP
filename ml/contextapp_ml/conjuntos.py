@@ -1,7 +1,7 @@
 """Conjuntos de entrenamiento, validación y prueba de un dueño (PLAN §9.4 y §9.5).
 
 Etiqueta: 0 = el dueño, 1 = otra persona. División temporal por participante,
-contando desde su primer día con datos: de 30 días, 16 entrenan, 7 validan y fijan
+contando desde su inicio oficial: de 30 días, 16 entrenan, 7 validan y fijan
 umbrales, y los últimos 7 prueban. Las dos últimas partes son semanas completas,
 para que estén todos los días de la semana. Nunca aleatoria.
 
@@ -22,17 +22,43 @@ def dia_lima(tiempos: pd.Series) -> pd.Series:
     return tiempos.dt.tz_convert("America/Lima").dt.normalize()
 
 
-def asignar_division(usos: pd.DataFrame) -> pd.Series:
-    """`entrenamiento`, `validacion` o `prueba` según los días desde el primer uso real."""
+def inicios_recoleccion(
+    usos: pd.DataFrame, participantes: pd.DataFrame | None = None
+) -> pd.Series:
+    """Día oficial en Lima; sin metadato o con nulo, primer uso real como respaldo.
+
+    El respaldo conserva los datasets anteriores y los ensayos sintéticos.
+    Una fecha oficial válida prevalece aunque no haya usos ese día.
+    """
+    reales = usos["origen"] == "real"
+    inicio = dia_lima(usos.loc[reales, "abierta_en"]).groupby(
+        usos.loc[reales, "participante_id"].astype(str)
+    ).min()
+    if participantes is None or "inicio_recoleccion" not in participantes:
+        return inicio
+    ids = participantes["participante_id"].astype(str)
+    if ids.duplicated().any():
+        raise ValueError("Hay participantes duplicados en los metadatos de inicio")
+    fechas = pd.to_datetime(participantes["inicio_recoleccion"], utc=True)
+    oficiales = pd.Series(fechas.dt.tz_convert("America/Lima").dt.normalize().array,
+                          index=ids)
+    return oficiales.combine_first(inicio)
+
+
+def asignar_division(
+    usos: pd.DataFrame, participantes: pd.DataFrame | None = None
+) -> pd.Series:
+    """División desde el día oficial; nunca entrenar con datos anteriores a él."""
     dia = dia_lima(usos["abierta_en"])
     reales = usos["origen"] == "real"
     division = pd.Series("prueba", index=usos.index)
     if not reales.any():
         return division
-    inicio = dia[reales].groupby(usos.loc[reales, "participante_id"]).min()
-    dias = (dia - usos["participante_id"].map(inicio)).dt.days
+    inicio = inicios_recoleccion(usos, participantes)
+    dias = (dia - usos["participante_id"].astype(str).map(inicio)).dt.days
     division[dias < DIAS_ENTRENAMIENTO + DIAS_VALIDACION] = "validacion"
     division[dias < DIAS_ENTRENAMIENTO] = "entrenamiento"
+    division[dias < 0] = "fuera_de_periodo"
     return division
 
 
@@ -60,17 +86,18 @@ def _etiquetar(dueno: pd.DataFrame, otros: pd.DataFrame) -> pd.DataFrame:
 
 
 def armar_conjuntos(
-    usos: pd.DataFrame, simulacros: pd.DataFrame, dueno_id: str
+    usos: pd.DataFrame, simulacros: pd.DataFrame, dueno_id: str,
+    participantes: pd.DataFrame | None = None,
 ) -> dict[str, pd.DataFrame]:
     usos = usos.assign(
         participante_id=usos["participante_id"].astype(str),
-        division=asignar_division(usos),
+        division=asignar_division(usos, participantes),
         escenario=asignar_escenario(usos, simulacros),
         dia=dia_lima(usos["abierta_en"]),
     )
     dueno_id = str(dueno_id)
     del_dueno = usos["participante_id"] == dueno_id
-    reales = usos["origen"] == "real"
+    reales = (usos["origen"] == "real") & usos["division"].ne("fuera_de_periodo")
     propios = usos[del_dueno & reales]
     categorias = set(propios.loc[propios["division"] == "entrenamiento", "categoria"])
     ajenos = usos[~del_dueno & reales & usos["categoria"].isin(categorias)]
@@ -86,6 +113,7 @@ def armar_conjuntos(
     for escenario in ("A", "B"):
         simulados = usos[
             del_dueno & (usos["origen"] == "simulacro") & (usos["escenario"] == escenario)
+            & usos["division"].ne("fuera_de_periodo")
         ]
         conjuntos[f"prueba_{escenario}"] = _etiquetar(prueba_dueno, simulados)
     return conjuntos
