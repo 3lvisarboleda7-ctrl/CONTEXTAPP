@@ -32,6 +32,7 @@ import json
 import os
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
+from typing import Any
 
 import aio_pika
 from aio_pika.abc import AbstractIncomingMessage, AbstractRobustConnection
@@ -54,6 +55,16 @@ class Permanente(Exception):
 
 class Transitorio(Exception):
     """Falló algo de fuera (la base, la red). Se devuelve a la cola."""
+
+
+class ConsumidorCancelado(Exception):
+    """El broker canceló el consumidor: el servicio ya no recibe nada de esa cola.
+
+    aio_pika solo se vuelve a suscribir al reconectar. Sin esta excepción, el
+    proceso sigue vivo y sin consumir, con el contenedor en healthy (06/11: de
+    13:33 a 18:17, con la cola creciendo). Morir es lo correcto: el contenedor
+    se reinicia y la suscripción se abre de nuevo.
+    """
 
 
 def amqp_url() -> str:
@@ -192,6 +203,30 @@ async def consumir(
                 obs.EVENTOS_PROCESADOS.labels(servicio, tipo).inc()
                 await mensaje.ack()
 
-        await q.consume(atender)
-        await parar.wait()
+        cancelado = asyncio.Event()
+        etiqueta = await q.consume(atender)
+
+        async def al_cancelar(aviso: Any) -> None:
+            if aviso.consumer_tag == etiqueta:
+                cancelado.set()
+
+        async def vigilar(_canal: object = None) -> None:
+            subyacente = await canal.get_underlay_channel()
+            subyacente.on_consumer_cancel_callbacks.add(al_cancelar)
+
+        # El aviso se registra en el canal de abajo, y cada reconexión abre uno
+        # nuevo: sin volver a registrarlo, solo valdría hasta el primer corte.
+        await vigilar()
+        canal.reopen_callbacks.add(vigilar)
+
+        esperas = [asyncio.create_task(e.wait()) for e in (parar, cancelado)]
+        try:
+            await asyncio.wait(esperas, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for espera in esperas:
+                espera.cancel()
+
+        if cancelado.is_set() and not parar.is_set():
+            log.error("el broker canceló el consumidor de %s: se reinicia", cola)
+            raise ConsumidorCancelado(cola)
         log.info("dejando de escuchar %s", cola)

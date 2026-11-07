@@ -9,6 +9,7 @@ correcta y que la fila termina donde `ml/extraccion.py` la va a buscar.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import uuid
 from datetime import UTC, datetime
@@ -503,6 +504,69 @@ async def test_el_consumidor_atiende_de_a_uno_y_en_orden(participante):
 
     assert maximo == 1, f"hubo {maximo} mensajes atendiéndose a la vez"
     assert vistos == [s["id"] for s in sobres], "se atendieron fuera de orden"
+
+
+async def _consumir_y_borrar_la_cola(cortar_antes: bool, monkeypatch) -> None:
+    """Consume una cola y la borra: así el broker cancela el consumidor."""
+    nombre = f"prueba.cancelar.{uuid.uuid4().hex[:8]}"
+    conexiones: list = []
+    original = bus.aio_pika.connect_robust
+
+    async def registrar(*a, **k):
+        c = await original(*a, **k)
+        conexiones.append(c)
+        return c
+
+    monkeypatch.setattr(bus.aio_pika, "connect_robust", registrar)
+
+    async def manejar(_s) -> None:
+        return None
+
+    async def consumidores(canal) -> tuple:
+        q = await canal.declare_queue(nombre, durable=True)
+        return q, q.declaration_result.consumer_count
+
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel()
+        q, _ = await consumidores(canal)
+        tarea = asyncio.create_task(bus.consumir("prueba", nombre, manejar))
+        try:
+            for _ in range(100):
+                q, n = await consumidores(canal)
+                if n == 1:
+                    break
+                await asyncio.sleep(0.1)
+            if cortar_antes:
+                # La conexión de bus.consumir, no la de esta prueba: robust la reabre.
+                await conexiones[1].transport.connection.close()
+                await asyncio.sleep(1)
+                for _ in range(100):
+                    q, n = await consumidores(canal)
+                    if n == 1:
+                        break
+                    await asyncio.sleep(0.2)
+                assert n == 1, "el consumidor no volvió tras el corte"
+                assert not tarea.done(), "un corte de red no debe tumbar el servicio"
+            await q.delete(if_unused=False, if_empty=False)
+            with pytest.raises(bus.ConsumidorCancelado):
+                await asyncio.wait_for(tarea, 15)
+        finally:
+            if not tarea.done():
+                tarea.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await tarea
+
+
+async def test_si_el_broker_cancela_el_consumidor_el_servicio_muere(monkeypatch):
+    """La regresión del 06/11: tras una suspensión de la PC, RabbitMQ canceló el
+    consumidor de la ingesta y el proceso siguió vivo, en healthy y sin consumir.
+    """
+    await _consumir_y_borrar_la_cola(False, monkeypatch)
+
+
+async def test_el_aviso_de_cancelacion_sigue_activo_tras_reconectar(monkeypatch):
+    """Cada reconexión abre otro canal: el aviso tiene que seguir registrado."""
+    await _consumir_y_borrar_la_cola(True, monkeypatch)
 
 
 # --- Conexiones que se cortan ---------------------------------------------------
