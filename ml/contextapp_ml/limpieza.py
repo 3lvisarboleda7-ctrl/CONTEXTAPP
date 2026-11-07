@@ -16,6 +16,13 @@ PRECISION_MAX_M = 100.0
 VELOCIDAD_MAX_MS = 55.0
 TOLERANCIA_RELOJ_S = 120
 SESION_MAX_S = 24 * 3600
+# Con qué instante cuenta cada tabla para saber si un dato es anterior al día 1.
+COLUMNA_TIEMPO = {
+    "usos": "abierta_en",
+    "sesiones": "iniciada_en",
+    "ubicaciones": "capturado_en",
+    "movimiento": "cambiado_en",
+}
 
 
 def reloj_adelantado(
@@ -84,7 +91,35 @@ def limpiar_movimiento(df: pd.DataFrame) -> pd.DataFrame:
     return df.sort_values(["participante_id", "cambiado_en"]).reset_index(drop=True)
 
 
+def recortar_al_inicio(tablas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """Quita lo anterior al día 1 de cada participante (`inicio_recoleccion`).
+
+    El día 1 es el primer envío, y el servidor lo fija. Lo normal es que no haya
+    nada antes; el caso real es P11, que se instaló el 27/10, dejó de enviar y
+    cuenta desde su regreso, el 03/11 (decisión del 06/11). Sin esto, la división
+    temporal contaría desde el 27/10 y su semana de prueba quedaría corrida.
+    """
+    participantes = tablas.get("participantes")
+    if participantes is None or "inicio_recoleccion" not in participantes:
+        return tablas
+    inicios = (
+        pd.to_datetime(participantes["inicio_recoleccion"], utc=True)
+        .dt.tz_convert("America/Lima")
+        .dt.normalize()
+    )
+    inicios.index = participantes["participante_id"].astype(str)
+    salida = dict(tablas)
+    for nombre, columna in COLUMNA_TIEMPO.items():
+        df = tablas.get(nombre)
+        if df is None or df.empty:
+            continue
+        inicio = df["participante_id"].astype(str).map(inicios)
+        salida[nombre] = df[inicio.isna() | (df[columna] >= inicio)].reset_index(drop=True)
+    return salida
+
+
 def limpiar(tablas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    tablas = recortar_al_inicio(tablas)
     funciones = {
         "ubicaciones": limpiar_ubicaciones,
         "sesiones": limpiar_sesiones,

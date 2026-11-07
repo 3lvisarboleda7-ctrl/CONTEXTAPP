@@ -56,7 +56,7 @@ CONSULTAS_PC: dict[str, str] = {
 
 CONSULTAS_SUPABASE: dict[str, str] = {
     "participantes": """
-        select id as participante_id, codigo
+        select id as participante_id, codigo, inicio_recoleccion
         from public.participantes
     """,
     "ubicaciones": """
@@ -95,7 +95,15 @@ def a_lima(df: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
 def normalizar(tablas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     """Horas a Lima y el código de participante en cada tabla."""
     codigos = tablas["participantes"][["participante_id", "codigo"]]
-    salida = {"participantes": codigos}
+    participantes = tablas["participantes"].copy()
+    participantes["participante_id"] = participantes["participante_id"].astype(str)
+    if "inicio_recoleccion" in participantes:
+        # Quien aún no envía nada lo tiene nulo: sin utc=True, toda la columna
+        # nula no tendría zona y a_lima la rechazaría.
+        participantes["inicio_recoleccion"] = pd.to_datetime(
+            participantes["inicio_recoleccion"], utc=True
+        ).dt.tz_convert(ZONA)
+    salida = {"participantes": participantes}
     for nombre, df in tablas.items():
         if nombre == "participantes":
             continue
@@ -113,7 +121,7 @@ def guardar(tablas: dict[str, pd.DataFrame], destino: Path = DATOS) -> list[Path
     """Un parquet por participante y tabla. Los identificadores quedan como texto."""
     escritos = []
     for nombre, df in tablas.items():
-        if nombre == "participantes" or df.empty:
+        if df.empty:
             continue
         for col in ("evento_id", "sesion_id", "simulacro_id"):
             if col in df:

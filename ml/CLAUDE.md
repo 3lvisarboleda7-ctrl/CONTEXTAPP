@@ -1,6 +1,6 @@
 # CLAUDE.md — ml/
 
-Dueño: Juan. Elvis realizó avances anteriores; Juan retoma la revisión del piloto, exportación y análisis en este avance. Se conserva la autoría histórica de cada integrante. Ver `ml/README.md` para el detalle y la hoja de ruta (fechas de PLAN 2.2: 35 días por participante desde su instalación, congelamiento 02/12 del grupo principal y 16/12 de todos).
+Dueño: Juan. Elvis realizó avances anteriores; Juan retoma la revisión del piloto, exportación y análisis en este avance. Se conserva la autoría histórica de cada integrante. Ver `ml/README.md` para el detalle y la hoja de ruta (fechas de PLAN 2.3: 30 días por participante desde su primer envío, congelamiento 03/12 del grupo principal y 16/12 de todos).
 
 **Estado:** `geo`, `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos` y `evaluar` implementados y probados con datos inventados (`tests/conftest.py`), validados adicionalmente con capturas de desarrolladores en un piloto interno, sin resultados oficiales del estudio. `ablacion_h1`, `analisis_h2`, `exportar_onnx` y `paridad/` están implementados. La inferencia Kotlin/Android pasó en emulador; faltan celulares físicos y variables Kotlin desde eventos. CI: `ml.yml` y `paridad-android.yml`. H1/H2 todavía requieren datos oficiales y perfiles autorizados. Las decisiones de diseño de las variables están en `ml/README.md → Decisiones de las variables`.
 
@@ -34,7 +34,7 @@ extraccion.py (Supabase + PC → parquet)
 
 - **`ml/datos/` y `ml/modelos/` nunca entran a git** (ignorados). Con 20+ participantes y coordenadas, un parquet subido por error es una brecha de datos personales (Ley 29733), no un descuido.
 - **Ninguna variable usa la identidad de la app** (paquete ni hash). Si se usara, un impostor cruzado se delataría por tener apps distintas y el modelo aprendería a reconocer *otro celular*, no *otra persona*.
-- **División temporal, nunca aleatoria**: semanas 1–3 entrenar, semana 4 validar y fijar umbrales, semana 5 probar. Escalado y remuestreo se ajustan **solo** con datos de entrenamiento.
+- **División temporal, nunca aleatoria**: de 30 días, 16 entrenar, 7 validar y fijar umbrales, 7 probar. Escalado y remuestreo se ajustan **solo** con datos de entrenamiento.
 - Eventos con `origen: prueba` se excluyen; `origen: simulacro` **no** se excluye — son los conjuntos de prueba A y B, nunca se promedian entre sí.
 - Resultados siempre **por participante y por escenario** (media ± desviación entre participantes), nunca solo el promedio global.
 - `evaluar.py` reporta accuracy porque lo pide el profesor, pero **no elige el modelo** — la selección va por FAR/FRR/AUC.

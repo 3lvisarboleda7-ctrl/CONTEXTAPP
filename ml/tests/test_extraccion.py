@@ -12,6 +12,7 @@ from contextapp_ml.extraccion import (
     leer,
     normalizar,
 )
+from contextapp_ml.limpieza import limpiar
 
 P = "11111111-1111-1111-1111-111111111111"
 
@@ -57,7 +58,39 @@ def test_un_parquet_por_participante_y_se_vuelve_a_leer(tmp_path):
         ),
     }
     escritos = guardar(normalizar(tablas), tmp_path)
-    assert escritos == [tmp_path / "P01" / "ubicaciones.parquet"]
+    assert escritos == [
+        tmp_path / "P01" / "participantes.parquet",
+        tmp_path / "P01" / "ubicaciones.parquet",
+    ]
     leido = leer(tmp_path)["ubicaciones"]
     assert leido.loc[0, "codigo"] == "P01"
     assert str(leido["capturado_en"].dt.tz) == "America/Lima"
+
+
+def test_el_dia_1_llega_hasta_limpiar_y_un_nulo_no_rompe(tmp_path):
+    """De la extracción al recorte: es lo que hace que P11 cuente desde el 03/11."""
+    otro = "22222222-2222-2222-2222-222222222222"
+    antes = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)
+    despues = datetime(2026, 11, 3, 15, 0, tzinfo=UTC)
+    tablas = {
+        "participantes": pd.DataFrame(
+            {
+                "participante_id": [P, otro],
+                "codigo": ["P11", "P19"],
+                "inicio_recoleccion": [datetime(2026, 11, 4, 0, 55, tzinfo=UTC), None],
+            }
+        ),
+        "usos": pd.DataFrame(
+            {
+                "participante_id": [P, P, otro],
+                "evento_id": ["e1", "e2", "e3"],
+                "abierta_en": [antes, despues, antes],
+                "categoria": ["redes", "redes", "redes"],
+                "recibido_en": [antes, despues, antes],
+                "origen": ["real", "real", "real"],
+            }
+        ),
+    }
+    guardar(normalizar(tablas), tmp_path)
+    limpio = limpiar(leer(tmp_path))["usos"]
+    assert set(limpio["evento_id"]) == {"e2", "e3"}, "lo de antes del día 1 se quita; sin día 1, no"
