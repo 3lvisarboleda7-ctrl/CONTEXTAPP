@@ -4,7 +4,10 @@ begin;
 select test_usuario('11111111-1111-1111-1111-111111111111');
 select test_usuario('22222222-2222-2222-2222-222222222222');
 
+select test_como('authenticated', '22222222-2222-2222-2222-222222222222');
+select fn_otorgar_consentimiento('simulacros', '2026-10');
 select test_como('authenticated', '11111111-1111-1111-1111-111111111111');
+select fn_otorgar_consentimiento('simulacros', '2026-10');
 
 -- Abrir y cerrar -------------------------------------------------------------
 insert into simulacros (escenario) values ('A');
