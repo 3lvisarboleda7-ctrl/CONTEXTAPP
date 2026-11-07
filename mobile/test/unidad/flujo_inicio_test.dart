@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:contextapp/core/entorno.dart';
 import 'package:contextapp/datos/local/base_local.dart';
 import 'package:contextapp/datos/nativo/captura_nativa.dart';
+import 'package:contextapp/datos/remoto/participantes.dart';
 import 'package:contextapp/datos/remoto/publicador_eventos.dart';
 import 'package:contextapp/dominio/modelos/catalogo.dart';
 import 'package:contextapp/dominio/modelos/consentimiento.dart';
@@ -26,12 +27,13 @@ void main() {
     addTearDown(tester.view.reset);
 
     final participantes = ParticipantesFalsos()..haySesion = false;
+    var activa = true;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel(CapturaNativa.nombreCanal),
       (llamada) async => switch (llamada.method) {
         'tienePermisoUso' => true,
         'infoCelular' => {'modelo': 'motorola edge 50', 'versionAndroid': 36},
-        'estado' => {'activa': true, 'pendientes': 0, 'consultadoHastaMs': 1},
+        'estado' => {'activa': activa, 'pendientes': 0, 'consultadoHastaMs': 1},
         'estadoSistema' => {
           'permisoUso': true,
           'sinOptimizacionBateria': true,
@@ -95,5 +97,31 @@ void main() {
     expect(participantes.vigentes.keys, [TipoConsentimiento.usoApps]);
     expect(find.text('Participante P01'), findsOneWidget);
     expect(find.text('Todo en verde'), findsOneWidget);
+    expect(
+      find.byKey(const Key('recoleccion_ultimo_dia')),
+      findsNothing,
+      reason: 'antes del primer envío no hay fecha',
+    );
+
+    // El servidor ya fijó el día 1: la pantalla muestra el último día.
+    participantes.recoleccion = EstadoRecoleccion(ultimoDia: DateTime(2026, 12, 2));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    expect(find.text('Tu participación termina el 02/12/2026.'), findsOneWidget);
+
+    // Pasado ese día, las gracias y nada que resolver.
+    // La captura está parada a propósito: no debe pedirle que la reanude.
+    participantes.recoleccion = const EstadoRecoleccion(terminada: true);
+    activa = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('recoleccion_terminada')), findsOneWidget);
+    expect(find.text('Participación terminada'), findsOneWidget);
+    expect(find.text('Reanudar'), findsNothing);
+    expect(find.textContaining('revisar'), findsNothing);
   });
 }

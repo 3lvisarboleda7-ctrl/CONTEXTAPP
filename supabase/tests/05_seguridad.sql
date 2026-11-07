@@ -15,7 +15,8 @@ select test_usuario('11111111-1111-1111-1111-111111111111');
 select test_usuario('22222222-2222-2222-2222-222222222222');
 
 insert into catalogo_apps (paquete, nombre, categoria, es_critica)
-values ('com.whatsapp', 'WhatsApp', 'mensajeria', false);
+values ('com.whatsapp', 'WhatsApp', 'mensajeria', false)
+on conflict (paquete) do nothing;  -- desde 0018 ya viene en el catálogo
 insert into app_config (rama, build_sha, apk_url)
 values ('recoleccion', 'sha', 'https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/releases/download/recoleccion-latest/app.apk');
 insert into modelos (participante_id, version, ruta_onnx, familia, grupo_variables,
@@ -170,7 +171,7 @@ select test_igual(
    where p.pronamespace = 'public'::regnamespace
      and p.proname !~ '^test_'
      and has_function_privilege('authenticated', p.oid, 'execute')),
-  'fn_exportar_datos, fn_otorgar_consentimiento, fn_publicar_evento, '
+  'fn_estado_recoleccion, fn_exportar_datos, fn_otorgar_consentimiento, fn_publicar_evento, '
     || 'fn_retirar_participante, fn_revocar_consentimiento, fn_tiene_perfil',
   'la app solo ejecuta las funciones pensadas para ella');
 

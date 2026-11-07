@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/consentimiento.cambiado.v1.json",
   "title": "consentimiento.cambiado.v1",
-  "description": "Lo publica Supabase cuando un participante otorga o revoca el consentimiento de un tipo de dato. Mientras vigente sea false, los servicios no usan ese tipo de dato de ese participante. Va con source /contextapp/supabase.",
+  "description": "Lo publica Supabase cuando un participante otorga o revoca el consentimiento de un tipo de dato. Revocar corta la captura desde esa fecha, porque fn_publicar_evento rechaza lo nuevo; lo anterior se conserva y se sigue usando. Solo participante.retirado borra. Va con source /contextapp/supabase.",
   "type": "object",
   "required": [
     "tipo",

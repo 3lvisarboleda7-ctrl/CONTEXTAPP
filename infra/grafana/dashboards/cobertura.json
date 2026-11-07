@@ -1,7 +1,7 @@
 {
   "uid": "contextapp-cobertura",
   "title": "Cobertura de captura",
-  "description": "Si los participantes están capturando o no. Es el panel que hay que mirar todos los días entre el 27/10 y el 01/12: un participante cuya captura se rompió no avisa, y enterarse el 02/12 ya es tarde (PLAN §6.1). Las consultas calculan el dia con `now() at time zone 'America/Lima'` y no con `current_date`: el Postgres de la Fase 1 corre en UTC, donde el dia de un limeno se corta a las 19:00.",
+  "description": "Si los participantes están capturando o no. Es el panel que hay que mirar todos los días hasta el 15/12: un participante cuya captura se rompió no avisa, y con 30 días el margen es de solo 2 (PLAN §6.1). Las consultas calculan el dia con `now() at time zone 'America/Lima'` y no con `current_date`: el Postgres de la Fase 1 corre en UTC, donde el dia de un limeno se corta a las 19:00.",
   "tags": [
     "contextapp",
     "recoleccion"

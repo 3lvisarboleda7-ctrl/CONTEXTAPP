@@ -17,7 +17,7 @@ Para el usuario, se busca añadir fricción ante usos inusuales. Para el curso, 
 
 ## Dentro del alcance
 
-APK para Android 10 o superior; captura en segundo plano y sincronización con Supabase; tratamiento de datos seudonimizados con acceso restringido; limpieza de GPS y detección de lugares habituales; entrenamiento y evaluación por participante; exportación a ONNX e inferencia local; launcher prototipo; informe y borrador de artículo. Se buscarán 25 instalaciones para terminar con al menos 18 participantes válidos, mayores de edad y con celular personal. Recolección: 35 días por participante desde su instalación, entre el 27/10 y el 15/12/2026 (instalación hasta el 10/11; plan 2.2).
+APK para Android 10 o superior; captura en segundo plano y sincronización con Supabase; tratamiento de datos seudonimizados con acceso restringido; limpieza de GPS y detección de lugares habituales; entrenamiento y evaluación por participante; exportación a ONNX e inferencia local; launcher prototipo; informe y borrador de artículo. Se buscarán 25 instalaciones para terminar con al menos 18 participantes válidos, mayores de edad y con celular personal. Recolección: 30 días por participante desde su primer envío de datos, a más tardar hasta el 15/12/2026 (instalación hasta el 16/11).
 
 ## Límites
 

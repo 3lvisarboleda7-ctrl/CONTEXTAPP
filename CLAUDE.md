@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Modelo predictivo de seguridad móvil: detecta si el uso del celular (ubicación, tiempo, aplicación) es del dueño o de otra persona, y pide PIN u oculta apps críticas en un launcher. **El modelo es el núcleo; la APK es el instrumento de recolección.** Proyecto académico (UNI, FIIS), equipo de 3: Elvis (backend/infra/supabase), Steven (mobile), Juan (ml).
 
-Versión 2 desde el 2026-10-11 (giro de "recomendador de apps" a "seguridad"); plan 2.2 desde el 01/11 (capacidad para 80 participantes con el histórico en la PC, 35 días por participante desde su instalación, tope 15/12). El plan completo, con cronograma semana a semana, está en `docs/PLAN.md` (21 secciones) — léelo antes de tocar algo que no esté resumido aquí. Cada carpeta tiene su propio README con detalle y hoja de ruta de su dueño; este archivo es el resumen de alto nivel para no tener que releerlos todos.
+Versión 2 desde el 2026-10-11 (giro de "recomendador de apps" a "seguridad"); plan 2.3 desde el 06/11 (capacidad para 80 participantes con el histórico en la PC, 30 días por participante desde su primer envío, instalación hasta el 16/11, tope 15/12). El plan completo, con cronograma semana a semana, está en `docs/PLAN.md` (21 secciones) — léelo antes de tocar algo que no esté resumido aquí. Cada carpeta tiene su propio README con detalle y hoja de ruta de su dueño; este archivo es el resumen de alto nivel para no tener que releerlos todos.
 
 ## Arquitectura
 
@@ -119,3 +119,5 @@ CI (`.github/workflows/`): `backend.yml`, `ml.yml`, `contratos.yml`, `permisos.y
 - **Variables del modelo (`features.py`)** → tienen que coincidir con el Kotlin de `mobile/.../inferencia/Features.kt`, verificado por los 200 vectores de `ml/paridad/` (tolerancia < 1e-4). No hay paquete Python compartido entre `backend/` y `ml/` a propósito.
 - **Arrancar/parar la infraestructura local** → `infra/README.md → Arrancar y parar`.
 - **Entender qué cambió de la v1 a la v2** → `README.md` (encabezado) y `docs/PLAN.md §1`.
+- **Saber qué falta** → `docs/PENDIENTES.md`, la lista con casillas: marcar lo que se termine y agregar lo nuevo.
+- **Pruebas, hallazgos y soluciones** → `docs/HALLAZGOS.md`, antes de investigar algo que quizá ya se descartó. Lo nuevo se anota ahí, con su evidencia, y solo si resistió las pruebas.

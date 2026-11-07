@@ -44,7 +44,22 @@ CONOCIDOS = frozenset(
 # Lo que se borra al retirarse, en cada base. En la PC, `usos` primero porque
 # es la tabla grande, y `eventos` al final, porque es la copia que permitiría
 # rehacer las demás si el borrado se cortara a la mitad.
-TABLAS_SUPABASE_DEL_PARTICIPANTE = ("ubicaciones", "simulacros")
+#
+# En Supabase solo quedan `participantes` (su código no se reutiliza) y
+# `consentimientos` (la prueba de qué aceptó y cuándo se retiró). Una prueba de
+# integración falla si aparece una tabla nueva con `participante_id` que no esté
+# aquí: test_derechos.py.
+TABLAS_SUPABASE_DEL_PARTICIPANTE = (
+    "ubicaciones",
+    "simulacros",
+    "perfil_participante",
+    "apps_criticas_participante",
+    "usos",
+    "sesiones",
+    "movimiento",
+    "eventos_riesgo",
+    "modelos",
+)
 TABLAS_PC_DEL_PARTICIPANTE = ("usos", "movimiento", "celular", "sesiones", "eventos")
 
 

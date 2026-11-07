@@ -10,7 +10,7 @@ Cada servicio es un paquete independiente del workspace. Los servicios **nunca s
 | `relay/` | `relay_svc` | Puente outbox de Supabase ↔ RabbitMQ | Elvis | **escrito** |
 | `ingesta/` | `ingesta_svc` | INGESTA: valida, normaliza y persiste cada evento. Desde el plan 2.2, el histórico (`usos`, `sesiones`, `movimiento` y la copia de cada sobre) va al esquema `ingesta` de la PC y a Supabase solo `ubicaciones` y `simulacros`; una vez por hora barre del outbox lo que ya está en la PC y tiene más de 3 días (`barrido.py`). `python -m ingesta_svc.rellenar` copia a la PC lo ingerido antes del cambio | Elvis | **escrito** |
 | `calidad/` | `calidad_svc` | Cobertura por participante → `calidad.alerta.v1` | Elvis | **escrito** |
-| `paradas/` | `paradas_svc` | PROCESAMIENTO: paradas y lugares habituales diarios | Juan | pendiente |
+| `paradas/` | `paradas_svc` | PROCESAMIENTO: paradas y lugares habituales diarios, en el esquema `paradas` de la PC. Es una vista para vigilar la recolección: `ml/` calcula los suyos solo con los días de entrenamiento | Elvis | **escrito** |
 | `registro_modelos/` | `registro_svc` | Publica el ONNX, los umbrales y las métricas → `modelo.publicado.v1` | Elvis | pendiente (S3) |
 | `adaptacion/` | `adaptacion_svc` | ADAPTACIÓN: "fui yo", recalibración, cambio de hábitos | Elvis | pendiente (S5) |
 | `lanzador_fase1.py` | — | Fase 1: los consumidores en un proceso; saltea los que no existen | Elvis | **escrito** |
@@ -26,6 +26,8 @@ La hoja de ruta de `paradas/` está en [ml/README.md](../ml/README.md#hoja-de-ru
 - Cada servicio escribe solo en **su esquema** de `postgres-servicios` (`ingesta`, `calidad`, `paradas`, `registro`, `adaptacion`).
 - Todo consumidor es idempotente (deduplica por `id` del evento) y su cola con DLQ está en [infra/rabbitmq/definitions.json](../infra/rabbitmq/definitions.json).
 - Todo consumidor atiende `participante.retirado` borrando lo suyo (coreografía, [PLAN §8.3](../docs/PLAN.md#83-catálogo-de-eventos-cloudevents-10-prefijo-peunicontextapp)) y deja de usar un tipo de dato cuando llega `consentimiento.cambiado` con el consentimiento revocado.
+- `ingesta` borra además las tablas del participante en Supabase. Si una migración agrega una tabla con `participante_id`, hay que decidir su destino en `TABLAS_SUPABASE_DEL_PARTICIPANTE`: `test_derechos.py` falla hasta entonces.
+- Toda tabla nueva de un servicio con `participante_id` o `participante` entra sola en la copia completa (`ingesta_svc/copia.py`, [infra/README](../infra/README.md#si-un-participante-pide-sus-datos-o-se-retira)).
 - Cada servicio tiene su carpeta `tests/`. En la Fase 2 cada uno tendrá su `Dockerfile`.
 
 ## Uso

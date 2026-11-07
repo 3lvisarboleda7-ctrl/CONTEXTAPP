@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../datos/local/base_local.dart';
 import '../datos/nativo/launcher_nativo.dart';
 import '../servicios/launcher.dart';
+import '../servicios/pin_launcher.dart';
 import '../ui/comun/tema.dart';
 import '../ui/launcher/launcher_pantalla.dart';
 
@@ -12,6 +13,7 @@ import '../ui/launcher/launcher_pantalla.dart';
 void arrancarLauncher() {
   WidgetsFlutterBinding.ensureInitialized();
   const nativo = LauncherNativo();
+  final base = BaseLocal();
   runApp(
     MaterialApp(
       title: 'ContextApp',
@@ -20,7 +22,8 @@ void arrancarLauncher() {
       builder: (context, child) =>
           Banner(message: 'DEV', location: BannerLocation.topEnd, child: child!),
       home: LauncherPantalla(
-        launcher: Launcher(base: BaseLocal(), nativo: nativo),
+        launcher: Launcher(base: base, nativo: nativo),
+        pin: PinLauncher(base: base),
         elegirInicio: nativo.elegirInicio,
       ),
     ),

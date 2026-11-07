@@ -49,6 +49,7 @@ select test_como('authenticated', '11111111-1111-1111-1111-111111111111');
 select fn_otorgar_consentimiento('uso_apps', '2026-10');
 select fn_otorgar_consentimiento('ubicacion', '2026-10');
 select fn_otorgar_consentimiento('perfil', '2026-10');
+select fn_otorgar_consentimiento('simulacros', '2026-10');
 insert into perfil_participante (participante_id, rango_edad, estado_civil, rango_ingresos, ocupacion)
 values ('11111111-1111-1111-1111-111111111111', '25-34', 'soltero', '2501_5000', 'ambos');
 insert into apps_criticas_participante (paquete) values ('com.inversiones.propia');
@@ -81,6 +82,15 @@ select test_igual(
   fn_exportar_datos() -> 'ubicaciones' -> 0 ->> 'latitud',
   '-12.046',
   'las coordenadas de la copia van a 3 decimales, no a 4');
+
+-- 0016: el grueso del histórico está en la PC, y la copia tiene que decirlo.
+select test_cierto(
+  fn_exportar_datos() ->> 'aviso' like '%computadora del equipo%',
+  'la copia avisa que el historial está en la PC y cómo pedirlo');
+select test_igual(
+  (select k from jsonb_object_keys(fn_exportar_datos()) k limit 1),
+  'aviso',
+  'el aviso es lo primero que se lee en la pantalla de la copia');
 
 select test_cierto(
   (fn_exportar_datos() -> 'participante' -> 'id') is null,

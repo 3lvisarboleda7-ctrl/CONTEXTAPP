@@ -1,8 +1,9 @@
 """Conjuntos de entrenamiento, validación y prueba de un dueño (PLAN §9.4 y §9.5).
 
 Etiqueta: 0 = el dueño, 1 = otra persona. División temporal por participante,
-contando desde su primer día con datos: semanas 1–3 entrenan, la 4 valida y fija
-umbrales, desde la 5 se prueba. Nunca aleatoria.
+contando desde su primer día con datos: de 30 días, 16 entrenan, 7 validan y fijan
+umbrales, y los últimos 7 prueban. Las dos últimas partes son semanas completas,
+para que estén todos los días de la semana. Nunca aleatoria.
 
 Tres conjuntos de prueba que se reportan por separado y nunca se promedian:
 - `prueba_cruzados`: eventos reales de los demás en los días de prueba del dueño,
@@ -13,7 +14,7 @@ Tres conjuntos de prueba que se reportan por separado y nunca se promedian:
 
 import pandas as pd
 
-DIAS_ENTRENAMIENTO = 21
+DIAS_ENTRENAMIENTO = 16
 DIAS_VALIDACION = 7
 
 

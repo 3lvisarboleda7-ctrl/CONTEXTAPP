@@ -34,7 +34,7 @@ class _ConsentimientoPantallaState extends State<ConsentimientoPantalla> {
           texto:
               'Estudio universitario sobre seguridad de celulares: queremos saber si se puede '
               'detectar que otra persona usa tu teléfono mirando dónde, cuándo y qué app se '
-              'abre. La app recoge datos en segundo plano durante un mes. Participar es '
+              'abre. La app recoge datos en segundo plano durante 30 días. Participar es '
               'voluntario y puedes retirarte cuando quieras, sin dar explicaciones.',
         ),
         const SizedBox(height: 28),
