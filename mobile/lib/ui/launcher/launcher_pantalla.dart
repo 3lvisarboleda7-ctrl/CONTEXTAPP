@@ -3,14 +3,18 @@ import 'package:flutter/material.dart';
 import '../../core/errores.dart';
 import '../../dominio/modelos/launcher.dart';
 import '../../servicios/launcher.dart';
+import '../../servicios/pin_launcher.dart';
+import 'pin_dialogos.dart';
 
-/// La pantalla de inicio del launcher v2 (solo en dev). Esqueleto: muestra
-/// las apps, con las críticas aparte, y abre la que se toque si la política lo
-/// permite. El PIN y el ocultamiento llegan después (PLAN §10).
+/// La pantalla de inicio del launcher v2 (solo en dev, PLAN §10). Muestra las
+/// apps, con las críticas aparte, y antes de abrir una pregunta a la política:
+/// con nivel medio pide el PIN del launcher; con nivel alto las críticas no se
+/// muestran hasta ingresarlo.
 class LauncherPantalla extends StatefulWidget {
-  const LauncherPantalla({super.key, required this.launcher, this.elegirInicio});
+  const LauncherPantalla({super.key, required this.launcher, required this.pin, this.elegirInicio});
 
   final Launcher launcher;
+  final PinLauncher pin;
 
   /// Abre Ajustes → App de inicio. Nulo en las pruebas.
   final Future<void> Function()? elegirInicio;
@@ -19,15 +23,21 @@ class LauncherPantalla extends StatefulWidget {
   State<LauncherPantalla> createState() => _LauncherPantallaState();
 }
 
+typedef _Datos = ({List<AppDelLauncher> apps, Set<String> ocultas});
+
 class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBindingObserver {
-  late Future<List<AppDelLauncher>> _apps = widget.launcher.apps();
+  late Future<_Datos> _datos = _cargar();
   final _buscador = TextEditingController();
   String _filtro = '';
+
+  /// Tras el PIN se ven y se abren las críticas, hasta salir del launcher.
+  bool _desbloqueado = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _exigirPin());
   }
 
   @override
@@ -37,30 +47,108 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     super.dispose();
   }
 
-  /// Al volver al inicio: pudo instalar o quitar apps, o marcar críticas.
+  Future<_Datos> _cargar() async {
+    final apps = await widget.launcher.apps();
+    return (apps: apps, ocultas: await widget.launcher.ocultas(apps));
+  }
+
+  /// Sin PIN no hay protección posible: se crea antes de usar el launcher, y
+  /// no a mitad de una apertura, donde lo crearía quien tenga el celular.
+  Future<void> _exigirPin() async {
+    if (await widget.pin.tienePin() || !mounted) return;
+    await crearPin(context, pin: widget.pin, cancelable: false);
+  }
+
+  /// Al volver al inicio: pudo instalar o quitar apps, o marcar críticas, y el
+  /// desbloqueo termina.
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
     if (estado != AppLifecycleState.resumed) return;
     _buscador.clear();
     setState(() {
       _filtro = '';
-      _apps = widget.launcher.apps();
+      _desbloqueado = false;
+      _datos = _cargar();
     });
   }
 
   Future<void> _abrir(AppDelLauncher app) async {
-    final nivel = await widget.launcher.abrir(app);
-    if (nivel != NivelProteccion.normal && mounted) {
-      // Con el esqueleto no pasa: la política siempre responde «normal».
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${app.nombre} está protegida.')),
-      );
+    if (_desbloqueado && app.critica) {
+      await widget.launcher.abrirConPin(app);
+      return;
     }
+    final nivel = await widget.launcher.abrir(app);
+    if (nivel == NivelProteccion.normal || !mounted) return;
+    if (await _pedir('Abrir ${app.nombre}')) await widget.launcher.abrirConPin(app);
+  }
+
+  Future<bool> _pedir(String titulo) async {
+    final forzado = await widget.launcher.nivelForzado() != null;
+    if (!mounted) return false;
+    return pedirPin(
+      context,
+      pin: widget.pin,
+      titulo: titulo,
+      explicacion:
+          'Este uso no se parece al habitual del dueño: el lugar o la hora son poco comunes. '
+          'Ingresa el PIN del launcher para continuar.'
+          '${forzado ? '\n\nNivel forzado para pruebas.' : ''}',
+    );
+  }
+
+  Future<void> _menu(String opcion) async {
+    switch (opcion) {
+      case 'desbloquear':
+        if (await _pedir('Mostrar las apps protegidas')) setState(() => _desbloqueado = true);
+      case 'cambiar_pin':
+        if (await _pedir('Cambiar el PIN') && mounted) await crearPin(context, pin: widget.pin);
+      case 'forzar':
+        await _forzarNivel();
+      case 'inicio':
+        await widget.elegirInicio?.call();
+    }
+  }
+
+  /// Pide el PIN: sin él, forzar «normal» sería saltarse la protección.
+  Future<void> _forzarNivel() async {
+    if (!await _pedir('Forzar el nivel') || !mounted) return;
+    final actual = await widget.launcher.nivelForzado();
+    if (!mounted) return;
+    final elegido = await showDialog<(NivelProteccion?,)>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Pruebas: forzar nivel'),
+        children: [
+          for (final (nivel, texto) in const [
+            (null, 'Lo que diga el modelo'),
+            (NivelProteccion.normal, 'Normal: abrir'),
+            (NivelProteccion.pin, 'Medio: pedir PIN'),
+            (NivelProteccion.oculta, 'Alto: ocultar las críticas'),
+          ])
+            SimpleDialogOption(
+              key: Key('forzar_${nivel?.name ?? 'modelo'}'),
+              onPressed: () => Navigator.of(context).pop((nivel,)),
+              child: Row(
+                children: [
+                  Icon(nivel == actual ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(texto)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (elegido == null) return;
+    await widget.launcher.forzarNivel(elegido.$1);
+    setState(() {
+      _desbloqueado = false;
+      _datos = _cargar();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final elegirInicio = widget.elegirInicio;
     // Una pantalla de inicio no se cierra con Atrás.
     return PopScope(
       canPop: false,
@@ -83,12 +171,19 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
                         onChanged: (v) => setState(() => _filtro = v),
                       ),
                     ),
-                    if (elegirInicio != null)
-                      IconButton(
-                        tooltip: 'Cambiar la pantalla de inicio',
-                        icon: const Icon(Icons.settings_outlined),
-                        onPressed: elegirInicio,
-                      ),
+                    PopupMenuButton<String>(
+                      key: const Key('menu_launcher'),
+                      icon: const Icon(Icons.more_vert),
+                      onSelected: _menu,
+                      itemBuilder: (_) => [
+                        if (!_desbloqueado)
+                          const PopupMenuItem(value: 'desbloquear', child: Text('Desbloquear con PIN')),
+                        const PopupMenuItem(value: 'cambiar_pin', child: Text('Cambiar el PIN')),
+                        const PopupMenuItem(value: 'forzar', child: Text('Pruebas: forzar nivel')),
+                        if (widget.elegirInicio != null)
+                          const PopupMenuItem(value: 'inicio', child: Text('Cambiar la pantalla de inicio')),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -102,19 +197,21 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
 
   Widget _lista() {
     return FutureBuilder(
-      future: _apps,
+      future: _datos,
       builder: (context, s) {
         if (s.hasError) {
           return Center(
             child: Padding(padding: const EdgeInsets.all(24), child: Text(mensajeDeError(s.error!))),
           );
         }
-        final apps = s.data;
-        if (apps == null) return const Center(child: CircularProgressIndicator());
+        final datos = s.data;
+        if (datos == null) return const Center(child: CircularProgressIndicator());
         final filtro = _filtro.trim().toLowerCase();
-        final visibles = filtro.isEmpty
-            ? apps
-            : apps.where((a) => a.nombre.toLowerCase().contains(filtro)).toList();
+        // Ocultas quiere decir ocultas: tampoco aparecen al buscarlas.
+        final visibles = datos.apps
+            .where((a) => _desbloqueado || !datos.ocultas.contains(a.paquete))
+            .where((a) => filtro.isEmpty || a.nombre.toLowerCase().contains(filtro))
+            .toList();
         if (visibles.isEmpty) {
           return const Center(child: Text('Ninguna app coincide.', textAlign: TextAlign.center));
         }
@@ -123,7 +220,7 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
         return CustomScrollView(
           slivers: [
             if (criticas.isNotEmpty) ...[
-              _titulo('Apps críticas'),
+              _titulo(_desbloqueado ? 'Apps críticas (desbloqueadas)' : 'Apps críticas'),
               _cuadricula(criticas),
             ],
             if (resto.isNotEmpty) ...[
