@@ -27,6 +27,8 @@ En [apoyo/](apoyo/) se conservan las comprobaciones y pendientes del equipo:
 
 | Documento | Responsable | Estado |
 |---|---|---|
+| [PENDIENTES.md](PENDIENTES.md) | Todos | La lista viva de lo que falta, con casillas |
+| [HALLAZGOS.md](HALLAZGOS.md) | Todos | Pruebas, hallazgos y soluciones, incluido lo que se descartó |
 | [PLAN.md](PLAN.md) | Todos | v2.0, 11/10/2026; [tareas de primera entrega](PLAN.md#14-entregables-para-el-martes-13-de-octubre) |
 | [CONSENTIMIENTO.md](CONSENTIMIENTO.md) | Elvis | Redactado, versión 2026-10; responsable y correo de contacto pendientes, además del PDF |
 | [adr/](adr/) | Quien toma la decisión | Decisiones 0001-0005 |

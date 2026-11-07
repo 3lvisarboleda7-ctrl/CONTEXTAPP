@@ -96,6 +96,14 @@ def test_el_dia_1_llega_hasta_limpiar_y_un_nulo_no_rompe(tmp_path):
     guardar(normalizar(tablas), tmp_path)
     limpio = limpiar(leer(tmp_path))["usos"]
     assert set(limpio["evento_id"]) == {"e2", "e3"}, "lo de antes del día 1 se quita; sin día 1, no"
+
+
+@pytest.mark.parametrize("columna", ["inicio_recoleccion", "retirado_en"])
+def test_la_consulta_trae_lo_que_el_recorte_y_el_retiro_necesitan(columna):
+    """Sin `inicio_recoleccion`, el recorte se apaga en silencio y nada más falla."""
+    assert columna in CONSULTAS_SUPABASE["participantes"]
+
+
 def _participantes():
     t = datetime(2026, 11, 4, 15, 0, tzinfo=UTC)
     return pd.DataFrame(
