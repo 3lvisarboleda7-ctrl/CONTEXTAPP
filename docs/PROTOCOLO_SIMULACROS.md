@@ -10,7 +10,7 @@ El main actualizado ya implementa el modo simulacro. En Estado, pulsar **Iniciar
 
 ## Calendario y responsables
 
-- **Cuándo:** entre el 17/11 y el 15/12, en la semana de prueba de cada participante: los días 29 a 35 desde su instalación (PLAN §6.2).
+- **Cuándo:** entre el 26/11 y el 15/12, en la semana de prueba de cada participante: los días 24 a 30 desde su primer envío (PLAN §6.2).
 - **Cuántos:** al menos 2 del escenario A y 2 del B por participante.
 - **Cuánto dura una ronda:** *propuesta:* de 5 a 10 minutos. Basta para abrir las apps del guion, y queda lejos del límite automático de 60 minutos.
 - **Quién coordina:** *por definir.* Una persona del equipo agenda las rondas, lleva las fichas y comprueba la recepción.

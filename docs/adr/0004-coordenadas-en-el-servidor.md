@@ -20,7 +20,7 @@ Las coordenadas se envían al servidor con estas restricciones, todas verificabl
 |---|---|
 | Precisión al capturar | 4 decimales (~11 m) |
 | Tabla | `ubicaciones`, con RLS: el participante escribe la suya, solo el servicio de análisis lee |
-| Reducción al terminar | A 3 decimales (~110 m) el 31/12/2026, 30 días después del fin de la recolección (01/12) y tras el congelamiento del dataset. Fecha original: 22/12; se corrió con el cronograma (PLAN v2.1) |
+| Reducción al terminar | A 3 decimales (~110 m) el 31/12/2026, tras el fin de la recolección (a más tardar el 15/12) y el congelamiento del dataset. Fecha original: 22/12; se corrió con el cronograma (PLAN v2.1). El consentimiento `2026-11` da la fecha, sin los «30 días después» |
 | Tipos de lugar | **No** se etiquetan. Casa y trabajo se infieren por reglas horarias y se guardan como etiqueta, no como dirección |
 | Consentimiento | Separado para ubicación, revocable; `fn_publicar_evento` rechaza el evento si está revocado |
 | Aviso de perfilado | El consentimiento informa explícitamente que se elaboran perfiles de comportamiento |
