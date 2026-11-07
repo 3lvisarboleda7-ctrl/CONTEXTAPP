@@ -49,12 +49,10 @@ async def procesar(cur: AsyncCursor, s: Sobre, log: logging.Logger) -> None:
             log.warning("paradas de %s borradas", s.participante[:8])
 
         case "consentimiento.cambiado":
-            # El contrato pide no usar el dato mientras esté revocado. Lo de aquí
-            # es derivado y solo sirve mientras se usa, así que se borra; si lo
-            # vuelve a otorgar, se reconstruye con lo que llegue desde entonces.
-            if s.campo("tipo") == "ubicacion" and not s.campo("vigente"):
-                await almacen.olvidar_datos(cur, s.participante)
-                log.warning("ubicación revocada: paradas de %s borradas", s.participante[:8])
+            # Revocar corta la captura desde esa fecha y lo anterior se conserva
+            # (decisión E, 06/11): lo nuevo ya no llega, porque fn_publicar_evento
+            # lo rechaza. Borrar es solo de participante.retirado.
+            pass
 
         case "ubicacion.muestreada":
             # Un simulacro es otra persona con el celular, y una prueba es el

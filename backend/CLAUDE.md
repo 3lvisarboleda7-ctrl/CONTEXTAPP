@@ -42,7 +42,7 @@ Levanta RabbitMQ + Postgres (misma imagen que Supabase) en puertos aparte (5434/
 - Un servicio solo importa `contextapp_comun` + librerías externas.
 - Escribe solo en **su propio esquema** de `postgres-servicios` (`ingesta`, `calidad`, `paradas`, `registro`, `adaptacion`).
 - Es **idempotente**: deduplica por `id` del evento (ver `comun/contextapp_comun/idempotencia.py`).
-- Atiende `participante.retirado` borrando lo suyo, y deja de usar un dato cuando llega `consentimiento.cambiado` con revocación.
+- Atiende `participante.retirado` borrando lo suyo. `consentimiento.cambiado` con revocación no borra nada: la captura se corta desde esa fecha, porque `fn_publicar_evento` rechaza lo nuevo, y lo anterior se conserva (decisión E, 06/11).
 - Punto de entrada usa `bucle.ejecutar(main())`, **nunca** `asyncio.run()` — en Windows, `asyncio.run()` usa `ProactorEventLoop` y psycopg async no funciona ahí (`InterfaceError`). Está resuelto en `comun/contextapp_comun/bucle.py`; no reintroducir el bug en un servicio nuevo.
 - `bus.py`: **Permanente → DLQ, Transitorio → reencolar**. No inventar una tercera categoría de error sin extender esa distinción.
 - Todas las URL de conexión en `infra/.env` van con `127.0.0.1`, nunca `localhost` (en Windows resuelve `::1` primero y Docker solo publica IPv4 — psycopg se cuelga sin error ni timeout).

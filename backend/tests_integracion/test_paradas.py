@@ -128,16 +128,18 @@ async def test_una_muestra_con_mala_precision_no_se_guarda(base, participante):
     assert await contar(base, "puntos", participante) == 0
 
 
-async def test_revocar_la_ubicacion_borra_lo_calculado(base, participante):
+async def test_revocar_la_ubicacion_conserva_lo_ya_capturado(base, participante):
+    """Decisión E (06/11): revocar corta desde esa fecha; borrar es solo al retirarse."""
     for crudo in muestras(participante, LUNES_22):
         await atender(base, crudo)
+    antes = {t: await contar(base, t, participante) for t in ("puntos", "paradas", "lugares")}
+    assert antes["puntos"] > 0 and antes["paradas"] == 1
 
     await atender(base, revocacion(participante, "movimiento"))
-    assert await contar(base, "paradas", participante) == 1, "revocar otro dato no debe borrar"
-
     await atender(base, revocacion(participante, "ubicacion"))
-    for tabla in ("puntos", "paradas", "lugares"):
-        assert await contar(base, tabla, participante) == 0, f"quedaron filas en {tabla}"
+
+    for tabla, n in antes.items():
+        assert await contar(base, tabla, participante) == n, f"cambió {tabla} al revocar"
 
 
 async def test_retirarse_borra_todo_incluidas_las_marcas(base, participante):
