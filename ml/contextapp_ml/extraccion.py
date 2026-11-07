@@ -21,6 +21,7 @@ versionado; son las de `infra/.env`):
 
 import argparse
 import os
+import shutil
 from pathlib import Path
 
 import pandas as pd
@@ -56,7 +57,7 @@ CONSULTAS_PC: dict[str, str] = {
 
 CONSULTAS_SUPABASE: dict[str, str] = {
     "participantes": """
-        select id as participante_id, codigo
+        select id as participante_id, codigo, retirado_en
         from public.participantes
     """,
     "ubicaciones": """
@@ -127,6 +128,35 @@ def guardar(tablas: dict[str, pd.DataFrame], destino: Path = DATOS) -> list[Path
     return escritos
 
 
+def _sin_retirados(
+    tablas: dict[str, pd.DataFrame], retirados: pd.DataFrame
+) -> dict[str, pd.DataFrame]:
+    """Lo de quien se retiró no se escribe, aunque la ingesta aún no lo haya borrado."""
+    codigos = set(retirados["codigo"])
+    return {
+        nombre: df if "codigo" not in df or nombre == "participantes"
+        else df[~df["codigo"].isin(codigos)]
+        for nombre, df in tablas.items()
+    }
+
+
+def borrar_retirados(participantes: pd.DataFrame, destino: Path = DATOS) -> list[str]:
+    """Quita de `destino` a quien se retiró (cada extracción, en cada máquina).
+
+    La coreografía de `participante.retirado` borra las dos bases, pero no llega a
+    los parquet que ya se extrajeron: sin datos nuevos, `guardar` ni los toca.
+    """
+    if "retirado_en" not in participantes:
+        return []
+    borrados = []
+    for codigo in participantes.loc[participantes["retirado_en"].notna(), "codigo"]:
+        carpeta = destino / str(codigo)
+        if carpeta.is_dir():
+            shutil.rmtree(carpeta)
+            borrados.append(str(codigo))
+    return borrados
+
+
 def leer(destino: Path = DATOS) -> dict[str, pd.DataFrame]:
     """Vuelve a juntar los parquet de todos los participantes, tabla por tabla."""
     tablas: dict[str, list[pd.DataFrame]] = {}
@@ -163,8 +193,12 @@ def main() -> None:
             "uv run --env-file ../infra/.env python -m contextapp_ml.extraccion"
         )
     tablas = consultar(os.environ["SUPABASE_DB_URL"], os.environ["SERVICIOS_DB_URL"])
-    escritos = guardar(normalizar(tablas), args.destino)
-    print(f"{len(escritos)} archivos en {args.destino}")
+    normalizadas = normalizar(tablas)
+    # Sin filas de un retirado: guardar no debe volver a escribir su carpeta.
+    retirados = tablas["participantes"].loc[tablas["participantes"]["retirado_en"].notna()]
+    escritos = guardar(_sin_retirados(normalizadas, retirados), args.destino)
+    borrados = borrar_retirados(tablas["participantes"], args.destino)
+    print(f"{len(escritos)} archivos en {args.destino}; {len(borrados)} retirado(s) borrado(s)")
 
 
 if __name__ == "__main__":

@@ -83,6 +83,15 @@ select test_igual(
   '-12.046',
   'las coordenadas de la copia van a 3 decimales, no a 4');
 
+-- 0016: el grueso del histórico está en la PC, y la copia tiene que decirlo.
+select test_cierto(
+  fn_exportar_datos() ->> 'aviso' like '%computadora del equipo%',
+  'la copia avisa que el historial está en la PC y cómo pedirlo');
+select test_igual(
+  (select k from jsonb_object_keys(fn_exportar_datos()) k limit 1),
+  'aviso',
+  'el aviso es lo primero que se lee en la pantalla de la copia');
+
 select test_cierto(
   (fn_exportar_datos() -> 'participante' -> 'id') is null,
   'la copia no repite el uuid interno: el participante ya es su sesión');
