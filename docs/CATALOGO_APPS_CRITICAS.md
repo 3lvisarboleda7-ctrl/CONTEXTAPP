@@ -22,6 +22,26 @@ Las nueve filas llevan `es_critica = true`. La ficha pública verifica el identi
 
 Plin se ofrece dentro de apps bancarias: no se inventa un paquete independiente. Véase [BBVA Perú](https://www.bbva.pe/personas/servicios-digitales/funcionalidad-app-bbva.html). Tunki/izipayYA y otras cajas pueden añadirse tras confirmar su ficha oficial y el paquete instalado.
 
+## Apps comunes, no críticas (`0018_catalogo_apps_comunes.sql`)
+
+Decisión F del 06/11: sobre todo redes sociales, más mensajería y las que permiten separar correo, navegador y entretenimiento. Sin ellas, WhatsApp e Instagram caían juntas en `redes`, el 66 % de los usos. Todas llevan `es_critica = false`: cada participante puede marcarlas. Paquetes contrastados el 06/11 con su ficha de Google Play para Perú (`hl=es&gl=PE`).
+
+| Categoría | Apps | Paquetes |
+|---|---|---|
+| redes | Facebook, Instagram, TikTok, X, Threads, Snapchat, Pinterest, LinkedIn | `com.facebook.katana`, `com.instagram.android`, `com.zhiliaoapp.musically` y `com.ss.android.ugc.trill` (TikTok publica los dos según la región), `com.twitter.android`, `com.instagram.barcelona`, `com.snapchat.android`, `com.pinterest`, `com.linkedin.android` |
+| mensajeria | WhatsApp, WhatsApp Business, Messenger, Telegram | `com.whatsapp`, `com.whatsapp.w4b`, `com.facebook.orca`, `org.telegram.messenger` |
+| entretenimiento | YouTube | `com.google.android.youtube` |
+| correo | Gmail | `com.google.android.gm` |
+| navegador | Google Chrome | `com.android.chrome` |
+
+Lo que conviene saber:
+
+- **No necesita APK:** la app descarga el catálogo en cada sincronización.
+- **Los usos anteriores no cambian:** conservan la categoría de Android y su *hash*, que no se puede revertir. Por eso conviene aplicarlo cuanto antes.
+- **Nombres en claro:** desde que una app entra aquí, su nombre viaja en claro, como permite el consentimiento para las «apps comunes». No se agregan apps de salud, religión o citas.
+- **El modelo no cambia de regla:** usa la categoría, nunca el paquete ni su *hash*.
+- **Límite conocido de la APK actual:** quien ya marcó una de estas apps como crítica en su celular la conserva marcada, pero no puede desmarcarla, porque la app solo la quita del servidor. Se corrige en la próxima APK.
+
 ## Comprobación que debe realizar Juan
 
 Con un celular propio que ya tenga esas apps, activar depuración USB, conectarlo y autorizar la computadora. Ejecutar:
