@@ -620,11 +620,11 @@ gantt
   section Estudio
   APK v0 y servidor listos          :crit, e0, 2026-10-11, 2d
   Pruebas del equipo (dev)          :e1, 2026-10-11, 16d
-  Instalacion y reclutamiento       :e2, 2026-10-27, 15d
+  Instalacion y reclutamiento       :e2, 2026-10-27, 21d
   Recoleccion oficial               :crit, e3, 2026-10-27, 36d
   Recoleccion extendida (tardios)   :e5, 2026-12-02, 14d
-  Simulacros A y B                  :e4, 2026-11-17, 29d
-  Dataset congelado (grupo principal) :milestone, m1, 2026-12-02, 0d
+  Simulacros A y B                  :e4, 2026-11-26, 20d
+  Dataset congelado (grupo principal) :milestone, m1, 2026-12-03, 0d
   Dataset congelado (todos)         :milestone, m6, 2026-12-16, 0d
   section Plataforma - Elvis
   Supabase, RLS y CI con flavors    :p1, 2026-10-11, 3d
@@ -642,7 +642,7 @@ gantt
   Pipeline con datos de prueba      :m2, 2026-10-20, 14d
   Modelos preliminares              :m3, 2026-11-03, 14d
   Exportacion ONNX y paridad        :m4, 2026-11-17, 14d
-  Evaluacion preliminar             :m5, 2026-12-02, 7d
+  Evaluacion preliminar             :m5, 2026-12-03, 7d
   Evaluacion definitiva, H1 y H2    :crit, m7, 2026-12-16, 6d
   section Cierre
   Articulo e informe                :f1, 2026-12-15, 14d

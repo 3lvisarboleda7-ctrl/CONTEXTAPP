@@ -11,45 +11,49 @@ Los números de este documento son conteos y métricas: nunca datos de participa
 | **Romper el código (mutaciones)** | ¿La prueba falla si la regla se rompe? Primero un control sin romper, y solo cuenta si la prueba informa `failed` |
 | **Base desechable** | Corre el código real con la imagen de Supabase, sin tocar ningún proyecto |
 | **Control nulo** | Si dueño e impostor se comportan igual, el AUC tiene que rondar 0,5. Otra cosa es una fuga de información, no un buen modelo |
-| **Ensayo en dev** | Prueba una migración con el `auth.uid()` real, en una transacción que termina en error: no queda nada aplicado |
+| **Ensayo en dev o en real** | Prueba una migración en una transacción que termina en error: no queda nada aplicado. Antes de hacerlo en real, se comprueba en dev que la reversión funciona |
 | **Contra datos reales** | Solo lectura. Los archivos temporales van en una carpeta con permisos restringidos y se borran al terminar. Solo se imprimen conteos |
 | **Caja negra** | Lo que puede hacer un extraño con la clave pública de la APK |
+| **Seguir un evento real** | Recibidos en Supabase = guardados en la PC, con las colas en 0. *Healthy* no prueba que los datos lleguen |
 
 ## Abiertos
 
 | ID | Gravedad | Hallazgo | Evidencia | Qué falta |
 |---|---|---|---|---|
-| S4 | Media | `historial.q` y `contexto.q` (v1) acumulan eventos sin consumidor, con coordenadas, y el retiro no los alcanza | `historial.q` pasó de 657 a 1927 mensajes en un día; no están en `definitions.json` | Borrarlas (Elvis) |
-| S3 | Media | La PC tiene otras cuentas de Windows; una no exige contraseña ni tiene fecha de contraseña | `Get-LocalUser`. No se intentó entrar. Los permisos de archivos ya se corrigieron (ver Resueltos) | Poner contraseña o deshabilitarlas (Elvis) |
-| S8 | Media | El servidor depende de la sesión de Elvis: Docker arranca al iniciarla y el respaldo solo corre con ella abierta | Configuración comprobada; no se reinició la PC. Los eventos esperarían en el outbox | Decidir si basta con avisarlo |
-| S5 | Media | `ml/` no mira los consentimientos: lo revocado sigue entrando al dataset, aunque `0010` dice que deja de usarse. `paradas` (#73) sí lo borra | Lectura de `extraccion.py`. Hoy no afecta a nadie: no hay revocaciones vigentes | Decidir si revocar borra lo ya capturado |
-| S7 | Media | `main` y `recoleccion` no tienen protección: un push a `recoleccion` publica la APK a todos | GitHub responde 403 en este plan | GitHub Pro, que suele venir con GitHub Education |
-| M1 | Media | **El catálogo real tiene solo 9 apps** (7 de banca y 2 billeteras). Las demás usan la categoría que declara Android: WhatsApp e Instagram caen en `redes`, el 66 % de los usos. `mensajeria`, `correo`, `navegador`, `compras` y `autenticador` no pueden aparecer nunca. El consentimiento habla de «apps comunes» | Conteos en la PC y en `catalogo_apps`; `categoriaDesdeAndroid` en `catalogo.dart` | Decidir si se carga. No necesita APK, y sirve más cuanto antes |
+| S4 | Media | `historial.q` y `contexto.q` (v1) acumulan eventos sin consumidor, con coordenadas, y el retiro no los alcanza | El 07/11, `historial.q` tenía 6526 mensajes y `contexto.q` 3100; no están en `definitions.json` | Borrarlas (Elvis) |
+| S3 | Media | La PC tiene otras cuentas de Windows activas: una sin contraseña y otra a la que no se le exige | `Get-LocalUser`, el 07/11. No se intentó entrar. Los permisos de archivos ya se corrigieron (ver Resueltos) | Poner contraseña o deshabilitarlas (Elvis) |
 | M2 | Por vigilar | El FRR de prueba sale de 14 % a 33 % en la mayoría de los modelos, contra el 5 % de diseño (el árbol da 0 % porque no discrimina) | Dev, un solo dueño (P05), 2 días de prueba: no es concluyente | Volver a medir al congelar |
 | M3 | Baja | `evaluar_todos` promedia a todos, también a quien no es válido (28 días y 70 % de cobertura) | Lectura del código y PLAN §6.1 | Filtrar por validez (Juan) |
-| M4 | Baja | Con `NaN`, regresión logística, MLP, kNN y autoencoder devuelven `NaN`, y compararlo con un umbral siempre da falso: el launcher dejaría pasar | ONNX Runtime. Python no genera `NaN`: 0 en los datos reales | Tratarlo como riesgo alto en el launcher (Steven) |
 | M5 | Baja | El bosque difiere de Python hasta ≈1e-2 en casos aislados, porque ONNX usa `float32`; la meta es < 1e-4. Los otros seis dan como máximo 4e-6 | 1 o 2 de 20 000 vectores inventados; 3e-3 en datos reales | Tenerlo en cuenta si gana el bosque |
-| M6 | Por vigilar | `categoria_anterior` deja pasar una señal de categorías que el dueño no usa | Con 5 % de uso ajeno no se mide inflación, con 20 % es leve y con 50 % sube a ≈0,65. En los datos reales es como máximo 1,6 % | Volver a medir al congelar, sobre todo si se carga el catálogo. Excluir sesiones completas mejora solo el caso extremo y mete otro sesgo |
-| M7 | Por vigilar | Falta `Features.kt` | Solo hay un `.gitkeep`: la paridad desde los eventos no se puede probar aún | Se prueba cuando exista |
+| M6 | Por vigilar | `categoria_anterior` deja pasar una señal de categorías que el dueño no usa | Con 5 % de uso ajeno no se mide inflación, con 20 % es leve y con 50 % sube a ≈0,65. En los datos reales es como máximo 1,6 % | Volver a medir al congelar: ya se cargó el catálogo (M1). Excluir sesiones completas mejora solo el caso extremo y mete otro sesgo |
+| M7 | Por vigilar | Falta `Features.kt` | Solo hay un `.gitkeep`: la paridad desde los eventos no se puede probar aún | Vectores de Juan y `Features.kt` de Steven (#95) |
+| M11 | Por vigilar | El reparto 16/7/7 estabiliza el FRR, pero Isolation Forest paga el recorte: su FAR sube de 0,39 a 0,48 frente al reparto 21/7/2 | 6 semillas y un dueño, solo con datos sintéticos muy separables | Repetir con datos reales al congelar (Juan) |
 
-## Con solución en un PR, sin fusionar
+## Riesgos aceptados
 
-| ID | Hallazgo | Solución | Cómo se validó | PR |
-|---|---|---|---|---|
-| S1 | El retiro dejaba el perfil (edad, estado civil, ingresos y ocupación), las apps críticas y otras tablas, y no llegaba a los parquet | La ingesta borra todo salvo `participantes` y `consentimientos`; cada extracción borra al retirado. Una prueba falla si aparece una tabla sin destino decidido | De punta a punta: función de la app → outbox → relay → RabbitMQ → ingesta | [#75](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/75) |
-| S2 | La copia de la app dejaba fuera el historial: la PC tiene 701 usos, Supabase 10 | Comando que junta la nube y la PC, y un aviso en la copia de la app, sin APK | 17 de 17 mutaciones; en datos reales, los conteos de P02 coinciden con una consulta independiente | [#75](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/75) |
-| S6 | Con su propia sesión, un participante podía abrir simulacros sin aceptarlos, fecharlos 30 días atrás o estirarlos, y un retirado podía seguir escribiendo | Triggers en `0017`. La reconciliación de ingesta sigue igual | 19 de 19 mutaciones; ensayo en dev sin dejar rastro. **Falta probarlo en un celular** | [#76](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/76) |
-| S9 | `lpad` recorta: el participante 100 recibiría `P10`, chocaría y su cuenta no se crearía. Cada intento consume un número; el real va en 19 | `0017` | Mutación detectada. Apareció por repetir las pruebas | [#76](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/76) |
-| S10 | `anon` y `authenticated` tenían `TRUNCATE`. No se podía usar: no inician sesión y la API no lo ofrece | Se quita, por si eso cambia | Mutación detectada | [#76](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/76) |
-| M8 | El bosque real pesaba de 17 a 31 MiB y no se podía publicar. Las pruebas usaban uno de 7 árboles | 100 árboles y profundidad 12: hasta 3,5 MiB. **Costo:** en dev, con un dueño, LTM bajó de 0,913 a 0,864 (T y LT, sin baja); no es concluyente | Prueba con la configuración real | [#77](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/77) |
-| M9 | El código dice `bosque` y el contrato solo acepta `random_forest`: publicarlo habría fallado | `exportar` devuelve `familia` con el valor del contrato | Prueba contra el JSON Schema | [#77](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/77) |
-| M10 | 11 reglas de la evaluación sin ninguna prueba, entre ellas el corte en hora de Lima y el rechazo de una paridad mala | Pruebas nuevas, más el control nulo en `test_controles.py` | 46 mutaciones; solo sobrevive una, equivalente | [#77](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/77) |
+| ID | Riesgo | Por qué se acepta | Cómo se mitiga |
+|---|---|---|---|
+| S5 | `ml/` no mira los consentimientos: lo capturado antes de revocar sigue en el dataset | Decisión E (06/11): revocar corta desde esa fecha y lo anterior se conserva. El consentimiento `2026-11` y el contrato lo dicen | Lo nuevo no llega, porque `fn_publicar_evento` lo rechaza. `paradas` ya no borra al revocar (#73). Solo el retiro borra |
+| S7 | `main` y `recoleccion` no tienen protección: un push a `recoleccion` publica la APK a todos | Decisión G (06/11): GitHub responde 403 en este plan, y la cuenta institucional usa otro correo | Regla del equipo: solo por PR y avisando antes al grupo |
+| S8 | El servidor depende de la sesión de Elvis: Docker arranca al iniciarla y el respaldo solo corre con ella abierta | Decisión I (06/11): basta con entrar tras cada reinicio | Los eventos esperan en el outbox; `Fallas conocidas` en [infra/README](../infra/README.md) |
 
 ## Resueltos
 
 | ID | Hallazgo | Solución | Cómo se validó |
 |---|---|---|---|
 | S3a | `infra/.env` y los respaldos daban permiso de modificación a todas las cuentas locales | El 04/11 quedaron solo para Elvis, `SYSTEM` y administradores. Las otras cuentas no son administradoras. Comandos en [infra/README](../infra/README.md) | Respaldo real y `docker compose config` correctos después del cambio |
+| S1 | El retiro dejaba el perfil (edad, estado civil, ingresos y ocupación), las apps críticas y otras tablas, y no llegaba a los parquet | La ingesta borra todo salvo `participantes` y `consentimientos`; cada extracción borra al retirado. Una prueba falla si aparece una tabla sin destino decidido. [#75](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/75), desplegado el 07/11 | De punta a punta: función de la app → outbox → relay → RabbitMQ → ingesta |
+| S2 | La copia de la app dejaba fuera el historial: la PC tiene 701 usos, Supabase 10 | Comando que junta la nube y la PC, y un aviso en la copia de la app, sin APK. [#75](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/75) y `0016`, en real desde el 07/11 | 17 de 17 mutaciones; en datos reales, los conteos de P02 coinciden con una consulta independiente |
+| S6 | Con su propia sesión, un participante podía abrir simulacros sin aceptarlos, fecharlos 30 días atrás o estirarlos, y un retirado podía seguir escribiendo | Triggers en `0017`, en real desde el 07/11. La reconciliación de ingesta sigue igual. [#76](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/76) | 19 de 19 mutaciones; ensayo en dev sin dejar rastro. **Falta probarlo en un celular** |
+| S9 | `lpad` recorta: el participante 100 recibiría `P10`, chocaría y su cuenta no se crearía. Cada intento consume un número | `0017`. [#76](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/76) | Mutación detectada. Apareció por repetir las pruebas |
+| S10 | `anon` y `authenticated` tenían `TRUNCATE`. No se podía usar: no inician sesión y la API no lo ofrece | Se quita en `0017`, por si eso cambia. [#76](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/76) | Mutación detectada; en real, `has_table_privilege` da falso desde el 07/11 |
+| M1 | El catálogo real tenía solo 9 apps: WhatsApp e Instagram caían en `redes`, el 66 % de los usos. `mensajeria`, `correo` y `navegador` no podían aparecer nunca | `0018` carga 16 apps comunes, sin marcarlas como críticas. Sin APK. [#93](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/93), en real desde el 07/11 | Paquetes verificados en Google Play Perú; en real, 25 apps y siguen 9 críticas |
+| M4 | Con `NaN`, varios modelos devuelven `NaN`, y compararlo con un umbral siempre da falso: el launcher dejaría pasar | `PoliticaProteccion.nivel` lo trata como riesgo alto, solo en dev (Steven) | Prueba en `PoliticaProteccionTest` |
+| M8 | El bosque real pesaba de 17 a 31 MiB y no se podía publicar. Las pruebas usaban uno de 7 árboles | 100 árboles y profundidad 12: hasta 3,5 MiB. **Costo:** en dev, con un dueño, LTM bajó de 0,913 a 0,864 (T y LT, sin baja); no es concluyente. [#77](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/77) | Prueba con la configuración real |
+| M9 | El código dice `bosque` y el contrato solo acepta `random_forest`: publicarlo habría fallado | `exportar` devuelve `familia` con el valor del contrato. [#77](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/77) | Prueba contra el JSON Schema |
+| M10 | 11 reglas de la evaluación sin ninguna prueba, entre ellas el corte en hora de Lima y el rechazo de una paridad mala | Pruebas nuevas, más el control nulo en `test_controles.py`. [#77](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/77) | 46 mutaciones; solo sobrevive una, equivalente |
+| O1 | La ingesta estuvo trabada de 13:33 a 18:17 del 06/11 con el contenedor *healthy*: el broker había cancelado el consumidor y nadie atendía ese aviso | El servicio muere al recibirlo y Docker lo reinicia. [#91](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/91), desplegado el 07/11. Por qué lo canceló el broker sigue sin demostrarse | 2 pruebas de integración, también tras reconectar. La PC cuadró con el outbox: sin pérdida |
+| M12 | Volver a la consulta anterior de `participantes` apagaba en silencio el recorte de P11: no fallaba ninguna prueba | `test_la_consulta_trae_lo_que_el_recorte_y_el_retiro_necesitan`. Apareció al resolver un conflicto de #97 | Las dos columnas, mutadas por separado: la prueba falla |
 
 ## Descartados tras probarlos
 
@@ -60,19 +64,23 @@ Los números de este documento son conteos y métricas: nunca datos de participa
 | La identidad de la app influye en el modelo | Cambiar paquete y hash deja la matriz idéntica; ninguna variable los usa |
 | El modelo o los umbrales ven el futuro | Alterar los días de prueba no cambia ningún umbral |
 | Secretos en git o en la APK | Árbol e historial sin secretos reales; la APK publicada solo lleva la clave pública |
-| Registro abierto | `disable_signup` activado en el proyecto real |
+| Registro abierto | `disable_signup` activado en dev y en real (comprobado el 07/11 en `/auth/v1/settings`) |
 | Acceso externo con la clave pública | `anon` rechazado en todas las tablas privadas y las funciones; solo lee `app_config`, a propósito, y descarga la APK |
 | Un participante lee datos de otro | Aislamiento correcto en lectura y escritura |
 | El hash de apps se puede revertir | Lleva una sal aleatoria por instalación que no se envía |
 | Coordenadas con más de 4 decimales | 0 de 141 ubicaciones del outbox |
 | Puertos expuestos | Todos en `127.0.0.1`, y el servicio de Python no corre como root |
-| El respaldo no sirve | El de hoy se restauró completo en un contenedor desechable: 646 eventos |
+| El respaldo no sirve | El del 04/11 se restauró completo en un contenedor desechable: 646 eventos. El del 07/11 tiene los mismos 6130 eventos que la base a esa hora, leído sin restaurar |
 | Dependencias vulnerables | Sin vulnerabilidades conocidas en Python (`pip-audit`) ni en 127 paquetes de Dart (OSV). Sin revisar: Gradle |
 | Robo de la PC | Elvis confirmó que no sale de su casa. BitLocker queda como mejora opcional |
+| La APK del 07/11 no se publicó bien: pesa exactamente lo mismo que la del 06/11, en las dos arquitecturas | Coincidencia. Huellas distintas, y su `libapp.so` trae `recoleccion_terminada` y `2026-11`, sin `2026-10` y sin ONNX |
+| La función de `0019` en dev difiere de la del repositorio | Solo por los saltos de línea: entraron al pegarla en el SQL Editor. El cuerpo es idéntico |
 
 ## Sin probar todavía
 
-- PIN y descarga de modelos en el celular: aún no existen.
+- **El corte en la versión de los participantes.** Se probó con la APK dev y un cambio temporal; se verá en real el 02/12. El rechazo tampoco se observó directamente: se deduce de los 0 eventos y de que la app se pausó sola.
+- **El corte en otras marcas:** se probó en un solo celular.
+- Descarga de modelos en el celular: aún no existe. El PIN sí, solo en dev.
 - Latencia en un celular de gama media. En la PC va de 0,02 a 9 ms por fila, con una meta de 100 ms en el celular.
 - Política de contraseñas de Auth: no se puede leer con las herramientas que hay.
 - Resultados de los modelos: con 2 a 10 días por persona, las métricas de esta tanda solo sirven de control.
@@ -83,13 +91,23 @@ Los números de este documento son conteos y métricas: nunca datos de participa
 cd ml && uv run python -m pytest tests            # incluye el control nulo y los límites de los modelos
 cd backend && uv run pytest                       # unitarias
 bash backend/tests_integracion/levantar.sh        # retiro y copia de punta a punta
-bash supabase/tests/ejecutar.sh                   # permisos, simulacros y retirados
+bash supabase/tests/ejecutar.sh                   # permisos, simulacros, retirados y corte
 ```
 
-Al congelar el dataset hay que repetir M2, M6 y la comparación del bosque de M8.
+Al congelar el dataset hay que repetir M2, M6, M11 y la comparación del bosque de M8.
+
+**Probar el corte en un celular.** La APK dev envía `origen: prueba`, y el corte solo actúa sobre `real`: sin más, ni se fija el día 1 ni llega el rechazo. Solo en dev y para una cuenta:
+
+1. Cambiar `fn_controlar_recoleccion` para que los eventos de `prueba` de esa cuenta cuenten como reales. Ensayarlo antes en una base desechable, y guardar la huella `md5(pg_get_functiondef(...))`.
+2. El siguiente envío debe fijar el día 1, y Estado debe mostrar el último día.
+3. Mover `inicio_recoleccion` 31 días atrás y **no abrir la app**. Tras una tanda, al abrirla debe decir «La captura está en pausa», sin envíos desde entonces. Android puede retrasar las tandas si el celular está quieto.
+4. Actualizar Estado con el inicio todavía atrás: debe decir que la participación terminó, sin «Reanudar».
+5. Restaurar la función, comparar la huella y vaciar `inicio_recoleccion`. La captura no vuelve sola: hay que pulsar **Reanudar**.
 
 ## Registro
 
 | Fecha | Qué se hizo |
 |---|---|
 | 04/11/2026 | Escaneo de seguridad, permisos, retiro, copia, simulacros y modelos. PR #75, #76 y #77. Se restringieron los permisos de `.env` y de los respaldos |
+| 06/11/2026 | Ingesta trabada por un consumidor cancelado (O1). Comparación de repartos con 6 semillas (M11). Mutaciones del corte: servidor, app y `ml/`. Prueba conjunta de todos los PR |
+| 07/11/2026 | Despliegue de `backend` y `relay`. Corte probado en un celular real con dev. `0016`–`0019` ensayadas y aplicadas en real. APK `f86d429` publicada, inspeccionada y comprobada con P02. Respaldo comparado con la base |
