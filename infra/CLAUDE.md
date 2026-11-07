@@ -5,6 +5,9 @@ Dueño: Elvis. Todo lo que corre en la PC del equipo con Docker Desktop (WSL2). 
 ## Comandos
 
 ```powershell
+powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 prender   # «prender proyecto»: Docker, start, vaciado, conteos, respaldo
+powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 apagar    # «apagar proyecto»: respaldo si hace falta y stop
+powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 estado    # chequeo sin cambiar nada
 docker compose -f infra/docker-compose.fase1.yml up -d        # primera vez, o tras cambiar infra/.env
 docker compose -f infra/docker-compose.fase1.yml start         # día a día: volver
 docker compose -f infra/docker-compose.fase1.yml stop          # día a día: dejar (conserva todo)

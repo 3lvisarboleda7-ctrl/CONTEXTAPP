@@ -16,6 +16,88 @@ Marcar una casilla cambia este archivo, así que entra con el siguiente PR o dir
 | **16/12** | Se congela a todos |
 | **31/12** | Reducción de coordenadas |
 
+## Avance frente al plan
+
+Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por integrante. **¿Debía estar?** marca lo que tenía fecha hasta la semana en curso. **Estado**: ✅ hecho, ◐ a medias (cuenta 0,5), ☐ falta, ⏩ adelantado. **Lo hizo** sale de los autores de los commits: no mide revisiones, pruebas en el celular ni soporte. Se actualiza en cada revisión de esta lista.
+
+Última actualización: **07/11/2026**, semana S4 (03–09/11; S4 cuenta completa).
+
+| Integrante | Tareas en el plan | Debían estar | Estado real | Hechas por él mismo | Cumplido de lo que debía estar |
+|---|---|---|---|---|---|
+| **Elvis** | 19 | 10 (53 %) | 9 (**47 %**) | 9 (47 %) | 9 de 10 (**90 %**) |
+| **Steven** | 14 | 7 (50 %) | 8 (**57 %**) | 6 (43 %) | 4,5 de 7 (**64 %**); va adelantado en el launcher |
+| **Juan** | 17 | 9 (53 %) | 11 (**65 %**) | 5,5 (32 %) | 8 de 9 (**89 %**) |
+| **Equipo** | ≥ 20 instalaciones al 03/11 | 20 | **7** cuentas con datos de 24 (**35 %**) | — | Mayor riesgo; la instalación cierra el 16/11 |
+
+<details>
+<summary><b>Elvis</b>: plataforma</summary>
+
+| Sem. | Tarea del plan | ¿Debía estar? | Estado | Lo hizo |
+|---|---|---|---|---|
+| S0 | Migraciones, RLS y pruebas de seguridad | ☑ | ✅ | Elvis |
+| S0 | CI con *flavors* y QR | ☑ | ✅ | Elvis |
+| S0 | Consentimiento | ☑ | ✅ `2026-10` y `2026-11` | Elvis |
+| S1 | Relay, RabbitMQ, ingesta y calidad | ☑ | ✅ | Elvis |
+| S1 | Panel de cobertura | ☑ | ✅ | Elvis |
+| S3 | Consumidor de paradas | ☑ | ✅ desplegado el 07/11 | Elvis |
+| S3 | Exportación a parquet | ☑ | ✅ | Elvis |
+| S3 | Alertas de cobertura | ☑ | ✅ en el servidor; llevarlas al celular es #94 | Elvis |
+| S4 | Histórico en la PC, barrido y respaldo diario | ☑ | ✅ | Elvis |
+| S4 | Carta de presentación del profesor | ☑ | ☐ | — |
+| S5 | Registro de modelos | ☐ | ☐ esqueleto | — |
+| S5 | Motor de política | ☐ | ☐ | — |
+| S6 | Consumidor de adaptación | ☐ | ☐ esqueleto | — |
+| S7 | Informe de calidad y lista de quién termina | ☐ | ☐ | — |
+| S8–S12 | Congelar, microservicios, informe y reducir coordenadas (5) | ☐ | ☐ | — |
+
+**Fuera del plan:** corte a los 30 días (#97); retirarse borra todo y copia completa (#75); el servidor controla simulacros y retirados (#76); recuperación sola ante cortes y consumidor cancelado (#69, #70, #91); bus de a uno y reposición de lo perdido (#57, #59); límite de 5000 eventos al día (#52); batería y conexión en la captura (#58); capacidad para 80 (#51); apps comunes en el catálogo (#93); seguridad (#46, puntos de #90); interfaz de la app y autoencendido de Xiaomi (#37, #38, #48); guía en PDF con QR (#68); controles de los modelos (#77); pendientes y hallazgos (#78, #100); publicación de las APK; script para prender y apagar la PC; operación diaria de la PC, cuentas y soporte a participantes.
+
+</details>
+
+<details>
+<summary><b>Steven</b>: celular</summary>
+
+| Sem. | Tarea del plan | ¿Debía estar? | Estado | Lo hizo |
+|---|---|---|---|---|
+| S0 | APK v0 recolectora | ☑ | ✅ | Steven |
+| S1 | Corregir errores del piloto | ☑ | ✅ | Steven |
+| S1 | Medir batería | ☑ | ☐ sin evidencia en el repo | — |
+| S1 | Pasos por marca en la guía | ☑ | ◐ faltan Samsung y Huawei | Elvis (Xiaomi, Motorola) y Steven |
+| S3 | APK v1: modo simulacro y apps críticas | ☑ | ✅ | Elvis (#49, #50) |
+| S4 | Publicar la v1 | ☑ | ✅ 07/11 | Elvis |
+| S4 | Paso de permisos y botón de copia | ☑ | ✅ | Steven (#62) y Elvis (#75) |
+| S5 | Esqueleto del launcher | ☐ | ✅ ⏩ | Steven (#65) |
+| S6 | ONNX Runtime con un modelo de prueba | ☐ | ✅ ⏩ solo en dev | Steven (#85) |
+| S7 | PIN y ocultamiento | ☐ | ◐ ⏩ política provisional | Steven (#92) |
+| S8–S11 | Modelos reales, launcher v2, prueba de campo y demo (4) | ☐ | ☐ | — |
+
+**Fuera del plan:** diagrama de arquitectura (#82, #83); ícono de ContextApp (#80); app en vertical y apps críticas al instante (#86); guía completa hasta dejar la app recolectando (#88); versiones del 05 y 06/11 (#84, #87); aspecto del launcher en la hoja de ruta (#67); `NaN` del modelo como riesgo alto (M4).
+
+</details>
+
+<details>
+<summary><b>Juan</b>: modelo</summary>
+
+| Sem. | Tarea del plan | ¿Debía estar? | Estado | Lo hizo |
+|---|---|---|---|---|
+| S0 | Documento de alcance | ☑ | ✅ | Juan |
+| S0 | Guía de instalación | ☑ | ✅ | Juan; después Elvis y Steven |
+| S0 | Entorno de Python | ☑ | ✅ | Juan (#5) |
+| S1 | Limpieza de GPS y paradas | ☑ | ✅ | Elvis |
+| S3 | Variables T, L y M | ☑ | ✅ | Elvis y Juan (#33) |
+| S3 | Armado de conjuntos | ☑ | ✅ con la corrección de #103 por fusionar | Elvis; corrección de Juan |
+| S4 | `extraccion.py` lee también de la PC | ☑ | ✅ | Elvis (#54) |
+| S4 | Hoja informativa con un evento real | ☑ | ☐ sin evidencia en el repo | — |
+| S4 | Regresión logística, árbol y *k* vecinos | ☑ | ✅ en código | Elvis (#36) |
+| S5 | Los 6 algoritmos | ☐ | ✅ ⏩ son 7 | Elvis (#36) y Juan (#45) |
+| S5 | Protocolo de simulacros | ☐ | ✅ ⏩ falta quién coordina (Elvis) | Juan y Elvis (#72) |
+| S6 | Exportación ONNX y vectores de paridad | ☐ | ✅ ⏩ | Juan (#8, #79, #102) |
+| S7–S11 | Pipeline final, evaluaciones, figuras y redacción (5) | ☐ | ☐ | — |
+
+**Fuera del plan:** piloto interno con ONNX y prueba en el emulador Android (#8, #64); hipótesis H1 y H2 (`HIPOTESIS_JUAN.md`); paridad del bosque en float32 (#79); vectores para `Features.kt` (#95, #102); inicio oficial en conjuntos y perfil (#103, en revisión).
+
+</details>
+
 ## Elvis
 
 ### Participantes
@@ -88,6 +170,8 @@ Marcar una casilla cambia este archivo, así que entra con el siguiente PR o dir
 - [x] Consentimiento `2026-11`, corte de captura y aviso en la app (A y B), en una sola APK.
 - [x] Texto del botón de copia en la app, en esa misma APK.
 - [x] Migración del catálogo de apps comunes (F).
+- [x] Script para prender, apagar y revisar la PC: `infra/proyecto.ps1` (07/11). Probado: vació 2374 eventos acumulados y Supabase y la PC quedaron con 5546 cada una.
+- [ ] Mantener al día la sección «Avance frente al plan» en cada revisión de esta lista.
 - [ ] Comando de reducción de coordenadas. Ya existe `reducir_precision()` en `ingesta` y `paradas`, pero falta el comando que las llame: hace falta antes del 31/12.
 - [ ] Empezar `registro_modelos`, cuando tenga el visto bueno.
 

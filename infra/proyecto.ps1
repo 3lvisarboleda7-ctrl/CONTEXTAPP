@@ -1,0 +1,277 @@
+﻿# Prende, apaga o revisa la Fase 1 de la PC (RabbitMQ, Postgres, Grafana, relay y backend).
+#
+#   powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 prender
+#   powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 apagar
+#   powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 estado
+#
+# prender: abre Docker Desktop si hace falta, arranca los contenedores, espera a que
+#          estén sanos, sigue el vaciado del outbox de Supabase hasta la PC, compara
+#          conteos y respalda si el último respaldo tiene más de 12 h.
+# apagar:  respalda si hace falta y detiene todo con `stop` (conserva datos y colas),
+#          para que Postgres no arranque en recuperación la próxima vez.
+# estado:  el chequeo diario, sin cambiar nada.
+#
+# Detalle y fallas conocidas: infra/README.md -> «Arrancar y parar».
+
+param(
+    [Parameter(Position = 0)]
+    [ValidateSet('prender', 'apagar', 'estado')]
+    [string]$Accion = 'estado',
+    [int]$MinutosVaciado = 20
+)
+
+$raiz = Split-Path -Parent $PSScriptRoot
+$compose = Join-Path $raiz 'infra\docker-compose.fase1.yml'
+$proyectoReal = 'yjzbktkovfjwdsxdmhst'      # al que apunta SUPABASE_DB_URL del relay
+$carpetaRespaldos = 'C:\respaldos\contextapp'
+$bashGit = 'C:\Program Files\Git\bin\bash.exe' # explícito: el bash del PATH puede ser el de WSL
+$horasRespaldo = 12
+
+function Paso($texto) { Write-Host ''; Write-Host "== $texto" -ForegroundColor Cyan }
+function Bien($texto) { Write-Host "   OK  $texto" -ForegroundColor Green }
+function Aviso($texto) { Write-Host "   !!  $texto" -ForegroundColor Yellow }
+function Mal($texto) { Write-Host "   XX  $texto" -ForegroundColor Red }
+function Info($texto) { Write-Host "       $texto" }
+
+function Dc { & docker compose -f $compose --profile servicios @args }
+
+# `docker ps` se cuelga sin error cuando Docker Desktop está trabado: se prueba con tiempo límite.
+function Docker-Responde([int]$segundos = 20) {
+    $job = Start-Job { docker info --format '{{.ServerVersion}}' 2>$null; $LASTEXITCODE }
+    $listo = Wait-Job $job -Timeout $segundos
+    $salida = if ($listo) { Receive-Job $job } else { $null }
+    Remove-Job $job -Force
+    return ($listo -and $salida -and ($salida[-1] -eq 0))
+}
+
+function Ruta-DockerDesktop {
+    $cli = (Get-Command docker -ErrorAction SilentlyContinue).Source
+    $candidatos = @()
+    if ($cli) { $candidatos += Join-Path (Split-Path (Split-Path (Split-Path $cli))) 'Docker Desktop.exe' }
+    $candidatos += 'D:\Docker\Desktop\Docker Desktop.exe', 'C:\Program Files\Docker\Docker\Docker Desktop.exe'
+    return $candidatos | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+
+function Asegurar-Docker {
+    Paso 'Docker Desktop'
+    if (Docker-Responde) { Bien 'responde'; return $true }
+    $proceso = Get-Process 'Docker Desktop' -ErrorAction SilentlyContinue
+    if ($proceso) {
+        Aviso 'está abierto pero no responde (lo de siempre tras días abierto). Esperando 2 min por si está arrancando...'
+    } else {
+        $exe = Ruta-DockerDesktop
+        if (-not $exe) { Mal 'no encuentro Docker Desktop.exe: ábrelo a mano y vuelve a correr esto.'; return $false }
+        Info "abriendo $exe"
+        Start-Process $exe
+    }
+    $limite = (Get-Date).AddMinutes(4)
+    while ((Get-Date) -lt $limite) {
+        Start-Sleep -Seconds 10
+        if (Docker-Responde 15) { Bien 'responde'; return $true }
+        Info 'todavía no...'
+    }
+    Mal 'Docker no respondió en 4 min. Reinícialo: ícono de la bandeja -> Restart (o ciérralo y ábrelo) y vuelve a correr esto.'
+    return $false
+}
+
+function Estado-Contenedores {
+    $lineas = Dc ps -a --format json 2>$null
+    if (-not $lineas) { return @() }
+    $texto = ($lineas -join "`n").Trim()
+    if ($texto.StartsWith('[')) { return $texto | ConvertFrom-Json }
+    return $lineas | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json }
+}
+
+function Mostrar-Contenedores {
+    foreach ($c in Estado-Contenedores) {
+        $salud = if ($c.Health) { " ($($c.Health))" } else { '' }
+        Info ('{0,-20} {1}{2}' -f $c.Service, $c.State, $salud)
+    }
+}
+
+function Colas {
+    $json = Dc exec -T rabbitmq rabbitmqctl -q -p contextapp list_queues name messages messages_unacknowledged consumers --formatter json 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $json) { return $null }
+    # Entre paréntesis: en PowerShell 5.1, ConvertFrom-Json entrega el arreglo como UN objeto
+    # y `Colas | Where-Object name -eq ...` devolvía la lista entera (ingesta.q salía vacío).
+    return (($json -join "`n") | ConvertFrom-Json)
+}
+
+function Sql-PC([string]$sql) {
+    $r = Dc exec -T postgres-servicios psql -U contextapp -d contextapp_servicios -tAc $sql 2>$null
+    if ($LASTEXITCODE -ne 0) { return $null }
+    return ($r -join '').Trim()
+}
+
+function Sql-Supabase([string]$sql) {
+    Push-Location $raiz
+    try {
+        $r = & supabase db query --linked --project-ref $proyectoReal -o json $sql 2>$null
+        if ($LASTEXITCODE -ne 0 -or -not $r) { return $null }
+        return (($r -join "`n") | ConvertFrom-Json).rows
+    } finally { Pop-Location }
+}
+
+function Pendientes-Supabase {
+    $f = Sql-Supabase 'select count(*) as n from public.eventos_entrada where publicado_en is null'
+    if ($null -eq $f) { return $null }
+    return [int]$f[0].n
+}
+
+function Esperar-Sanos {
+    Paso 'Esperando a que los contenedores estén sanos (Postgres puede tardar ~3 min si se apagó mal)'
+    $limite = (Get-Date).AddMinutes(6)
+    while ((Get-Date) -lt $limite) {
+        $cs = Estado-Contenedores
+        $pg = $cs | Where-Object Service -eq 'postgres-servicios'
+        $rb = $cs | Where-Object Service -eq 'rabbitmq'
+        $bk = $cs | Where-Object Service -eq 'backend'
+        $rl = $cs | Where-Object Service -eq 'relay'
+        if ($pg.Health -eq 'healthy' -and $rb.Health -eq 'healthy' -and $bk.State -eq 'running' -and $rl.State -eq 'running') {
+            Mostrar-Contenedores; Bien 'todo arriba'; return $true
+        }
+        Info ("postgres={0}/{1}  rabbitmq={2}/{3}  backend={4}  relay={5}" -f $pg.State, $pg.Health, $rb.State, $rb.Health, $bk.State, $rl.State)
+        Start-Sleep -Seconds 15
+    }
+    Mostrar-Contenedores
+    Mal 'no quedaron sanos en 6 min. Mira infra/README.md -> «Fallas conocidas» (postgres en recuperación: esperar; nunca down -v).'
+    return $false
+}
+
+# Sigue el vaciado tramo por tramo: outbox de Supabase -> ingesta.q -> ingesta.eventos.
+# «Healthy» no basta: el 06/11 el consumidor estaba cancelado con el contenedor sano.
+function Seguir-Vaciado {
+    Paso "Siguiendo el vaciado de lo acumulado (hasta $MinutosVaciado min)"
+    $limite = (Get-Date).AddMinutes($MinutosVaciado)
+    $antCola = $null; $antPend = $null; $quietaCola = 0; $quietoOutbox = 0; $reiniciados = @()
+    while ((Get-Date) -lt $limite) {
+        $pend = Pendientes-Supabase
+        $q = Colas | Where-Object name -eq 'ingesta.q'
+        $cola = if ($q) { [int]$q.messages } else { $null }
+        $ult = Sql-PC "select to_char(max(guardado_en) at time zone 'America/Lima', 'DD/MM HH24:MI:SS') from ingesta.eventos"
+        Info ("{0}  outbox sin publicar={1}  ingesta.q={2}  último guardado en la PC={3}" -f (Get-Date -Format 'HH:mm:ss'), $pend, $cola, $ult)
+        if ($pend -eq 0 -and $cola -eq 0) { Bien 'lo acumulado ya llegó a la PC'; return $true }
+
+        # Un tramo «quieto» 4 vueltas seguidas (~1,5 min) con trabajo pendiente = trabado.
+        if ($null -ne $cola -and $cola -gt 0 -and $cola -eq $antCola) { $quietaCola++ } else { $quietaCola = 0 }
+        if ($null -ne $pend -and $pend -gt 0 -and $pend -eq $antPend) { $quietoOutbox++ } else { $quietoOutbox = 0 }
+        $trabado = if ($quietaCola -ge 4) { 'backend' } elseif ($quietoOutbox -ge 4) { 'relay' } else { $null }
+        if ($trabado) {
+            if ($reiniciados -notcontains $trabado) {
+                Aviso "$trabado no avanza hace ~1,5 min (p. ej. consumidor cancelado). Lo reinicio una vez: deduplica por id, no se pierde nada."
+                Dc restart $trabado | Out-Null
+                $reiniciados += $trabado; $quietaCola = 0; $quietoOutbox = 0
+            } else {
+                Mal "$trabado sigue sin avanzar tras reiniciarlo. Revisa: docker logs --since 10m contextapp-fase1-$trabado-1"
+                return $false
+            }
+        }
+        $antCola = $cola; $antPend = $pend
+        Start-Sleep -Seconds 15
+    }
+    Aviso "no terminó en $MinutosVaciado min; si los números bajaban, va bien: vuelve a mirar con 'estado'."
+    return $false
+}
+
+# Mismo intervalo en las dos bases: últimas 48 h hasta hace 5 min (el barrido del outbox
+# solo borra lo de más de 3 días, así que en esta ventana tienen que coincidir).
+function Comparar-Conteos {
+    Paso 'Comparando conteos Supabase (outbox) vs PC (ingesta.eventos), últimas 48 h'
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    $hasta = (Get-Date).ToUniversalTime().AddMinutes(-5).ToString('yyyy-MM-dd HH:mm:ss', $inv) + '+00'
+    $desde = (Get-Date).ToUniversalTime().AddHours(-48).ToString('yyyy-MM-dd HH:mm:ss', $inv) + '+00'
+    $donde = "recibido_en >= '$desde' and recibido_en < '$hasta'"
+    $f = Sql-Supabase "select count(*) as n from public.eventos_entrada where $donde"
+    $sb = if ($f) { [int]$f[0].n } else { $null }
+    $pc = Sql-PC "select count(*) from ingesta.eventos where $donde"
+    Info "Supabase=$sb  PC=$pc"
+    if ($null -eq $sb -or -not $pc) { Aviso 'no pude leer alguna de las dos bases'; return }
+    if ([int]$pc -eq $sb) { Bien 'coinciden' }
+    else { Aviso ("difieren en {0}. Si el outbox aún tenía pendientes, repite con 'estado' en unos minutos; si no, revisa las DLQ y el log del backend." -f ($sb - [int]$pc)) }
+}
+
+function Revisar-DLQ {
+    $colas = Colas
+    if ($null -eq $colas) { Aviso 'no pude leer las colas de RabbitMQ'; return }
+    $con = $colas | Where-Object { $_.name -like '*.dlq' -and $_.messages -gt 0 }
+    if ($con) { $con | ForEach-Object { Aviso "$($_.name) tiene $($_.messages) mensaje(s): ver el log del servicio (README -> DLQ)" } }
+    else { Bien 'todas las DLQ en 0' }
+}
+
+function Ultimo-Respaldo {
+    Get-ChildItem (Join-Path $carpetaRespaldos 'servicios_*.dump') -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+}
+
+function Respaldar-SiHaceFalta {
+    Paso 'Respaldo del histórico'
+    $u = Ultimo-Respaldo
+    if ($u -and $u.LastWriteTime -gt (Get-Date).AddHours(-$horasRespaldo)) {
+        Bien ("el último es de hace {0:N1} h ({1}): no hace falta" -f ((Get-Date) - $u.LastWriteTime).TotalHours, $u.Name)
+        return
+    }
+    if ($u) { Info "el último es $($u.Name): tiene más de $horasRespaldo h, respaldo ahora" } else { Info 'no hay respaldos: respaldo ahora' }
+    if (-not (Test-Path $bashGit)) { Mal "no encuentro $bashGit"; return }
+    $script = (Join-Path $raiz 'infra\respaldos\respaldar.sh') -replace '\\', '/'
+    & $bashGit -lc "bash '$script'"
+    if ($LASTEXITCODE -eq 0) { Bien 'respaldo hecho' } else { Mal 'el respaldo falló: mira la salida de arriba' }
+}
+
+# ---------------------------------------------------------------------------
+
+Write-Host "ContextApp - $Accion ($(Get-Date -Format 'dd/MM/yyyy HH:mm'))" -ForegroundColor White
+
+switch ($Accion) {
+    'prender' {
+        if (-not (Asegurar-Docker)) { exit 1 }
+        Paso 'Arrancando contenedores'
+        if (-not (Estado-Contenedores)) {
+            Aviso 'no hay contenedores (¿se hizo down?): los creo con up -d --no-build'
+            Dc up -d --no-build
+        } else {
+            Dc start
+        }
+        if ($LASTEXITCODE -ne 0) { Mal 'docker compose falló: mira el mensaje de arriba'; exit 1 }
+        if (-not (Esperar-Sanos)) { exit 1 }
+        $ok = Seguir-Vaciado
+        Comparar-Conteos
+        Revisar-DLQ
+        Respaldar-SiHaceFalta
+        Paso 'Listo'
+        if ($ok) { Info 'Grafana: http://127.0.0.1:3000   RabbitMQ: http://127.0.0.1:15672' }
+        else { Aviso 'quedó prendido, pero revisa los avisos de arriba' }
+    }
+    'apagar' {
+        if (-not (Docker-Responde)) {
+            Aviso 'Docker no responde: no hay nada que detener con orden. Si lo estaba, reinícialo antes de apagar para no dejar Postgres a medias.'
+            exit 1
+        }
+        $q = Colas | Where-Object name -eq 'ingesta.q'
+        if ($q -and $q.messages -gt 0) { Info "ingesta.q tiene $($q.messages) mensaje(s): esperan en la cola, no se pierden" }
+        $pg = Estado-Contenedores | Where-Object Service -eq 'postgres-servicios'
+        if ($pg.State -eq 'running') { Respaldar-SiHaceFalta }
+        Paso 'Deteniendo contenedores (stop: conserva datos, volúmenes y colas)'
+        Dc stop -t 30
+        $vivos = Estado-Contenedores | Where-Object State -eq 'running'
+        if ($vivos) { Mal ("siguen corriendo: {0}" -f (($vivos.Service) -join ', ')); exit 1 }
+        Bien 'todo detenido. Ya puedes apagar la PC.'
+        Info 'Lo que envíen los celulares se acumula en el outbox de Supabase (~7 días de margen con 80 participantes).'
+        Info "Al volver: powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 prender"
+    }
+    'estado' {
+        if (-not (Docker-Responde)) { Aviso 'Docker no responde (cerrado o colgado)'; exit 1 }
+        Paso 'Contenedores'
+        Mostrar-Contenedores
+        Paso 'Colas'
+        $colas = Colas
+        if ($colas) { $colas | Where-Object { $_.messages -gt 0 -or $_.name -in 'ingesta.q', 'calidad.q', 'paradas.q' } | ForEach-Object { Info ('{0,-16} mensajes={1} sin_confirmar={2} consumidores={3}' -f $_.name, $_.messages, $_.messages_unacknowledged, $_.consumers) } }
+        Revisar-DLQ
+        Paso 'Outbox de Supabase y PC'
+        Info "sin publicar en Supabase: $(Pendientes-Supabase)"
+        Info "último guardado en la PC: $(Sql-PC "select to_char(max(guardado_en) at time zone 'America/Lima', 'DD/MM HH24:MI:SS') from ingesta.eventos")"
+        Comparar-Conteos
+        Paso 'Respaldo'
+        $u = Ultimo-Respaldo
+        if ($u) { Info ("último: {0} (hace {1:N1} h)" -f $u.Name, ((Get-Date) - $u.LastWriteTime).TotalHours) } else { Aviso 'no hay respaldos' }
+    }
+}

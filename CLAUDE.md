@@ -78,9 +78,11 @@ uv run --with jsonschema --with rfc3339-validator contracts/validar.py
 bash supabase/tests/ejecutar.sh
 
 # Infra / Fase 1 (RabbitMQ, Postgres, Prometheus, Grafana)
+# «Prender proyecto» / «apagar proyecto» = estos dos (día a día; detalle en infra/README.md)
+powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 prender   # Docker, start, vaciado, conteos, respaldo
+powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 apagar    # respaldo si hace falta y stop
+powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 estado    # chequeo sin cambiar nada
 docker compose -f infra/docker-compose.fase1.yml up -d        # primera vez o tras cambiar .env
-docker compose -f infra/docker-compose.fase1.yml start        # día a día
-docker compose -f infra/docker-compose.fase1.yml stop
 bash infra/grafana/dashboards/verificar.sh                     # paneles de Grafana sin SQL roto
 bash infra/respaldos/respaldar.sh                              # respaldo del histórico de la PC
 ```
