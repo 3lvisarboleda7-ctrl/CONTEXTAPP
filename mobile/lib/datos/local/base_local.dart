@@ -58,6 +58,9 @@ class BaseLocal extends _$BaseLocal {
   Future<void> escribirAjuste(String clave, String valor) =>
       into(ajustes).insertOnConflictUpdate(AjustesCompanion.insert(clave: clave, valor: valor));
 
+  Future<void> borrarAjuste(String clave) =>
+      (delete(ajustes)..where((a) => a.clave.equals(clave))).go();
+
   /// Retirarse del estudio: no queda nada pendiente en el celular.
   Future<void> vaciar() => transaction(() async {
     await delete(outbox).go();
