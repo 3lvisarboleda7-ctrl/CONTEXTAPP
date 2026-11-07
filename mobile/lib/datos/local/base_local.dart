@@ -59,6 +59,12 @@ class BaseLocal extends _$BaseLocal {
       into(ajustes).insertOnConflictUpdate(AjustesCompanion.insert(clave: clave, valor: valor));
 
   /// Retirarse del estudio: no queda nada pendiente en el celular.
+  /// Lo que falta enviar, sin tocar los ajustes: la sesión y el catálogo siguen.
+  Future<void> vaciarPendientes() => transaction(() async {
+    await delete(outbox).go();
+    await delete(sesionesEnCurso).go();
+  });
+
   Future<void> vaciar() => transaction(() async {
     await delete(outbox).go();
     await delete(sesionesEnCurso).go();

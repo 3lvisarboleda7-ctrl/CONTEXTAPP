@@ -3,7 +3,7 @@
 /// Se registra con cada consentimiento (PLAN §6.3). Si el texto cambia, sube la
 /// versión aquí y en el documento, y la app vuelve a pedir el consentimiento a
 /// quien ya lo dio: `fn_otorgar_consentimiento` cierra el anterior.
-const versionConsentimiento = '2026-10';
+const versionConsentimiento = '2026-11';
 
 /// Un tipo de dato con consentimiento propio. Los códigos son los del dominio
 /// `tipo_consentimiento` de `supabase/migrations/0001_participantes.sql`.

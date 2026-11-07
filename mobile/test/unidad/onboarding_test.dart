@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:contextapp/core/entorno.dart';
 import 'package:contextapp/datos/nativo/captura_nativa.dart';
+import 'package:contextapp/datos/remoto/participantes.dart';
 import 'package:contextapp/dominio/modelos/consentimiento.dart';
 import 'package:contextapp/servicios/onboarding.dart';
 
@@ -155,6 +156,19 @@ void main() {
       TipoConsentimiento.usoApps,
     });
     expect(participantes.otorgados, [TipoConsentimiento.usoApps, TipoConsentimiento.perfil]);
+  });
+
+  test('pasado su último día, abrir la app no vuelve a capturar', () async {
+    participantes.recoleccion = const EstadoRecoleccion(terminada: true);
+    await onboarding().alTerminar();
+    expect(llamadasNativas, contains('pausar'));
+    expect(llamadasNativas, isNot(contains('activar')));
+  });
+
+  test('sin red no se sabe si terminó: la captura se activa', () async {
+    participantes.estadoFalla = true;
+    await onboarding().alTerminar();
+    expect(llamadasNativas, contains('activar'));
   });
 
   test('la captura arranca sola en recolección y no en dev', () async {

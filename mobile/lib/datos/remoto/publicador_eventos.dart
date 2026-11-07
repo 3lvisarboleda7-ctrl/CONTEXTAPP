@@ -10,6 +10,9 @@ import 'sesion_compartida.dart';
 /// Qué hacer con un evento según la respuesta de `fn_publicar_evento`
 /// (`supabase/README.md` → Cómo la usa la app).
 enum Respuesta {
+  /// Ya pasó su último día: deja de capturar y no reintenta.
+  terminada,
+
   /// Llegó, o ya había llegado antes (mismo `id`): se borra del outbox.
   aceptado,
 
@@ -28,6 +31,8 @@ Respuesta clasificarError(Object error) {
   if (error is! PostgrestException) return Respuesta.reintentar; // red, timeout
   return switch (error.hint) {
     'participante_retirado' => Respuesta.retirado,
+    // Pasó su día 30: lo que sigue también se rechazaría (0019_fin_recoleccion.sql).
+    'recoleccion_terminada' => Respuesta.terminada,
     // El usuario no autorizó ese dato, o es un error de la app: reenviarlo
     // daría el mismo rechazo para siempre y trabaría la cola.
     'sin_consentimiento' ||
@@ -46,6 +51,7 @@ class ResultadoPublicacion {
     this.descartados = 0,
     this.pendientes = 0,
     this.retirado = false,
+    this.terminada = false,
     this.sinConexion = false,
   });
 
@@ -53,6 +59,9 @@ class ResultadoPublicacion {
   final int descartados;
   final int pendientes;
   final bool retirado;
+
+  /// El servidor dijo que ya pasó su último día: no hay nada más que capturar.
+  final bool terminada;
 
   /// Se detuvo porque no hubo respuesta del servidor (red, timeout).
   final bool sinConexion;
@@ -113,6 +122,12 @@ class PublicadorEventos {
           descartados++;
         case Respuesta.retirado:
           return ResultadoPublicacion(enviados: enviados, descartados: descartados, retirado: true);
+        case Respuesta.terminada:
+          return ResultadoPublicacion(
+            enviados: enviados,
+            descartados: descartados,
+            terminada: true,
+          );
         case Respuesta.reintentar:
           // En orden: si este no pasa, los siguientes esperan.
           await (base.update(base.outbox)..where((o) => o.seq.equals(fila.seq))).write(

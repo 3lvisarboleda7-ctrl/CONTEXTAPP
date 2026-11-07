@@ -112,6 +112,15 @@ void main() {
     expect(opcion(await apps.opciones(), _citas).marcada, isFalse);
   });
 
+  test('una marca local de antes de entrar al catálogo se puede quitar', () async {
+    await base.escribirAjuste(Sincronizador.claveCriticasLocales, jsonEncode([_whatsapp]));
+    expect(opcion(await apps.opciones(), _whatsapp).marcada, isTrue);
+
+    await apps.cambiar(opcion(await apps.opciones(), _whatsapp), marcada: false);
+
+    expect(opcion(await apps.opciones(), _whatsapp).marcada, isFalse);
+  });
+
   test('sin red se lista con el catálogo que guardó la última sincronización', () async {
     await base.escribirAjuste(Sincronizador.claveCatalogo, (await remoto.catalogo()).aJson());
     remoto.sinRed = true;

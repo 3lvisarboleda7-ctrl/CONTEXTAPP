@@ -170,7 +170,7 @@ class _PrivacidadPantallaState extends State<PrivacidadPantalla> {
                 builder: (_) => CopiaDatosPantalla(copia: _p.copiaDeMisDatos()),
               ),
             ),
-            child: const Text('Ver una copia de lo que el servidor tiene de mí'),
+            child: const Text('Ver una copia de mis datos en la nube'),
           ),
           const SizedBox(height: 32),
           Text('Retirarte del estudio', style: estilos.titleMedium),

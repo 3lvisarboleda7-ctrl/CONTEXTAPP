@@ -87,6 +87,12 @@ class AppsCriticas {
     if (app.criticaParaTodos) return;
     if (app.enCatalogo) {
       marcada ? await remoto.marcar(app.paquete) : await remoto.desmarcar(app.paquete);
+      // Pudo marcarla en el celular cuando aún no estaba en el catálogo: sin
+      // quitarla también de ahí, seguiría marcada para siempre.
+      if (!marcada) {
+        final locales = await _locales();
+        if (locales.remove(app.paquete)) await _guardarLocales(locales);
+      }
       return;
     }
     final locales = await _locales();

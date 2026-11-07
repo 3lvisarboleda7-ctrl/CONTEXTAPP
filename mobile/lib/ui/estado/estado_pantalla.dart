@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/entorno.dart';
 import '../../datos/nativo/captura_nativa.dart';
 import '../../datos/nativo/permisos_nativos.dart';
+import '../../datos/remoto/participantes.dart';
 import '../../dominio/modelos/chequeos.dart';
 import '../../dominio/modelos/consentimiento.dart';
 import '../../dominio/modelos/simulacro.dart';
@@ -39,7 +40,12 @@ class EstadoPantalla extends StatefulWidget {
   State<EstadoPantalla> createState() => _EstadoPantallaState();
 }
 
-typedef _Lectura = ({bool capturaActiva, List<Chequeo> chequeos, PeriodoSimulacro? simulacro});
+typedef _Lectura = ({
+  bool capturaActiva,
+  List<Chequeo> chequeos,
+  PeriodoSimulacro? simulacro,
+  EstadoRecoleccion? recoleccion,
+});
 
 class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObserver {
   late Future<_Lectura> _lectura = _leer();
@@ -81,6 +87,7 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
         ahora: DateTime.now(),
       ),
       simulacro: await widget.sincronizador.simulacros?.enCurso(),
+      recoleccion: await widget.privacidad.estadoRecoleccion(),
     );
   }
 
@@ -200,14 +207,23 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
             onRefresh: _sincronizar,
             child: ListView(
               children: [
-                _Panel(codigo: widget.codigo, chequeos: lectura?.chequeos),
+                _Panel(
+                  codigo: widget.codigo,
+                  chequeos: lectura?.chequeos,
+                  terminada: lectura?.recoleccion?.terminada == true,
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (_enviando) const LinearProgressIndicator(),
-                      if (lectura != null)
+                      if (lectura?.recoleccion case final r?) ...[
+                        _AvisoRecoleccion(r),
+                        const SizedBox(height: 12),
+                      ],
+                      // Quien ya terminó no tiene nada que resolver: «reanudar» solo lo confundiría.
+                      if (lectura != null && lectura.recoleccion?.terminada != true)
                         for (final (i, c) in _primeroLoPendiente(lectura.chequeos).indexed) ...[
                           if (i > 0) const Divider(),
                           _FilaChequeo(
@@ -254,6 +270,31 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
   }
 }
 
+/// Hasta cuándo participa, según el servidor. Antes del primer envío no hay fecha.
+class _AvisoRecoleccion extends StatelessWidget {
+  const _AvisoRecoleccion(this.estado);
+
+  final EstadoRecoleccion estado;
+
+  @override
+  Widget build(BuildContext context) {
+    final dia = estado.ultimoDia;
+    if (estado.terminada) {
+      return const Text(
+        'Tu participación terminó. La app ya no recoge datos y puedes desinstalarla. ¡Gracias!',
+        key: Key('recoleccion_terminada'),
+      );
+    }
+    if (dia == null) return const SizedBox.shrink();
+    return Text(
+      'Tu participación termina el ${_dosCifras(dia.day)}/${_dosCifras(dia.month)}/${dia.year}.',
+      key: const Key('recoleccion_ultimo_dia'),
+    );
+  }
+
+  static String _dosCifras(int n) => n.toString().padLeft(2, '0');
+}
+
 /// Lo que hay que resolver arriba: un participante con prisa ve primero lo rojo.
 List<Chequeo> _primeroLoPendiente(List<Chequeo> chequeos) => [
   ...chequeos.where((c) => c.nivel == Nivel.problema),
@@ -264,12 +305,15 @@ List<Chequeo> _primeroLoPendiente(List<Chequeo> chequeos) => [
 /// La cara de la app: sobre el azul de la guía impresa, el estado en grande y
 /// una luz que dice si la captura sigue. Se entiende sin leer el resto.
 class _Panel extends StatelessWidget {
-  const _Panel({required this.codigo, required this.chequeos});
+  const _Panel({required this.codigo, required this.chequeos, required this.terminada});
 
   final Future<String> codigo;
 
   /// Nulo mientras se lee el estado.
   final List<Chequeo>? chequeos;
+
+  /// Pasó su último día: la captura está parada a propósito y no hay nada que revisar.
+  final bool terminada;
 
   @override
   Widget build(BuildContext context) {
@@ -292,7 +336,12 @@ class _Panel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          if (chequeos == null)
+          if (terminada)
+            Text(
+              'Participación terminada',
+              style: estilos.headlineLarge?.copyWith(color: Colors.white),
+            )
+          else if (chequeos == null)
             const LinearProgressIndicator(color: Colors.white, backgroundColor: Colors.white24)
           else
             _Resumen(chequeos: chequeos),
