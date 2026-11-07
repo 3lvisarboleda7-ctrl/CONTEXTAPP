@@ -8,6 +8,7 @@ ml/
 │   ├── geo.py             # distancia haversine (Python puro, Kotlin la replica)
 │   ├── extraccion.py      # Supabase + PC → parquet (un archivo por participante)
 │   ├── limpieza.py        # puntos atípicos del GPS, saneamiento de sesiones
+│   ├── paridad_features.py # eventos sintéticos → variables para Features.kt (#95)
 │   ├── paradas.py         # paradas (65 m, ≥ 5 min), DBSCAN, casa y trabajo
 │   ├── features.py        # variables T, L, M — NUNCA la identidad de la app
 │   ├── conjuntos.py       # impostores cruzados filtrados, simulacros A y B
@@ -56,6 +57,13 @@ uv run --env-file ../infra/.env python -m contextapp_ml.extraccion   # → ml/da
 ```
 
 Necesita dos cadenas de conexión, las de `infra/.env`, que nunca se versiona: `SUPABASE_DB_URL` (participantes, `ubicaciones` y `simulacros`) y `SERVICIOS_DB_URL`, el Postgres de la PC, donde viven `usos`, `sesiones` y `movimiento` desde la versión 2.2 del plan ([§8.5](../docs/PLAN.md#85-capacidad-hasta-80-participantes-en-el-plan-gratuito)). **Esas tablas las llena el consumidor de ingesta**: si la Fase 1 está parada en la PC, los eventos esperan en el outbox y las tablas no crecen. Sin el paquete ni el *hash* de la app, sin los eventos de `origen: prueba`, con todas las horas en America/Lima y con `recibido_en` aparte, para detectar relojes mal puestos (#17). **Cada extracción borra de `ml/datos/` la carpeta de quien se retiró:** quien tenga el dataset en otra máquina tiene que volver a correrla para cumplir con ese retiro.
+
+### Referencia de eventos a variables (#95)
+
+[paridad/FEATURES.md](paridad/FEATURES.md) documenta 100 casos sintéticos, sus
+128 vectores de 49 variables, perfiles y parámetros para Steven. Se generan y
+comprueban con `python -m contextapp_ml.paridad_features`; no requieren bases.
+La comprobación desde eventos en Kotlin/Android sigue pendiente.
 
 ### Decisiones de las variables (`features.py`)
 
