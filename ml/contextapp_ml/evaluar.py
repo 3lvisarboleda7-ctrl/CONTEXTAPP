@@ -20,7 +20,7 @@ import pandas as pd
 from sklearn.metrics import average_precision_score, roc_auc_score, roc_curve
 
 from contextapp_ml import features
-from contextapp_ml.conjuntos import DIAS_ENTRENAMIENTO, armar_conjuntos, dia_lima
+from contextapp_ml.conjuntos import DIAS_ENTRENAMIENTO, armar_conjuntos, inicios_recoleccion
 from contextapp_ml.modelos import ALGORITMOS, crear
 from contextapp_ml.paradas import lugares_de
 
@@ -83,7 +83,10 @@ def metricas(y: np.ndarray, s: np.ndarray, umbral_medio: float, umbral_alto: flo
     }
 
 
-def perfil_del_dueno(ubicaciones: pd.DataFrame, usos: pd.DataFrame, dueno_id: str):
+def perfil_del_dueno(
+    ubicaciones: pd.DataFrame, usos: pd.DataFrame, dueno_id: str,
+    participantes: pd.DataFrame | None = None,
+):
     """Lugares e historial del dueño, solo con sus días de entrenamiento."""
     dueno_id = str(dueno_id)
     propios = usos[(usos["participante_id"].astype(str) == dueno_id) & (usos["origen"] == "real")]
@@ -92,7 +95,7 @@ def perfil_del_dueno(ubicaciones: pd.DataFrame, usos: pd.DataFrame, dueno_id: st
     ]
     if propios.empty or puntos.empty:
         return features.PerfilDueno(lugares=(), historial=())
-    inicio = dia_lima(propios["abierta_en"]).min()
+    inicio = inicios_recoleccion(usos, participantes).get(dueno_id, pd.NaT)
     fin = inicio + pd.Timedelta(days=DIAS_ENTRENAMIENTO)
     puntos = puntos[(puntos["capturado_en"] >= inicio) & (puntos["capturado_en"] < fin)]
     paradas, _ = lugares_de(puntos)
@@ -109,8 +112,9 @@ def evaluar_dueno(
     usos = features.asociar_ubicaciones(tablas["usos"], ubicaciones)
     movimiento = tablas.get("movimiento", _movimiento_vacio())
     simulacros = tablas.get("simulacros", _simulacros_vacios())
-    conjuntos = armar_conjuntos(usos, simulacros, dueno_id)
-    perfil = perfil_del_dueno(ubicaciones, usos, dueno_id)
+    participantes = tablas.get("participantes")
+    conjuntos = armar_conjuntos(usos, simulacros, dueno_id, participantes)
+    perfil = perfil_del_dueno(ubicaciones, usos, dueno_id, participantes)
 
     def xy(nombre):
         c = conjuntos[nombre]
