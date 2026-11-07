@@ -19,6 +19,15 @@ class Privacidad {
   /// Vuelve a capturar desde ahora, sin recuperar el tramo pausado.
   Future<void> reanudar() => captura.activar();
 
+  /// Nulo sin red: la pantalla simplemente no lo muestra.
+  Future<EstadoRecoleccion?> estadoRecoleccion() async {
+    try {
+      return await participantes.estadoRecoleccion();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<Map<TipoConsentimiento, String>> consentimientos() =>
       participantes.consentimientosVigentes();
 

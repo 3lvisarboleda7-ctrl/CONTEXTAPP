@@ -9,7 +9,7 @@
 | **Equipo** | Elvis Arboleda · Steven Cadillo · Juan Medina |
 | **Plataforma** | Android 10+ (Flutter + Kotlin nativo), desarrollado en VS Code |
 | **Arquitectura** | Orientada a eventos en la captura e ingesta → microservicios mínimos (por confirmar) |
-| **Versión** | 2.2 — 01/11/2026. El histórico pasa a la PC del equipo y Supabase queda como puerta de entrada, para soportar hasta 80 participantes en el plan gratuito (§8.5); quien se instala después del 27/10 recolecta hasta completar sus 35 días, con tope el 15/12 (§6.2); se agrega cómo generar confianza al reclutar (§6.6) y se reparten las tareas desde S4 (§13.2). Incluye lo medido en dev con P05 hasta el 01/11: volumen del outbox (§8.5), batería (§11.1) y una cuenta usada en dos celulares (§16). La 2.1 (26/10/2026) corrió el cronograma una semana: la instalación del 13/10 no se realizó y pasó al 27/10. La 2.0 (11/10/2026) reemplazó a la v1.1 (recomendador de apps), tras la revisión del profesor del 06/10/2026 |
+| **Versión** | 2.3 — 06/11/2026. Cada participante recolecta 30 días desde su primer envío, con corte automático y tope el 15/12; la instalación se extiende al 16/11; la división temporal pasa a 16/7/7 (§6.2, §9.5). La 2.2 (01/11/2026): el histórico pasa a la PC del equipo y Supabase queda como puerta de entrada, para soportar hasta 80 participantes en el plan gratuito (§8.5); se agrega cómo generar confianza al reclutar (§6.6) y se reparten las tareas desde S4 (§13.2). Incluye lo medido en dev con P05 hasta el 01/11: volumen del outbox (§8.5), batería (§11.1) y una cuenta usada en dos celulares (§16). La 2.1 (26/10/2026) corrió el cronograma una semana: la instalación del 13/10 no se realizó y pasó al 27/10. La 2.0 (11/10/2026) reemplazó a la v1.1 (recomendador de apps), tras la revisión del profesor del 06/10/2026 |
 
 > Los diagramas usan Mermaid, que GitHub muestra de forma nativa.
 
@@ -149,7 +149,7 @@ Desarrollar y evaluar un modelo predictivo que, a partir de la correlación entr
 | El núcleo es el modelo predictivo; la APK es un anexo | Todo el plan prioriza la calidad de los datos y la evaluación | §9 |
 | Correlacionar ubicación, tiempo y aplicación | Variables de las tres dimensiones + ablación H1 | §9.2, §9.5 |
 | Apps críticas y no críticas | Catálogo curado con la marca `es_critica` | §7.4 |
-| 15 a 20+ usuarios de distintas edades, al menos 1 mes | Instalación del 27/10 al 03/11; recolección del 27/10 al 01/12 (36 días) | §6, §13 |
+| 15 a 20+ usuarios de distintas edades, al menos 1 mes | Instalación del 27/10 al 16/11; 30 días por participante, a más tardar hasta el 15/12 | §6, §13 |
 | Identificador anónimo (el profesor sugirió el IMEI) | **UUID aleatorio + código de participante.** Android 10+ no permite leer el IMEI a apps normales, y el IMEI es un dato personal permanente | §7.3 |
 | Variables de control: edad, estado civil, ingresos | Tabla separada con RLS estricta; ingresos en rangos con "prefiero no responder" | §6.4 |
 | APK ligera, en segundo plano, sin agotar la batería | WorkManager cada 15 min + eventos; meta ≤ 3 % de batería al día | §11 |
@@ -196,7 +196,7 @@ Desarrollar y evaluar un modelo predictivo que, a partir de la correlación entr
 | Perfil | Compañeros de clase, familiares y conocidos, buscando variedad de edades |
 | Inclusión | Mayor de 18 años; celular Android 10 o superior propio y de uso personal; que use al menos una app bancaria o de billetera (Yape, Plin, apps de banco) |
 | Exclusión | Celular compartido con otra persona; Android sin Google Play Services (por ejemplo, Huawei recientes) **salvo** que se use el modo de ubicación alternativo |
-| Participante válido | ≥ 28 días con datos y cobertura ≥ 70 % de las ventanas de 15 min esperadas. Lo ideal son 35 días: las 5 semanas de la división temporal (§9.5) |
+| Participante válido | ≥ 28 días con datos y cobertura ≥ 70 % de las ventanas de 15 min esperadas. Con 30 días, el margen es de 2 días: quien pierda más de eso no cumple. Conviene vigilarlo en el panel de cobertura (§9.5) |
 | Muestreo | Por conveniencia (no probabilístico). **Se declara como limitación** |
 
 ### 6.2 Fechas de recolección
@@ -204,13 +204,12 @@ Desarrollar y evaluar un modelo predictivo que, a partir de la correlación entr
 | Fase | Fechas | Qué ocurre |
 |---|---|---|
 | Pruebas del equipo | 11–26/10 | Los 3 integrantes en ContextApp Dev. La instalación en clase del 13/10 no se realizó |
-| Instalación y reclutamiento | 27/10 – 10/11 | Instalación en clase el 27/10, consentimiento y perfil. El 10/11 es el último día que permite completar 35 días antes del tope |
-| **Recolección oficial** | **27/10 – 01/12** (36 días) | Uso normal del celular, sin intervención. Grupo principal: quienes se instalaron el 27/10 |
-| Recolección extendida | Hasta completar 35 días, **tope 15/12** | Quienes se instalaron después del 27/10. Siguen capturando sin hacer nada distinto; el equipo les avisa cuándo terminan |
-| Simulacros | 17/11 – 15/12 | Cada participante, dentro de **su** semana de prueba (días 29 a 35 desde su instalación) |
-| Congelamiento del dataset | 02/12 (grupo principal) y 16/12 (todos) | El 02/12 se congela a quienes ya cumplieron 35 días; el 16/12, al resto |
+| Instalación y reclutamiento | 27/10 – 16/11 | Instalación en clase el 27/10, consentimiento y perfil. El 16/11 es el último día que permite completar 30 días antes del tope |
+| **Recolección** | **30 días por participante, tope 15/12** | Uso normal del celular, sin intervención. El día 1 es el de su primer envío de datos, y lo fija el servidor (`0019_fin_recoleccion.sql`). Al pasar el día 30, el servidor rechaza lo nuevo y la app deja de capturar. P11 cuenta desde su regreso, el 03/11 |
+| Simulacros | 26/11 – 15/12 | Cada participante, dentro de **su** semana de prueba (días 24 a 30 desde su primer envío) |
+| Congelamiento del dataset | 03/12 (grupo principal) y 16/12 (todos) | El 03/12 se congela a quienes ya cumplieron 30 días (P02, P04 y P11 terminan el 02/12); el 16/12, al resto |
 
-**Regla de la extensión.** La división temporal (§9.5) se cuenta desde el día de instalación de **cada** participante, no desde el 27/10, así que entrar tarde no cambia el protocolo: solo retrasa cuándo se puede evaluar a esa persona. Como impostores cruzados, todos cuentan en los días que se solapan. La evaluación final se corre dos veces: preliminar el 02/12 con quienes ya terminaron y definitiva el 16/12 con todos (§13.2). Hay que confirmarlo con el profesor el 03/11 (§21).
+**Regla de la extensión.** La división temporal (§9.5) se cuenta desde el primer envío de **cada** participante, así que entrar tarde no cambia el protocolo: solo retrasa cuándo se puede evaluar a esa persona. Como impostores cruzados, todos cuentan en los días que se solapan. La evaluación final se corre dos veces: preliminar el 03/12 con quienes ya terminaron y definitiva el 16/12 con todos (§13.2).
 
 ### 6.3 Consentimiento informado (una página, firmado)
 
@@ -492,7 +491,7 @@ Los tres se reportan **por separado**. Los impostores cruzados tienden a inflar 
 
 | Elemento | Definición |
 |---|---|
-| División | **Temporal y por participante**: semanas 1–3 para entrenar, semana 4 para validar y fijar umbrales, semana 5 para probar. Nunca aleatoria |
+| División | **Temporal y por participante**: de 30 días, 16 para entrenar, 7 para validar y fijar umbrales, y 7 para probar. Nunca aleatoria. Con los 21/7 anteriores, la prueba se quedaba en 2 días. En datos sintéticos (6 semillas), el FRR se estabiliza sin bajar el AUC de los modelos claros, pero Isolation Forest sube su FAR con menos entrenamiento (0,39 con 21 días, 0,48 con 16). Se repite con datos reales al congelar |
 | Escala de variables | Ajustada **solo** con los datos de entrenamiento |
 | Remuestreo (si se usa) | Solo dentro de los datos de entrenamiento |
 | H1 (ablación) | T vs. LT vs. LTM, por participante; diferencia de AUC con intervalo de confianza del 95 % por *bootstrap* |
@@ -553,7 +552,7 @@ El motor vive en [backend/adaptacion/](../backend/adaptacion/) en Python, para p
 | Versión | Fecha | Para quién | Contenido |
 |---|---|---|---|
 | **v0 recolectora** | **27/10** | Todos los participantes | Consentimiento por tipo de dato, perfil, código de participante, captura en segundo plano, sincronización, pausar y retirarse, pantalla de estado ("todo funciona") |
-| **v1** | 10/11 | Todos | Modo simulacro, marcar apps críticas propias, aviso de autoencendido en Xiaomi. Es la única actualización para todos en noviembre (§8.5) |
+| **v1** | Noviembre | Todos | Modo simulacro, marcar apps críticas propias, aviso de autoencendido en Xiaomi, consentimiento `2026-11` y corte a los 30 días. En noviembre ya salieron otras tres actualizaciones, por encima del máximo de una al mes (§8.5): esta es la que queda pendiente |
 | **v2 launcher** | 14/12 | Equipo y voluntarios | Launcher opcional con modelo ONNX, niveles de protección, "fui yo", registro de decisiones |
 
 ### 11.1 Requisitos de "APK ligera"
@@ -659,10 +658,10 @@ gantt
 | **S2** | 20–26/10 | Continúan las tareas de S1 | Continúan las tareas de S1 | Continúan las tareas de S1 | Consentimiento, cuentas y rama `recoleccion` listos |
 | **S3** | 27/10–02/11 | Consumidor de paradas; exportación a parquet; alertas de cobertura | APK v1 (modo simulacro, marcar apps críticas) | Variables T, L y M; armado de conjuntos de prueba | **27/10: instalación en clase e inicio de la recolección.** 03/11: ≥ 20 instalaciones |
 | **S4** | 03–09/11 | **Histórico en la PC**: `ingesta` escribe `usos`, `sesiones`, `movimiento` y los eventos crudos en el Postgres local; barrido diario del outbox; respaldo diario (§8.5). Carta de presentación del profesor (§6.6) | Publicar v1 (10/11). Guía: paso para revisar los permisos y botón de copia de datos (§6.6). Soporte de instalación | `extraccion.py` lee de la PC además de Supabase. Hoja informativa con un evento real (§6.6). Regresión logística, árbol y *k* vecinos con 1 semana de datos | **03/11: confianza y extensión ante el profesor.** Pipeline de punta a punta |
-| **S5** | 10–16/11 | Registro de modelos (Storage + tabla `modelos`). Motor de política en Python (percentiles, niveles) y especificación para Kotlin | Esqueleto del launcher | Los 6 algoritmos con 2 semanas de datos (preliminar); protocolo de simulacros | **10/11: cierre de la instalación.** Demo de la arquitectura de eventos |
-| **S6** | 17–23/11 | Consumidor de adaptación ("fui yo", recalibración) | ONNX Runtime en el launcher con un modelo de prueba | Exportación ONNX y vectores de paridad | **Simulacros A.** Resultados preliminares al profesor |
-| **S7** | 24–30/11 | Informe de calidad de datos; lista de quién termina y cuándo | Interfaz de PIN y ocultamiento | Pipeline final listo | **Simulacros B** |
-| **S8** | 01–07/12 | Congelar al grupo principal (02/12) y publicar sus modelos | Integrar los modelos reales | **Evaluación preliminar** con el grupo principal: 3 conjuntos de prueba, ablación H1 | **01/12: fin de la recolección del grupo principal** |
+| **S5** | 10–16/11 | Registro de modelos (Storage + tabla `modelos`). Motor de política en Python (percentiles, niveles) y especificación para Kotlin | Esqueleto del launcher | Los 6 algoritmos con 2 semanas de datos (preliminar); protocolo de simulacros | **16/11: cierre de la instalación.** Demo de la arquitectura de eventos |
+| **S6** | 17–23/11 | Consumidor de adaptación ("fui yo", recalibración) | ONNX Runtime en el launcher con un modelo de prueba | Exportación ONNX y vectores de paridad | Resultados preliminares al profesor |
+| **S7** | 24–30/11 | Informe de calidad de datos; lista de quién termina y cuándo | Interfaz de PIN y ocultamiento | Pipeline final listo | **Simulacros A y B**, desde el 26/11 |
+| **S8** | 01–07/12 | Congelar al grupo principal (03/12) y publicar sus modelos | Integrar los modelos reales | **Evaluación preliminar** con el grupo principal: 3 conjuntos de prueba, ablación H1 | **02/12: fin de la recolección del grupo principal** |
 | **S9** | 08–14/12 | Microservicios mínimos (si se mantienen) | Launcher v2 completo y probado | Selección del modelo, interpretabilidad, figuras; simulacros de los tardíos | **Resultados preliminares al profesor** |
 | **S10** | 15–21/12 | Congelar a todos (16/12) y publicar los modelos finales; monitoreo de la prueba de campo | Prueba de campo (5 días): FRR real, latencia, batería | **Evaluación definitiva** con todos (16–18/12), análisis H2; redacción de métodos y resultados | **15/12: fin de la recolección extendida.** Borrador del artículo |
 | **S11** | 22–28/12 | Informe técnico y arquitectura | Demo y modo simulacro para el aula | Discusión y limitaciones | Ensayo general; preparación del reto en vivo |
@@ -674,9 +673,9 @@ gantt
 |---|---|
 | 27/10 | Instalación en clase: APK, servidor, consentimiento, alcance y criterios medibles |
 | 03/11 | Primera semana (batería, cobertura); carta y hoja informativa (§6.6); extensión de la recolección (§6.2) y capacidad para 80 (§8.5) |
-| 10/11 | Cierre de la instalación, APK v1 y cobertura de la primera quincena |
+| 16/11 | Cierre de la instalación, APK v1 y cobertura de la primera quincena |
 | 17/11 | Demo de la arquitectura de eventos y modelos preliminares |
-| 01/12 | Fin de la recolección del grupo principal: participantes válidos y estadísticas (congelado el 02/12) |
+| 02/12 | Fin de la recolección del grupo principal: participantes válidos y estadísticas (congelado el 03/12) |
 | 08/12 | Resultados preliminares: comparación de algoritmos y H1 con el grupo principal |
 | 22/12 | Resultados definitivos con todos (H1 y H2), launcher funcionando y borrador del artículo |
 
@@ -850,7 +849,7 @@ group by 1 order by 3 desc;
 
 | Riesgo | Prob. | Impacto | Mitigación |
 |---|---|---|---|
-| Pocos participantes o abandono | Media | Alto | Meta de 25 instalaciones; cada integrante recluta ~7; alertas de cobertura para contactar a tiempo; instalación abierta hasta el 10/11 (§6.2) |
+| Pocos participantes o abandono | Media | Alto | Meta de 25 instalaciones; cada integrante recluta ~7; alertas de cobertura para contactar a tiempo; instalación abierta hasta el 16/11 (§6.2) |
 | Desconfianza al instalar ("virus", "robo de datos") | Alta | Alto | Carta del profesor, hoja informativa, revisión de permisos en Ajustes y copia de datos en la app (§6.6) |
 | La base gratuita de Supabase se llena (500 MB) y pasa a solo lectura | Alta sin cambios | Alto | Histórico en la PC y barrido del outbox (§8.5); alerta en Grafana al 70 %; plan Pro como salida |
 | La PC del equipo falla o pierde el disco | Baja | Alto | Tras el barrido, la PC tiene la **única** copia del histórico: respaldo diario (`pg_dump`) en el disco D: y copia semanal cifrada en la nube; el outbox conserva los últimos 3 días para reponer |
@@ -1047,6 +1046,6 @@ Solanki et al. (2026), Alotaibi y Alotaibi (2025), Qiao et al. (2025), Konsta et
 4. **Métricas:** acordar que la *accuracy* se reporta, pero que el modelo se elige por FAR, FRR y AUC (§9.6).
 5. **Edad mínima:** el plan exige mayores de 18 para simplificar el consentimiento.
 6. **Simulacros:** validar el protocolo (§6.5), en especial que nunca se inicie sesión en las apps bancarias.
-7. **Recolección extendida (03/11):** que quien se instaló después del 27/10 siga hasta completar 35 días, con tope el 15/12, y que los resultados definitivos se presenten el 22/12 en vez del 08/12 (§6.2).
+7. **Duración de la recolección:** 30 días desde el primer envío de cada participante, con tope el 15/12, y que los resultados definitivos se presenten el 22/12 en vez del 08/12 (§6.2).
 8. **Carta de presentación:** pedirle que firme la carta para los participantes (§6.6).
 9. **Batería y tipo de red (resuelto):** el consentimiento decía que se capturan y la app no lo hacía (§7.1). Se implementó sin permisos nuevos (`celular.muestreado.v1`, PR #56), así el texto aceptado sigue siendo exacto y no hace falta una versión nueva del consentimiento. Solo informarlo.

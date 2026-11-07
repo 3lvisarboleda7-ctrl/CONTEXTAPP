@@ -6,7 +6,19 @@ import 'sesion_compartida.dart';
 
 /// Lo que la app necesita del participante en Supabase
 /// (`supabase/README.md` → Cómo la usa la app).
+/// Lo que dice el servidor de los 30 días de este participante (0019_fin_recoleccion.sql).
+class EstadoRecoleccion {
+  const EstadoRecoleccion({this.ultimoDia, this.terminada = false});
+
+  /// Nulo hasta su primer envío, que es el que fija el día 1.
+  final DateTime? ultimoDia;
+  final bool terminada;
+}
+
 abstract interface class Participantes {
+  /// Sin red lanza una excepción: quien llama decide qué hacer.
+  Future<EstadoRecoleccion> estadoRecoleccion();
+
   bool get haySesion;
 
   /// Toma la sesión más reciente (la pudo renovar o cerrar el worker).
@@ -56,6 +68,17 @@ class ParticipantesSupabase implements Participantes {
   final SupabaseClient _cliente;
 
   String get _uid => _cliente.auth.currentUser!.id;
+
+  @override
+  Future<EstadoRecoleccion> estadoRecoleccion() async {
+    await prepararSesion();
+    final fila = await _cliente.rpc<Map<String, dynamic>>('fn_estado_recoleccion');
+    final ultimoDia = fila['ultimo_dia'] as String?;
+    return EstadoRecoleccion(
+      ultimoDia: ultimoDia == null ? null : DateTime.parse(ultimoDia),
+      terminada: fila['terminada'] as bool,
+    );
+  }
 
   @override
   bool get haySesion => _cliente.auth.currentSession != null;

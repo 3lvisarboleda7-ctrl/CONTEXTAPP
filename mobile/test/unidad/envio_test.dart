@@ -45,7 +45,10 @@ class BufferFalso {
     agregar('sesion.terminada', {'duracionS': 60, 'appsAbiertas': apps});
   }
 
+  final llamadas = <String>[];
+
   Future<Object?> atender(MethodCall llamada) async {
+    llamadas.add(llamada.method);
     switch (llamada.method) {
       case 'leerPendientes':
         return registros.take((llamada.arguments as Map)['limite'] as int).toList();
@@ -98,6 +101,28 @@ void main() {
   );
 
   group('sincronizar', () {
+    test('al terminar la recolección deja de capturar y no guarda nada más', () async {
+      buffer.sesionCon(1);
+      final s = Sincronizador(
+        base: base,
+        captura: CapturaNativa(),
+        publicador: PublicadorEventos(
+          base: base,
+          enviar: (_) async => throw _rechazo('recoleccion_terminada'),
+        ),
+        descargarCatalogo: () async => const Catalogo(apps: {}),
+        entorno: Entorno.recoleccion,
+      );
+      await base.escribirAjuste('prueba', 'se conserva');
+
+      final r = await s.sincronizar(capturarAntes: false);
+
+      expect(r.terminada, isTrue);
+      expect(buffer.llamadas, containsAll(['pausar', 'vaciar']));
+      expect(await base.select(base.outbox).get(), isEmpty);
+      expect(await base.leerAjuste('prueba'), 'se conserva', reason: 'no es un retiro');
+    });
+
     test('lleva el buffer al servidor, en orden, y lo vacía', () async {
       buffer.sesionCon(2);
 
@@ -245,6 +270,20 @@ void main() {
 
       expect(renovaciones, 1);
       expect(r.enviados, 2);
+    });
+
+    test('si terminó su recolección, se detiene sin reintentar', () async {
+      await encolar(2);
+      var intentos = 0;
+      final r = await PublicadorEventos(
+        base: base,
+        enviar: (_) async {
+          intentos++;
+          throw _rechazo('recoleccion_terminada');
+        },
+      ).publicar();
+      expect(r.terminada, isTrue);
+      expect(intentos, 1, reason: 'lo que sigue también se rechazaría');
     });
 
     test('si el participante se retiró, no envía nada más', () async {

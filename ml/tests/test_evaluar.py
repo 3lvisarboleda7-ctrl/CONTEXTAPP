@@ -77,9 +77,9 @@ def test_accuracy_alta_aunque_el_modelo_no_detecte_a_nadie():
     assert m["far_medio"] == 1.0
 
 
-def dataset(dias: int = 35) -> dict[str, pd.DataFrame]:
+def dataset(dias: int = 30, semilla: int = 1) -> dict[str, pd.DataFrame]:
     """Tres personas con horas y lugares distintos. P01 tiene un simulacro A de madrugada."""
-    rng = np.random.default_rng(1)
+    rng = np.random.default_rng(semilla)
     usos, ubicaciones = [], []
     for k, (pid, codigo, hora) in enumerate(PARTICIPANTES):
         casa = (CASA[0] + 0.02 * k, CASA[1])
@@ -99,7 +99,7 @@ def dataset(dias: int = 35) -> dict[str, pd.DataFrame]:
                 dia + timedelta(hours=9), 8, UNI
             ):
                 ubicaciones.append({**p, "participante_id": pid, "origen": "real"})
-    inicio = LUNES + timedelta(days=30, hours=3)
+    inicio = LUNES + timedelta(days=28, hours=3)
     for i in range(6):
         usos.append(
             uso(PARTICIPANTES[0][0], inicio + timedelta(minutes=5 * i), "banca", codigo="P01",
@@ -138,8 +138,23 @@ def test_evalua_los_seis_algoritmos_en_cada_conjunto(resultados):
     assert "participante_id" not in resultados
 
 
-def test_con_habitos_distintos_detecta_a_los_impostores(resultados):
-    cruzados = resultados[resultados["conjunto"] == "prueba_cruzados"].set_index("algoritmo")
+@pytest.fixture(scope="module")
+def varias_semillas():
+    """Con 7 días de prueba y pocos usos, una sola corrida varía mucho: el FRR del
+    autoencoder fue de 0,05 a 0,33 según la semilla (06/11). Se juzga la media."""
+    return pd.concat(
+        evaluar_dueno(dataset(semilla=s), PARTICIPANTES[0][0], "LTM").assign(semilla=s)
+        for s in range(1, 7)
+    )
+
+
+def medias_de_cruzados(resultados: pd.DataFrame) -> pd.DataFrame:
+    cruzados = resultados[resultados["conjunto"] == "prueba_cruzados"]
+    return cruzados.groupby("algoritmo")[["auc_roc", "far_medio", "frr_medio"]].mean()
+
+
+def test_con_habitos_distintos_detecta_a_los_impostores(varias_semillas):
+    cruzados = medias_de_cruzados(varias_semillas)
     # Isolation Forest corta al azar entre 49 variables y aquí la diferencia está en
     # pocas (la hora): rinde menos, y eso también es un resultado.
     assert (cruzados.drop(index="isolation_forest")["auc_roc"] > 0.9).all(), cruzados["auc_roc"]
@@ -155,10 +170,10 @@ def test_una_clase_detecta_el_simulacro_de_madrugada(resultados):
     assert (a.loc[["knn", "isolation_forest", "autoencoder"], "auc_roc"] > 0.9).all(), a["auc_roc"]
 
 
-def test_umbrales_del_dueno_dejan_pasar_poco_y_rechazan_poco(resultados):
+def test_umbrales_del_dueno_dejan_pasar_poco_y_rechazan_poco(varias_semillas):
     """Con el umbral en el percentil 95 del dueño en validación, el FRR queda bajo por
     diseño; si el umbral saliera de puntajes de impostores, el FAR se dispararía."""
-    cruzados = resultados[resultados["conjunto"] == "prueba_cruzados"].set_index("algoritmo")
+    cruzados = medias_de_cruzados(varias_semillas)
     claros = cruzados.loc[["regresion_logistica", "bosque", "knn", "autoencoder"]]
     assert (claros["far_medio"] < 0.1).all(), claros["far_medio"]
     assert (claros["frr_medio"] < 0.2).all(), claros["frr_medio"]

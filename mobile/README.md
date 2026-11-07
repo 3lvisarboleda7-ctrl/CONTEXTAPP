@@ -111,7 +111,7 @@ El detalle con criterio de "listo" por tarea está en [PLAN §14.1](../docs/PLAN
 - **Marcar apps críticas propias:** el participante puede añadir apps a su lista de críticas, además del catálogo.
 - **Aviso de cobertura baja:** si `calidad.alerta` llegó para este participante, mostrarlo en la pantalla de estado con qué revisar.
 - **Estado al 02/11:** modo simulacro (#49), apps críticas propias (#50), aviso de autoencendido en Xiaomi (#48) y batería y tipo de conexión (`celular.muestreado`, #58) ya en `main`. El aviso de cobertura baja sigue pendiente.
-- Publicar la v1 el **10/11** (plan 2.2) por *pull request* a `recoleccion`, avisando antes al grupo.
+- Publicar la v1, con el consentimiento `2026-11` y el corte a los 30 días (plan 2.3), por *pull request* a `recoleccion`, avisando antes al grupo.
 
 ### S5–S7 (10/11–30/11): launcher e inferencia
 

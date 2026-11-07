@@ -4,6 +4,7 @@ Formato: una entrada por pull request que toque `contracts/`, la más reciente a
 
 ## Sin publicar (v2 en preparación)
 
+- `consentimiento.cambiado.v1`: solo cambia la descripción, sin efecto en la validación. Revocar corta la captura desde esa fecha y lo anterior se conserva (decisión E, 06/11).
 - `sobre.schema.json`: `origen` pasa de `real | manual | simulado` a **`real | simulacro | prueba`**. En la v2 los eventos de simulacro no se excluyen del análisis: son los conjuntos de prueba A y B ([PLAN §9.4](../docs/PLAN.md#94-etiquetas-y-conjuntos-de-prueba)). `prueba` reemplaza a `manual` para los eventos que genera el equipo al desarrollar.
 - `sobre.schema.json`: la descripción de `correlationid` ya no habla de la cadena contexto → recomendación; ahora agrupa los eventos de una misma **sesión** (desbloqueo → bloqueo).
 - **Descartados con el giro a la v2:** `recomendacion.disponible.v1`, `recomendacion.expirada.v1` y `politica.ajustada.v1`, del PR `arbol1/contratos-v1`. Eran del recomendador de apps. Se conserva `consentimiento.cambiado.v1`, que la v2 sigue usando igual.

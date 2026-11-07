@@ -1,6 +1,6 @@
 # ContextApp: guía de instalación y uso inicial
 
-Para los participantes de la recolección: unas 5 semanas desde tu instalación, a más tardar hasta el 15/12/2026. Basada en las 15 capturas de Juan en un **TECNO KJ5 / Android 13** con la versión de prueba: [PDF con los pasos y las capturas](entrega/GUIA_INSTALACION_PILOTO.pdf). En esas capturas la app se llama «ContextApp Dev» y lleva una cinta «DEV»; la de los participantes se llama **ContextApp**, sin cinta, y los pasos son los mismos.
+Para los participantes de la recolección: 30 días desde tu primer envío de datos, a más tardar hasta el 15/12/2026. La app te muestra tu último día y, al llegar, deja de recoger datos sola. Basada en las 15 capturas de Juan en un **TECNO KJ5 / Android 13** con la versión de prueba: [PDF con los pasos y las capturas](entrega/GUIA_INSTALACION_PILOTO.pdf). En esas capturas la app se llama «ContextApp Dev» y lleva una cinta «DEV»; la de los participantes se llama **ContextApp**, sin cinta, y los pasos son los mismos.
 
 ## Antes de comenzar
 
@@ -113,7 +113,7 @@ El **Acceso a datos de uso** del paso 3 está en otra pantalla (**Acceso especia
 En cualquier momento puedes pedir una copia de lo que el servidor guarda a tu nombre:
 
 1. En ContextApp, toca el **escudo** (arriba a la derecha) para abrir **Privacidad**.
-2. Pulsa **Ver una copia de lo que el servidor tiene de mí**.
+2. Pulsa **Ver una copia de mis datos en la nube**.
 3. Verás tu código de participante y el modelo de tu celular, tu perfil, tus consentimientos (con la fecha de cada cambio), las apps que marcaste como críticas, tus ubicaciones (redondeadas a unos 110 metros) y cuántos eventos de cada tipo llegaron en los últimos días.
 4. Con **Copiar** puedes guardarla o enviárnosla si tienes dudas.
 

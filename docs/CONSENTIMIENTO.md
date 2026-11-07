@@ -1,6 +1,6 @@
 # Consentimiento informado — ContextApp
 
-**Versión `2026-10`** · Universidad Nacional de Ingeniería, Facultad de Ingeniería Industrial y de Sistemas
+**Versión `2026-11`** · Universidad Nacional de Ingeniería, Facultad de Ingeniería Industrial y de Sistemas
 Curso *Desarrollo Adaptativo e Integración con Software*
 
 > **Para el equipo, no para el participante.** Esta nota se borra al pasarlo a PDF.
@@ -13,7 +13,7 @@ Curso *Desarrollo Adaptativo e Integración con Software*
 
 Te invitamos a participar en un estudio universitario sobre **seguridad de celulares**. Queremos saber si es posible darse cuenta de que un teléfono lo está usando otra persona, y no su dueño, mirando **dónde**, **cuándo** y **qué aplicación** se abre. La idea es proteger las apps de banca cuando alguien te roba el celular desbloqueado.
 
-Para eso necesitamos instalar en tu celular una aplicación que **recoge datos en segundo plano durante un mes**, sin que tengas que hacer nada. Tú usas tu celular como siempre.
+Para eso necesitamos instalar en tu celular una aplicación que **recoge datos en segundo plano durante 30 días**, sin que tengas que hacer nada. Tú usas tu celular como siempre.
 
 **Participar es voluntario.** Puedes decir que no, o decir que sí y arrepentirte después, sin dar explicaciones y sin ninguna consecuencia.
 
@@ -54,8 +54,9 @@ Solo para este estudio académico: comparar métodos de detección y escribir el
 
 ## Cuánto tiempo se guardan
 
-- La recolección va del **27 de octubre al 1 de diciembre de 2026**.
-- Las **ubicaciones detalladas** se borran o se vuelven más imprecisas **30 días después** de que termine la recolección. El 31 de diciembre de 2026 pasan de ~11 metros a ~110 metros, que ya no sirven para saber dónde vives.
+- Participas **30 días** desde que tu celular envía sus primeros datos, y como máximo hasta el **15 de diciembre de 2026**. La app te muestra tu último día y, al llegar, deja de recoger datos sola.
+- Las **ubicaciones detalladas** se vuelven más imprecisas el **31 de diciembre de 2026**: pasan de ~11 metros a ~110 metros, que ya no sirven para saber dónde vives.
+- Después del 31 de diciembre se borran los archivos con los datos detallados de trabajo. Se conservan las variables ya calculadas y los resultados.
 - El resto de los datos se guardan hasta que termine el curso.
 - Todo está en un servidor con acceso restringido. Si alguna vez hubiera una filtración, te avisamos **dentro de 48 horas**.
 
@@ -69,7 +70,7 @@ En cualquier momento, sin justificar nada y sin costo, puedes:
 | **Retirarte** del estudio | Un botón en la app. Deja de recoger y borramos lo tuyo |
 | **Pedir una copia** de lo que tenemos de ti | Un botón en la app, o escribiéndonos |
 | **Corregir** tu perfil si te equivocaste | Escribiéndonos |
-| **Quitar un solo tipo de dato** (p. ej. la ubicación, y dejar el resto) | En la pantalla de privacidad de la app |
+| **Quitar un solo tipo de dato** (p. ej. la ubicación, y dejar el resto) | En la pantalla de privacidad de la app. Dejamos de recogerlo desde ese momento; lo recogido hasta entonces se conserva. Para borrarlo todo, usa **Retirarte** |
 
 Retirarte no afecta tu nota, tu relación con el curso ni nada más. Si crees que no respetamos estos derechos, puedes reclamar ante la **Autoridad Nacional de Protección de Datos Personales** del Ministerio de Justicia.
 
@@ -83,6 +84,8 @@ Para poder probar si el sistema funciona, necesitamos ejemplos de un celular usa
 4. Se hace en un lugar seguro y de día. Nunca en la calle de noche ni en zonas de riesgo. No se simula ningún tipo de violencia.
 
 Puedes aceptar el estudio y **rechazar** los simulacros. Son cosas separadas.
+
+Si después te invitamos a probar el launcher de ContextApp, será voluntario y con un consentimiento aparte.
 
 ---
 

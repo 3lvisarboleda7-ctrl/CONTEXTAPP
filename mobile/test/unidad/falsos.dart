@@ -12,6 +12,14 @@ class ParticipantesFalsos implements Participantes {
   Map<String, Object?>? celular;
 
   var preparaciones = 0;
+  var recoleccion = const EstadoRecoleccion();
+  var estadoFalla = false;
+
+  @override
+  Future<EstadoRecoleccion> estadoRecoleccion() async {
+    if (estadoFalla) throw Exception('sin red');
+    return recoleccion;
+  }
 
   @override
   Future<void> prepararSesion() async => preparaciones++;

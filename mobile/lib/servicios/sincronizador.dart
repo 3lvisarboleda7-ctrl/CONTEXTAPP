@@ -85,6 +85,12 @@ class Sincronizador {
       // El servidor ya marcó el retiro: no se captura ni se guarda nada más.
       await captura.vaciar();
       await base.vaciar();
+    } else if (resultado.terminada) {
+      // Terminaron sus 30 días: el consentimiento promete esa fecha de fin. Se
+      // comprueba aquí porque esto también corre en segundo plano, sin abrir la app.
+      await captura.pausar();
+      await captura.vaciar();
+      await base.vaciarPendientes();
     } else if (resultado.enviados > 0) {
       await base.escribirAjuste(claveUltimoEnvio, DateTime.now().toUtc().toIso8601String());
     }

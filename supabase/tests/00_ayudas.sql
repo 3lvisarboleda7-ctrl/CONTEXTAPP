@@ -132,6 +132,11 @@ as $fn$
   );
 $fn$;
 
+-- El tope real (15/12) haría fallar estas pruebas después de esa fecha, porque
+-- usan eventos de origen real. 19_fin_recoleccion.sql prueba el tope de verdad.
+create or replace function public.fn_tope_recoleccion()
+returns date language sql stable set search_path = '' as $$ select date '2099-12-31' $$;
+
 -- preparar_base.sql quita el EXECUTE por defecto, igual que en la nube. Las
 -- ayudas se pueden llamar con cualquier rol, también después de test_como().
 grant execute on function

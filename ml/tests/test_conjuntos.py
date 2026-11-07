@@ -29,9 +29,19 @@ def test_division_temporal_por_semanas_desde_el_primer_dia():
     usos = usos_de(un_mes(DUENO))
     division = asignar_division(usos)
     dias = (usos["abierta_en"] - LUNES).dt.days
-    assert set(division[dias < 21]) == {"entrenamiento"}
-    assert set(division[(dias >= 21) & (dias < 28)]) == {"validacion"}
-    assert set(division[dias >= 28]) == {"prueba"}
+    assert set(division[dias < 16]) == {"entrenamiento"}
+    assert set(division[(dias >= 16) & (dias < 23)]) == {"validacion"}
+    assert set(division[dias >= 23]) == {"prueba"}
+
+
+def test_en_30_dias_la_prueba_es_una_semana_completa():
+    """Con 21/7/resto, 30 días dejaban solo 2 días de prueba (decisión del 06/11)."""
+    usos = usos_de(un_mes(DUENO, dias=30))
+    division = asignar_division(usos)
+    dias = (usos["abierta_en"] - LUNES).dt.days
+    assert dias[division == "entrenamiento"].nunique() == 16
+    assert dias[division == "validacion"].nunique() == 7
+    assert dias[division == "prueba"].nunique() == 7
 
 
 def test_cada_participante_cuenta_desde_su_propio_inicio():
@@ -39,10 +49,10 @@ def test_cada_participante_cuenta_desde_su_propio_inicio():
     usos = usos_de(un_mes(DUENO) + tarde)
     division = asignar_division(usos)
     del_otro = usos["participante_id"] == OTRO
-    primer_dia_prueba = LUNES + timedelta(days=7 + 28)
+    primer_dia_prueba = LUNES + timedelta(days=7 + 23)
     assert set(division[del_otro & (usos["abierta_en"] >= primer_dia_prueba)]) <= {"prueba"}
     assert (
-        division[del_otro & (usos["abierta_en"] < LUNES + timedelta(days=28))]
+        division[del_otro & (usos["abierta_en"] < LUNES + timedelta(days=23))]
         .eq("entrenamiento")
         .all()
     )
@@ -105,7 +115,7 @@ def test_conjuntos_vacios_conservan_el_formato_sin_fallar():
 def test_el_corte_de_semanas_usa_el_dia_de_lima():
     """Las 20:00 en Lima ya son el día siguiente en UTC: el corte no puede depender de eso."""
     inicio = uso(DUENO, LUNES + timedelta(hours=10))
-    ultimo_dia_entrena = uso(DUENO, LUNES + timedelta(days=20, hours=20))
+    ultimo_dia_entrena = uso(DUENO, LUNES + timedelta(days=15, hours=20))
     assert asignar_division(usos_de([inicio, ultimo_dia_entrena])).tolist() == [
         "entrenamiento",
         "entrenamiento",

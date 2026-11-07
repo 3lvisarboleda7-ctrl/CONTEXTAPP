@@ -78,7 +78,7 @@ Estado y limitaciones locales: [ENTREGA_JUAN.md](../docs/apoyo/ENTREGA_JUAN.md#e
 - **Si dueño e impostor se comportan igual, el AUC tiene que rondar 0,5.** Lo comprueba `tests/test_controles.py` con el pipeline completo: fuera de ahí hay una fuga, no un buen modelo. Tiene que seguir pasando después de tocar `conjuntos.py`, `features.py` o `evaluar.py`. Los hallazgos de estas pruebas están en [docs/HALLAZGOS.md](../docs/HALLAZGOS.md).
 - **Los datos reales nunca entran a git.** Van en `ml/datos/`. Con 20+ participantes y coordenadas, un parquet subido por error es una brecha de datos personales (Ley 29733), no un descuido.
 - **Ninguna variable usa la identidad de la app** (paquete ni *hash*). Si se usara, un impostor cruzado se delataría solo por tener apps distintas y el modelo aprendería a reconocer *otro celular*, no *otra persona* ([PLAN §9.2](../docs/PLAN.md#92-variables)).
-- **División temporal, nunca aleatoria:** semanas 1–3 entrenar, semana 4 validar y fijar umbrales, semana 5 probar. La escala de variables y el remuestreo se ajustan **solo** con los datos de entrenamiento.
+- **División temporal, nunca aleatoria:** de 30 días, 16 entrenar, 7 validar y fijar umbrales, 7 probar. Lo anterior al día 1 de cada participante se quita al limpiar (`recortar_al_inicio`). La escala de variables y el remuestreo se ajustan **solo** con los datos de entrenamiento.
 - Los eventos con `origen: prueba` se excluyen. Los de `origen: simulacro` **no**: son los conjuntos de prueba A y B.
 - Todo resultado se reporta **por participante y por escenario**, con media ± desviación entre participantes. Nunca solo el promedio.
 - La *accuracy* se reporta porque la pide el profesor, pero **no elige el modelo** ([PLAN §9.6](../docs/PLAN.md#96-métricas)).
@@ -91,7 +91,7 @@ Sigue el cronograma del [PLAN §13.2](../docs/PLAN.md#132-detalle-semanal). Adem
 
 **Cómo trabajar.** Una rama por tema (`juan/<tema>`) y *pull request* a `main` ([README → Ramas](../README.md#ramas-y-flujo-de-trabajo)). Para preparar el entorno: `uv sync` en `ml/` y en `backend/`.
 
-> **Fechas del plan 2.2 (01/11):** cada participante recolecta 35 días desde su instalación (instalación hasta el 10/11, tope 15/12). El dataset se congela en dos tiempos: el 02/12 el grupo principal (evaluación preliminar) y el 16/12 todos (evaluación definitiva, 16–18/12). El histórico de uso vive en la PC: `extraccion.py` lee de las dos bases. Desde el 27/10, Elvis lleva esta hoja de ruta; S1 y S2 (limpieza, paradas, variables y conjuntos) quedaron hechas el 27/10 con datos inventados y falta validarlas con datos reales.
+> **Fechas del plan 2.3 (06/11):** cada participante recolecta 30 días desde su primer envío (instalación hasta el 16/11, tope 15/12). El dataset se congela en dos tiempos: el 03/12 el grupo principal (evaluación preliminar) y el 16/12 todos (evaluación definitiva, 16–18/12). El histórico de uso vive en la PC: `extraccion.py` lee de las dos bases. Desde el 27/10, Elvis lleva esta hoja de ruta; S1 y S2 (limpieza, paradas, variables y conjuntos) quedaron hechas el 27/10 con datos inventados y falta validarlas con datos reales.
 
 **Lo que ya existe:**
 - En RabbitMQ ([infra/rabbitmq/definitions.json](../infra/rabbitmq/definitions.json)) está tu cola `paradas.q` con su DLQ, suscrita a `ubicacion.muestreada` (más `consentimiento.cambiado` y `participante.retirado`).

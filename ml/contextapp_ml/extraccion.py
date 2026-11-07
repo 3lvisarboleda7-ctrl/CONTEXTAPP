@@ -57,7 +57,7 @@ CONSULTAS_PC: dict[str, str] = {
 
 CONSULTAS_SUPABASE: dict[str, str] = {
     "participantes": """
-        select id as participante_id, codigo, retirado_en
+        select id as participante_id, codigo, inicio_recoleccion, retirado_en
         from public.participantes
     """,
     "ubicaciones": """
@@ -96,7 +96,16 @@ def a_lima(df: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
 def normalizar(tablas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     """Horas a Lima y el código de participante en cada tabla."""
     codigos = tablas["participantes"][["participante_id", "codigo"]]
-    salida = {"participantes": codigos}
+    participantes = tablas["participantes"].copy()
+    participantes["participante_id"] = participantes["participante_id"].astype(str)
+    for columna in ("inicio_recoleccion", "retirado_en"):
+        if columna in participantes:
+            # Puede ser nula en todas las filas: sin utc=True no tendría zona y
+            # a_lima la rechazaría.
+            participantes[columna] = pd.to_datetime(
+                participantes[columna], utc=True
+            ).dt.tz_convert(ZONA)
+    salida = {"participantes": participantes}
     for nombre, df in tablas.items():
         if nombre == "participantes":
             continue
@@ -114,7 +123,7 @@ def guardar(tablas: dict[str, pd.DataFrame], destino: Path = DATOS) -> list[Path
     """Un parquet por participante y tabla. Los identificadores quedan como texto."""
     escritos = []
     for nombre, df in tablas.items():
-        if nombre == "participantes" or df.empty:
+        if df.empty:
             continue
         for col in ("evento_id", "sesion_id", "simulacro_id"):
             if col in df:
@@ -134,8 +143,7 @@ def _sin_retirados(
     """Lo de quien se retiró no se escribe, aunque la ingesta aún no lo haya borrado."""
     codigos = set(retirados["codigo"])
     return {
-        nombre: df if "codigo" not in df or nombre == "participantes"
-        else df[~df["codigo"].isin(codigos)]
+        nombre: df if "codigo" not in df else df[~df["codigo"].isin(codigos)]
         for nombre, df in tablas.items()
     }
 

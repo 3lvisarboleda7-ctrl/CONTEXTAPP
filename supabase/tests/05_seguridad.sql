@@ -171,7 +171,7 @@ select test_igual(
    where p.pronamespace = 'public'::regnamespace
      and p.proname !~ '^test_'
      and has_function_privilege('authenticated', p.oid, 'execute')),
-  'fn_exportar_datos, fn_otorgar_consentimiento, fn_publicar_evento, '
+  'fn_estado_recoleccion, fn_exportar_datos, fn_otorgar_consentimiento, fn_publicar_evento, '
     || 'fn_retirar_participante, fn_revocar_consentimiento, fn_tiene_perfil',
   'la app solo ejecuta las funciones pensadas para ella');
 
