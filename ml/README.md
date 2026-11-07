@@ -55,7 +55,7 @@ cd ml
 uv run --env-file ../infra/.env python -m contextapp_ml.extraccion   # → ml/datos/<código>/<tabla>.parquet
 ```
 
-Necesita dos cadenas de conexión, las de `infra/.env`, que nunca se versiona: `SUPABASE_DB_URL` (participantes, `ubicaciones` y `simulacros`) y `SERVICIOS_DB_URL`, el Postgres de la PC, donde viven `usos`, `sesiones` y `movimiento` desde la versión 2.2 del plan ([§8.5](../docs/PLAN.md#85-capacidad-hasta-80-participantes-en-el-plan-gratuito)). **Esas tablas las llena el consumidor de ingesta**: si la Fase 1 está parada en la PC, los eventos esperan en el outbox y las tablas no crecen. Sin el paquete ni el *hash* de la app, sin los eventos de `origen: prueba`, con todas las horas en America/Lima y con `recibido_en` aparte, para detectar relojes mal puestos (#17).
+Necesita dos cadenas de conexión, las de `infra/.env`, que nunca se versiona: `SUPABASE_DB_URL` (participantes, `ubicaciones` y `simulacros`) y `SERVICIOS_DB_URL`, el Postgres de la PC, donde viven `usos`, `sesiones` y `movimiento` desde la versión 2.2 del plan ([§8.5](../docs/PLAN.md#85-capacidad-hasta-80-participantes-en-el-plan-gratuito)). **Esas tablas las llena el consumidor de ingesta**: si la Fase 1 está parada en la PC, los eventos esperan en el outbox y las tablas no crecen. Sin el paquete ni el *hash* de la app, sin los eventos de `origen: prueba`, con todas las horas en America/Lima y con `recibido_en` aparte, para detectar relojes mal puestos (#17). **Cada extracción borra de `ml/datos/` la carpeta de quien se retiró:** quien tenga el dataset en otra máquina tiene que volver a correrla para cumplir con ese retiro.
 
 ### Decisiones de las variables (`features.py`)
 

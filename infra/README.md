@@ -76,12 +76,36 @@ Para que corra solo cada día, hay una tarea en el **Programador de tareas** de 
 
 El respaldo lleva coordenadas a 4 decimales: no copiarlo a una nube ni a un pendrive sin cifrarlo antes.
 
+**Solo la cuenta de Elvis los puede leer.** Desde el 04/11, `infra/.env` y `C:\respaldos\contextapp` dan acceso únicamente a esa cuenta, a `SYSTEM` y a los administradores, porque la PC tiene otras cuentas de Windows. Si se rehace el equipo o se crea la carpeta de nuevo, en PowerShell (el `*S-1-5-…` es `SYSTEM` y Administradores, sin depender del idioma de Windows):
+
+```powershell
+icacls infra\.env /inheritance:r /grant:r "${env:USERNAME}:F" "*S-1-5-18:F" "*S-1-5-32-544:F"
+icacls C:\respaldos\contextapp /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F"
+```
+
 **`rellenar` vuelve a normalizar todo lo que sigue en el outbox, en la PC y en Supabase.** Se usó al pasar a la versión 2.2 y sirve para recuperar datos que se perdieron en el camino (incidente del 01/11). Es idempotente: repetirlo no duplica nada. Para saber si hace falta, comparar los conteos por tipo del outbox (`eventos_entrada`) con `ingesta.usos`/`sesiones` en la PC y `ubicaciones` en Supabase:
 
 ```bash
 cd backend
 uv run --env-file ../infra/.env python -m ingesta_svc.rellenar
 ```
+
+## Si un participante pide sus datos o se retira
+
+**Copia completa.** El botón de la app solo trae lo que está en Supabase y avisa que el resto se pide por correo (`0016`). Al recibir el pedido, confirmar que quien escribe es esa persona y generar la copia con su código:
+
+```bash
+cd backend
+uv run --env-file ../infra/.env python -m ingesta_svc.copia --codigo P02 --resumen                # solo cuenta
+uv run --env-file ../infra/.env python -m ingesta_svc.copia --codigo P02 --salida C:/ruta/P02.json
+```
+
+Solo lee las bases. Rehúsa escribir dentro del repositorio o sobre otra copia, y deja las coordenadas a 3 decimales. **Entregar el archivo solo a esa persona y borrarlo después.**
+
+**Retiro.** La app dispara el borrado y la ingesta lo hace en las dos bases, salvo `participantes` (su código no se reutiliza) y `consentimientos` (la prueba de lo que aceptó). Fuera de esas bases quedan:
+
+- Los parquet de `ml/datos/`: la próxima `extraccion` borra la carpeta de quien se retiró. **Correrla en cada máquina que tenga el dataset.**
+- Los respaldos: desaparece de ellos cuando rotan, en 14 respaldos.
 
 ## Levantar todo, de cero
 

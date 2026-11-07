@@ -223,6 +223,7 @@ async def test_retirarse_borra_todo_lo_del_participante(servicios, datos, alta):
     await _ingerir(servicios, datos, retiro)
 
     async with datos.cursor() as cur:
+        # El retiro completo, tabla por tabla, está en test_derechos.py.
         for tabla in ("ubicaciones", "simulacros"):
             await cur.execute(
                 f"select count(*) from public.{tabla} where participante_id = %s", (p,)
