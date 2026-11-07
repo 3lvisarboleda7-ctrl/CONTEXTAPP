@@ -26,7 +26,7 @@ Los números de este documento son conteos y métricas: nunca datos de participa
 | M3 | Baja | `evaluar_todos` promedia a todos, también a quien no es válido (28 días y 70 % de cobertura) | Lectura del código y PLAN §6.1 | Filtrar por validez (Juan) |
 | M5 | Baja | El bosque difiere de Python hasta ≈1e-2 en casos aislados, porque ONNX usa `float32`; la meta es < 1e-4. Los otros seis dan como máximo 4e-6 | 1 o 2 de 20 000 vectores inventados; 3e-3 en datos reales | Tenerlo en cuenta si gana el bosque |
 | M6 | Por vigilar | `categoria_anterior` deja pasar una señal de categorías que el dueño no usa | Con 5 % de uso ajeno no se mide inflación, con 20 % es leve y con 50 % sube a ≈0,65. En los datos reales es como máximo 1,6 % | Volver a medir al congelar: ya se cargó el catálogo (M1). Excluir sesiones completas mejora solo el caso extremo y mete otro sesgo |
-| M7 | Por vigilar | Falta `Features.kt` | Solo hay un `.gitkeep`: la paridad desde los eventos no se puede probar aún | Vectores de Juan y `Features.kt` de Steven (#95) |
+| M7 | Por vigilar | Falta `Features.kt` | Juan preparó [100 casos sintéticos y 128 vectores](../ml/paridad/FEATURES.md) desde eventos; Android aún no los ejecuta | Implementar `Features.kt` y su paridad desde eventos (Steven, #95) |
 | M11 | Por vigilar | El reparto 16/7/7 estabiliza el FRR, pero Isolation Forest paga el recorte: su FAR sube de 0,39 a 0,48 frente al reparto 21/7/2 | 6 semillas y un dueño, solo con datos sintéticos muy separables | Repetir con datos reales al congelar (Juan) |
 
 ## Riesgos aceptados

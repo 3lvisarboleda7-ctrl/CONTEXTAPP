@@ -4,6 +4,15 @@ Este directorio contiene **200 entradas sintéticas**, sus puntajes Python y
 siete modelos ONNX de demostración. No contiene registros, perfiles ni
 coordenadas de los desarrolladores o participantes.
 
+## Cálculo de variables desde eventos (#95)
+
+La referencia [features_demo.json](features_demo.json) añade 100 secuencias
+sintéticas y 128 vectores de 49 variables esperadas, con perfiles y parámetros.
+Sirve para implementar `Features.kt` y comparar el cálculo desde los eventos.
+[Formato, bordes y comandos para Steven](FEATURES.md). La validación de esta
+nueva etapa en Kotlin/Android sigue pendiente; los resultados de inferencia
+sobre vectores ya calculados se conservan abajo.
+
 ## Contrato para Steven / Android
 
 - Entrada: `entrada`, tensor **float32 [N, 49]**, grupo LTM.
