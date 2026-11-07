@@ -70,7 +70,7 @@ Marcar una casilla cambia este archivo, así que entra con el siguiente PR o dir
 ## Juan
 
 - [ ] Revisar `ml/` de #97: reparto 16/7/7, recorte al inicio y `extraccion.py`.
-- [ ] Vectores de datos crudos a variables (#95). Tiene bloqueado a Steven.
+- [x] Preparar los vectores sintéticos de datos crudos a variables (#95): [100 casos y 128 vectores](../ml/paridad/FEATURES.md). La implementación y paridad de `Features.kt` siguen pendientes de Steven.
 - [ ] Decidir con Elvis el rango del puntaje (#96).
 - [ ] Marcar en #43 lo que ya está hecho: `exportar_onnx.py` y `ml/paridad/` ya existen.
 - [ ] Filtrar a los participantes no válidos en `evaluar_todos` (M3).
