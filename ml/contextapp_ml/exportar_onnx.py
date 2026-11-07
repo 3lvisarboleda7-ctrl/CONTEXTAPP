@@ -3,6 +3,10 @@
 Contrato: entrada float32 [N, d], salida puntaje float64 [N]; un puntaje
 mayor significa mayor anomalía. La exportación no selecciona un ganador
 ni inventa umbrales: debe recibir un modelo ya ajustado y vectores de control.
+
+Con NaN o infinito en la entrada, varios modelos devuelven NaN, y una comparación
+con NaN siempre es falsa: el launcher dejaría pasar sin pedir PIN. Quien lea el
+puntaje en el celular tiene que tratar un NaN como riesgo alto, no como bajo.
 """
 
 from hashlib import sha256
@@ -21,6 +25,12 @@ from contextapp_ml.modelos import Autoencoder, BosqueAislamiento, KVecinos, Supe
 OPSET = 17
 TOLERANCIA = 1e-4
 TAMANO_MAXIMO = 5 * 1024 * 1024
+# `familia` de contracts/eventos/modelo.publicado.v1.json y de public.modelos.
+FAMILIA_CONTRATO = {"bosque": "random_forest"}
+
+
+def familia_contrato(nombre: str) -> str:
+    return FAMILIA_CONTRATO.get(nombre, nombre)
 
 
 def _constante(nombre, valor):
@@ -114,10 +124,33 @@ def _grafo_sklearn(modelo, d):
         opciones = {id(estimador): {"zipmap": False}}
     else:
         opciones = {id(estimador): {"score_samples": True}}
+    es_bosque = isinstance(modelo, Supervisado) and modelo.nombre == "bosque"
     proto = convert_sklearn(
-        modelo.tuberia, initial_types=[("entrada", FloatTensorType([None, d]))],
+        estimador if es_bosque else modelo.tuberia,
+        initial_types=[("normalizada" if es_bosque else "entrada",
+                        FloatTensorType([None, d]))],
         target_opset={"": OPSET, "ai.onnx.ml": 3}, options=opciones,
     )
+    if es_bosque:
+        # En la versión de scikit-learn fijada por uv.lock, StandardScaler
+        # convierte media y escala al dtype de entrada y hace Sub y Div.
+        # ONNX Scaler multiplica por el inverso: un ULP puede cambiar de hoja.
+        # Replicamos las operaciones float32, sin cambiar el bosque entrenado.
+        escala = modelo.tuberia[0]
+        proto.graph.input[0].name = "entrada"
+        proto.graph.initializer.extend([
+            _constante("contextapp_media32", escala.mean_.astype(np.float32)),
+            _constante("contextapp_escala32", escala.scale_.astype(np.float32)),
+        ])
+        nodos = [
+            helper.make_node("Sub", ["entrada", "contextapp_media32"],
+                             ["contextapp_centrada32"]),
+            helper.make_node("Div", ["contextapp_centrada32", "contextapp_escala32"],
+                             ["normalizada"]),
+        ]
+        originales = list(proto.graph.node)
+        del proto.graph.node[:]
+        proto.graph.node.extend(nodos + originales)
     if isinstance(modelo, Supervisado):
         probabilidades = proto.graph.output[1].name
         proto.graph.initializer.append(
@@ -220,7 +253,8 @@ def exportar(modelo, ruta, vectores, grupo="LTM"):
     temporal.write_bytes(contenido)
     temporal.replace(ruta)
     return {
-        "algoritmo": modelo.nombre, "grupo": grupo, "entrada": "entrada",
+        "algoritmo": modelo.nombre, "familia": familia_contrato(modelo.nombre),
+        "grupo": grupo, "entrada": "entrada",
         "salida": "puntaje", "tipo_entrada": "float32", "tipo_salida": "float64", "dimension": len(features.nombres(grupo)),
         "tamano_bytes": len(contenido), "sha256": sha256(contenido).hexdigest(), **control,
     }

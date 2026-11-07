@@ -2,6 +2,8 @@
 
 **Dueño:** Steven. Solo Android 10+ (el evento `ACTIVITY_RESUMED` no existe antes). Paquete: `pe.uni.contextapp`.
 
+![Arquitectura de ContextApp](../docs/arquitectura/diagrama.png)
+
 ```
 mobile/
 ├── android/app/src/main/kotlin/pe/uni/contextapp/
@@ -124,6 +126,24 @@ El launcher pide **menos de lo que parece**: no bloquea ni modifica otras apps (
 **Solo en dev.** `LauncherActivity`, `LauncherChannel` y `PoliticaProteccion` viven en `android/app/src/dev/`, y su manifiesto es el único con el filtro `HOME`: la APK de `recoleccion` no los trae aunque el código esté en `main`, así que un arreglo urgente de `main` a `recoleccion` no les lleva el launcher a los participantes. La pantalla (`lib/ui/launcher/`) arranca en su propio motor con `principalLauncher` de `lib/main_dev.dart`, sin Supabase: las críticas salen del catálogo guardado en la base local. Para probarlo: Ajustes → Apps predeterminadas → App de inicio → «ContextApp Dev · Inicio»; el engranaje del launcher vuelve a esa pantalla.
 
 - **Estado al 02/11:** esqueleto hecho (lista, críticas aparte, buscador, `PoliticaProteccion` que siempre responde «normal»). Falta conectar ONNX (S6) y el PIN y el ocultamiento (S7).
+- **Estado al 05/11:** inferencia con ONNX Runtime (`inferencia/Inferencia.kt`, solo dev: `devImplementation`) y niveles en `PoliticaProteccion.nivel` (P95 → PIN, P99 → ocultar, `NaN` → ocultar por M4, umbrales por movimiento). En un motorola edge 50 los siete modelos de demostración dan lo mismo que Python en los 200 vectores (< 1e-4) y deciden en ≈0,1–0,3 ms (meta del PLAN §15: < 100 ms). Falta `Features.kt` (M7), que necesita vectores desde datos crudos, y conectar `evaluar` cuando haya variables y modelos del dueño (S8).
+- **Estado al 06/11:** PIN y ocultamiento (S7), solo en dev.
+  - El launcher exige crear un PIN propio la primera vez, sin forma de saltarlo.
+  - Se guarda como PBKDF2-HMAC-SHA256 con sal; la prueba incluye el vector del RFC 7914. Después de 5 fallos hay que esperar 30 s, y la cuenta se conserva aunque se cierre el launcher.
+  - Nivel medio: pide el PIN con la explicación antes de abrir. Nivel alto: oculta las críticas, también del buscador, hasta ingresar el PIN; el desbloqueo termina al salir del launcher.
+  - Mientras `PoliticaProteccion` no tenga modelo, el menú «Pruebas: forzar nivel» (que pide el PIN) fuerza el nivel de las críticas.
+  - Pendiente para cuando haya modelo (S8): emitir `riesgo.evaluado` y `riesgo.confirmado` («Fui yo»), porque el contrato exige `modeloVersion` y `puntaje`, y una prueba forzada no debe ensuciar los datos.
+
+**Prueba en el celular.** `connectedDevDebugAndroidTest` desinstala la app al terminar y borra la sesión y lo capturado. Para conservarlos, se instala encima (las dos APK firman con la clave de depuración si no hay `key.properties`) y se lanza a mano:
+
+```bash
+cd mobile/android && ./gradlew :app:assembleDevDebug :app:assembleDevDebugAndroidTest -Ptarget=lib/main_dev.dart
+adb install -r ../build/app/outputs/apk/dev/debug/app-dev-debug.apk
+adb install -r ../build/app/outputs/apk/androidTest/dev/debug/app-dev-debug-androidTest.apk
+adb shell am instrument -w pe.uni.contextapp.dev.test/androidx.test.runner.AndroidJUnitRunner
+adb logcat -d | grep LATENCIA_CONTEXTAPP     # latencia por modelo
+adb uninstall pe.uni.contextapp.dev.test      # y reinstalar la APK dev de release
+```
 
 ### S8–S11 (01–28/12)
 

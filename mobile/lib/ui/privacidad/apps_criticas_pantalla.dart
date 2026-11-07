@@ -16,24 +16,34 @@ class AppsCriticasPantalla extends StatefulWidget {
 }
 
 class _AppsCriticasPantallaState extends State<AppsCriticasPantalla> {
-  late Future<List<OpcionApp>> _opciones = widget.appsCriticas.opciones();
-  final _cambiando = <String>{};
+  // La lista se carga una sola vez: recargarla tras cada marca mostraba la
+  // ruedita, volvía arriba y reordenaba las apps bajo el dedo.
+  late final Future<List<OpcionApp>> _opciones = widget.appsCriticas.opciones();
+
+  /// Cómo se ve cada app que se tocó en esta pantalla. La marca aparece al
+  /// instante y se guarda por detrás; si falla, vuelve a como estaba.
+  final _marcadas = <String, bool>{};
+  final _guardando = <String>{};
   String _filtro = '';
 
+  bool _estaMarcada(OpcionApp app) => _marcadas[app.paquete] ?? app.marcada;
+
   Future<void> _cambiar(OpcionApp app, bool marcada) async {
-    setState(() => _cambiando.add(app.paquete));
+    // Un segundo toque mientras se guarda el primero se ignora, sin poner la
+    // casilla en gris: así no hay dos guardados cruzados de la misma app.
+    if (!_guardando.add(app.paquete)) return;
+    final antes = _estaMarcada(app);
+    setState(() => _marcadas[app.paquete] = marcada);
     try {
       await widget.appsCriticas.cambiar(app, marcada: marcada);
     } catch (e) {
       if (mounted) {
+        setState(() => _marcadas[app.paquete] = antes);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensajeDeError(e))));
       }
+    } finally {
+      _guardando.remove(app.paquete);
     }
-    if (!mounted) return;
-    setState(() {
-      _cambiando.remove(app.paquete);
-      _opciones = widget.appsCriticas.opciones();
-    });
   }
 
   @override
@@ -91,10 +101,8 @@ class _AppsCriticasPantallaState extends State<AppsCriticasPantalla> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(app.nombre),
                   subtitle: app.criticaParaTodos ? const Text('Crítica para todos') : null,
-                  value: app.criticaParaTodos || app.marcada,
-                  onChanged: app.criticaParaTodos || _cambiando.contains(app.paquete)
-                      ? null
-                      : (v) => _cambiar(app, v ?? false),
+                  value: app.criticaParaTodos || _estaMarcada(app),
+                  onChanged: app.criticaParaTodos ? null : (v) => _cambiar(app, v ?? false),
                 ),
               if (visibles.isEmpty)
                 const Padding(

@@ -2,6 +2,8 @@
 
 Cada servicio es un paquete independiente del workspace. Los servicios **nunca se importan entre sí**: solo se comunican por eventos. Lo único compartido es `comun/` (infraestructura).
 
+![Arquitectura de ContextApp](../docs/arquitectura/diagrama.png)
+
 | Carpeta | Paquete | Etapa del pipeline | Dueño | Estado |
 |---|---|---|---|---|
 | `comun/` | `contextapp_comun` | — (sobre, bus, idempotencia, observabilidad, salud, bucle) | Elvis | **escrito** |

@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,6 +15,7 @@ import 'package:contextapp/datos/remoto/publicador_eventos.dart';
 import 'package:contextapp/dominio/modelos/catalogo.dart';
 import 'package:contextapp/servicios/apps_criticas.dart';
 import 'package:contextapp/servicios/sincronizador.dart';
+import 'package:contextapp/ui/privacidad/apps_criticas_pantalla.dart';
 
 const _yape = 'com.bcp.innovacxion.yapeapp';
 const _whatsapp = 'com.whatsapp';
@@ -21,6 +24,10 @@ const _citas = 'org.ejemplo.citas';
 class RemotoFalso implements AppsCriticasRemoto {
   final enServidor = <String>{};
   var sinRed = false;
+
+  /// Si está, marcar espera a que se complete: la pantalla se mira a mitad
+  /// del guardado.
+  Completer<void>? espera;
 
   @override
   Future<Catalogo> catalogo() async {
@@ -36,6 +43,7 @@ class RemotoFalso implements AppsCriticasRemoto {
 
   @override
   Future<void> marcar(String paquete) async {
+    await espera?.future;
     if (sinRed) throw Exception('sin red');
     enServidor.add(paquete);
   }
@@ -141,5 +149,50 @@ void main() {
     expect(data['esCritica'], isTrue);
     expect(data.containsKey('paquete'), isFalse);
     expect(jsonEncode(recibidos.single), isNot(contains('citas')));
+  });
+
+  group('pantalla', () {
+    Future<void> abrir(WidgetTester tester) async {
+      await tester.pumpWidget(MaterialApp(home: AppsCriticasPantalla(appsCriticas: apps)));
+      // La lista sale de la base local (drift), que necesita tiempo real.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+    }
+
+    CheckboxListTile casilla(WidgetTester tester, String paquete) =>
+        tester.widget<CheckboxListTile>(find.byKey(Key('app_$paquete')));
+
+    List<String> orden(WidgetTester tester) => [
+      for (final c in tester.widgetList<CheckboxListTile>(find.byType(CheckboxListTile)))
+        (c.key! as ValueKey<String>).value,
+    ];
+
+    testWidgets('la marca aparece al instante, sin recargar ni reordenar la lista', (tester) async {
+      await abrir(tester);
+      final antes = orden(tester);
+      remoto.espera = Completer<void>();
+
+      await tester.tap(find.byKey(const Key('app_$_whatsapp')));
+      await tester.pump();
+      expect(casilla(tester, _whatsapp).value, isTrue, reason: 'antes de que termine de guardarse');
+      expect(casilla(tester, _whatsapp).onChanged, isNotNull, reason: 'sin ponerse en gris');
+
+      remoto.espera!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(orden(tester), antes, reason: 'la app marcada no salta de lugar');
+      expect(casilla(tester, _whatsapp).value, isTrue);
+      expect(remoto.enServidor, {_whatsapp});
+    });
+
+    testWidgets('si no se puede guardar, la marca vuelve atrás y avisa', (tester) async {
+      await abrir(tester);
+      remoto.sinRed = true;
+
+      await tester.tap(find.byKey(const Key('app_$_whatsapp')));
+      await tester.pumpAndSettle();
+      expect(casilla(tester, _whatsapp).value, isFalse);
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
   });
 }

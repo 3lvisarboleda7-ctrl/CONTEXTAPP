@@ -35,6 +35,7 @@ android {
         // UsageStatsManager, que es la base de la captura (PLAN §4.1).
         minSdk = 29
         targetSdk = flutter.targetSdkVersion
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
@@ -61,6 +62,11 @@ android {
             resValue("string", "app_name", "ContextApp Dev")
         }
     }
+
+    // Los modelos de demostración de ml/paridad/ (ver la tarea modelosDemo).
+    sourceSets.getByName("dev").assets.directories.add(
+        layout.buildDirectory.dir("modelos_demo").get().asFile.path
+    )
 
     signingConfigs {
         create("release") {
@@ -110,4 +116,23 @@ dependencies {
 
     // Pruebas de ProcesadorUso en la JVM, sin celular.
     testImplementation("junit:junit:4.13.2")
+
+    // Inferencia del launcher v2 (PLAN §9.8), solo en dev: son ~15 MB de
+    // bibliotecas nativas que la APK de recoleccion no necesita. Misma versión
+    // que la prueba de paridad de ml/paridad/android.
+    "devImplementation"("com.microsoft.onnxruntime:onnxruntime-android:1.24.3")
+
+    // Paridad y latencia del modelo en un celular real (InferenciaTest).
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("junit:junit:4.13.2")
+}
+
+// Los modelos de demostración de Juan y sus 200 vectores entran solo en la
+// APK dev, copiados de ml/paridad/ al compilar: no se duplican en git.
+val modelosDemo by tasks.registering(Sync::class) {
+    from(rootProject.file("../../ml/paridad")) { include("*_demo.onnx", "vectores_demo.json") }
+    into(layout.buildDirectory.dir("modelos_demo"))
+}
+tasks.matching { it.name.startsWith("mergeDev") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(modelosDemo)
 }

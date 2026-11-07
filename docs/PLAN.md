@@ -339,6 +339,8 @@ Lo mantiene el equipo en Supabase; cada participante puede marcar apps adicional
 
 ### 8.1 Diagrama
 
+![Arquitectura de ContextApp](arquitectura/diagrama.png)
+
 ```mermaid
 flowchart LR
   subgraph CEL[Celular del participante]

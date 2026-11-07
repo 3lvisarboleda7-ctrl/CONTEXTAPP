@@ -11,6 +11,7 @@ import 'package:contextapp/datos/nativo/launcher_nativo.dart';
 import 'package:contextapp/dominio/modelos/catalogo.dart';
 import 'package:contextapp/dominio/modelos/launcher.dart';
 import 'package:contextapp/servicios/launcher.dart';
+import 'package:contextapp/servicios/pin_launcher.dart';
 import 'package:contextapp/servicios/sincronizador.dart';
 import 'package:contextapp/ui/launcher/launcher_pantalla.dart';
 
@@ -98,6 +99,22 @@ void main() {
       expect(pedidos.first.arguments, {'paquete': _yape, 'critica': true});
     });
 
+    test('el nivel forzado vale solo para las críticas', () async {
+      await guardarCriticas();
+      final launcher = Launcher(base: base);
+      final apps = await launcher.apps();
+      AppDelLauncher app(String p) => apps.firstWhere((a) => a.paquete == p);
+
+      await launcher.forzarNivel(NivelProteccion.oculta);
+      expect(await launcher.evaluar(app(_yape)), NivelProteccion.oculta);
+      expect(await launcher.evaluar(app(_notas)), NivelProteccion.normal);
+      expect(await launcher.ocultas(apps), {_yape, _whatsapp});
+
+      await launcher.forzarNivel(null);
+      expect(await launcher.nivelForzado(), isNull);
+      expect(await launcher.ocultas(apps), isEmpty);
+    });
+
     test('no abre la app si la política la protege', () async {
       nivel = 'pin';
       final launcher = Launcher(base: base);
@@ -109,10 +126,150 @@ void main() {
   });
 
   group('LauncherPantalla', () {
-    Future<void> mostrar(WidgetTester tester) async {
-      await tester.pumpWidget(MaterialApp(home: LauncherPantalla(launcher: Launcher(base: base))));
+    late PinLauncher pin;
+
+    Future<void> mostrar(WidgetTester tester, {bool conPin = true}) async {
+      pin = PinLauncher(base: base, iteraciones: 10);
+      if (conPin) await tester.runAsync(() => pin.definir('1234'));
+      await tester.pumpWidget(
+        MaterialApp(home: LauncherPantalla(launcher: Launcher(base: base), pin: pin)),
+      );
       await tester.pumpAndSettle();
     }
+
+    Future<void> escribirPin(WidgetTester tester, String valor) async {
+      await tester.enterText(find.byKey(const Key('pin_campo')), valor);
+      await tester.tap(find.byKey(const Key('pin_aceptar')));
+      await tester.pumpAndSettle();
+    }
+
+    List<Object?> abiertas() => [
+      for (final l in llamadas.where((l) => l.method == 'abrir')) (l.arguments as Map)['paquete'],
+    ];
+
+    Future<void> desbloquear(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Desbloquear con PIN'));
+      await tester.pumpAndSettle();
+      await escribirPin(tester, '1234');
+    }
+
+    testWidgets('sin PIN, lo pide crear antes de usar el launcher y no deja saltarlo', (tester) async {
+      await mostrar(tester, conPin: false);
+
+      expect(find.text('PIN del launcher'), findsOneWidget);
+      expect(find.text('Cancelar'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('PIN del launcher'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('pin_nuevo')), '2580');
+      await tester.enterText(find.byKey(const Key('pin_repetir')), '2581');
+      await tester.tap(find.byKey(const Key('pin_guardar')));
+      await tester.pumpAndSettle();
+      expect(find.text('Los dos PIN no coinciden.'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('pin_repetir')), '2580');
+      await tester.tap(find.byKey(const Key('pin_guardar')));
+      await tester.pumpAndSettle();
+      expect(find.text('PIN del launcher'), findsNothing);
+      expect(await tester.runAsync(() => pin.verificar('2580')), isA<PinCorrecto>());
+    });
+
+    testWidgets('nivel medio: pide el PIN con la explicación y abre solo si es correcto', (tester) async {
+      await tester.runAsync(() => guardarCriticas());
+      nivel = 'pin';
+      await mostrar(tester);
+
+      await tester.tap(find.byKey(const Key('app_$_yape')));
+      await tester.pumpAndSettle();
+      expect(find.text('Abrir Yape'), findsOneWidget);
+      expect(find.textContaining('no se parece al habitual'), findsOneWidget);
+
+      await escribirPin(tester, '0000');
+      expect(find.textContaining('PIN incorrecto'), findsOneWidget);
+      expect(abiertas(), isEmpty);
+
+      await escribirPin(tester, '1234');
+      expect(find.text('Abrir Yape'), findsNothing);
+      expect(abiertas(), [_yape]);
+    });
+
+    testWidgets('Cancelar en el PIN no abre la app', (tester) async {
+      await tester.runAsync(() => guardarCriticas());
+      nivel = 'pin';
+      await mostrar(tester);
+
+      await tester.tap(find.byKey(const Key('app_$_yape')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pin_cancelar')));
+      await tester.pumpAndSettle();
+
+      expect(abiertas(), isEmpty);
+    });
+
+    testWidgets('nivel alto: oculta las críticas, también del buscador, hasta el PIN', (tester) async {
+      await tester.runAsync(() => guardarCriticas());
+      nivel = 'oculta';
+      await mostrar(tester);
+
+      expect(find.byKey(const Key('app_$_yape')), findsNothing);
+      expect(find.byKey(const Key('app_$_notas')), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('buscar_app')), 'yap');
+      await tester.pump();
+      expect(find.text('Ninguna app coincide.'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('buscar_app')), '');
+      await tester.pump();
+
+      await desbloquear(tester);
+
+      // Desbloqueadas se ven y se abren sin volver a pedir el PIN.
+      await tester.tap(find.byKey(const Key('app_$_yape')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(abiertas(), [_yape]);
+    });
+
+    testWidgets('al volver al launcher el desbloqueo termina', (tester) async {
+      await tester.runAsync(() => guardarCriticas());
+      nivel = 'oculta';
+      await mostrar(tester);
+      await desbloquear(tester);
+      expect(find.byKey(const Key('app_$_yape')), findsOneWidget);
+
+      // Salir a otra app y volver, en el orden en que Android los reporta.
+      for (final estado in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(estado);
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('app_$_yape')), findsNothing);
+    });
+
+    testWidgets('forzar el nivel pide el PIN y se aplica a las críticas', (tester) async {
+      await tester.runAsync(() => guardarCriticas());
+      await mostrar(tester);
+      expect(find.byKey(const Key('app_$_yape')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pruebas: forzar nivel'));
+      await tester.pumpAndSettle();
+      await escribirPin(tester, '1234');
+      await tester.tap(find.byKey(const Key('forzar_oculta')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('app_$_yape')), findsNothing);
+      expect(find.byKey(const Key('app_$_notas')), findsOneWidget);
+    });
 
     testWidgets('separa las críticas del resto', (tester) async {
       await tester.runAsync(() => guardarCriticas());

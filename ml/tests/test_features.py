@@ -216,3 +216,27 @@ def test_sin_muestras_no_se_inventa_una_ubicacion():
     usos = _piloto_usos([{}])
     gps = _piloto_gps({}).iloc[0:0]
     assert F.asociar_ubicaciones(usos, gps)[["latitud", "longitud"]].isna().all().all()
+
+
+def test_una_app_posterior_con_la_misma_hora_no_cuenta_como_anterior(perfil):
+    """Dos aperturas en el mismo segundo: la posición decide cuál fue primero."""
+    actual = un_uso(posicion_en_sesion=2, es_critica=False, categoria="redes")
+    posterior = un_uso(posicion_en_sesion=3, es_critica=True, duracion_s=500)
+    v = dict(zip(F.nombres(), F.variables(actual, [posterior], [], perfil)))
+    assert v["criticas_en_sesion"] == 0.0
+    assert v["log_duracion_anterior"] == 0.0
+
+
+def test_un_lugar_termina_a_los_65_metros(perfil):
+    """A unos 200 m de la UNI ya no es el lugar habitual, aunque esté cerca."""
+    cerca = dict(
+        zip(F.nombres(), F.variables(un_uso(latitud=UNI[0] + 0.0018), [], [], perfil))
+    )
+    assert cerca["en_lugar_habitual"] == 0.0
+    assert cerca["frecuencia_franja_lugar"] == 0.0
+
+
+def test_es_critica_refleja_la_app_que_se_abre(perfil):
+    critica = dict(zip(F.nombres(), F.variables(un_uso(es_critica=True), [], [], perfil)))
+    comun = dict(zip(F.nombres(), F.variables(un_uso(es_critica=False), [], [], perfil)))
+    assert (critica["es_critica"], comun["es_critica"]) == (1.0, 0.0)

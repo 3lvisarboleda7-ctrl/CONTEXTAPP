@@ -101,6 +101,7 @@ supabase db push      # luego, enlazado al proyecto real
 | `0014_limite_eventos.sql` | Trigger en `eventos_entrada`: como máximo 5000 eventos de la app por participante en 24 h (≈ 7 veces lo normal). Evita que una cuenta llene la base gratuita | Nueva (auditoría del 27/10) |
 | `0015_estado_celular.sql` | `celular.muestreado.v1` en la lista blanca, con el consentimiento de `uso_apps`: batería y tipo de conexión cada 15 min, el «Estado del celular» que el consentimiento ya prometía | Nueva |
 | `0016_aviso_copia.sql` | `fn_exportar_datos` avisa que el historial está en la PC y cómo pedir la copia completa, sin necesitar una APK nueva | Nueva (escaneo del 04/11) |
+| `0017_controles_servidor.sql` | Con sesión de participante, un simulacro exige el consentimiento y la hora de ahora, y el primer cierre gana. Un retirado no vuelve a escribir. Corrige el código del participante 100 y quita `TRUNCATE`, `TRIGGER` y `REFERENCES` a `anon` y `authenticated` | Nueva (escaneo del 04/11) |
 
 La CLI no aplica una migración con un número menor que la última que ya está en el proyecto: por eso el reset en dev, y por eso los números siguen el orden en que se crean.
 
