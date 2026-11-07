@@ -127,6 +127,12 @@ El launcher pide **menos de lo que parece**: no bloquea ni modifica otras apps (
 
 - **Estado al 02/11:** esqueleto hecho (lista, críticas aparte, buscador, `PoliticaProteccion` que siempre responde «normal»). Falta conectar ONNX (S6) y el PIN y el ocultamiento (S7).
 - **Estado al 05/11:** inferencia con ONNX Runtime (`inferencia/Inferencia.kt`, solo dev: `devImplementation`) y niveles en `PoliticaProteccion.nivel` (P95 → PIN, P99 → ocultar, `NaN` → ocultar por M4, umbrales por movimiento). En un motorola edge 50 los siete modelos de demostración dan lo mismo que Python en los 200 vectores (< 1e-4) y deciden en ≈0,1–0,3 ms (meta del PLAN §15: < 100 ms). Falta `Features.kt` (M7), que necesita vectores desde datos crudos, y conectar `evaluar` cuando haya variables y modelos del dueño (S8).
+- **Estado al 06/11:** PIN y ocultamiento (S7), solo en dev.
+  - El launcher exige crear un PIN propio la primera vez, sin forma de saltarlo.
+  - Se guarda como PBKDF2-HMAC-SHA256 con sal; la prueba incluye el vector del RFC 7914. Después de 5 fallos hay que esperar 30 s, y la cuenta se conserva aunque se cierre el launcher.
+  - Nivel medio: pide el PIN con la explicación antes de abrir. Nivel alto: oculta las críticas, también del buscador, hasta ingresar el PIN; el desbloqueo termina al salir del launcher.
+  - Mientras `PoliticaProteccion` no tenga modelo, el menú «Pruebas: forzar nivel» (que pide el PIN) fuerza el nivel de las críticas.
+  - Pendiente para cuando haya modelo (S8): emitir `riesgo.evaluado` y `riesgo.confirmado` («Fui yo»), porque el contrato exige `modeloVersion` y `puntaje`, y una prueba forzada no debe ensuciar los datos.
 
 **Prueba en el celular.** `connectedDevDebugAndroidTest` desinstala la app al terminar y borra la sesión y lo capturado. Para conservarlos, se instala encima (las dos APK firman con la clave de depuración si no hay `key.properties`) y se lanza a mano:
 
