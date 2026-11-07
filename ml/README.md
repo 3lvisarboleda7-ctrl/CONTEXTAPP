@@ -147,7 +147,7 @@ No estás en el camino crítico, pero sí tienes tres entregables ([PLAN §14.1]
 |---|---|---|
 | S4 | Con 1 semana de datos: regresión logística, árbol de decisión y *k* vecinos. Primeras métricas, aunque sean malas | `modelos.py`, `evaluar.py` |
 | S5 | Los 6 completos con 2 semanas (preliminar): + Random Forest, MLP, Isolation Forest y autoencoder. Reportar la **brecha entre supervisados y de una clase**: es un hallazgo en sí | `modelos.py` |
-| S5 | Revisar con el equipo el protocolo de simulacros antes de que empiecen el 17/11 | `docs/PROTOCOLO_SIMULACROS.md` |
+| S5 | Revisar con el equipo el protocolo de simulacros antes de que empiecen el 26/11 | `docs/PROTOCOLO_SIMULACROS.md` |
 
 **`evaluar.py` desde el primer día** calcula FAR, FRR, EER, AUC-ROC, AUC-PR y *accuracy*, por participante y por escenario, y guarda en `ml/reportes/`. No dejes las métricas para el final: si eliges mal la métrica, eliges mal el modelo.
 
@@ -159,7 +159,7 @@ No estás en el camino crítico, pero sí tienes tres entregables ([PLAN §14.1]
 
 ### S8 (01–07/12): evaluación final
 
-Es tu semana más importante. El 02/12 se congela el grupo principal y se corre la **evaluación preliminar**; la **definitiva**, con los que se instalaron después del 27/10, va del 16 al 18/12, cuando se congela el resto (plan 2.2).
+Es tu semana más importante. El 03/12 se congela el grupo principal y se corre la **evaluación preliminar**; la **definitiva**, con los que se instalaron después del 27/10, va del 16 al 18/12, cuando se congela el resto (plan 2.3).
 
 1. Los tres conjuntos de prueba, reportados **por separado**.
 2. **Ablación H1**: T vs. LT vs. LTM por participante, con la diferencia de AUC y su intervalo de confianza del 95 % por *bootstrap*. **Se reporta sea positiva o no**: un resultado negativo es un hallazgo válido ([ADR 0003](../docs/adr/0003-ubicacion-como-hipotesis.md)).

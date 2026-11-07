@@ -107,6 +107,17 @@ supabase db push      # luego, enlazado al proyecto real
 
 La CLI no aplica una migración con un número menor que la última que ya está en el proyecto: por eso el reset en dev, y por eso los números siguen el orden en que se crean.
 
+**Estado al 07/11/2026:** dev y real, hasta la `0019`.
+
+**Aplicar en el proyecto real sin el SQL Editor,** que tiene un límite de líneas y agrega saltos de línea de Windows al pegar:
+
+1. Juntar las migraciones en un archivo que empiece con `begin;` y termine con `commit;`, con el registro en `supabase_migrations.schema_migrations`. En el real, el nombre registrado es el del archivo (`0019_fin_recoleccion.sql`).
+2. Ensayarlo: el mismo archivo, pero terminando en un bloque que lance un error con lo que se quiere comprobar. Antes de hacerlo en real, comprobar en dev que ese error revierte todo.
+3. Aplicarlo con `supabase db query --linked --project-ref yjzbktkovfjwdsxdmhst "<sql>"`.
+4. Comprobar los **efectos** (triggers, permisos, datos), no solo el registro. Y seguir un evento real hasta la PC.
+
+Si el SQL empieza con `--`, la CLI lo toma como una opción y no aplica nada: tiene que empezar con una sentencia.
+
 Los valores fijos, que deben coincidir con `contracts/`:
 
 | Dominio | Valores |

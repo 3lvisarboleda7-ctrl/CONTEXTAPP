@@ -107,6 +107,8 @@ CI (`.github/workflows/`): `backend.yml`, `ml.yml`, `contratos.yml`, `permisos.y
 - **Antes de informar el estado o de tocar un archivo, `git fetch` y mirar `origin/main`.** El 02/11 un PDF se regeneró en paralelo por dos personas, y el estado de ML se informó mal por leer un `main` local atrasado.
 - **Toda prueba nueva se comprueba rompiendo el código:** tiene que fallar. El 03/11 una prueba de pausa pasaba también sin la pausa.
 - **Una cuenta, un celular.** Iniciar sesión con la misma cuenta en dos celulares mezcla dos aparatos en un solo "dueño" (pasó con P05 en dev). En dev, una cuenta por celular de prueba.
+- **La APK dev envía `origen: prueba`, y el corte de 30 días solo actúa sobre `real`.** En dev no se fija el día 1 ni llega el rechazo. Cómo probarlo: `docs/HALLAZGOS.md` → «Cómo repetirlo».
+- **Los documentos se actualizan con cada cambio,** en el mismo PR: `docs/PENDIENTES.md`, `docs/HALLAZGOS.md` y el README de lo que se tocó. El 07/11 quedaron fechas viejas de simulacros en el plan y en `ml/README.md`, y se repitieron como si valieran.
 
 ## Flujo de ramas
 

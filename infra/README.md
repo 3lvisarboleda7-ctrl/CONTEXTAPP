@@ -179,6 +179,8 @@ También comprueba que cada métrica que citan los paneles de Prometheus **exist
 docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --build
 ```
 
+**Antes de desplegar:** `--build` usa la carpeta tal como está, así que hay que estar en `main` y al día. No basta con recrear `backend`: `relay` usa la misma imagen y se quedaría con el código viejo. Después, comprobar que los eventos llegan: los recibidos en Supabase deben coincidir con los guardados en la PC, con las colas en 0.
+
 Una sola imagen ([backend/Dockerfile](../backend/Dockerfile)) para el relay y el lanzador: cambia el `command`, no la imagen. Tres cosas que no son obvias:
 
 - **El contexto de build es la raíz del repo**, no `backend/`. La imagen necesita también `contracts/`, porque `sobre.py` valida cada evento contra esos JSON Schema y sin ellos el servicio arranca y se cae al primer mensaje. Se copian **dentro** de la imagen y no se montan: montados, el contenedor podría estar validando contra una versión distinta de la que se probó.
