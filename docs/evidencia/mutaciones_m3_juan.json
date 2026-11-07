@@ -1,0 +1,136 @@
+{
+  "control": {
+    "aprobados": 25
+  },
+  "mutantes": [
+    {
+      "defecto": "ignorar_grupo",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_seleccion_del_grupo_no_evaluar_a_quien_sigue_recolectando"
+      ]
+    },
+    {
+      "defecto": "lista_vacia",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_un_codigo_erroneo_o_una_lista_vacia_se_rechaza[codigos0]"
+      ]
+    },
+    {
+      "defecto": "codigo_inexistente",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_un_codigo_erroneo_o_una_lista_vacia_se_rechaza[codigos1]"
+      ]
+    },
+    {
+      "defecto": "minimo_31",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_dias_y_porcentaje_son_dos_condiciones_y_el_limite_es_inclusivo[28-72-0-True]",
+        "tests/test_validez.py::test_dias_y_porcentaje_son_dos_condiciones_y_el_limite_es_inclusivo[30-96-0-True]"
+      ]
+    },
+    {
+      "defecto": "minimo_cero",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_dias_y_porcentaje_son_dos_condiciones_y_el_limite_es_inclusivo[27-96-0-False]"
+      ]
+    },
+    {
+      "defecto": "porcentaje_cero",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_dias_y_porcentaje_son_dos_condiciones_y_el_limite_es_inclusivo[28-72--1-False]"
+      ]
+    },
+    {
+      "defecto": "periodo_31",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_la_ventana_son_treinta_dias_locales_desde_el_inicio_oficial"
+      ]
+    },
+    {
+      "defecto": "sin_evidencia",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_sin_evidencia_no_se_infiere_la_validez_de_los_usos[participantes]",
+        "tests/test_validez.py::test_sin_evidencia_no_se_infiere_la_validez_de_los_usos[columna_inicio]",
+        "tests/test_validez.py::test_sin_evidencia_no_se_infiere_la_validez_de_los_usos[inicio_nulo]",
+        "tests/test_validez.py::test_sin_evidencia_no_se_infiere_la_validez_de_los_usos[cobertura]"
+      ]
+    },
+    {
+      "defecto": "conteos_invalidos",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_un_conteo_diario_invalido_se_rechaza[-1]",
+        "tests/test_validez.py::test_un_conteo_diario_invalido_se_rechaza[97]",
+        "tests/test_validez.py::test_un_conteo_diario_invalido_se_rechaza[1.5]",
+        "tests/test_validez.py::test_un_conteo_diario_invalido_se_rechaza[None]"
+      ]
+    },
+    {
+      "defecto": "duplicados",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_los_dias_duplicados_no_inflan_el_conteo"
+      ]
+    },
+    {
+      "defecto": "filas_sin_ventanas",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_dias_sin_ventanas_no_son_dias_con_datos_y_una_tabla_vacia_no_es_validez"
+      ]
+    },
+    {
+      "defecto": "retirados",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_una_persona_retirada_no_se_evalua_aunque_tenga_cobertura"
+      ]
+    },
+    {
+      "defecto": "sin_filtro",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_el_evaluador_filtra_duenos_y_conserva_los_impostores_del_plan"
+      ]
+    },
+    {
+      "defecto": "sin_modo_exploratorio",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_exploratorio_es_explicito_y_no_certifica_validez"
+      ]
+    },
+    {
+      "defecto": "consulta_otra_fuente",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_cobertura_de_sql_a_parquet_y_filtro",
+        "tests/test_extraccion.py::test_cada_tabla_se_lee_de_la_base_donde_vive"
+      ]
+    },
+    {
+      "defecto": "uuid_en_csv",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_cli_separa_reportes_y_no_escribe_uuid[False]",
+        "tests/test_validez.py::test_cli_separa_reportes_y_no_escribe_uuid[True]"
+      ]
+    },
+    {
+      "defecto": "cuentas_de_prueba",
+      "detectado": true,
+      "pruebas_que_fallan": [
+        "tests/test_validez.py::test_sin_duenos_reales_el_informe_y_la_evaluacion_quedan_vacios"
+      ]
+    }
+  ],
+  "todos_los_casos_nuevos_detectan_un_defecto": true
+}

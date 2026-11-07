@@ -53,6 +53,10 @@ CONSULTAS_PC: dict[str, str] = {
         from ingesta.movimiento
         where origen <> 'prueba'
     """,
+    "cobertura": """
+        select participante as participante_id, dia, ventanas, eventos
+        from calidad.cobertura_diaria
+    """,
 }
 
 CONSULTAS_SUPABASE: dict[str, str] = {
@@ -186,7 +190,7 @@ def _consultar(url: str, consultas: dict[str, str]) -> dict[str, pd.DataFrame]:
 
 
 def consultar(url_supabase: str, url_pc: str) -> dict[str, pd.DataFrame]:
-    """Las seis tablas, cada una de la base donde vive."""
+    """Las tablas del dataset y su cobertura, cada una de la base donde vive."""
     return _consultar(url_supabase, CONSULTAS_SUPABASE) | _consultar(url_pc, CONSULTAS_PC)
 
 

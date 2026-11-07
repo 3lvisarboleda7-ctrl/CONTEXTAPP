@@ -23,6 +23,8 @@ from contextapp_ml import features
 from contextapp_ml.conjuntos import DIAS_ENTRENAMIENTO, armar_conjuntos, dia_lima
 from contextapp_ml.modelos import ALGORITMOS, crear
 from contextapp_ml.paradas import lugares_de
+from contextapp_ml.validez import participantes as informe_validez
+from contextapp_ml.validez import seleccionar as seleccionar_muestra
 
 PERCENTIL_MEDIO = 95
 PERCENTIL_ALTO = 99
@@ -154,13 +156,28 @@ def evaluar_dueno(
     return resultado
 
 
-def evaluar_todos(tablas: dict[str, pd.DataFrame], grupo: str = "LTM", **kw) -> pd.DataFrame:
-    reales = tablas["usos"][tablas["usos"]["origen"] == "real"]
+def evaluar_todos(
+    tablas: dict[str, pd.DataFrame], grupo: str = "LTM", exploratorio: bool = False,
+    codigos: list[str] | None = None, **kw
+) -> pd.DataFrame:
+    """Solo dueños válidos por defecto; exploratorio permite ensayos identificados.
+
+    Se conservan las otras cuentas como impostores (PLAN §6.2). La validez
+    limita qué dueños entran al reporte y, por tanto, a la media entre personas.
+    """
+    informe = seleccionar_muestra(informe_validez(tablas), codigos)
+    ids = informe["participante_id"].tolist()
+    if not exploratorio:
+        ids = informe.loc[informe["valido"], "participante_id"].tolist()
     partes = [
         evaluar_dueno(tablas, p, grupo, **kw)
-        for p in sorted(reales["participante_id"].astype(str).unique())
+        for p in ids
     ]
-    return pd.concat(partes, ignore_index=True) if partes else pd.DataFrame()
+    resultado = pd.concat(partes, ignore_index=True) if partes else pd.DataFrame(
+        columns=["codigo", "grupo", "algoritmo", "familia", "conjunto", "error"]
+    )
+    resultado["estado_muestra"] = "exploratorio" if exploratorio else "validez_plan"
+    return resultado
 
 
 def resumen(resultados: pd.DataFrame) -> pd.DataFrame:
@@ -215,17 +232,32 @@ def main() -> None:
     parser.add_argument("--grupo", choices=list(features.GRUPOS), default="LTM")
     parser.add_argument("--datos", type=Path, default=DATOS)
     parser.add_argument("--salida", type=Path, default=REPORTES)
+    parser.add_argument("--exploratorio", action="store_true",
+                        help="Incluir dueños sin validez; identifica y separa los reportes")
+    parser.add_argument("--codigos", nargs="+",
+                        help="Dueños del grupo congelado, por código; el resto sigue como impostores")
     args = parser.parse_args()
 
-    resultados = evaluar_todos(limpiar(leer(args.datos)), args.grupo)
+    tablas = limpiar(leer(args.datos))
+    informe = seleccionar_muestra(informe_validez(tablas), args.codigos)
+    resultados = evaluar_todos(tablas, args.grupo, exploratorio=args.exploratorio,
+                               codigos=args.codigos)
     args.salida.mkdir(parents=True, exist_ok=True)
-    resultados.to_csv(args.salida / f"metricas_{args.grupo}.csv", index=False)
+    prefijo = "exploratorio_" if args.exploratorio else ""
+    # Los UUID no se escriben al informe; se usa el código, como en las métricas.
+    informe.drop(columns="participante_id").to_csv(
+        args.salida / f"{prefijo}validez_{args.grupo}.csv", index=False
+    )
+    resultados.to_csv(args.salida / f"{prefijo}metricas_{args.grupo}.csv", index=False)
     tabla = resumen(resultados)
-    tabla.to_csv(args.salida / f"resumen_{args.grupo}.csv")
+    tabla.to_csv(args.salida / f"{prefijo}resumen_{args.grupo}.csv")
+    print(f"Dueños válidos: {int(informe['valido'].sum())}/{len(informe)}")
+    if args.exploratorio:
+        print("EXPLORATORIO: incluye dueños sin validez; no es un resultado final del estudio.")
     if tabla.empty:
         print(
             "Todavía no hay métricas de prueba válidas. Revisa los periodos de datos "
-            "y la columna error del archivo de métricas."
+            "y los informes de validez y errores de métricas."
         )
     else:
         print(tabla.round(3).to_string())

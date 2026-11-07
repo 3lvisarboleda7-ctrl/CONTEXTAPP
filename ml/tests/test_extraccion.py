@@ -32,9 +32,11 @@ def test_rechaza_horas_sin_zona():
 
 def test_cada_tabla_se_lee_de_la_base_donde_vive():
     """Plan 2.2 (§8.5): el histórico en la PC, el resto en Supabase."""
-    assert set(CONSULTAS_PC) == {"usos", "sesiones", "movimiento"}
+    assert set(CONSULTAS_PC) == {"usos", "sesiones", "movimiento", "cobertura"}
     assert set(CONSULTAS_SUPABASE) == {"participantes", "ubicaciones", "simulacros"}
-    assert all("from ingesta." in sql for sql in CONSULTAS_PC.values())
+    assert all("from ingesta." in sql for n, sql in CONSULTAS_PC.items() if n != "cobertura")
+    assert "from calidad.cobertura_diaria" in CONSULTAS_PC["cobertura"]
+    assert "participante as participante_id" in CONSULTAS_PC["cobertura"]
     assert all("from public." in sql for sql in CONSULTAS_SUPABASE.values())
     assert set(COLUMNAS_HORA) <= set(CONSULTAS_PC) | set(CONSULTAS_SUPABASE)
 

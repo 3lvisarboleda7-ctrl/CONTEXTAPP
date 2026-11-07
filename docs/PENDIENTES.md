@@ -73,8 +73,8 @@ Marcar una casilla cambia este archivo, así que entra con el siguiente PR o dir
 - [ ] Vectores de datos crudos a variables (#95). Tiene bloqueado a Steven.
 - [ ] Decidir con Elvis el rango del puntaje (#96).
 - [ ] Marcar en #43 lo que ya está hecho: `exportar_onnx.py` y `ml/paridad/` ya existen.
-- [ ] Filtrar a los participantes no válidos en `evaluar_todos` (M3).
-- [ ] Al congelar el 03/12, repetir con datos reales el reparto 16/7/7 (M11), la calibración (M2), la categoría anterior (M6) y la comparación del bosque (M8).
+- [x] Implementar el filtro de dueños válidos en `evaluar_todos` (M3): [28 días y 70 %](VALIDEZ_PARTICIPANTES_JUAN.md), con cobertura exportada y motivos. Volver a extraer antes de usarlo con el dataset real.
+- [ ] Al congelar el 03/12, repetir con datos reales el reparto 16/7/7 (M11), la calibración (M2), la categoría anterior (M6) y la comparación del bosque (M8). [Procedimiento preparado](PROTOCOLO_CONGELAMIENTO_JUAN.md); pendiente de datos reales.
 - [x] Revisar #77 y decidir la configuración del bosque (M8).
 
 ## Todos
