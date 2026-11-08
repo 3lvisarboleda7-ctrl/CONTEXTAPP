@@ -116,6 +116,9 @@ dependencies {
 
     // Pruebas de ProcesadorUso en la JVM, sin celular.
     testImplementation("junit:junit:4.13.2")
+    // En la JVM, org.json de Android es un esqueleto que lanza excepciones:
+    // FeaturesTest lee los vectores de ml/paridad/ con la biblioteca real.
+    testImplementation("org.json:json:20240303")
 
     // Inferencia del launcher v2 (PLAN §9.8), solo en dev: son ~15 MB de
     // bibliotecas nativas que la APK de recoleccion no necesita. Misma versión
@@ -135,4 +138,9 @@ val modelosDemo by tasks.registering(Sync::class) {
 }
 tasks.matching { it.name.startsWith("mergeDev") && it.name.endsWith("Assets") }.configureEach {
     dependsOn(modelosDemo)
+}
+
+// FeaturesTest compara Features.kt con los vectores de Juan, leídos donde están.
+tasks.withType<Test>().configureEach {
+    systemProperty("paridad.features", rootProject.file("../../ml/paridad/features_demo.json").absolutePath)
 }

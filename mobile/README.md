@@ -133,6 +133,7 @@ El launcher pide **menos de lo que parece**: no bloquea ni modifica otras apps (
   - Nivel medio: pide el PIN con la explicación antes de abrir. Nivel alto: oculta las críticas, también del buscador, hasta ingresar el PIN; el desbloqueo termina al salir del launcher.
   - Mientras `PoliticaProteccion` no tenga modelo, el menú «Pruebas: forzar nivel» (que pide el PIN) fuerza el nivel de las críticas.
   - Pendiente para cuando haya modelo (S8): emitir `riesgo.evaluado` y `riesgo.confirmado` («Fui yo»), porque el contrato exige `modeloVersion` y `puntaje`, y una prueba forzada no debe ensuciar los datos.
+- **Estado al 07/11:** `inferencia/Features.kt` (M7, #95), solo en dev. Calcula las 49 variables LTM igual que `features.py` y `geo.py`. `FeaturesTest` (JVM, `./gradlew :app:testDevDebugUnitTest -Ptarget=lib/main_dev.dart`) lo compara con los 128 vectores de [ml/paridad/features_demo.json](../ml/paridad/FEATURES.md): todos los valores con error < 1e-4. Falta conectarlo en S8: armar el `Uso` de la apertura con los eventos del celular y el `PerfilDueno` que llegue con el modelo.
 
 **Prueba en el celular.** `connectedDevDebugAndroidTest` desinstala la app al terminar y borra la sesión y lo capturado. Para conservarlos, se instala encima (las dos APK firman con la clave de depuración si no hay `key.properties`) y se lanza a mano:
 
