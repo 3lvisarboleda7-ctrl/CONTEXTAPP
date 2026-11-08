@@ -105,12 +105,19 @@ function Invoke-SqlPC([string]$sql) {
     return ($r -join '').Trim()
 }
 
+# Supabase se consulta por internet: un corte pasajero dejaba la cifra en blanco
+# sin explicar nada (07/11). Se reintenta 3 veces antes de rendirse.
 function Invoke-SqlSupabase([string]$sql) {
     Push-Location $raiz
     try {
-        $r = & supabase db query --linked --project-ref $proyectoReal -o json $sql 2>$null
-        if ($LASTEXITCODE -ne 0 -or -not $r) { return $null }
-        return (($r -join "`n") | ConvertFrom-Json).rows
+        foreach ($intento in 1..3) {
+            $r = & supabase db query --linked --project-ref $proyectoReal -o json $sql 2>$null
+            if ($LASTEXITCODE -eq 0 -and $r) {
+                try { return (($r -join "`n") | ConvertFrom-Json).rows } catch { $null = $_ }
+            }
+            if ($intento -lt 3) { Start-Sleep -Seconds 3 }
+        }
+        return $null
     } finally { Pop-Location }
 }
 
@@ -187,7 +194,8 @@ function Compare-Conteo {
     $sb = if ($f) { [int]$f[0].n } else { $null }
     $pc = Invoke-SqlPC "select count(*) from ingesta.eventos where $donde"
     Info "Supabase=$sb  PC=$pc"
-    if ($null -eq $sb -or -not $pc) { Aviso 'no pude leer alguna de las dos bases'; return }
+    if ($null -eq $sb) { Aviso 'no pude leer Supabase tras 3 intentos (¿internet?). Vuelve a correr estado en un rato.'; return }
+    if (-not $pc) { Aviso 'no pude leer la base de la PC: ¿está corriendo postgres-servicios?'; return }
     if ([int]$pc -eq $sb) { Bien 'coinciden' }
     else { Aviso ("difieren en {0}. Si el outbox aún tenía pendientes, repite con 'estado' en unos minutos; si no, revisa las DLQ y el log del backend." -f ($sb - [int]$pc)) }
 }
@@ -269,7 +277,9 @@ switch ($Accion) {
         if ($colas) { $colas | Where-Object { $_.messages -gt 0 -or $_.name -in 'ingesta.q', 'calidad.q', 'paradas.q' } | ForEach-Object { Info ('{0,-16} mensajes={1} sin_confirmar={2} consumidores={3}' -f $_.name, $_.messages, $_.messages_unacknowledged, $_.consumers) } }
         Test-DLQ
         Paso 'Outbox de Supabase y PC'
-        Info "sin publicar en Supabase: $(Get-PendienteSupabase)"
+        $pend = Get-PendienteSupabase
+        if ($null -eq $pend) { Aviso 'no pude leer Supabase tras 3 intentos (¿internet?). Vuelve a correr estado en un rato.' }
+        else { Info "sin publicar en Supabase: $pend" }
         Info "último guardado en la PC: $(Invoke-SqlPC "select to_char(max(guardado_en) at time zone 'America/Lima', 'DD/MM HH24:MI:SS') from ingesta.eventos")"
         Compare-Conteo
         Paso 'Respaldo'

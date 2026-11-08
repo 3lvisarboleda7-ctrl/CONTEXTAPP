@@ -104,11 +104,11 @@ supabase db push      # luego, enlazado al proyecto real
 | `0017_controles_servidor.sql` | Con sesión de participante, un simulacro exige el consentimiento y la hora de ahora, y el primer cierre gana. Un retirado no vuelve a escribir. Corrige el código del participante 100 y quita `TRUNCATE`, `TRIGGER` y `REFERENCES` a `anon` y `authenticated` | Nueva (escaneo del 04/11) |
 | `0018_catalogo_apps_comunes.sql` | Carga 16 apps comunes, sobre todo redes sociales, sin marcarlas como críticas. No necesita APK: la app descarga el catálogo en cada sincronización | Nueva (06/11) |
 | `0019_fin_recoleccion.sql` | 30 días desde el primer envío real, con tope el 15/12 y en hora de Lima. Lo posterior se rechaza con `recoleccion_terminada`; lo capturado a tiempo tiene 3 días de gracia. `fn_estado_recoleccion` le da a la app su último día. En el real, `inicio_recoleccion` se corrige a mano con las fechas de la PC | Nueva (06/11) |
-| `0020_carrera_retiro.sql` | Un trigger toma la fila del participante con `for no key update` antes de insertar en el outbox y vuelve a mirar `retirado_en`: un envío simultáneo al retiro ya no sobrevive (punto 6 de #90). `for no key update` y no `for share`, porque con este el `update` de la `0019` podría trabar dos primeros envíos | Nueva (07/11) |
+| `0020_carrera_retiro.sql` | Un trigger toma la fila del participante con `for no key update` antes de insertar en el outbox y vuelve a mirar `retirado_en`: un envío simultáneo al retiro ya no sobrevive (punto 6 de #90). `for no key update` y no `for share`, porque con este el `update` de la `0019` podría trabar dos primeros envíos | Aplicada en dev y real (07/11) |
 
 La CLI no aplica una migración con un número menor que la última que ya está en el proyecto: por eso el reset en dev, y por eso los números siguen el orden en que se crean.
 
-**Estado al 07/11/2026:** dev y real, hasta la `0019`. La `0020` está en `main` y falta aplicarla.
+**Estado al 07/11/2026:** dev y real, hasta la `0020`.
 
 **Aplicar en el proyecto real sin el SQL Editor,** que tiene un límite de líneas y agrega saltos de línea de Windows al pegar:
 
