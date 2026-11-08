@@ -120,7 +120,7 @@ gitGraph
 
 **Arreglo urgente en recolección:** rama `fix/<tema>` desde `recoleccion` → *pull request* a `recoleccion` → después un *pull request* de `recoleccion` → `main`, para que `main` no pierda el arreglo. Ese último también va con **Create a merge commit**: con *squash*, el siguiente *pull request* de `main` → `recoleccion` vuelve a mostrar el arreglo como cambio nuevo y puede dar conflictos.
 
-**En el PR de `recoleccion` → `main`, nunca pulsar *Delete branch*.** Ese botón borra la rama de origen, que ahí es `recoleccion`: pasó el 07/11. Por lo mismo, **no activar** *Automatically delete head branches* en *Settings*. Si aun así se borra, `vigilar-recoleccion.yml` la recrea sola en el mismo commit, sin publicar ninguna APK, y abre una issue.
+**En el PR de `recoleccion` → `main`, nunca pulsar *Delete branch*.** Ese botón borra la rama de origen, que ahí es `recoleccion`: pasó el 07/11. Por lo mismo, **no activar** *Automatically delete head branches* en *Settings*. Si aun así se borra, `vigilar-recoleccion.yml` busca el commit que tenía e intenta recrearla sin publicar ninguna APK. Como GitHub casi nunca se lo permite (sus workflows difieren de los de `main`), abre una issue **urgente** con ese commit y los comandos para restaurarla a mano.
 
 ### Reglas
 

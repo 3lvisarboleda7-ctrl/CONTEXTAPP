@@ -7,11 +7,11 @@ name: Vigilar recoleccion
 #
 # Si alguien la borra, este workflow:
 #   1. busca en el registro de actividad del repo el commit que tenía;
-#   2. la recrea en ese mismo commit;
-#   3. abre una issue asignada a Elvis.
-#
-# La recrea con el GITHUB_TOKEN a propósito: lo que se hace con ese token no
-# dispara otros workflows, así que restaurarla nunca publica una APK.
+#   2. intenta recrearla en ese commit con el GITHUB_TOKEN, que no dispara otros
+#      workflows (restaurarla así nunca publica una APK);
+#   3. abre siempre una issue asignada a Elvis. Si GitHub no dejó recrearla
+#      (403 cuando sus workflows difieren de los de main, lo normal), la issue
+#      trae el commit y los comandos para restaurarla a mano sin publicar.
 #
 # `prueba/vigilante-recoleccion` existe solo para probar este workflow de punta
 # a punta con un borrado de verdad, sin tocar producción. Esa se restaura con
@@ -80,18 +80,55 @@ jobs:
           echo "No encontré en el registro el commit de $RAMA." >&2
           exit 1
 
-      - name: Recrearla en ese commit
+      # GitHub no deja que el GITHUB_TOKEN cree una rama cuyos workflows difieren de
+      # los de main (HTTP 403, medido el 07/11), y `recoleccion` casi siempre
+      # difiere. Por eso se intenta, y si no se puede, la issue trae el commit y los
+      # comandos para restaurarla a mano sin publicar una APK.
+      - name: Intentar recrearla en ese commit
+        id: recrear
         if: steps.falta.outputs.falta == 'si'
+        continue-on-error: true
         run: |
           gh api "repos/$REPO/git/refs" -f ref="refs/heads/$DESTINO" -f sha="${{ steps.commit.outputs.sha }}" --silent
           gh api "repos/$REPO/branches/$DESTINO" --jq '"Restaurada: \(.name) en \(.commit.sha)"'
 
+      # Corre siempre que la rama falte, aunque los pasos anteriores fallen: un
+      # borrado nunca puede pasar sin aviso.
       - name: Avisar con una issue
-        if: steps.falta.outputs.falta == 'si'
+        if: always() && steps.falta.outputs.falta == 'si'
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+          RESULTADO: ${{ steps.recrear.outcome }}
         run: |
-          gh issue create --repo "$REPO" --assignee 3lvisarboleda7-ctrl \
-            --title "Se borró la rama $RAMA y se restauró sola" \
-            --body "$(printf '%s\n\n%s\n\n%s\n' \
-              "La borró **$QUIEN**. El workflow *Vigilar recoleccion* la recreó como \`$DESTINO\` en \`${{ steps.commit.outputs.sha }}\`, el mismo commit que tenía, sin publicar ninguna APK." \
-              "Si fue al fusionar un PR de \`recoleccion\` → \`main\`: en ese PR **nunca se pulsa Delete branch** (README, flujo de ramas)." \
-              "Comprobar: \`git ls-remote --heads origin $DESTINO\`. Cerrar esta issue cuando se haya revisado.")"
+          if [ "$RESULTADO" = "success" ]; then
+            titulo="Se borró la rama $RAMA y se restauró sola"
+            cat > cuerpo.md <<EOF
+          La borró **$QUIEN**. El workflow *Vigilar recoleccion* la recreó como \`$DESTINO\` en \`$SHA\`, el mismo commit que tenía, sin publicar ninguna APK.
+
+          Si fue al fusionar un PR de \`recoleccion\` → \`main\`: en ese PR **nunca se pulsa Delete branch** (README, flujo de ramas).
+
+          Comprobar con \`git ls-remote --heads origin $DESTINO\` y cerrar esta issue.
+          EOF
+          else
+            titulo="URGENTE: se borró la rama $RAMA y hay que restaurarla a mano"
+            cat > cuerpo.md <<EOF
+          La borró **$QUIEN**. GitHub no deja que el workflow la recree solo, así que hay que hacerlo a mano. Commit que tenía: \`${SHA:-no encontrado: buscarlo en Insights → Activity}\`.
+
+          En la terminal, desde la carpeta del repo, **uno por uno** (apagar APK evita publicar una versión a los participantes):
+
+          1. \`gh workflow disable APK\`
+          2. \`git fetch origin $SHA\` y después \`git push origin $SHA:refs/heads/$DESTINO\`
+          3. \`gh run list --workflow apk.yml --limit 3\`: no debe haber una ejecución nueva en \`$DESTINO\` (si la hay, \`gh run cancel <número>\`)
+          4. \`gh workflow enable APK\` (**no saltarse este paso**)
+          5. \`git ls-remote --heads origin $DESTINO\`: debe mostrar \`$SHA\`
+
+          Si fue al fusionar un PR de \`recoleccion\` → \`main\`: en ese PR **nunca se pulsa Delete branch** (README, flujo de ramas).
+          EOF
+          fi
+          gh issue create --repo "$REPO" --assignee 3lvisarboleda7-ctrl --title "$titulo" --body-file cuerpo.md
+
+      - name: Fallar si no se pudo restaurar
+        if: steps.falta.outputs.falta == 'si' && steps.recrear.outcome != 'success'
+        run: |
+          echo "La rama $RAMA no se restauró sola: ver la issue." >&2
+          exit 1
