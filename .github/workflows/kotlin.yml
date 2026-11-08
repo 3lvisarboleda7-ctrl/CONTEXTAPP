@@ -65,8 +65,20 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Configurar Gradle (solo caché; la versión la fija el wrapper)
+      # gradlew no está en git: Flutter lo genera en cada máquina y solo se
+      # versiona gradle-wrapper.properties. Se instala Gradle con la versión que
+      # dice ese archivo, para que no se desfase del que usa el equipo.
+      - name: Leer la versión de Gradle del wrapper
+        id: gradle
+        run: |
+          version=$(sed -n 's/^distributionUrl=.*gradle-\([0-9.]*\)-.*$/\1/p' android/gradle/wrapper/gradle-wrapper.properties)
+          test -n "$version" || { echo "no encontré la versión en gradle-wrapper.properties"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Configurar Gradle ${{ steps.gradle.outputs.version }}
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ steps.gradle.outputs.version }}
 
       - name: Descargar dependencias
         run: flutter pub get
@@ -75,7 +87,7 @@ jobs:
       # la entrada del flavor dev.
       - name: Correr las pruebas
         working-directory: mobile/android
-        run: ./gradlew --no-daemon :app:testDevDebugUnitTest -Ptarget=lib/main_dev.dart
+        run: gradle --no-daemon :app:testDevDebugUnitTest -Ptarget=lib/main_dev.dart
 
       - name: Guardar el informe si algo falla
         if: failure()
