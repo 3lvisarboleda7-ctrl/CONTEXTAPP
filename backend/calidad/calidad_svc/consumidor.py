@@ -79,10 +79,9 @@ async def correr(parar: asyncio.Event | None = None) -> None:
                     # participante es válido.
                     return
 
-                # Se cuenta por `recibidoen` y no por `time`: el reloj del
-                # celular puede estar mal puesto, y un reloj adelantado movería
-                # ventanas a días que todavía no pasaron.
-                momento = s.recibido_en or s.ocurrido_en
+                # Por la hora del evento, acotada por la de recepción para que un
+                # reloj mal puesto no mueva ventanas a otro día (S14).
+                momento = cobertura.momento_de_cobertura(s.ocurrido_en, s.recibido_en)
                 await cobertura.registrar(cur, s.participante, momento)
 
         async def revisar_periodicamente() -> None:

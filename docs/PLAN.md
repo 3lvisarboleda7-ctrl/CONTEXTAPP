@@ -196,7 +196,7 @@ Desarrollar y evaluar un modelo predictivo que, a partir de la correlación entr
 | Perfil | Compañeros de clase, familiares y conocidos, buscando variedad de edades |
 | Inclusión | Mayor de 18 años; celular Android 10 o superior propio y de uso personal; que use al menos una app bancaria o de billetera (Yape, Plin, apps de banco) |
 | Exclusión | Celular compartido con otra persona; Android sin Google Play Services (por ejemplo, Huawei recientes) **salvo** que se use el modo de ubicación alternativo |
-| Participante válido | ≥ 28 días con datos y cobertura ≥ 70 % de las ventanas de 15 min esperadas. Con 30 días, el margen es de 2 días: quien pierda más de eso no cumple. Conviene vigilarlo en el panel de cobertura (§9.5) |
+| Participante válido | ≥ 28 días con datos y cobertura ≥ 70 % de las ventanas de 15 min esperadas. Con 30 días, el margen es de 2 días: quien pierda más de eso no cumple. Conviene vigilarlo en el panel de cobertura (§9.5). **Una ventana cuenta si en ella ocurrió algún evento, por la hora del evento** y no por la de llegada al servidor (desde el 08/11, S14): Android manda los eventos en tandas (M15), y contar por llegada medía cada cuánto habla el celular, no si faltan datos. Para un reloj mal puesto, fuera de [llegada − 7 días, llegada + 5 min] se usa la llegada |
 | Muestreo | Por conveniencia (no probabilístico). **Se declara como limitación** |
 
 ### 6.2 Fechas de recolección
