@@ -47,3 +47,12 @@ extraccion.py (Supabase + PC → parquet)
 ## Qué cambió de la v1 (no asumir nada de la versión anterior)
 
 Predicción de categoría (multiclase) → detección de anomalía por persona. Un modelo para 3 personas → ~18 modelos. F1 macro → FAR/FRR/EER/AUC. Zonas declaradas por el usuario → coordenadas en servidor + DBSCAN (ADR 0004). Gradient boosting único → 3 supervisados + 3 de una clase. Modelo en servidor → exportado a ONNX, corre en el celular.
+
+## Validez de la muestra (M3)
+
+La extracción también lee `calidad.cobertura_diaria` de la PC y guarda `cobertura.parquet`.
+`evaluar_todos` aplica por defecto los 28 días con datos y el 70 % de 30 × 96 ventanas,
+desde el inicio oficial en Lima. Los datasets anteriores deben volver a extraerse;
+no se infiere la cobertura a partir de los usos. `--exploratorio` permite los ensayos
+cortos y separa sus archivos; `--codigos` elige los dueños del corte conservando a los
+otros como impostores. Ver `docs/VALIDEZ_PARTICIPANTES_JUAN.md` y el protocolo de congelamiento.

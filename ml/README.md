@@ -11,6 +11,7 @@ ml/
 │   ├── paridad_features.py # eventos sintéticos → variables para Features.kt (#95)
 │   ├── paradas.py         # paradas (65 m, ≥ 5 min), DBSCAN, casa y trabajo
 │   ├── features.py        # variables T, L, M — NUNCA la identidad de la app
+│   ├── validez.py         # dueños válidos: 28 días y 70 % de cobertura (M3)
 │   ├── conjuntos.py       # impostores cruzados filtrados, simulacros A y B
 │   ├── modelos.py         # LR, árbol/RF, MLP, kNN, IForest, autoencoder
 │   ├── evaluar.py         # FAR, FRR, EER, AUC-ROC, AUC-PR, accuracy
@@ -38,6 +39,17 @@ GitHub Actions ejecuta `ruff` y estas pruebas en cada PR que cambie `ml/` ([work
 Las pruebas usan solo datos inventados (`tests/conftest.py`). `python -m pytest` usa el pytest del entorno y sirve si Windows no resuelve el ejecutable de `uv run pytest`.
 
 Implementados: `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos`, `evaluar`, `exportar_onnx` y la referencia sintética `paridad`. También están implementados `ablacion_h1` y `analisis_h2` ([uso y límites](../docs/HIPOTESIS_JUAN.md)); sus resultados del estudio y la comprobación en celulares físicos siguen pendientes.
+
+### Muestra válida (M3)
+
+Por defecto, `evaluar_todos` solo reporta dueños con 28 días con datos y al
+menos 70 % de las ventanas de los 30 días oficiales. La extracción añade
+`calidad.cobertura_diaria` de la PC y guarda `cobertura.parquet`. Hace falta
+volver a extraer para incluirla; sin evidencia no se declara validez.
+`--exploratorio` conserva los ensayos técnicos y los identifica en archivos
+separados. `--codigos` selecciona los dueños de un corte, manteniendo al resto
+como impostores. [Criterios y límites](../docs/VALIDEZ_PARTICIPANTES_JUAN.md).
+[Preparación de los cortes del 03/12 y 16/12](../docs/PROTOCOLO_CONGELAMIENTO_JUAN.md).
 
 ### Entrenar y medir
 
