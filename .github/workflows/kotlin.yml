@@ -1,0 +1,85 @@
+name: Pruebas Kotlin
+
+# Las pruebas JVM de la app (src/test y src/testDev): captura, política del
+# launcher y paridad de Features.kt con features.py (M7). apk.yml solo corre
+# `flutter test`, y paridad-android.yml prueba los modelos ONNX en un emulador,
+# no las variables.
+#
+# Va aparte de apk.yml a propósito: un cambio en ml/paridad/ tiene que volver a
+# comprobar la paridad sin compilar ni publicar una APK.
+#
+# Con el flavor dev se corren src/test y src/testDev a la vez. Las pruebas de
+# src/test son las de la captura, que también va en la APK de recoleccion.
+
+on:
+  pull_request:
+    paths:
+      - "mobile/android/**"
+      - "mobile/pubspec.yaml"
+      - "mobile/pubspec.lock"
+      - "ml/paridad/features_demo.json"
+      - ".github/workflows/kotlin.yml"
+  push:
+    branches: [main, recoleccion]
+    paths:
+      - "mobile/android/**"
+      - "mobile/pubspec.yaml"
+      - "mobile/pubspec.lock"
+      - "ml/paridad/features_demo.json"
+      - ".github/workflows/kotlin.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kotlin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Pruebas JVM del flavor dev
+    # Fijo, igual que apk.yml: el alias ubuntu-latest cambia de versión solo.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # El build de Gradle de la app necesita el SDK de Flutter: `flutter pub get`
+      # escribe android/local.properties con su ruta. Misma versión que apk.yml.
+      - name: Configurar Flutter 3.47.3
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.3
+          channel: stable
+          cache: true
+
+      - name: Configurar Gradle (solo caché; la versión la fija el wrapper)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Descargar dependencias
+        run: flutter pub get
+
+      # -Ptarget: sin él, el plugin de Flutter busca lib/main.dart, que no es
+      # la entrada del flavor dev.
+      - name: Correr las pruebas
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon :app:testDevDebugUnitTest -Ptarget=lib/main_dev.dart
+
+      - name: Guardar el informe si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pruebas-kotlin
+          path: mobile/build/app/reports/tests/
