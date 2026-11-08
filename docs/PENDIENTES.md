@@ -71,7 +71,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | S7 | PIN y ocultamiento | ☐ | ◐ ⏩ política provisional | Steven (#92) |
 | S8–S11 | Modelos reales, launcher v2, prueba de campo y demo (4) | ☐ | ☐ | — |
 
-**Fuera del plan:** diagrama de arquitectura (#82, #83); ícono de ContextApp (#80); app en vertical y apps críticas al instante (#86); guía completa hasta dejar la app recolectando (#88); versiones del 05 y 06/11 (#84, #87); aspecto del launcher en la hoja de ruta (#67); `NaN` del modelo como riesgo alto (M4).
+**Fuera del plan:** `Features.kt` con paridad contra `features.py`, solo en dev (M7, #107); diagrama de arquitectura (#82, #83); ícono de ContextApp (#80); app en vertical y apps críticas al instante (#86); guía completa hasta dejar la app recolectando (#88); versiones del 05 y 06/11 (#84, #87); aspecto del launcher en la hoja de ruta (#67); `NaN` del modelo como riesgo alto (M4).
 
 </details>
 
@@ -85,7 +85,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | S0 | Entorno de Python | ☑ | ✅ | Juan (#5) |
 | S1 | Limpieza de GPS y paradas | ☑ | ✅ | Elvis |
 | S3 | Variables T, L y M | ☑ | ✅ | Elvis y Juan (#33) |
-| S3 | Armado de conjuntos | ☑ | ✅ con la corrección de #103 por fusionar | Elvis; corrección de Juan |
+| S3 | Armado de conjuntos | ☑ | ✅ corregido por #103 para contar desde el inicio oficial | Elvis; corrección de Juan |
 | S4 | `extraccion.py` lee también de la PC | ☑ | ✅ | Elvis (#54) |
 | S4 | Hoja informativa con un evento real | ☑ | ☐ sin evidencia en el repo | — |
 | S4 | Regresión logística, árbol y *k* vecinos | ☑ | ✅ en código | Elvis (#36) |
@@ -94,7 +94,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | S6 | Exportación ONNX y vectores de paridad | ☐ | ✅ ⏩ | Juan (#8, #79, #102) |
 | S7–S11 | Pipeline final, evaluaciones, figuras y redacción (5) | ☐ | ☐ | — |
 
-**Fuera del plan:** piloto interno con ONNX y prueba en el emulador Android (#8, #64); hipótesis H1 y H2 (`HIPOTESIS_JUAN.md`); paridad del bosque en float32 (#79); vectores para `Features.kt` (#95, #102); inicio oficial en conjuntos y perfil (#103, en revisión).
+**Fuera del plan:** piloto interno con ONNX y prueba en el emulador Android (#8, #64); hipótesis H1 y H2 (`HIPOTESIS_JUAN.md`); paridad del bosque en float32 (#79); vectores para `Features.kt` (#95, #102); inicio oficial en conjuntos y perfil (#103).
 
 </details>
 
@@ -124,6 +124,8 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 ### Fusionar, desplegar y aplicar
 
 - [x] Fusionar #74, #91, #73, #75, #76, #77, #78, #93 y #97.
+- [x] Revisar y fusionar #103 (07/11). Como los PRs de fork no disparan el CI, se corrió con `workflow_dispatch` sobre una rama temporal con el PR fusionado en `main`, y dio verde. Además, las 8 mutaciones de la corrección hicieron fallar alguna prueba.
+- [ ] Hacer que el CI corra en los PRs de Juan: hoy vienen de un fork y **ninguno ha disparado nunca un workflow**. Lo más simple es darle acceso de escritura y que abra sus ramas en este repo, como Steven. Mientras tanto, `gh workflow run ml.yml --ref <rama temporal>` antes de fusionar.
 - [x] Desplegar `backend` y `relay` (07/11). La imagen anterior quedó como `contextapp-backend:previo`: borrarla cuando ya no haga falta.
 - [x] Comprobar que `paradas.q` y `paradas.dlq` queden en 0.
 - [x] Aplicar `0016`, `0017`, `0018` y `0019` en dev y en real (07/11), con el día 1 de las 7 cuentas que ya tenían datos.
@@ -151,8 +153,8 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 ## Juan
 
-- [ ] Revisar `ml/` de #97: reparto 16/7/7, recorte al inicio y `extraccion.py`.
-- [x] Preparar los vectores sintéticos de datos crudos a variables (#95): [100 casos y 128 vectores](../ml/paridad/FEATURES.md). La implementación y paridad de `Features.kt` siguen pendientes de Steven.
+- [x] Revisar `ml/` de #97: reparto 16/7/7, recorte al inicio y `extraccion.py`. Lo corrigió en #103: los conjuntos y el perfil cuentan desde `inicio_recoleccion`.
+- [x] Preparar los vectores sintéticos de datos crudos a variables (#95): [100 casos y 128 vectores](../ml/paridad/FEATURES.md). Steven implementó `Features.kt` y su paridad en #107.
 - [ ] Decidir con Elvis el rango del puntaje (#96).
 - [ ] Marcar en #43 lo que ya está hecho: `exportar_onnx.py` y `ml/paridad/` ya existen.
 - [ ] Filtrar a los participantes no válidos en `evaluar_todos` (M3).
