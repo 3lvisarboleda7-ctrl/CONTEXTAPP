@@ -27,7 +27,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | **Elvis** | 19 | 10 (53 %) | 9 (**47 %**) | 9 (47 %) | 9 de 10 (**90 %**) |
 | **Steven** | 14 | 7 (50 %) | 8 (**57 %**) | 6 (43 %) | 4,5 de 7 (**64 %**); va adelantado en el launcher |
 | **Juan** | 17 | 9 (53 %) | 11 (**65 %**) | 5,5 (32 %) | 8 de 9 (**89 %**) |
-| **Equipo** | ≥ 20 instalaciones al 03/11 | 20 | **7** cuentas con datos de 24 (**35 %**) | — | Mayor riesgo; la instalación cierra el 16/11 |
+| **Equipo** | ≥ 20 instalaciones al 03/11 | 20 | **8** cuentas con datos de 24 (**40 %** de la meta) | — | Mayor riesgo; la instalación cierra el 16/11 |
 
 <details>
 <summary><b>Elvis</b>: plataforma</summary>
@@ -106,7 +106,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Comprobar la APK publicada en un celular real: P02 aceptó `2026-11`, envía eventos y Estado muestra su último día.
 - [ ] Avisar al grupo de la actualización.
 - [ ] Seguir quién actualiza: en `consentimientos`, quien no tenga `version_texto = '2026-11'` vigente. Quien no actualice sigue capturando en su celular después de su último día.
-- [ ] Repartir las cuentas, hasta el 16/11. **Es el mayor riesgo:** 7 de 24 cuentas tienen datos, y el plan pide de 15 a 20 o más. Comprobar la contraseña de cada una antes de entregarla.
+- [ ] Repartir las cuentas, hasta el 16/11. **Es el mayor riesgo:** 8 de 24 cuentas tienen datos (07/11), y el plan pide de 15 a 20 o más. Comprobar la contraseña de cada una antes de entregarla.
 - [ ] Hablar con el profesor: temor por el uso de los datos, carta, recolección extendida y simulacros.
 
 ### Antes del 26/11, cuando empiezan los simulacros
@@ -139,8 +139,8 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [ ] Borrar las colas v1 (S4). En `http://127.0.0.1:15672` → **Queues**, abrir cada una → **Delete**: `historial.q`, `contexto.q`, `recomendaciones.q`, `prediccion.q` y sus `.dlq`. Antes, comprobar que tengan 0 consumidores.
 - [ ] Cambiar las horas activas de Windows, que siguen en 8–17.
 - [ ] Revisar qué hace la PC al cerrar la tapa.
-- [ ] Cerrar #90: los puntos 1 y 3 están resueltos, el 4 se resolvió con la decisión E y el 5 no aplica. Solo queda el 6, de prioridad baja.
-- [ ] Marcar lo hecho en #40, #42 y #43, y corregir la fecha en el título de #42.
+- [ ] Cerrar #90: los puntos 1 y 3 están resueltos, el 4 se resolvió con la decisión E y el 5 no aplica. Solo queda el 6, de prioridad baja. **Ojo con la solución que sugiere la auditoría** (`for share` en `fn_publicar_evento`): desde la `0019`, el primer evento real hace `update participantes` en la misma transacción, y dos envíos simultáneos con `for share` se trabarían entre sí (*deadlock*). Usar `for no key update`: pone en fila los envíos del mismo participante (la app ya los manda de a uno) y hace esperar al retiro. Falta tu visto bueno, porque toca la función por la que entra todo.
+- [x] Marcar lo hecho en #40, #42 y #43, y corregir la fecha en el título de #42 (07/11). #42 queda con una casilla: falta quién coordina.
 
 ## Steven
 
@@ -148,6 +148,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [ ] Probar los simulacros contra la `0017`, con Elvis, antes del 26/11.
 - [ ] Pasos de Samsung y Huawei en la guía, y los 8 paquetes del catálogo por ADB (#40).
 - [x] `Features.kt` y su paridad desde los eventos (M7, #95): los 128 vectores de Juan coinciden (< 1e-4). Falta conectarlo al launcher en S8.
+- [ ] Que el CI corra `FeaturesTest.kt`. Hoy **ningún workflow lo corre**: `apk.yml` solo hace `flutter test`, y `paridad-android.yml` prueba los modelos ONNX, no las variables. Un cambio en `features.py` o en `Features.kt` podría romper la paridad sin que nada avise.
 - [ ] Medir la latencia en un celular de gama media.
 - [x] Tratar un `NaN` del modelo como riesgo alto en el launcher (M4).
 
