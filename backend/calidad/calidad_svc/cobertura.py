@@ -100,6 +100,30 @@ def hoy() -> date:
     return ahora().date()
 
 
+# La ventana se cuenta por la hora del EVENTO (S14, 08/11). Antes se contaba por
+# la de recepción, y eso medía cada cuánto habla el celular con el servidor, no
+# si faltan datos: Android espacia el trabajo periódico (M15) y los eventos
+# llegan en tandas. En días completos, la cobertura por recepción daba 4 a 77 %
+# y por hora del evento 30 a 90 %, y con la regla del 70 % habría dejado fuera a
+# P04 y a P01 sin que les faltara nada.
+#
+# La recepción se eligió por un reloj mal puesto, y esa protección se mantiene:
+# si la hora del evento no cae en [recepción − 7 días, recepción + 5 min], se usa
+# la recepción. Los 7 días cubren todo lo observado al 08/11 (el evento más
+# tardío llegó a las 146 h) y ninguno llegó con hora futura.
+MAX_ATRASO = timedelta(days=7)
+MAX_ADELANTO = timedelta(minutes=5)
+
+
+def momento_de_cobertura(ocurrido: datetime, recibido: datetime | None) -> datetime:
+    """El instante con el que se cuenta la ventana de un evento."""
+    if recibido is None:
+        return ocurrido
+    if recibido - MAX_ATRASO <= ocurrido <= recibido + MAX_ADELANTO:
+        return ocurrido
+    return recibido
+
+
 def ventana_de(momento: datetime) -> tuple[date, int]:
     """(día, índice de ventana 0–95) en la hora de Lima.
 
@@ -214,3 +238,15 @@ async def olvidar_participante(cur: AsyncCursor, participante: str) -> None:
 def dia_anterior(referencia: date | None = None) -> date:
     """El último día cerrado, en Lima."""
     return (referencia or hoy()) - timedelta(days=1)
+
+
+# Contando por hora del evento, un día sigue recibiendo datos después de cerrar:
+# al 08/11, el 10 % de los eventos llegaba más de 13 h tarde y el 1 %, más de
+# 23,6 h. Revisar ayer a medianoche daría alertas falsas. Anteayer deja más de
+# 24 h de margen: la alerta sale un día después, pero dice la verdad.
+DIAS_DE_ESPERA_ALERTA = 2
+
+
+def dia_a_revisar(referencia: date | None = None) -> date:
+    """El último día que ya tuvo tiempo de recibir sus datos tardíos."""
+    return (referencia or hoy()) - timedelta(days=DIAS_DE_ESPERA_ALERTA)

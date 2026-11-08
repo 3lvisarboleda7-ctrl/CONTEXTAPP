@@ -71,12 +71,12 @@ async def revisar(
     *,
     dia: date | None = None,
 ) -> int:
-    """Revisa el día cerrado y publica una alerta por cada quien esté bajo.
+    """Revisa anteayer (ver `dia_a_revisar`) y alerta por cada quien esté bajo.
 
     Devuelve cuántas alertas publicó. Es idempotente: correrla dos veces el
     mismo día no manda nada la segunda vez.
     """
-    dia = dia or cobertura.dia_anterior()
+    dia = dia or cobertura.dia_a_revisar()
 
     # Quiénes tenían datos hasta ayer. A quien nunca mandó nada no se le puede
     # avisar de nada: no está en la tabla, y si nunca instaló la app tampoco
