@@ -16,6 +16,7 @@ import contextlib
 import logging
 import os
 import signal
+from collections.abc import Callable
 
 import psycopg
 from contextapp_comun import Sobre, bucle, bus, idempotencia, salud
@@ -51,9 +52,16 @@ async def borrar_modelos(almacen: Almacen, participante: str) -> int:
 
 
 async def procesar(
-    cur: AsyncCursor, s: Sobre, almacen: Almacen, log: logging.Logger
+    cur: AsyncCursor,
+    s: Sobre,
+    almacen: Almacen | Callable[[], Almacen],
+    log: logging.Logger,
 ) -> None:
-    """Atiende un evento. El cursor ya viene dentro de una transacción."""
+    """Atiende un evento. El cursor ya viene dentro de una transacción.
+
+    `almacen` puede ser una función que lo crea: así las credenciales de Storage
+    se piden recién con el primer retiro (ver `correr`).
+    """
     if not await idempotencia.marcar(cur, ESQUEMA, s.id, s.participante, s.tipo):
         obs.EVENTOS_REPETIDOS.labels(SERVICIO, s.routing_key).inc()
         return
@@ -62,6 +70,8 @@ async def procesar(
         case "participante.retirado":
             # Primero el bucket: si falla, la transacción se deshace y la marca
             # de idempotencia también, así que el reintento vuelve a borrar.
+            if callable(almacen) and not hasattr(almacen, "listar"):
+                almacen = almacen()
             n = await borrar_modelos(almacen, s.participante)
             await idempotencia.olvidar_participante(cur, ESQUEMA, s.participante)
             log.warning("modelos de %s borrados del bucket: %d archivo(s)",
@@ -75,7 +85,12 @@ async def procesar(
 async def correr(parar: asyncio.Event | None = None, almacen: Almacen | None = None) -> None:
     log = obs.configurar_log(SERVICIO)
     parar = parar or asyncio.Event()
-    almacen = almacen or AlmacenSupabase.desde_entorno()
+    # Las credenciales de Storage se piden recién al procesar un retiro, no al
+    # arrancar. Si faltan, ese retiro falla con el error en el log y se
+    # reintenta hasta que existan; los demás servicios del lanzador siguen. Al
+    # arrancar, su falta detenía a todos, la ingesta incluida (lo atrapó el CI,
+    # «El lanzador arranca y se detiene limpio», el 08/11).
+    fuente: Almacen | Callable[[], Almacen] = almacen or AlmacenSupabase.desde_entorno
 
     con = await _conectar()
     async with con.transaction(), con.cursor() as cur:
@@ -88,7 +103,7 @@ async def correr(parar: asyncio.Event | None = None, almacen: Almacen | None = N
             log.warning("se cortó la conexión a la PC: reconectando")
             con = await _conectar()
         async with con.transaction(), con.cursor() as cur:
-            await procesar(cur, s, almacen, log)
+            await procesar(cur, s, fuente, log)
 
     try:
         await bus.consumir(SERVICIO, COLA, manejar, parar=parar)
