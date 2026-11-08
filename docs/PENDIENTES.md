@@ -123,10 +123,10 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 ### Fusionar, desplegar y aplicar
 
-- [ ] Aplicar la `0020` en dev y después en real, con los pasos de `supabase/README.md`. Comprobar el efecto: que exista el trigger `bloquear_participante` antes de `controlar_recoleccion`, y seguir un evento real hasta la PC.
+- [x] Aplicar la `0020` en dev y en real (07/11, 23:25). Trigger `bloquear_participante` antes de `controlar_recoleccion` en los dos, y eventos reales llegaron a la PC un segundo después.
 - [x] Fusionar #74, #91, #73, #75, #76, #77, #78, #93 y #97.
 - [x] Revisar y fusionar #103 (07/11). Como los PRs de fork no disparan el CI, se corrió con `workflow_dispatch` sobre una rama temporal con el PR fusionado en `main`, y dio verde. Además, las 8 mutaciones de la corrección hicieron fallar alguna prueba.
-- [ ] Hacer que el CI corra en los PRs de Juan: hoy vienen de un fork y **ninguno ha disparado nunca un workflow**. Lo más simple es darle acceso de escritura y que abra sus ramas en este repo, como Steven. Mientras tanto, `gh workflow run ml.yml --ref <rama temporal>` antes de fusionar.
+- [ ] Hacer que el CI corra en los PRs de Juan: hoy vienen de un fork y **ninguno ha disparado nunca un workflow**. Juan **ya tiene acceso de escritura** (comprobado el 07/11): falta que suba sus ramas a este repo en vez de a su fork, como Steven. Los comandos están en el mensaje del 07/11. Mientras tanto, `gh workflow run ml.yml --ref <rama temporal>` antes de fusionar.
 - [x] Desplegar `backend` y `relay` (07/11). La imagen anterior quedó como `contextapp-backend:previo`: borrarla cuando ya no haga falta.
 - [x] Comprobar que `paradas.q` y `paradas.dlq` queden en 0.
 - [x] Aplicar `0016`, `0017`, `0018` y `0019` en dev y en real (07/11), con el día 1 de las 7 cuentas que ya tenían datos.
@@ -140,7 +140,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [ ] Borrar las colas v1 (S4). En `http://127.0.0.1:15672` → **Queues**, abrir cada una → **Delete**: `historial.q`, `contexto.q`, `recomendaciones.q`, `prediccion.q` y sus `.dlq`. Antes, comprobar que tengan 0 consumidores.
 - [ ] Cambiar las horas activas de Windows, que siguen en 8–17.
 - [ ] Revisar qué hace la PC al cerrar la tapa.
-- [ ] Cerrar #90 cuando la `0020` esté en real: resuelve el punto 6 (S11), que era el último. Después, borrar la rama `seguridad/auditoria-2026-11-06`, como dice la issue.
+- [ ] Cerrar #90: la `0020` ya está en real y resolvió el punto 6 (S11), el último. Después, borrar la rama `seguridad/auditoria-2026-11-06`, como dice la issue.
 - [x] Marcar lo hecho en #40, #42 y #43, y corregir la fecha en el título de #42 (07/11). #42 queda con una casilla: falta quién coordina.
 
 ## Steven
