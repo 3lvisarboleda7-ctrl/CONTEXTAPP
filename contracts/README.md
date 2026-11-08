@@ -76,6 +76,9 @@ Así que la regla vive donde se puede hacer cumplir: el tipo `numeric(6,4)` / `n
 - **`latitud` y `longitud` van juntas o no van** (`dependentRequired`). Una sola no sirve para nada y delataría una app con un error.
 - Los nombres de los campos que exigen consentimiento (`latitud`, `longitud`, `actividad`) tienen que coincidir **exactamente** con las filas de `campos_con_consentimiento` en Supabase: `fn_publicar_evento` los busca por nombre. Si el schema cambia un nombre, hay que cambiar la tabla con una migración.
 - `riesgo.evaluado.v1` lleva la **versión del modelo**. Sin ella, un puntaje no se puede reproducir.
+- **El puntaje y los umbrales van en la escala de cada modelo** (#96): mayor = más anómalo, sin tope. Un puntaje solo se compara con los umbrales del mismo `modeloVersion`; para comparar participantes o modelos, usar `nivel` o `puntaje / umbralAlto`. Un puntaje no finito viaja como `null`.
+- `riesgo.evaluado.v1` lleva el **`modo`** de la prueba de campo (#66). En `sombra` o `pausado`, `accion` es siempre `permitio` y `nivel` dice lo que habría hecho el launcher.
+- `modelo.publicado.v1` lleva el **`sha256`** del ONNX y su **`rutaOnnx`** dentro de la carpeta del participante (`<participante_id>/<archivo>.onnx`).
 - `consentimiento.cambiado.v1` exige `versionTexto` solo cuando `vigente` es `true` (`if`/`then`): al revocar no aplica.
 - Los valores de `actividad` son los del modelo, no los de Android: `STILL` → `quieto`, `WALKING` y `RUNNING` → `a_pie`, `ON_BICYCLE` e `IN_VEHICLE` → `en_vehiculo`. El mapeo lo hace la app.
 

@@ -1,0 +1,27 @@
+{
+  "specversion": "1.0",
+  "id": "1a2b3c4d-0000-4000-8000-000000000001",
+  "source": "/contextapp/mobile",
+  "type": "pe.uni.contextapp.riesgo.evaluado.v1",
+  "time": "2026-10-20T08:15:00-05:00",
+  "subject": "11111111-1111-1111-1111-111111111111",
+  "datacontenttype": "application/json",
+  "dataschema": "contracts/eventos/riesgo.evaluado.v1.json",
+  "correlationid": "7f3a1c20-0000-4000-8000-000000000001",
+  "origen": "real",
+  "recibidoen": "2026-10-20T13:15:02.418Z",
+  "data": {
+    "eventoRiesgoId": "9e5f0000-0000-4000-8000-000000000001",
+    "modeloVersion": "v3",
+    "puntaje": null,
+    "nivel": "alto",
+    "accion": "oculto",
+    "modo": "activo",
+    "esCritica": true,
+    "categoria": "banca",
+    "actividad": "en_vehiculo",
+    "latenciaMs": 38,
+    "latitud": -12.09,
+    "longitud": -77.05
+  }
+}

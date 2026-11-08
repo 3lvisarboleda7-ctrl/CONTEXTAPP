@@ -4,6 +4,13 @@ Formato: una entrada por pull request que toque `contracts/`, la más reciente a
 
 ## Sin publicar (v2 en preparación)
 
+- `riesgo.evaluado.v1` y `modelo.publicado.v1` (08/11, #96, #66 y decisión H). **Se cambian en la v1, sin crear una v2,** como excepción a la regla de versionado: al 08/11 hay 0 eventos de los dos tipos en dev y en real, y ningún consumidor que los lea. Hay que volver a comprobarlo antes de aplicar cualquier cambio futuro de este tipo.
+  - `puntaje` sin `maximum: 1`: va en la escala de cada modelo (mayor = más anómalo); kNN da distancias y el autoencoder errores de reconstrucción. Puede ser `null` si el modelo no dio un número finito, porque JSON no admite `NaN`.
+  - `modo` obligatorio (`activo`, `sombra` o `pausado`), para la prueba de campo de #66. Fuera de `activo`, `accion` tiene que ser `permitio` (`if`/`then`).
+  - `umbralMedio` y `umbralAlto` sin `maximum: 1`: en la misma escala que el puntaje.
+  - `sha256` obligatorio: el launcher comprueba el ONNX antes de cargarlo.
+  - `rutaOnnx` con `pattern`: `<participante_id>/<archivo>.onnx`, dentro del bucket privado `modelos`. Supabase además exige que la carpeta sea la del propio participante.
+  - Ejemplos: 3 válidos y 5 inválidos nuevos (kNN fuera de 0–1, puntaje nulo, sombra; puntaje negativo, sin modo, sombra que actúa, sin sha256, ruta fuera de su carpeta).
 - `consentimiento.cambiado.v1`: solo cambia la descripción, sin efecto en la validación. Revocar corta la captura desde esa fecha y lo anterior se conserva (decisión E, 06/11).
 - `sobre.schema.json`: `origen` pasa de `real | manual | simulado` a **`real | simulacro | prueba`**. En la v2 los eventos de simulacro no se excluyen del análisis: son los conjuntos de prueba A y B ([PLAN §9.4](../docs/PLAN.md#94-etiquetas-y-conjuntos-de-prueba)). `prueba` reemplaza a `manual` para los eventos que genera el equipo al desarrollar.
 - `sobre.schema.json`: la descripción de `correlationid` ya no habla de la cadena contexto → recomendación; ahora agrupa los eventos de una misma **sesión** (desbloqueo → bloqueo).

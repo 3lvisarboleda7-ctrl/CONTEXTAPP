@@ -2,14 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/riesgo.evaluado.v1.json",
   "title": "riesgo.evaluado.v1",
-  "description": "El launcher evaluo una apertura de app critica y actuo. Lleva la version del modelo a proposito: sin ella el puntaje no se puede reproducir. latitud y longitud son opcionales y exigen el consentimiento de ubicacion.",
+  "description": "El launcher evaluo una apertura de app critica y decidio. Lleva la version del modelo a proposito: sin ella el puntaje no se puede reproducir. latitud y longitud son opcionales y exigen el consentimiento de ubicacion.",
   "type": "object",
   "required": [
     "eventoRiesgoId",
     "modeloVersion",
     "puntaje",
     "nivel",
-    "accion"
+    "accion",
+    "modo"
   ],
   "properties": {
     "eventoRiesgoId": {
@@ -24,10 +25,12 @@
       "maxLength": 40
     },
     "puntaje": {
-      "description": "Puntaje de riesgo del modelo.",
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
+      "description": "Puntaje del modelo en su propia escala: mayor = mas anomalo (#96). No esta acotado a 0-1: kNN da distancias y el autoencoder errores de reconstruccion. Se compara solo con los umbrales del mismo modelo (modeloVersion). null si el modelo no dio un numero finito: JSON no admite NaN, y el launcher lo trata como riesgo alto.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
     },
     "nivel": {
       "description": "Nivel segun los umbrales del propio participante (PLAN 9.7).",
@@ -38,11 +41,19 @@
       ]
     },
     "accion": {
-      "description": "Lo que hizo el launcher. 'permitio' con nivel bajo; 'pidio_pin' con medio; 'oculto' con alto.",
+      "description": "Lo que hizo el launcher. En modo activo: 'permitio' con nivel bajo, 'pidio_pin' con medio y 'oculto' con alto. En sombra o pausado, siempre 'permitio'.",
       "enum": [
         "permitio",
         "pidio_pin",
         "oculto"
+      ]
+    },
+    "modo": {
+      "description": "activo: el launcher actuo. sombra: solo registro lo que habria hecho (dia 1 de la prueba de campo). pausado: el voluntario pauso la proteccion (#66). Fuera de activo, accion es siempre permitio y nivel es el que habria tocado.",
+      "enum": [
+        "activo",
+        "sombra",
+        "pausado"
       ]
     },
     "esCritica": {
@@ -102,5 +113,29 @@
     "longitud": [
       "latitud"
     ]
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "modo": {
+            "enum": [
+              "sombra",
+              "pausado"
+            ]
+          }
+        },
+        "required": [
+          "modo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "accion": {
+            "const": "permitio"
+          }
+        }
+      }
+    }
+  ]
 }

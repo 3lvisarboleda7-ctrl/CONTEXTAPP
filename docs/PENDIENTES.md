@@ -114,6 +114,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 - [x] Definir quién coordina (#42): Elvis (08/11). Está en el [protocolo](PROTOCOLO_SIMULACROS.md), con la consulta para ver la semana de cada participante.
 - [ ] Aplicar la `0021` en dev y en real: solo deja abrir simulacros en los días 24 a 30 (S13). Después, fijar el día 1 de la cuenta de prueba de Steven en dev (P01, Motorola Edge 50).
+- [ ] Aplicar la `0022` en dev y en real (#96, #66, decisión H). Las dos tablas que cambia están vacías; crea el bucket privado `modelos`.
 - [ ] Probar en un celular, con Steven, en **dev** (#42): iniciar y terminar un simulacro, abrir la copia de datos, y los casos nuevos de la `0021` (día 23 rechazado, día 24 aceptado). Propuesto el jueves 12/11 o el viernes 13/11 a las 19:00.
 - [ ] Avisar al grupo que no usen el botón de simulacro hasta su semana (08/11, texto en #42).
 
@@ -156,6 +157,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] `Features.kt` y su paridad desde los eventos (M7, #95): los 128 vectores de Juan coinciden (< 1e-4). Falta conectarlo al launcher en S8.
 - [x] Que el CI corra `FeaturesTest.kt` (07/11, `kotlin.yml`): corre las 25 pruebas JVM de la app, incluidas las de captura de la APK de producción. Antes **ningún workflow lo corría**: `apk.yml` solo hace `flutter test`, y `paridad-android.yml` prueba los modelos ONNX, no las variables. Un cambio en `features.py` o en `Features.kt` podría romper la paridad sin que nada avise.
 - [ ] Medir la latencia en un celular de gama media.
+- [ ] En el launcher (S8), con la `0022`: enviar `modo` en cada `riesgo.evaluado`, `puntaje: null` cuando no sea finito, bajar el modelo de `modelos/<participante_id>/…` y comprobar su `sha256` antes de cargarlo. El día 1 de la prueba de campo va en sombra (#66).
 - [x] Tratar un `NaN` del modelo como riesgo alto en el launcher (M4).
 
 ## Juan
@@ -164,6 +166,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Preparar los vectores sintéticos de datos crudos a variables (#95): [100 casos y 128 vectores](../ml/paridad/FEATURES.md). Steven implementó `Features.kt` y su paridad en #107.
 - [x] Decidir con Elvis el rango del puntaje (#96): la opción 2, que él propuso.
 - [ ] En `asignar_escenario`, contar un simulacro solo si empezó en los días 24 a 30 de su dueño y duró menos de 60 min (#42, S13). Saca de la evaluación los 4 abiertos antes de tiempo.
+- [ ] Que `exportar_onnx.py` deje `manifiesto.json` con el `sha256` del ONNX y un solo par de umbrales (P95 y P99) en la escala del modelo (decisión H).
 - [ ] Antes del 03/12, comparar la regla de actividad actual con «el último estado en el que entró y del que no salió» (M13, #43).
 - [x] Marcar en #43 lo que ya está hecho (08/11, en un comentario). Su comentario aún da `Features.kt` como pendiente, pero ya está desde #107.
 - [ ] Decidir qué hacer con #121: está en borrador y solo servía para probar el CI. Cerrarlo, o pasarlo a revisión con su nota como fila de la tabla «Registro» de HALLAZGOS.
@@ -186,7 +189,8 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [ ] Mantener al día la sección «Avance frente al plan» en cada revisión de esta lista.
 - [x] Probar `vigilar-recoleccion.yml` en `main` con la rama de prueba (08/11, #117 y #118). Recrea `recoleccion` si se borra, sin publicar, y abre una issue (O2).
 - [x] Comando de reducción de coordenadas (08/11, `ingesta_svc/reduccion.py`). Cubre la PC y Supabase, incluidos los sobres del outbox, que no cubría nada (S12). Elegido entre tres alternativas por pruebas: ver HALLAZGOS.
-- [ ] Empezar `registro_modelos`, cuando tenga el visto bueno.
+- [x] Contrato y migración de #96 y la decisión H (08/11, `0022`): 14 de 14 mutaciones SQL y 2 de 2 del relay detectadas.
+- [ ] El comando `registro_svc.publicar`: lee la carpeta de `ml/`, sube el ONNX a `modelos/<participante_id>/` y emite `modelo.publicado`.
 
 ## Decisiones
 

@@ -71,11 +71,12 @@ async def _publicar_modelo(
         )
         await cur.execute(
             "insert into public.modelos"
-            " (id, participante_id, version, ruta_onnx, familia, grupo_variables,"
+            " (id, participante_id, version, ruta_onnx, sha256, familia, grupo_variables,"
             "  umbral_medio, umbral_alto, metricas, vigente)"
-            " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, true)"
+            " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, true)"
             " on conflict (participante_id, version) do update set"
             "  ruta_onnx = excluded.ruta_onnx,"
+            "  sha256 = excluded.sha256,"
             "  umbral_medio = excluded.umbral_medio,"
             "  umbral_alto = excluded.umbral_alto,"
             "  metricas = excluded.metricas,"
@@ -85,6 +86,7 @@ async def _publicar_modelo(
                 s.participante,
                 s.campo("version"),
                 s.campo("rutaOnnx"),
+                s.campo("sha256"),
                 s.campo("familia"),
                 s.campo("grupoVariables"),
                 s.campo("umbralMedio"),

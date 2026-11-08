@@ -15,6 +15,7 @@
     "modeloVersion": "v3",
     "puntaje": 0.5,
     "nivel": "critico",
-    "accion": "pidio_pin"
+    "accion": "pidio_pin",
+    "modo": "activo"
   }
 }

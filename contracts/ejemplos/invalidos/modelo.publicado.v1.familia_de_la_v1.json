@@ -15,7 +15,8 @@
     "version": "v1",
     "familia": "gradient_boosting",
     "grupoVariables": "LT",
-    "rutaOnnx": "modelos/P01/v1.onnx",
+    "rutaOnnx": "11111111-1111-1111-1111-111111111111/v3.onnx",
+    "sha256": "9f2c00000000000000000000000000000000000000000000000000000000a1b2",
     "umbralMedio": 0.7,
     "umbralAlto": 0.9
   }

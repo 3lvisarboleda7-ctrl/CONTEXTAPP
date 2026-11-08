@@ -14,6 +14,11 @@ begin;
 select test_usuario('11111111-1111-1111-1111-111111111111');
 select test_usuario('22222222-2222-2222-2222-222222222222');
 
+-- La 0022 exige el sha256 del ONNX. Aquí no es lo que se prueba (lo prueba
+-- 22_puntaje_y_modelos.sql): un valor por defecto solo dentro de esta transacción,
+-- para que cada caso que debe fallar falle por su propia regla.
+alter table modelos alter column sha256 set default repeat('a', 64);
+
 insert into catalogo_apps (paquete, nombre, categoria, es_critica)
 values ('com.whatsapp', 'WhatsApp', 'mensajeria', false)
 on conflict (paquete) do nothing;  -- desde 0018 ya viene en el catálogo
@@ -21,7 +26,7 @@ insert into app_config (rama, build_sha, apk_url)
 values ('recoleccion', 'sha', 'https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/releases/download/recoleccion-latest/app.apk');
 insert into modelos (participante_id, version, ruta_onnx, familia, grupo_variables,
                      umbral_medio, umbral_alto, vigente)
-values ('22222222-2222-2222-2222-222222222222', 'v1', 'modelos/P02/v1.onnx',
+values ('22222222-2222-2222-2222-222222222222', 'v1', '22222222-2222-2222-2222-222222222222/v1.onnx',
         'random_forest', 'LT', 0.65, 0.85, true);
 insert into eventos_riesgo (participante_id, evento_id, ocurrido_en, modelo_version,
                             puntaje, nivel, accion)
