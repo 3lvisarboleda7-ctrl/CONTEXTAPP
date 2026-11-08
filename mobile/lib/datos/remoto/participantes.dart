@@ -4,8 +4,6 @@ import '../../dominio/modelos/consentimiento.dart';
 import '../../dominio/modelos/perfil.dart';
 import 'sesion_compartida.dart';
 
-/// Lo que la app necesita del participante en Supabase
-/// (`supabase/README.md` → Cómo la usa la app).
 /// Lo que dice el servidor de los 30 días de este participante (0019_fin_recoleccion.sql).
 class EstadoRecoleccion {
   const EstadoRecoleccion({this.ultimoDia, this.terminada = false});
@@ -13,10 +11,18 @@ class EstadoRecoleccion {
   /// Nulo hasta su primer envío, que es el que fija el día 1.
   final DateTime? ultimoDia;
   final bool terminada;
+
+  /// Cuánto se espera al servidor para saberlo. Con señal mala la consulta no
+  /// falla: se queda colgada hasta que Android corta la conexión, y ni la
+  /// pantalla de estado ni el inicio de la captura deben esperar tanto.
+  static const limite = Duration(seconds: 5);
 }
 
+/// Lo que la app necesita del participante en Supabase
+/// (`supabase/README.md` → Cómo la usa la app).
 abstract interface class Participantes {
-  /// Sin red lanza una excepción: quien llama decide qué hacer.
+  /// Sin red lanza una excepción: quien llama decide qué hacer. Puede tardar:
+  /// quien llama le pone [EstadoRecoleccion.limite].
   Future<EstadoRecoleccion> estadoRecoleccion();
 
   bool get haySesion;

@@ -40,16 +40,15 @@ class EstadoPantalla extends StatefulWidget {
   State<EstadoPantalla> createState() => _EstadoPantallaState();
 }
 
-typedef _Lectura = ({
-  bool capturaActiva,
-  List<Chequeo> chequeos,
-  PeriodoSimulacro? simulacro,
-  EstadoRecoleccion? recoleccion,
-});
+typedef _Lectura = ({bool capturaActiva, List<Chequeo> chequeos, PeriodoSimulacro? simulacro});
 
 class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObserver {
   late Future<_Lectura> _lectura = _leer();
   late Future<bool> _aceptoSimulacros = _leerAceptoSimulacros();
+
+  /// El último día lo sabe el servidor: se pide aparte para no frenar lo que
+  /// se lee del celular. Se conserva el último conocido mientras llega otro.
+  EstadoRecoleccion? _recoleccion;
   bool _sinConexion = false;
   bool _enviando = false;
 
@@ -59,6 +58,7 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
     WidgetsBinding.instance.addObserver(this);
     // Al abrir la app se envía lo pendiente sin esperar al worker.
     _sincronizar();
+    _leerRecoleccion();
   }
 
   @override
@@ -87,8 +87,13 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
         ahora: DateTime.now(),
       ),
       simulacro: await widget.sincronizador.simulacros?.enCurso(),
-      recoleccion: await widget.privacidad.estadoRecoleccion(),
     );
+  }
+
+  Future<void> _leerRecoleccion() async {
+    final recoleccion = await widget.privacidad.estadoRecoleccion();
+    if (!mounted || recoleccion == null) return;
+    setState(() => _recoleccion = recoleccion);
   }
 
   /// El consentimiento de simulacros es por tipo de dato: sin él, el modo no
@@ -102,9 +107,12 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
     }
   }
 
-  void _refrescar() => setState(() {
-    _lectura = _leer();
-  });
+  void _refrescar() {
+    setState(() {
+      _lectura = _leer();
+    });
+    _leerRecoleccion();
+  }
 
   Future<void> _sincronizar() async {
     if (_enviando) return;
@@ -126,6 +134,7 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
       _sinConexion = sinConexion;
       _lectura = _leer();
     });
+    _leerRecoleccion();
   }
 
   Future<void> _resolver(AccionChequeo accion) async {
@@ -210,7 +219,7 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
                 _Panel(
                   codigo: widget.codigo,
                   chequeos: lectura?.chequeos,
-                  terminada: lectura?.recoleccion?.terminada == true,
+                  terminada: _recoleccion?.terminada == true,
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
@@ -218,12 +227,12 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (_enviando) const LinearProgressIndicator(),
-                      if (lectura?.recoleccion case final r?) ...[
+                      if (_recoleccion case final r?) ...[
                         _AvisoRecoleccion(r),
                         const SizedBox(height: 12),
                       ],
                       // Quien ya terminó no tiene nada que resolver: «reanudar» solo lo confundiría.
-                      if (lectura != null && lectura.recoleccion?.terminada != true)
+                      if (lectura != null && _recoleccion?.terminada != true)
                         for (final (i, c) in _primeroLoPendiente(lectura.chequeos).indexed) ...[
                           if (i > 0) const Divider(),
                           _FilaChequeo(

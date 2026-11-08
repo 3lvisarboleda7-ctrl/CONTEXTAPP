@@ -61,13 +61,13 @@ class BaseLocal extends _$BaseLocal {
   Future<void> borrarAjuste(String clave) =>
       (delete(ajustes)..where((a) => a.clave.equals(clave))).go();
 
-  /// Retirarse del estudio: no queda nada pendiente en el celular.
   /// Lo que falta enviar, sin tocar los ajustes: la sesión y el catálogo siguen.
   Future<void> vaciarPendientes() => transaction(() async {
     await delete(outbox).go();
     await delete(sesionesEnCurso).go();
   });
 
+  /// Retirarse del estudio: no queda nada pendiente en el celular.
   Future<void> vaciar() => transaction(() async {
     await delete(outbox).go();
     await delete(sesionesEnCurso).go();

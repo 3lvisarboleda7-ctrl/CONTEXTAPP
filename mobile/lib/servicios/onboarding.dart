@@ -107,7 +107,7 @@ class Onboarding {
 
   Future<bool> _recoleccionTerminada() async {
     try {
-      return (await participantes.estadoRecoleccion()).terminada;
+      return (await participantes.estadoRecoleccion().timeout(EstadoRecoleccion.limite)).terminada;
     } catch (_) {
       return false;
     }
@@ -122,8 +122,9 @@ class Onboarding {
       movimiento: _vigentes.containsKey(TipoConsentimiento.movimiento),
     );
     if (!entorno.capturaPorDefecto) return;
-    // Al abrir la app después del día 30, no se vuelve a capturar. Sin red no se
-    // sabe: se activa, y el primer envío que el servidor rechace la detiene.
+    // Al abrir la app después del día 30, no se vuelve a capturar. Sin red (o si
+    // el servidor no responde a tiempo) no se sabe: se activa, y el primer envío
+    // que el servidor rechace la detiene.
     if (await _recoleccionTerminada()) {
       await captura.pausar();
     } else {
