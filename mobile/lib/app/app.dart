@@ -54,7 +54,12 @@ Widget _flujo(Entorno entorno) {
   final base = BaseLocal();
   final participantes = ParticipantesSupabase();
   return FlujoInicio(
-    onboarding: Onboarding(participantes: participantes, captura: captura, entorno: entorno),
+    onboarding: Onboarding(
+      participantes: participantes,
+      captura: captura,
+      entorno: entorno,
+      base: base,
+    ),
     sincronizador: Sincronizador(
       base: base,
       captura: captura,

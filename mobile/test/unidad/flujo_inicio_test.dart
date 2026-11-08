@@ -28,9 +28,17 @@ void main() {
   testWidgets('si el servidor no responde, la pantalla de estado no lo espera', (tester) async {
     await _flujo(tester, servidorColgado: true);
   });
+
+  testWidgets('reabierta sin internet entra a Estado y luego se pone al día', (tester) async {
+    await _flujo(tester, reabrirSinRed: true);
+  });
 }
 
-Future<void> _flujo(WidgetTester tester, {bool servidorColgado = false}) async {
+Future<void> _flujo(
+  WidgetTester tester, {
+  bool servidorColgado = false,
+  bool reabrirSinRed = false,
+}) async {
   {
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 1;
@@ -60,29 +68,26 @@ Future<void> _flujo(WidgetTester tester, {bool servidorColgado = false}) async {
     final base = BaseLocal(NativeDatabase.memory());
     addTearDown(base.close);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: FlujoInicio(
-          onboarding: Onboarding(
-            participantes: participantes,
-            captura: CapturaNativa(),
-            entorno: Entorno.dev,
-          ),
-          sincronizador: Sincronizador(
-            base: base,
-            captura: CapturaNativa(),
-            publicador: PublicadorEventos(base: base, enviar: (_) async {}),
-            descargarCatalogo: () async => const Catalogo(apps: {}),
-            entorno: Entorno.dev,
-          ),
-          privacidad: Privacidad(
-            participantes: participantes,
-            captura: CapturaNativa(),
-            base: base,
-          ),
+    // Cada apertura de la app arma todo de nuevo; la base local es la misma.
+    Widget app() => MaterialApp(
+      home: FlujoInicio(
+        onboarding: Onboarding(
+          participantes: participantes,
+          captura: CapturaNativa(),
+          entorno: Entorno.dev,
+          base: base,
         ),
+        sincronizador: Sincronizador(
+          base: base,
+          captura: CapturaNativa(),
+          publicador: PublicadorEventos(base: base, enviar: (_) async {}),
+          descargarCatalogo: () async => const Catalogo(apps: {}),
+          entorno: Entorno.dev,
+        ),
+        privacidad: Privacidad(participantes: participantes, captura: CapturaNativa(), base: base),
       ),
     );
+    await tester.pumpWidget(app());
     await tester.pumpAndSettle();
 
     // Login
@@ -113,6 +118,27 @@ Future<void> _flujo(WidgetTester tester, {bool servidorColgado = false}) async {
       findsNothing,
       reason: 'antes del primer envío no hay fecha',
     );
+
+    if (reabrirSinRed) {
+      // Se cierra la app y se vuelve a abrir en el micro, sin señal.
+      participantes.sinRed = true;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(app());
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Sin conexión'), findsNothing);
+      expect(find.text('Todo en verde'), findsOneWidget);
+
+      // Mientras tanto salió un texto nuevo del consentimiento. Al volver la
+      // señal, la app vuelve a preguntar sola y lo muestra.
+      participantes.sinRed = false;
+      participantes.vigentes[TipoConsentimiento.usoApps] = '2026-01-viejo';
+      await tester.pump(FlujoInicio.cadaCuanto + const Duration(seconds: 1));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pumpAndSettle();
+      expect(find.text('Consentimiento informado'), findsOneWidget);
+      return;
+    }
 
     if (servidorColgado) {
       // Lo del celular ya se ve; la fecha aparece cuando el servidor contesta.

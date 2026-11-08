@@ -27,6 +27,9 @@ abstract interface class Participantes {
 
   bool get haySesion;
 
+  /// El uid de la sesión guardada en el celular. No usa la red.
+  String? get uidLocal;
+
   /// Toma la sesión más reciente (la pudo renovar o cerrar el worker).
   Future<void> prepararSesion();
 
@@ -88,6 +91,9 @@ class ParticipantesSupabase implements Participantes {
 
   @override
   bool get haySesion => _cliente.auth.currentSession != null;
+
+  @override
+  String? get uidLocal => _cliente.auth.currentUser?.id;
 
   @override
   Future<void> prepararSesion() => SesionCompartida(_cliente).alDia();

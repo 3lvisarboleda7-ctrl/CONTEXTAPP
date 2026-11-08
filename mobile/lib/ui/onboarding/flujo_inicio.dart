@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/errores.dart';
@@ -28,6 +30,10 @@ class FlujoInicio extends StatefulWidget {
   final Sincronizador sincronizador;
   final Privacidad privacidad;
 
+  /// Mientras se entró con lo recordado (sin red), cada cuánto se vuelve a
+  /// preguntar al servidor, en silencio.
+  static const cadaCuanto = Duration(seconds: 30);
+
   @override
   State<FlujoInicio> createState() => _FlujoInicioState();
 }
@@ -35,6 +41,8 @@ class FlujoInicio extends StatefulWidget {
 class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
   late Future<PasoOnboarding> _paso = _calcular();
   PasoOnboarding? _ultimo;
+
+  Timer? _revision;
   final _permisos = PermisosNativos();
 
   /// Pasos que dependen de un ajuste que el participante cambia fuera de la app.
@@ -54,6 +62,7 @@ class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _revision?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -70,7 +79,29 @@ class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
   Future<PasoOnboarding> _calcular() async {
     final paso = await _o.siguientePaso();
     if (paso == PasoOnboarding.listo) await _o.alTerminar();
+    _vigilarRed();
     return _ultimo = paso;
+  }
+
+  /// Si el paso salió de lo recordado, el servidor pudo cambiar algo (un
+  /// consentimiento nuevo, el retiro): se le vuelve a preguntar hasta que conteste.
+  void _vigilarRed() {
+    _revision?.cancel();
+    if (_o.desdeRecuerdo) _revision = Timer.periodic(FlujoInicio.cadaCuanto, (_) => _revisar());
+  }
+
+  Future<void> _revisar() async {
+    final antes = _ultimo;
+    final PasoOnboarding paso;
+    try {
+      paso = await _o.siguientePaso();
+    } catch (_) {
+      return;
+    }
+    if (_o.desdeRecuerdo || !mounted) return;
+    _revision?.cancel();
+    // Si el servidor confirma lo recordado, no se toca la pantalla.
+    if (paso != antes) _recalcular();
   }
 
   // Con llaves: una flecha devolvería el Future a setState, y Flutter lo rechaza.

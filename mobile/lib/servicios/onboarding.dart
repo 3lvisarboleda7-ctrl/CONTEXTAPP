@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import '../core/entorno.dart';
+import '../core/errores.dart';
+import '../datos/local/base_local.dart';
 import '../datos/nativo/captura_nativa.dart';
 import '../datos/remoto/participantes.dart';
 import '../dominio/modelos/consentimiento.dart';
@@ -15,17 +19,55 @@ enum PasoOnboarding {
   listo,
 }
 
+/// Lo que solo el servidor sabe del participante: con esto se decide si falta
+/// el consentimiento o el perfil, o si se retiró.
+class _LoQueDiceElServidor {
+  const _LoQueDiceElServidor({
+    required this.retirado,
+    required this.vigentes,
+    required this.tienePerfil,
+  });
+
+  final bool retirado;
+  final Map<TipoConsentimiento, String> vigentes;
+  final bool tienePerfil;
+}
+
 /// Decide qué le falta al participante y ejecuta cada paso (PLAN §14.1, S5).
 ///
-/// El paso se recalcula siempre desde Supabase y el sistema, nunca se guarda en
-/// el celular: si el participante reinstala, cambia de versión del texto o
-/// revoca el permiso en Ajustes, la app vuelve al paso que corresponde.
+/// El paso se recalcula siempre desde Supabase y el sistema: si el participante
+/// reinstala, cambia de versión del texto o revoca el permiso en Ajustes, la app
+/// vuelve al paso que corresponde.
+///
+/// Sin red, en cambio, usa lo último que dijo el servidor para esta misma
+/// cuenta (#106): así quien ya participa ve su pantalla de estado sin
+/// internet, en vez de «Sin conexión». Solo decide qué pantalla mostrar: el
+/// servidor sigue rechazando lo que no corresponda. La primera vez, sin nada
+/// recordado, hace falta red como siempre.
 class Onboarding {
-  Onboarding({required this.participantes, required this.captura, required this.entorno});
+  Onboarding({
+    required this.participantes,
+    required this.captura,
+    required this.entorno,
+    this.base,
+  });
 
   final Participantes participantes;
   final CapturaNativa captura;
   final Entorno entorno;
+
+  /// Donde se recuerda la última respuesta del servidor. Nulo: no se recuerda.
+  final BaseLocal? base;
+
+  static const claveRecuerdo = 'onboarding_servidor';
+
+  /// Cuánto se espera al servidor en cada consulta. Con señal mala no falla:
+  /// se queda colgada hasta que Android corta la conexión.
+  static const limite = EstadoRecoleccion.limite;
+
+  /// Verdadero si el último [siguientePaso] usó lo recordado porque el
+  /// servidor no contestó: la pantalla vuelve a preguntar cuando haya red.
+  bool desdeRecuerdo = false;
 
   /// Los consentimientos del último cálculo; [alTerminar] los pasa a la captura.
   Map<TipoConsentimiento, String> _vigentes = const {};
@@ -36,23 +78,26 @@ class Onboarding {
   final _omitidos = <PasoOnboarding>{};
 
   Future<PasoOnboarding> siguientePaso() async {
+    desdeRecuerdo = false;
     try {
-      await participantes.prepararSesion();
+      await participantes.prepararSesion().timeout(limite);
     } catch (_) {
       // Sin red y con la sesión vencida: se sigue con lo que hay.
     }
     if (!participantes.haySesion) return PasoOnboarding.login;
+
+    final servidor = await _loQueDiceElServidor();
     // Retirarse cierra todos los consentimientos: sin este paso, la app
     // volvería a pedirlos como si fuera un participante nuevo.
-    if (await participantes.retiradoEn() != null) return PasoOnboarding.retirado;
+    if (servidor.retirado) return PasoOnboarding.retirado;
 
-    final vigentes = await participantes.consentimientosVigentes();
+    final vigentes = servidor.vigentes;
     // Sin el de uso de apps con la versión actual del texto no se puede seguir.
     // Una versión anterior cuenta como no aceptada: hay que mostrar el texto nuevo.
     if (vigentes[TipoConsentimiento.usoApps] != versionConsentimiento) {
       return PasoOnboarding.consentimiento;
     }
-    if (vigentes.containsKey(TipoConsentimiento.perfil) && !await participantes.tienePerfil()) {
+    if (vigentes.containsKey(TipoConsentimiento.perfil) && !servidor.tienePerfil) {
       return PasoOnboarding.perfil;
     }
     if (!await captura.tienePermisoUso()) return PasoOnboarding.permisoUso;
@@ -76,6 +121,68 @@ class Onboarding {
     }
     _vigentes = vigentes;
     return PasoOnboarding.listo;
+  }
+
+  /// Pregunta al servidor y lo recuerda. Si no contesta, lo recordado para esta
+  /// cuenta; sin nada recordado, el error sigue y la pantalla ofrece reintentar.
+  Future<_LoQueDiceElServidor> _loQueDiceElServidor() async {
+    try {
+      final retirado = await participantes.retiradoEn().timeout(limite) != null;
+      final vigentes = retirado
+          ? const <TipoConsentimiento, String>{}
+          : await participantes.consentimientosVigentes().timeout(limite);
+      final tienePerfil =
+          vigentes.containsKey(TipoConsentimiento.perfil) &&
+          await participantes.tienePerfil().timeout(limite);
+      final servidor = _LoQueDiceElServidor(
+        retirado: retirado,
+        vigentes: vigentes,
+        tienePerfil: tienePerfil,
+      );
+      await _recordar(servidor);
+      return servidor;
+    } catch (error) {
+      // Si el servidor contestó (aunque sea con un error), eso manda.
+      if (!esFaltaDeRed(error)) rethrow;
+      final recordado = await _recordado();
+      if (recordado == null) rethrow;
+      desdeRecuerdo = true;
+      return recordado;
+    }
+  }
+
+  Future<void> _recordar(_LoQueDiceElServidor s) async {
+    final uid = participantes.uidLocal;
+    if (base == null || uid == null) return;
+    await base!.escribirAjuste(
+      claveRecuerdo,
+      jsonEncode({
+        'uid': uid,
+        'retirado': s.retirado,
+        'vigentes': {for (final e in s.vigentes.entries) e.key.codigo: e.value},
+        'tienePerfil': s.tienePerfil,
+      }),
+    );
+  }
+
+  /// Solo si es de la cuenta con sesión: el de otra cuenta no vale.
+  Future<_LoQueDiceElServidor?> _recordado() async {
+    final texto = await base?.leerAjuste(claveRecuerdo);
+    final uid = participantes.uidLocal;
+    if (texto == null || uid == null) return null;
+    final datos = jsonDecode(texto) as Map<String, Object?>;
+    if (datos['uid'] != uid) return null;
+    final vigentes = <TipoConsentimiento, String>{};
+    for (final e in (datos['vigentes']! as Map<String, Object?>).entries) {
+      for (final tipo in TipoConsentimiento.values) {
+        if (tipo.codigo == e.key) vigentes[tipo] = e.value! as String;
+      }
+    }
+    return _LoQueDiceElServidor(
+      retirado: datos['retirado']! as bool,
+      vigentes: vigentes,
+      tienePerfil: datos['tienePerfil']! as bool,
+    );
   }
 
   /// "Ahora no" en un paso de permiso.
