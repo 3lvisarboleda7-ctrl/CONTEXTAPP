@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Hoja informativa — ContextApp</title>
+<style>
+  /* APA 7: Times New Roman 12, márgenes de 2,54 cm, número de página arriba a la
+     derecha, título en negrita centrado, subtítulos en negrita a la izquierda.
+     Las tablas van a espacio sencillo, como permite APA. Blanco y negro. */
+  @page { size: A4; margin: 1.27cm 2.54cm 2.54cm; }
+  html, body { margin: 0; padding: 0; background: #fff; color: #000; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 2; }
+  /* El número va a 1,27 cm del borde, y el texto empieza a ~2,54 cm, como pide APA. */
+  .num { text-align: right; line-height: 1; margin-bottom: 0.85cm; }
+  .membrete { display: flex; align-items: center; gap: 0.35cm; line-height: 1.25; margin-bottom: 0.2cm; }
+  .membrete img { width: 1.35cm; }
+  .membrete .uni { font-weight: bold; letter-spacing: 0.03em; }
+  h1 { font-size: 12pt; font-weight: bold; text-align: center; margin: 0; line-height: 2; }
+  h2 { font-size: 12pt; font-weight: bold; text-align: left; margin: 0; line-height: 2; }
+  p { margin: 0; text-indent: 1.27cm; }
+  table { width: 100%; border-collapse: collapse; line-height: 1.25; margin: 0.1cm 0 0.15cm; }
+  th, td { border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 0.06cm 0.12cm; vertical-align: top; text-align: left; font-size: 11pt; }
+  th { font-weight: bold; }
+  .nota { font-size: 10pt; line-height: 1.25; margin-top: 0.05cm; }
+  .nota i { font-style: italic; }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div class="num">1</div>
+
+  <div class="membrete">
+    <img src="logo_uni_bn.png" alt="Escudo de la Universidad Nacional de Ingeniería">
+    <div>
+      <div class="uni">UNIVERSIDAD NACIONAL DE INGENIERÍA</div>
+      <div>Facultad de Ingeniería Industrial y de Sistemas</div>
+      <div>Curso Desarrollo Adaptativo e Integración con Software</div>
+    </div>
+  </div>
+
+  <h1>Hoja informativa del estudio ContextApp</h1>
+
+  <p>ContextApp estudia si el celular puede reconocer que lo usa alguien distinto de su dueño, para proteger las apps de banca. Es voluntario: la app recoge datos 30 días desde su primer envío (hasta el 15/12/2026) y usas tu celular como siempre.</p>
+
+  <h2>Qué recoge y qué no</h2>
+  <table>
+    <tr><th style="width:52%">Sí recoge</th><th>No recoge, en ningún caso</th></tr>
+    <tr><td>Tipo de app que abres (banca, mensajería, redes…), cuándo y cuánto tiempo</td><td>Contenido de mensajes, correos, fotos o llamadas</td></tr>
+    <tr><td>Ubicación aproximada (unos 11 m), cada 15 minutos</td><td>Contraseñas, montos o movimientos de tus cuentas</td></tr>
+    <tr><td>Si estás quieto, caminando o en un vehículo</td><td>Tu nombre, tu número de teléfono o tu correo</td></tr>
+    <tr><td>Perfil: rangos de edad e ingresos, estado civil y ocupación (todo admite «prefiero no responder»)</td><td>Tu lista de contactos, el IMEI ni ningún código fijo del aparato</td></tr>
+  </table>
+
+  <h2>Así se ve un dato, tal como lo recibe el equipo</h2>
+  <table>
+    <tr><th>Campo</th><th>Valor</th><th>Campo</th><th>Valor</th></tr>
+    <tr><td>Participante</td><td>Código aleatorio</td><td>Tipo de app</td><td>Billetera</td></tr>
+    <tr><td>Abierta</td><td>20/10, 08:15</td><td>Duración</td><td>73 segundos</td></tr>
+    <tr><td>Desde el desbloqueo</td><td>4 segundos</td><td>App anterior</td><td>Mensajería</td></tr>
+    <tr><td>Ubicación</td><td>−12,0464; −77,0428</td><td>Movimiento</td><td>Quieto</td></tr>
+  </table>
+  <div class="nota"><i>Nota.</i> Ejemplo con el mismo formato que envía la aplicación (contrato <i>uso.registrado</i>); la ubicación del ejemplo es inventada. Solo las apps de una lista pública (bancos, billeteras y apps comunes) se guardan con su nombre; cualquier otra se guarda como un código que no se puede revertir.</div>
+
+  <h2>Es seguro y tú decides</h2>
+  <p>La app no accede a SMS, contactos, cámara, micrófono, archivos ni accesibilidad, los permisos que usa el <i>malware</i> bancario: compruébalo en Ajustes → Apps → ContextApp → Permisos. Desde la app puedes pausar, ver tu copia de datos o retirarte, y al retirarte borramos todo lo tuyo. Nadie del equipo te pedirá contraseñas ni datos bancarios.</p>
+
+  <h2>Contacto</h2>
+  <p class="sin" style="text-indent:0">Elvis Arboleda, Steven Cadillo y Juan Medina (FIIS–UNI): elvis.arboleda.t@uni.pe, steven.cadillo.s@uni.pe y juan.medina.l@uni.pe</p>
+</div>
+</body>
+</html>

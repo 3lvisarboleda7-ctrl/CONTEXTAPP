@@ -20,13 +20,13 @@ Marcar una casilla cambia este archivo, así que entra con el siguiente PR o dir
 
 Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por integrante. **¿Debía estar?** marca lo que tenía fecha hasta la semana en curso. **Estado**: ✅ hecho, ◐ a medias (cuenta 0,5), ☐ falta, ⏩ adelantado. **Lo hizo** sale de los autores de los commits: no mide revisiones, pruebas en el celular ni soporte. Se actualiza en cada revisión de esta lista.
 
-Última actualización: **07/11/2026 por la noche**, semana S4 (03–09/11; S4 cuenta completa). Los avances de esa noche (#105 a #112) no completan tareas del plan: van en «Fuera del plan».
+Última actualización: **08/11/2026**, semana S4 (03–09/11; S4 cuenta completa). Los avances de esa noche (#105 a #112) no completan tareas del plan: van en «Fuera del plan».
 
 | Integrante | Tareas en el plan | Debían estar | Estado real | Hechas por él mismo | Cumplido de lo que debía estar |
 |---|---|---|---|---|---|
-| **Elvis** | 19 | 10 (53 %) | 9 (**47 %**) | 9 (47 %) | 9 de 10 (**90 %**) |
+| **Elvis** | 19 | 10 (53 %) | 9,5 (**50 %**) | 9,5 (50 %) | 9,5 de 10 (**95 %**) |
 | **Steven** | 14 | 7 (50 %) | 8 (**57 %**) | 6 (43 %) | 4,5 de 7 (**64 %**); va adelantado en el launcher |
-| **Juan** | 17 | 9 (53 %) | 11 (**65 %**) | 5,5 (32 %) | 8 de 9 (**89 %**) |
+| **Juan** | 17 | 9 (53 %) | 12 (**71 %**) | 5,5 (32 %) | 9 de 9 (**100 %**) |
 | **Equipo** | ≥ 20 instalaciones al 03/11 | 20 | **8** cuentas con datos de 24 (**40 %** de la meta) | — | Mayor riesgo; la instalación cierra el 16/11 |
 
 <details>
@@ -43,7 +43,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | S3 | Exportación a parquet | ☑ | ✅ | Elvis |
 | S3 | Alertas de cobertura | ☑ | ✅ en el servidor; llevarlas al celular es #94 | Elvis |
 | S4 | Histórico en la PC, barrido y respaldo diario | ☑ | ✅ | Elvis |
-| S4 | Carta de presentación del profesor | ☑ | ☐ | — |
+| S4 | Carta de presentación del profesor | ☑ | ◐ redactada el 08/11 ([PDF](entrega/CARTA_PRESENTACION.pdf)); falta la firma | Elvis |
 | S5 | Registro de modelos | ☐ | ☐ esqueleto | — |
 | S5 | Motor de política | ☐ | ☐ | — |
 | S6 | Consumidor de adaptación | ☐ | ☐ esqueleto | — |
@@ -87,7 +87,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | S3 | Variables T, L y M | ☑ | ✅ | Elvis y Juan (#33) |
 | S3 | Armado de conjuntos | ☑ | ✅ corregido por #103 para contar desde el inicio oficial | Elvis; corrección de Juan |
 | S4 | `extraccion.py` lee también de la PC | ☑ | ✅ | Elvis (#54) |
-| S4 | Hoja informativa con un evento real | ☑ | ☐ sin evidencia en el repo | — |
+| S4 | Hoja informativa con un evento real | ☑ | ✅ 08/11 ([PDF](entrega/HOJA_INFORMATIVA.pdf)), con un evento de ejemplo del contrato | Elvis |
 | S4 | Regresión logística, árbol y *k* vecinos | ☑ | ✅ en código | Elvis (#36) |
 | S5 | Los 6 algoritmos | ☐ | ✅ ⏩ son 7 | Elvis (#36) y Juan (#45) |
 | S5 | Protocolo de simulacros | ☐ | ✅ ⏩ falta quién coordina (Elvis) | Juan y Elvis (#72) |
@@ -104,10 +104,10 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 - [x] Publicar la APK con el consentimiento `2026-11` y el corte (07/11, `f86d429`). Es la cuarta de noviembre: no debe salir otra este mes, salvo emergencia.
 - [x] Comprobar la APK publicada en un celular real: P02 aceptó `2026-11`, envía eventos y Estado muestra su último día.
-- [ ] Avisar al grupo de la actualización.
+- [x] Avisar al grupo de la actualización (08/11), y a P01, P21 y P22 por privado.
 - [ ] Seguir quién actualiza: en `consentimientos`, quien no tenga `version_texto = '2026-11'` vigente. Quien no actualice sigue capturando en su celular después de su último día.
 - [ ] Repartir las cuentas, hasta el 16/11. **Es el mayor riesgo:** 8 de 24 cuentas tienen datos (07/11), y el plan pide de 15 a 20 o más. Comprobar la contraseña de cada una antes de entregarla.
-- [ ] Hablar con el profesor: temor por el uso de los datos, carta, recolección extendida y simulacros.
+- [ ] Hablar con el profesor: temor por el uso de los datos, carta, recolección extendida y simulacros. Llevar impresas la [carta](entrega/CARTA_PRESENTACION.pdf) para que la firme y la [hoja informativa](entrega/HOJA_INFORMATIVA.pdf). Pedirle también que valide el protocolo de simulacros.
 
 ### Antes del 26/11, cuando empiezan los simulacros
 
@@ -141,7 +141,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [ ] Borrar las colas v1 (S4). En `http://127.0.0.1:15672` → **Queues**, abrir cada una → **Delete**: `historial.q`, `contexto.q`, `recomendaciones.q`, `prediccion.q` y sus `.dlq`. Antes, comprobar que tengan 0 consumidores.
 - [ ] Cambiar las horas activas de Windows, que siguen en 8–17.
 - [ ] Revisar qué hace la PC al cerrar la tapa.
-- [ ] Cerrar #90: la `0020` ya está en real y resolvió el punto 6 (S11), el último. Después, borrar la rama `seguridad/auditoria-2026-11-06`, como dice la issue.
+- [x] Cerrar #90 y borrar la rama `seguridad/auditoria-2026-11-06` (08/11).
 - [x] Marcar lo hecho en #40, #42 y #43, y corregir la fecha en el título de #42 (07/11). #42 queda con una casilla: falta quién coordina.
 
 ## Steven
