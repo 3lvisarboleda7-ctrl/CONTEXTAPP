@@ -148,7 +148,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [ ] Probar los simulacros contra la `0017`, con Elvis, antes del 26/11.
 - [ ] Pasos de Samsung y Huawei en la guía, y los 8 paquetes del catálogo por ADB (#40).
 - [x] `Features.kt` y su paridad desde los eventos (M7, #95): los 128 vectores de Juan coinciden (< 1e-4). Falta conectarlo al launcher en S8.
-- [ ] Que el CI corra `FeaturesTest.kt`. Hoy **ningún workflow lo corre**: `apk.yml` solo hace `flutter test`, y `paridad-android.yml` prueba los modelos ONNX, no las variables. Un cambio en `features.py` o en `Features.kt` podría romper la paridad sin que nada avise.
+- [x] Que el CI corra `FeaturesTest.kt` (07/11, `kotlin.yml`): corre las 25 pruebas JVM de la app, incluidas las de captura de la APK de producción. Antes **ningún workflow lo corría**: `apk.yml` solo hace `flutter test`, y `paridad-android.yml` prueba los modelos ONNX, no las variables. Un cambio en `features.py` o en `Features.kt` podría romper la paridad sin que nada avise.
 - [ ] Medir la latencia en un celular de gama media.
 - [x] Tratar un `NaN` del modelo como riesgo alto en el launcher (M4).
 
