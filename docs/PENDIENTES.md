@@ -123,6 +123,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 ### Fusionar, desplegar y aplicar
 
+- [x] Restaurar `recoleccion` en `f86d429` (07/11 por la noche), con el workflow APK apagado mientras tanto: no se publicó nada. Se había borrado el 07/11 a las 03:32 (O2).
 - [x] Aplicar la `0020` en dev y en real (07/11, 23:25). Trigger `bloquear_participante` antes de `controlar_recoleccion` en los dos, y eventos reales llegaron a la PC un segundo después.
 - [x] Fusionar #74, #91, #73, #75, #76, #77, #78, #93 y #97.
 - [x] Revisar y fusionar #103 (07/11). Como los PRs de fork no disparan el CI, se corrió con `workflow_dispatch` sobre una rama temporal con el PR fusionado en `main`, y dio verde. Además, las 8 mutaciones de la corrección hicieron fallar alguna prueba.
@@ -176,6 +177,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Migración del catálogo de apps comunes (F).
 - [x] Script para prender, apagar y revisar la PC: `infra/proyecto.ps1` (07/11). Probado: vació 2374 eventos acumulados y Supabase y la PC quedaron con 5546 cada una.
 - [ ] Mantener al día la sección «Avance frente al plan» en cada revisión de esta lista.
+- [ ] Probar `vigilar-recoleccion.yml` en `main` con la rama de prueba. Recrea `recoleccion` si se borra, sin publicar, y abre una issue (O2).
 - [ ] Comando de reducción de coordenadas. Ya existe `reducir_precision()` en `ingesta` y `paradas`, pero falta el comando que las llame: hace falta antes del 31/12.
 - [ ] Empezar `registro_modelos`, cuando tenga el visto bueno.
 

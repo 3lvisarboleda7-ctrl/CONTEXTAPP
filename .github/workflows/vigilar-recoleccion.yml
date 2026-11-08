@@ -1,0 +1,97 @@
+name: Vigilar recoleccion
+
+# `recoleccion` es la rama de producción: de ella sale la APK de los
+# participantes. El 07/11 se borró al pulsar "Delete branch" en un PR de
+# `recoleccion` → `main` (el flujo de arreglos urgentes del README), y sin
+# protección de ramas en este plan (decisión G) nada lo impedía.
+#
+# Si alguien la borra, este workflow:
+#   1. busca en el registro de actividad del repo el commit que tenía;
+#   2. la recrea en ese mismo commit;
+#   3. abre una issue asignada a Elvis.
+#
+# La recrea con el GITHUB_TOKEN a propósito: lo que se hace con ese token no
+# dispara otros workflows, así que restaurarla nunca publica una APK.
+#
+# `prueba/vigilante-recoleccion` existe solo para probar este workflow de punta
+# a punta con un borrado de verdad, sin tocar producción. Esa se restaura con
+# otro nombre (`...-restaurada`), que nadie vigila: si volviera con el mismo,
+# cada borrado la traería de vuelta y no se podría limpiar nunca.
+
+on:
+  delete:
+  workflow_dispatch:
+    inputs:
+      rama:
+        description: "Rama borrada que hay que restaurar"
+        required: true
+        default: recoleccion
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: vigilar-recoleccion
+  cancel-in-progress: false
+
+jobs:
+  restaurar:
+    name: Restaurar la rama borrada
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.ref_type == 'branch' &&
+       (github.event.ref == 'recoleccion' || github.event.ref == 'prueba/vigilante-recoleccion'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RAMA: ${{ github.event_name == 'workflow_dispatch' && inputs.rama || github.event.ref }}
+      QUIEN: ${{ github.actor }}
+      DESTINO: ${{ (github.event_name == 'workflow_dispatch' && inputs.rama || github.event.ref) == 'prueba/vigilante-recoleccion' && 'prueba/vigilante-recoleccion-restaurada' || (github.event_name == 'workflow_dispatch' && inputs.rama || github.event.ref) }}
+
+    steps:
+      - name: Comprobar que de verdad falta
+        id: falta
+        run: |
+          if gh api "repos/$REPO/branches/$RAMA" --silent 2>/dev/null; then
+            echo "La rama $RAMA existe: no hay nada que restaurar."
+            echo "falta=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "falta=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      # El registro de actividad puede tardar unos segundos en mostrar el borrado.
+      - name: Buscar el commit que tenía
+        id: commit
+        if: steps.falta.outputs.falta == 'si'
+        run: |
+          for intento in 1 2 3 4 5 6; do
+            sha=$(gh api "repos/$REPO/activity?ref=refs/heads/$RAMA&activity_type=branch_deletion&per_page=1" \
+                    --jq '.[0].before // empty')
+            if [ -n "$sha" ]; then
+              echo "Commit que tenía $RAMA: $sha"
+              echo "sha=$sha" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "No encontré en el registro el commit de $RAMA." >&2
+          exit 1
+
+      - name: Recrearla en ese commit
+        if: steps.falta.outputs.falta == 'si'
+        run: |
+          gh api "repos/$REPO/git/refs" -f ref="refs/heads/$DESTINO" -f sha="${{ steps.commit.outputs.sha }}" --silent
+          gh api "repos/$REPO/branches/$DESTINO" --jq '"Restaurada: \(.name) en \(.commit.sha)"'
+
+      - name: Avisar con una issue
+        if: steps.falta.outputs.falta == 'si'
+        run: |
+          gh issue create --repo "$REPO" --assignee 3lvisarboleda7-ctrl \
+            --title "Se borró la rama $RAMA y se restauró sola" \
+            --body "$(printf '%s\n\n%s\n\n%s\n' \
+              "La borró **$QUIEN**. El workflow *Vigilar recoleccion* la recreó como \`$DESTINO\` en \`${{ steps.commit.outputs.sha }}\`, el mismo commit que tenía, sin publicar ninguna APK." \
+              "Si fue al fusionar un PR de \`recoleccion\` → \`main\`: en ese PR **nunca se pulsa Delete branch** (README, flujo de ramas)." \
+              "Comprobar: \`git ls-remote --heads origin $DESTINO\`. Cerrar esta issue cuando se haya revisado.")"
