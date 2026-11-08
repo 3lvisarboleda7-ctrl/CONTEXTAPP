@@ -177,7 +177,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Migración del catálogo de apps comunes (F).
 - [x] Script para prender, apagar y revisar la PC: `infra/proyecto.ps1` (07/11). Probado: vació 2374 eventos acumulados y Supabase y la PC quedaron con 5546 cada una.
 - [ ] Mantener al día la sección «Avance frente al plan» en cada revisión de esta lista.
-- [x] `vigilar-recoleccion.yml`: recrea `recoleccion` si se borra, sin publicar, y abre una issue (O2).
+- [ ] Probar `vigilar-recoleccion.yml` en `main` con la rama de prueba. Recrea `recoleccion` si se borra, sin publicar, y abre una issue (O2).
 - [ ] Comando de reducción de coordenadas. Ya existe `reducir_precision()` en `ingesta` y `paradas`, pero falta el comando que las llame: hace falta antes del 31/12.
 - [ ] Empezar `registro_modelos`, cuando tenga el visto bueno.
 
