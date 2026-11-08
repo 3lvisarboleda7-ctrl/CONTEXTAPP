@@ -132,11 +132,14 @@ Los valores fijos, que deben coincidir con `contracts/`:
 
 `0004_ubicaciones.sql` deja `fn_reducir_precision_ubicaciones()`, que baja las coordenadas de 4 a 3 decimales (~110 m). Es el compromiso de [ADR 0004](../docs/adr/0004-coordenadas-en-el-servidor.md), del consentimiento y del cronograma (PLAN §13.2, S12). Los comentarios de la migración dicen 22/12, la fecha original: el cronograma se corrió y la migración ya aplicada no se edita. **Es irreversible y no la puede ejecutar nadie desde fuera**: ni `anon`, ni `authenticated`, ni `service_role`. Se corre desde el SQL Editor del dashboard, una sola vez, con el análisis terminado:
 
-```sql
-select fn_reducir_precision_ubicaciones();   -- devuelve cuántas filas cambió
+**Desde el 08/11 se usa el comando `ingesta_svc.reduccion`**, que hace lo mismo en todo el esquema `public` (también `usos` y los sobres del outbox, que esta función no toca) y en la base de la PC, y comprueba que no quede nada:
+
+```powershell
+cd backend; uv run --env-file ../infra/.env python -m ingesta_svc.reduccion            # solo cuenta
+cd backend; uv run --env-file ../infra/.env python -m ingesta_svc.reduccion --aplicar  # el 31/12
 ```
 
-Si esto no se ejecuta, la decisión de ADR 0004 queda incumplida. `tests/05_seguridad.sql` comprueba que la función siga sin permisos para todos los roles.
+La función sigue disponible, pero sola deja coordenadas precisas (S12 en HALLAZGOS). Si esto no se ejecuta, la decisión de ADR 0004 queda incumplida. `tests/05_seguridad.sql` comprueba que la función siga sin permisos para todos los roles.
 
 ### Cómo la usa la app
 

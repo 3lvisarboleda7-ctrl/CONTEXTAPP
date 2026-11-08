@@ -15,8 +15,8 @@ tipos propios de Supabase: el sobre ya llega validado contra `contracts/`.
 Sin claves foráneas a `participantes`, que vive en Supabase.
 
 **Coordenadas:** `usos` y `eventos` guardan latitud y longitud a 4 decimales.
-La reducción a 3 decimales del 31/12 (ADR 0004) tiene que aplicarse también
-aquí: `reducir_precision()`.
+La reducción a 3 decimales del 31/12 (ADR 0004) la hace `reduccion.py`, que
+descubre sola las columnas y los JSON con coordenadas.
 """
 
 from __future__ import annotations
@@ -125,19 +125,3 @@ async def preparar(cur: AsyncCursor) -> None:
     """Crea las tablas si faltan. Va después de idempotencia.preparar(),
     que crea el esquema."""
     await cur.execute(DDL)
-
-
-async def reducir_precision(cur: AsyncCursor) -> None:
-    """La minimización del 31/12 (ADR 0004), para lo que vive en la PC.
-
-    Las coordenadas de `usos` pasan a 3 decimales (~110 m). La copia cruda
-    (`eventos`) se borra entera: congelado el dataset ya no hace falta
-    reprocesar, y reescribir cada jsonb para redondear dos campos es más
-    frágil que borrarla.
-    """
-    await cur.execute(
-        f"update {ESQUEMA}.usos"
-        " set latitud = round(latitud, 3), longitud = round(longitud, 3)"
-        " where latitud is not null"
-    )
-    await cur.execute(f"delete from {ESQUEMA}.eventos")

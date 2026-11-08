@@ -178,7 +178,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Script para prender, apagar y revisar la PC: `infra/proyecto.ps1` (07/11). Probado: vació 2374 eventos acumulados y Supabase y la PC quedaron con 5546 cada una.
 - [ ] Mantener al día la sección «Avance frente al plan» en cada revisión de esta lista.
 - [x] Probar `vigilar-recoleccion.yml` en `main` con la rama de prueba (08/11, #117 y #118). Recrea `recoleccion` si se borra, sin publicar, y abre una issue (O2).
-- [ ] Comando de reducción de coordenadas. Ya existe `reducir_precision()` en `ingesta` y `paradas`, pero falta el comando que las llame: hace falta antes del 31/12.
+- [x] Comando de reducción de coordenadas (08/11, `ingesta_svc/reduccion.py`). Cubre la PC y Supabase, incluidos los sobres del outbox, que no cubría nada (S12). Elegido entre tres alternativas por pruebas: ver HALLAZGOS.
 - [ ] Empezar `registro_modelos`, cuando tenga el visto bueno.
 
 ## Decisiones
@@ -202,8 +202,10 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 ## 31/12
 
-- [ ] Correr el comando de reducción en la PC.
-- [ ] Correr `select fn_reducir_precision_ubicaciones();` en el proyecto real.
+- [ ] Contar lo que queda (no cambia nada): `cd backend; uv run --env-file ../infra/.env python -m ingesta_svc.reduccion`.
+- [ ] Aplicar en la PC y en Supabase a la vez: `cd backend; uv run --env-file ../infra/.env python -m ingesta_svc.reduccion --aplicar`. Antes del 31/12 se niega. Debe terminar con «no quedó ninguna coordenada con más de 3 decimales». Reemplaza a `fn_reducir_precision_ubicaciones()`, que solo cubría `ubicaciones`.
+- [ ] Hacer un respaldo nuevo y borrar los anteriores en `C:\respaldos\contextapp`: tienen 4 decimales.
+- [ ] Borrar las colas v1 de RabbitMQ, si siguen (S4): sus mensajes tienen coordenadas.
 - [ ] Limpiar los parquet de cada máquina, según la decisión D.
 
 ## Opcional

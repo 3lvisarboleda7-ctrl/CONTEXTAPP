@@ -106,6 +106,22 @@ cd backend
 uv run --env-file ../infra/.env python -m ingesta_svc.rellenar
 ```
 
+## La reducción de coordenadas del 31/12
+
+El consentimiento promete que el 31/12/2026 las ubicaciones pasan de ~11 m a ~110 m (de 4 a 3 decimales). `ingesta_svc.reduccion` lo hace en la PC y en Supabase a la vez: encuentra solo toda columna de coordenadas y todo JSON, también en tablas que se agreguen después, y si al final queda algo con 4 decimales deshace todo. Antes del 31/12 se niega a aplicar.
+
+1. Con la Fase 1 prendida, contar lo que queda. No cambia nada:
+   ```powershell
+   cd backend; uv run --env-file ../infra/.env python -m ingesta_svc.reduccion
+   ```
+2. El 31/12, aplicar. **Es irreversible:**
+   ```powershell
+   uv run --env-file ../infra/.env python -m ingesta_svc.reduccion --aplicar
+   ```
+   Tiene que terminar con «no quedó ninguna coordenada con más de 3 decimales en las dos bases».
+3. Hacer un respaldo nuevo (`bash infra/respaldos/respaldar.sh`) y borrar los anteriores de `C:\respaldos\contextapp`: tienen 4 decimales.
+4. Borrar las colas v1 de RabbitMQ si siguen (S4), y los parquet de `ml/datos` en cada máquina (decisión D).
+
 ## Si un participante pide sus datos o se retira
 
 **Copia completa.** El botón de la app solo trae lo que está en Supabase y avisa que el resto se pide por correo (`0016`). Al recibir el pedido, confirmar que quien escribe es esa persona y generar la copia con su código:
