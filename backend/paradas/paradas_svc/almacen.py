@@ -11,7 +11,8 @@ en otro orden, cosa que pasa cuando un celular vuelve a tener señal. Por eso un
 parada que cruza la medianoche queda como dos, una por día.
 
 **Coordenadas:** las tres tablas guardan 4 decimales, así que entran en la
-reducción del 31/12 (ADR 0004): `reducir_precision()`.
+reducción del 31/12 (ADR 0004): la hace `ingesta_svc/reduccion.py`, que las
+encuentra sola.
 """
 
 from __future__ import annotations
@@ -166,13 +167,4 @@ async def olvidar_datos(cur: AsyncCursor, participante: str) -> None:
     for tabla in ("lugares", "paradas", "puntos"):
         await cur.execute(
             f"delete from {ESQUEMA}.{tabla} where participante_id = %s", (participante,)
-        )
-
-
-async def reducir_precision(cur: AsyncCursor) -> None:
-    """La minimización del 31/12 (ADR 0004), para lo que vive en este esquema."""
-    for tabla in ("puntos", "paradas", "lugares"):
-        await cur.execute(
-            f"update {ESQUEMA}.{tabla}"
-            " set latitud = round(latitud, 3), longitud = round(longitud, 3)"
         )

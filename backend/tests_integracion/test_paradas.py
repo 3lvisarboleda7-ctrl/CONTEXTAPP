@@ -156,25 +156,6 @@ async def test_retirarse_borra_todo_incluidas_las_marcas(base, participante):
         assert await contar(base, tabla, participante) == 0, f"quedaron filas en {tabla}"
 
 
-async def test_reducir_precision_deja_tres_decimales(base, participante):
-    desde = LUNES_22 + timedelta(days=30)
-    for dia in (0, 1):
-        for crudo in muestras(participante, desde + timedelta(days=dia)):
-            crudo["data"] = {"latitud": -12.0567, "longitud": -77.0456, "fuente": "gps"}
-            await atender(base, crudo)
-
-    async with base.transaction(), base.cursor() as cur:
-        await almacen.reducir_precision(cur)
-        for tabla in ("puntos", "paradas", "lugares"):
-            await cur.execute(
-                f"select distinct latitud, longitud from paradas.{tabla}"
-                " where participante_id = %s",
-                (participante,),
-            )
-            filas = await cur.fetchall()
-            assert [(float(a), float(b)) for a, b in filas] == [(-12.057, -77.046)], tabla
-
-
 async def test_el_consumidor_lee_de_la_cola_y_se_recupera_si_se_corta_la_conexion(
     base, participante, monkeypatch
 ):
