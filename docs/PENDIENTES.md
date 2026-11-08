@@ -22,11 +22,11 @@ Marcar una casilla cambia este archivo, así que entra con el siguiente PR o dir
 
 Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por integrante. **¿Debía estar?** marca lo que tenía fecha hasta la semana en curso. **Estado**: ✅ hecho, ◐ a medias (cuenta 0,5), ☐ falta, ⏩ adelantado. **Lo hizo** sale de los autores de los commits: no mide revisiones, pruebas en el celular ni soporte. Se actualiza en cada revisión de esta lista.
 
-Última actualización: **08/11/2026 por la tarde**, semana S4 (03–09/11; S4 cuenta completa). De lo de la tarde (#122 a #126), solo el registro de modelos avanza una tarea del plan (◐, adelantada); el resto va en «Fuera del plan».
+Última actualización: **08/11/2026, 17:10**, semana S4 (03–09/11; S4 cuenta completa). Adelantados de S5 y S7: el registro de modelos y el motor de política (hechos) y la lista de quién termina (la mitad de la tarea de S7).
 
 | Integrante | Tareas en el plan | Debían estar | Estado real | Hechas por él mismo | Cumplido de lo que debía estar |
 |---|---|---|---|---|---|
-| **Elvis** | 19 | 10 (53 %) | 10 (**53 %**) | 10 (53 %) | 9,5 de 10 (**95 %**); falta la firma de la carta |
+| **Elvis** | 19 | 10 (53 %) | 12 (**63 %**) | 12 (63 %) | 9,5 de 10 (**95 %**); falta la firma de la carta |
 | **Steven** | 14 | 7 (50 %) | 8 (**57 %**) | 6 (43 %) | 4,5 de 7 (**64 %**); va adelantado en el launcher |
 | **Juan** | 17 | 9 (53 %) | 12 (**71 %**) | 5,5 (32 %) | 9 de 9 (**100 %**) |
 | **Equipo** | ≥ 20 instalaciones al 03/11 | 20 | **8** cuentas con datos de 24 (**40 %** de la meta) | — | Mayor riesgo; la instalación cierra el 16/11 |
@@ -40,11 +40,11 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | **S2** 20–26/10 | — (siguen las de S1) | — | — | ✅ consentimiento, cuentas y rama `recoleccion` |
 | **S3** 27/10–02/11 | ✅ 3/3 | ✅ 1/1 | ✅ 2/2 | ✗ ≥ 20 instalaciones al 03/11: hay **8** |
 | **S4** 03–09/11 *(en curso)* | ◐ 1,5/2: falta la firma de la carta | ✅ 2/2 | ✅ 3/3 | ✅ pipeline de punta a punta · ⏳ reunión con el profesor |
-| **S5** 10–16/11 | ◐ 0,5/2 ⏩ registro de modelos a medias; motor de política sin empezar | ✅ 1/1 ⏩ | ✅ 2/2 ⏩ | ⚠️ 16/11: cierre de la instalación |
+| **S5** 10–16/11 | ✅ 2/2 ⏩ registro de modelos y motor de política | ✅ 1/1 ⏩ | ✅ 2/2 ⏩ | ⚠️ 16/11: cierre de la instalación |
 | **S6** 17–23/11 | ☐ 0/1 (adaptación, esqueleto) | ✅ 1/1 ⏩ (solo dev) | ✅ 1/1 ⏩ | Resultados preliminares al profesor |
-| **S7** 24–30/11 | ☐ 0/1 | ◐ 0,5/1 ⏩ (política provisional) | ☐ 0/1 | Simulacros desde el 26/11: protocolo y `0021` listos |
+| **S7** 24–30/11 | ◐ 0,5/1 ⏩ lista de quién termina; falta el informe de calidad | ◐ 0,5/1 ⏩ (política provisional) | ☐ 0/1 | Simulacros desde el 26/11: protocolo y `0021` listos |
 | **S8–S12** 01/12 → | ☐ 0/5 (el comando del 31/12 ya existe, #122) | ☐ 0/4 | ☐ 0/4 | 03/12 y 07/12: congelar las tandas 1 y 2 · 14/12 launcher v2 · 15/12 fin de la recolección |
-| **Total** | **10/19** | **8/14** | **12/17** | |
+| **Total** | **12/19** | **8/14** | **12/17** | |
 
 <details>
 <summary><b>Elvis</b>: plataforma</summary>
@@ -61,10 +61,10 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | S3 | Alertas de cobertura | ☑ | ✅ en el servidor; llevarlas al celular es #94 | Elvis |
 | S4 | Histórico en la PC, barrido y respaldo diario | ☑ | ✅ | Elvis |
 | S4 | Carta de presentación del profesor | ☑ | ◐ redactada el 08/11 ([PDF](entrega/CARTA_PRESENTACION.pdf)); falta la firma | Elvis |
-| S5 | Registro de modelos | ☐ | ◐ ⏩ contrato, `0022` (dev) y relay con `sha256` (#125); falta `registro_svc.publicar` | Elvis |
-| S5 | Motor de política | ☐ | ☐ | — |
+| S5 | Registro de modelos | ☐ | ✅ ⏩ `registro_svc.publicar`, contrato del manifiesto, bucket y borrado al retirarse (S15) | Elvis |
+| S5 | Motor de política | ☐ | ✅ ⏩ con 42 casos para `PoliticaProteccion.kt` | Elvis |
 | S6 | Consumidor de adaptación | ☐ | ☐ esqueleto | — |
-| S7 | Informe de calidad y lista de quién termina | ☐ | ☐ | — |
+| S7 | Informe de calidad y lista de quién termina | ☐ | ◐ ⏩ la lista (consulta en el protocolo de congelamiento); el informe espera el arreglo de la cobertura (S14) | Elvis |
 | S8–S12 | Congelar, microservicios, informe y reducir coordenadas (5) | ☐ | ☐ | — |
 
 **Fuera del plan:** corte a los 30 días (#97); retirarse borra todo y copia completa (#75); el servidor controla simulacros y retirados (#76); recuperación sola ante cortes y consumidor cancelado (#69, #70, #91); bus de a uno y reposición de lo perdido (#57, #59); límite de 5000 eventos al día (#52); batería y conexión en la captura (#58); capacidad para 80 (#51); apps comunes en el catálogo (#93); seguridad (#46, puntos de #90); interfaz de la app y autoencendido de Xiaomi (#37, #38, #48); guía en PDF con QR (#68); controles de los modelos (#77); pendientes y hallazgos (#78, #100); publicación de las APK; script para prender y apagar la PC (#104); revisión de #103 con su CI y mutaciones; pruebas Kotlin en el CI (#111); carrera entre un envío y el retiro (#112, `0020` aplicada el 07/11); comando de reducción de coordenadas del 31/12 (#122); simulacros solo en los días 24 a 30 (`0021`, #124, aplicada en dev y real); colas v1 borradas tras comparar sus 18 032 mensajes con la PC (S4); mediciones de actividad, apps críticas y movimiento que decidieron #96, #66 y H (M13, M14); operación diaria de la PC, cuentas y soporte a participantes.
@@ -147,7 +147,8 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 - [ ] Ensayo de la cadena del modelo en dev, con Steven y Juan: un modelo de `ml/` → `registro_svc.publicar` → bucket → launcher → `riesgo.evaluado` → `eventos_riesgo`.
 - [ ] Calendario de simulacros: 8 participantes, 2 visitas cada uno con una ronda A y una B, de día, entre el 26/11 y el 06/12. Primero P02, P04 y P11, cuya semana cierra el 02/12.
-- [ ] Decidir, con comparación: dónde corre la prueba de campo (#66, dev o real), la degradación sin ubicación (PLAN §10: hoy no hay un modelo T de respaldo) y el texto del consentimiento de los voluntarios (decisión C).
+- [x] Decidir dónde corre la prueba de campo (decisión J: en dev) y la degradación sin ubicación (decisión K: el mismo modelo con el indicador), 08/11, con mediciones en la PC.
+- [ ] Texto del consentimiento de los voluntarios (decisión C): tiene que ser un documento aparte, porque `CONSENTIMIENTO.md` es lo que firman los 24 participantes.
 - [ ] Resultados preliminares al profesor (hito de S6), con la corrida de control de Juan.
 
 ### Fusionar, desplegar y aplicar
@@ -182,7 +183,8 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] `Features.kt` y su paridad desde los eventos (M7, #95): los 128 vectores de Juan coinciden (< 1e-4). Falta conectarlo al launcher en S8.
 - [x] Que el CI corra `FeaturesTest.kt` (07/11, `kotlin.yml`): corre las 25 pruebas JVM de la app, incluidas las de captura de la APK de producción. Antes **ningún workflow lo corría**: `apk.yml` solo hace `flutter test`, y `paridad-android.yml` prueba los modelos ONNX, no las variables. Un cambio en `features.py` o en `Features.kt` podría romper la paridad sin que nada avise.
 - [ ] Medir la latencia en un celular de gama media.
-- [ ] En el launcher, **adelantado a S6**: con la `0022`, enviar `modo` en cada `riesgo.evaluado`, `puntaje: null` cuando no sea finito, bajar el modelo de `modelos/<participante_id>/…` y comprobar su `sha256` antes de cargarlo; pausa, «fui yo» después del PIN, y el recorrido eventos → `Features.kt` → puntaje (#43). En S7: sombra del día 1 y activación automática.
+- [ ] Probar `PoliticaProteccion.kt` contra los 42 casos de `backend/adaptacion/politica_vectores.json` (el puntaje `null` es NaN), igual que la paridad de variables.
+- [ ] En el launcher, **adelantado a S6**: con la `0022`, enviar `modo` en cada `riesgo.evaluado`, `puntaje: null` cuando no sea finito, bajar el modelo de `modelos/<participante_id>/…` y comprobar su `sha256` antes de cargarlo; pausa, «fui yo» después del PIN, y el recorrido eventos → `Features.kt` → puntaje (#43). En S7: sombra del día 1 y activación automática. **La ubicación de cada apertura, con la misma regla que el entrenamiento** (último punto de los 15 min previos), no con un GPS nuevo (decisión K). En la prueba de campo, que es en dev (decisión J), la sombra del día 1 y el límite del 10 % se calculan en el celular.
 - [x] Tratar un `NaN` del modelo como riesgo alto en el launcher (M4).
 
 ## Juan
@@ -193,7 +195,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [ ] En `asignar_escenario`, contar un simulacro solo si empezó en los días 24 a 30 de su dueño y duró menos de 60 min (#42, S13). Saca de la evaluación los 4 abiertos antes de tiempo.
 - [ ] **Pipeline final, adelantado a S6**: extracción → variables → 7 algoritmos × T, LT y LTM → mejor modelo por participante → ONNX → manifiesto. Primera corrida con los datos reales a la fecha, para el hito de S6 (resultados preliminares, como control).
 - [ ] **Adelantado a S7**: interpretabilidad, figuras, ablación H1 y H2, probadas sobre esa corrida, para que el 03 y el 07/12 solo haya que ejecutarlas.
-- [ ] Que `exportar_onnx.py` deje `manifiesto.json` con el `sha256` del ONNX y un solo par de umbrales (P95 y P99) en la escala del modelo (decisión H).
+- [ ] Que `exportar_onnx.py` deje `manifiesto.json` según el [contrato](../contracts/archivos/manifiesto_modelo.v1.json) (decisión H): `sha256`, tamaño, un solo par de umbrales en la escala del modelo, la paridad (error máximo ≤ 1e-4) y la trazabilidad (corte y commit). `registro_svc.publicar` rechaza la carpeta si falta algo.
 - [ ] **En S7 (antes del 30/11)**, comparar la regla de actividad actual con «el último estado en el que entró y del que no salió» (M13, #43), y revisar M14. Si M13 cambia, `Features.kt` y los vectores de paridad cambian antes de congelar.
 - [x] Marcar en #43 lo que ya está hecho (08/11, en un comentario). Su comentario aún da `Features.kt` como pendiente, pero ya está desde #107.
 - [ ] Decidir qué hacer con #121: está en borrador y solo servía para probar el CI. Cerrarlo, o pasarlo a revisión con su nota como fila de la tabla «Registro» de HALLAZGOS.
@@ -217,10 +219,11 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Probar `vigilar-recoleccion.yml` en `main` con la rama de prueba (08/11, #117 y #118). Recrea `recoleccion` si se borra, sin publicar, y abre una issue (O2).
 - [x] Comando de reducción de coordenadas (08/11, `ingesta_svc/reduccion.py`). Cubre la PC y Supabase, incluidos los sobres del outbox, que no cubría nada (S12). Elegido entre tres alternativas por pruebas: ver HALLAZGOS.
 - [x] Contrato y migración de #96 y la decisión H (08/11, `0022`): 14 de 14 mutaciones SQL y 2 de 2 del relay detectadas.
-- [ ] El comando `registro_svc.publicar` (S5): lee la carpeta de `ml/`, sube el ONNX a `modelos/<participante_id>/` y emite `modelo.publicado`.
-- [ ] Motor de política en Python (S5): niveles, sombra del día 1 con el límite del 10 %, pausa y cambio de hábitos. Es la especificación de `PoliticaProteccion.kt`.
+- [x] El comando `registro_svc.publicar` (08/11, adelantado de S5): valida la carpeta de `ml/` contra [`manifiesto_modelo.v1`](../contracts/archivos/manifiesto_modelo.v1.json), sube el ONNX, comprueba el `sha256` en el bucket, emite `modelo.publicado` y espera la fila vigente. Además, el consumidor de `registro.q` borra del bucket los modelos de quien se retira (S15). 14 de 15 mutaciones detectadas, y la que faltaba quedó cubierta con una prueba nueva.
+- [x] Motor de política en Python (08/11, adelantado de S5): niveles, acción según el modo, sombra del día 1 con el límite del 10 % y al menos 5 evaluaciones, pausa, cambio de hábitos y recalibración (solo con ≥ 100 puntajes). 34 pruebas; 16 mutaciones detectadas o equivalentes. Deja 42 casos en `backend/adaptacion/politica_vectores.json` para probar `PoliticaProteccion.kt`.
 - [ ] Consumidor de adaptación desplegado (S6): `riesgo.evaluado` y «fui yo» → `eventos_riesgo`, con la tasa de PIN por día. Hoy `adaptacion.q` acumula mensajes sin consumidor.
-- [ ] Lista de quién termina y cuándo (adelantada de S7 a S5), con `fn_fin_recoleccion`.
+- [x] Lista de quién termina y cuándo (adelantada de S7 a S5): la consulta está en el [protocolo de congelamiento](PROTOCOLO_CONGELAMIENTO_JUAN.md). Repetirla el 17/11 con la instalación cerrada.
+- [ ] **Cobertura por hora del evento (S14, urgente)**: `calidad` cuenta por recepción y la regla del 70 % dejaría fuera a P04, P01 y P22. Cambiar el cálculo, recalcular el historial y avisar a Juan.
 - [ ] Informe de calidad v1, semanal (adelantado de S7 a S6).
 - [ ] Script de congelamiento, ensayado sobre una copia (adelantado de S8 a S7).
 - [ ] Borrador del informe técnico y de arquitectura (adelantado de S11 a S7), y esqueleto del artículo en `paper/` (S6).
@@ -245,6 +248,8 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | Letra | Tema | Decisión |
 |---|---|---|
 | H | Cómo entrega `ml/` el modelo a `registro_modelos` | Una carpeta con `modelo.onnx` y `manifiesto.json`, y el comando `registro_svc.publicar` en la PC. Con `sha256` en el manifiesto y en `modelo.publicado`; la ruta, en la carpeta del participante dentro del bucket privado `modelos`; **un solo par de umbrales**, en la escala del modelo (#96). Contrato y migración en la `0022` |
+| J | Dónde corre la prueba de campo (#66) | **En dev.** Las dos APK conviven en el celular (la de dev es `pe.uni.contextapp.dev`), y para el 15/12 la app de recolección de cada voluntario ya dejó de capturar, así que la batería se mide limpia. En real, el corte de la `0019` rechazaría todo `riesgo.evaluado` después del día 30, y habría que tocar la migración que protege el dataset de los 24 participantes. El modelo se publica en dev con `registro_svc.publicar --directo`, para la cuenta de dev del voluntario. Sin relay en dev, la sombra del día 1 y el límite del 10 % se calculan en el celular, y la adaptación del servidor se evalúa después con los eventos del outbox de dev. Condición: los voluntarios tienen la APK de recolección actualizada (P01 no la tiene: seguiría capturando) |
+| K | Degradación sin ubicación | **El mismo modelo, con el indicador «sin ubicación»**, sin un modelo T aparte: la ubicación falta en el 10 % a 92 % de las aperturas críticas (M15), y el modelo ya aprende ese caso. El launcher usa la misma regla que el entrenamiento (último punto de los 15 min previos), no un punto nuevo. Se reconsidera si Juan ve que T rinde mejor en las aperturas sin ubicación |
 
 ## 31/12
 

@@ -11,8 +11,8 @@ Cada servicio es un paquete independiente del workspace. Los servicios **nunca s
 | `ingesta/` | `ingesta_svc` | INGESTA: valida, normaliza y persiste cada evento. Desde el plan 2.2, el histórico (`usos`, `sesiones`, `movimiento` y la copia de cada sobre) va al esquema `ingesta` de la PC y a Supabase solo `ubicaciones` y `simulacros`; una vez por hora barre del outbox lo que ya está en la PC y tiene más de 3 días (`barrido.py`). `python -m ingesta_svc.rellenar` copia a la PC lo ingerido antes del cambio | Elvis | **escrito** |
 | `calidad/` | `calidad_svc` | Cobertura por participante → `calidad.alerta.v1` | Elvis | **escrito** |
 | `paradas/` | `paradas_svc` | PROCESAMIENTO: paradas y lugares habituales diarios, en el esquema `paradas` de la PC. Es una vista para vigilar la recolección: `ml/` calcula los suyos solo con los días de entrenamiento | Elvis | **escrito** |
-| `registro_modelos/` | `registro_svc` | Publica el ONNX, los umbrales y las métricas → `modelo.publicado.v1` | Elvis | pendiente (S3) |
-| `adaptacion/` | `adaptacion_svc` | ADAPTACIÓN: "fui yo", recalibración, cambio de hábitos | Elvis | pendiente (S5) |
+| `registro_modelos/` | `registro_svc` | `python -m registro_svc.publicar <carpeta>`: valida la carpeta de `ml/` contra [`manifiesto_modelo.v1`](../contracts/archivos/manifiesto_modelo.v1.json), sube el ONNX al bucket privado `modelos/<participante>/`, lo vuelve a bajar y compara el `sha256`, emite `modelo.publicado.v1` y espera a ver la fila vigente. Sin `--aplicar` solo valida; `--directo` es para dev. El consumidor de `registro.q` borra del bucket los modelos de quien se retira | Elvis | **escrito** (08/11) |
+| `adaptacion/` | `adaptacion_svc` | ADAPTACIÓN. **El motor de política está escrito** (08/11): nivel y acción según el modo (`umbrales.py`), la sombra del día 1 (`modo.py`), la tasa de PIN y el cambio de hábitos (`cambio_habitos.py`) y la recalibración (`recalibracion.py`). Es la especificación de `PoliticaProteccion.kt`, con 42 casos compartidos en `politica_vectores.json` (`python -m adaptacion_svc.vectores` los regenera). Falta el consumidor de `adaptacion.q` (S6) | Elvis | motor **escrito**; consumidor pendiente |
 | `lanzador_fase1.py` | — | Fase 1: los consumidores en un proceso; saltea los que no existen | Elvis | **escrito** |
 | `tests_integracion/` | — | Flujo completo contra RabbitMQ y Postgres reales | Todos | **8 pruebas** |
 
@@ -22,7 +22,7 @@ La hoja de ruta de `paradas/` está en [ml/README.md](../ml/README.md#hoja-de-ru
 
 ## Reglas
 
-- Un servicio solo importa `contextapp_comun` y librerías externas.
+- Un servicio solo importa `contextapp_comun` y librerías externas. Cuando dos piezas tienen que escribir lo mismo, la función va a `comun`: `contextapp_comun.modelos.publicar_modelo` es la única forma de escribir `modelos`, y la usan el relay y `registro_svc.publicar --directo`.
 - Cada servicio escribe solo en **su esquema** de `postgres-servicios` (`ingesta`, `calidad`, `paradas`, `registro`, `adaptacion`).
 - Todo consumidor es idempotente (deduplica por `id` del evento) y su cola con DLQ está en [infra/rabbitmq/definitions.json](../infra/rabbitmq/definitions.json).
 - Todo consumidor atiende `participante.retirado` borrando lo suyo (coreografía, [PLAN §8.3](../docs/PLAN.md#83-catálogo-de-eventos-cloudevents-10-prefijo-peunicontextapp)) y deja de usar un tipo de dato cuando llega `consentimiento.cambiado` con el consentimiento revocado.
@@ -42,6 +42,18 @@ uv run python lanzador_fase1.py  # los consumidores, en un proceso
 ```
 
 Los dos últimos necesitan `infra/.env` y la Fase 1 levantada (`docker compose -f infra/docker-compose.fase1.yml up -d`).
+
+### Publicar modelos (después de cada congelamiento)
+
+```powershell
+cd backend
+uv run --env-file ../infra/.env python -m registro_svc.publicar ..\ml\datos\corte_2026-12-03\modelos\*          # solo valida
+uv run --env-file ../infra/.env python -m registro_svc.publicar ..\ml\datos\corte_2026-12-03\modelos\* --aplicar
+```
+
+Cada carpeta tiene `modelo.onnx` y `manifiesto.json` ([contrato](../contracts/archivos/manifiesto_modelo.v1.json)). Se validan todas antes de subir la primera, así que un lote con un modelo roto no se publica a medias. Con `--aplicar`, por cada modelo: sube el ONNX, lo vuelve a bajar y compara el `sha256`, emite `modelo.publicado` y espera hasta 60 s a ver la fila vigente en Supabase. Si el relay no la escribe, el comando falla: «publicado en el bus» no prueba que haya llegado.
+
+**En dev** no hay un relay escuchando: el de la PC escribe en el proyecto real. Para el ensayo, un archivo de entorno con la URL, la clave de servicio y `SUPABASE_DB_URL` de dev, y `--directo --origen prueba`, que escribe la fila con la misma función del relay.
 
 ### Pruebas de integración
 

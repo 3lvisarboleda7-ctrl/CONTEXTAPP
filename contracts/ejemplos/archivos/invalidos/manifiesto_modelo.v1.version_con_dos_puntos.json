@@ -1,0 +1,27 @@
+{
+  "participanteId": "11111111-1111-1111-1111-111111111111",
+  "version": "v1..onnx",
+  "familia": "knn",
+  "grupoVariables": "LTM",
+  "archivo": "modelo.onnx",
+  "sha256": "9f2c00000000000000000000000000000000000000000000000000000000a1b2",
+  "tamanoBytes": 48213,
+  "umbralMedio": 2.7134,
+  "umbralAlto": 5.6021,
+  "metricas": {
+    "cruzados": {
+      "auc_roc": 0.781,
+      "far": 0.21,
+      "frr": 0.049,
+      "eer": 0.18
+    }
+  },
+  "paridad": {
+    "vectores": 200,
+    "errorMaximoAbsoluto": 3.2e-06
+  },
+  "trazabilidad": {
+    "corte": "2026-12-03",
+    "commit": "fd4afc3"
+  }
+}

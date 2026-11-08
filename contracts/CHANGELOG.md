@@ -4,6 +4,7 @@ Formato: una entrada por pull request que toque `contracts/`, la más reciente a
 
 ## Sin publicar (v2 en preparación)
 
+- **Nuevo tipo de contrato: archivos** (`contracts/archivos/`, 08/11). `manifiesto_modelo.v1.json` es el archivo que `ml/` deja junto a `modelo.onnx` y que `registro_svc.publicar` valida antes de subir el modelo (decisión H). No es un evento. Exige la prueba de paridad (error máximo ≤ 1e-4), la trazabilidad (corte y commit), el `sha256`, menos de 5 MiB y una `version` que no pueda salirse de la carpeta del participante. `validar.py` comprueba sus ejemplos en `ejemplos/archivos/` (1 válido y 7 inválidos).
 - `riesgo.evaluado.v1` y `modelo.publicado.v1` (08/11, #96, #66 y decisión H). **Se cambian en la v1, sin crear una v2,** como excepción a la regla de versionado: al 08/11 hay 0 eventos de los dos tipos en dev y en real, y ningún consumidor que los lea. Hay que volver a comprobarlo antes de aplicar cualquier cambio futuro de este tipo.
   - `puntaje` sin `maximum: 1`: va en la escala de cada modelo (mayor = más anómalo); kNN da distancias y el autoencoder errores de reconstrucción. Puede ser `null` si el modelo no dio un número finito, porque JSON no admite `NaN`.
   - `modo` obligatorio (`activo`, `sombra` o `pausado`), para la prueba de campo de #66. Fuera de `activo`, `accion` tiene que ser `permitio` (`if`/`then`).

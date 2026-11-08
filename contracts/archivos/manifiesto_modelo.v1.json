@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/archivos/manifiesto_modelo.v1.json",
+  "title": "manifiesto_modelo.v1",
+  "description": "No es un evento: es el archivo que cruza de ml/ al backend (decision H). ml/ deja una carpeta con modelo.onnx y este manifiesto.json; registro_svc.publicar lo valida, sube el ONNX al bucket modelos y emite modelo.publicado.v1. El registro no publica un modelo sin su prueba de paridad ni sin su trazabilidad.",
+  "type": "object",
+  "required": [
+    "participanteId",
+    "version",
+    "familia",
+    "grupoVariables",
+    "archivo",
+    "sha256",
+    "tamanoBytes",
+    "umbralMedio",
+    "umbralAlto",
+    "metricas",
+    "paridad",
+    "trazabilidad"
+  ],
+  "properties": {
+    "participanteId": {
+      "description": "uuid del participante dueno del modelo. Es tambien su carpeta en el bucket.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "version": {
+      "description": "Nombre de la version. Forma parte del nombre del archivo en el bucket (<participanteId>/<version>.onnx), por eso solo letras, numeros, punto, guion y guion bajo, sin '..'.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[A-Za-z0-9_.-]+$",
+      "not": {
+        "pattern": "\\.\\."
+      }
+    },
+    "familia": {
+      "enum": [
+        "regresion_logistica",
+        "arbol",
+        "random_forest",
+        "mlp",
+        "knn",
+        "isolation_forest",
+        "autoencoder"
+      ]
+    },
+    "grupoVariables": {
+      "enum": [
+        "T",
+        "LT",
+        "LTM"
+      ]
+    },
+    "archivo": {
+      "description": "El ONNX, en la misma carpeta que el manifiesto.",
+      "const": "modelo.onnx"
+    },
+    "sha256": {
+      "description": "SHA-256 del ONNX en hexadecimal. El registro lo vuelve a calcular y rechaza el modelo si no coincide.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "tamanoBytes": {
+      "description": "Menos de 5 MiB (PLAN 9.8, y el limite del bucket).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5242879
+    },
+    "umbralMedio": {
+      "description": "Percentil 95 de los puntajes del dueno en validacion, en la escala del modelo (#96). El registro exige umbralAlto >= umbralMedio.",
+      "type": "number",
+      "minimum": 0
+    },
+    "umbralAlto": {
+      "description": "Percentil 99, en la misma escala.",
+      "type": "number",
+      "minimum": 0
+    },
+    "metricas": {
+      "description": "Lo que deja evaluar.py: FAR, FRR, EER, AUC-ROC y AUC-PR por escenario.",
+      "type": "object"
+    },
+    "paridad": {
+      "description": "La comprobacion de exportar_onnx: el ONNX da el mismo puntaje que Python en los vectores de paridad (PLAN 9.8).",
+      "type": "object",
+      "required": [
+        "vectores",
+        "errorMaximoAbsoluto"
+      ],
+      "properties": {
+        "vectores": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "errorMaximoAbsoluto": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.0001
+        }
+      },
+      "additionalProperties": false
+    },
+    "trazabilidad": {
+      "description": "De que corte y de que codigo salio el modelo: el protocolo de congelamiento lo exige para poder reproducir cada resultado.",
+      "type": "object",
+      "required": [
+        "corte",
+        "commit"
+      ],
+      "properties": {
+        "corte": {
+          "type": "string",
+          "format": "date"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

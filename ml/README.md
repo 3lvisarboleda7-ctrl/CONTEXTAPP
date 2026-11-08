@@ -111,6 +111,8 @@ Sigue el cronograma del [PLAN §13.2](../docs/PLAN.md#132-detalle-semanal). Adem
 
 **Cómo trabajar.** Una rama por tema (`juan/<tema>`) y *pull request* a `main` ([README → Ramas](../README.md#ramas-y-flujo-de-trabajo)). Para preparar el entorno: `uv sync` en `ml/` y en `backend/`.
 
+> **Entrega de modelos (decisión H, 08/11):** cada modelo va en su carpeta, con `modelo.onnx` y `manifiesto.json` según [`contracts/archivos/manifiesto_modelo.v1.json`](../contracts/archivos/manifiesto_modelo.v1.json). El manifiesto lleva el `sha256`, el tamaño, un solo par de umbrales en la escala del modelo, la paridad (error máximo ≤ 1e-4 en los vectores) y la trazabilidad (corte y commit). Elvis lo publica con `python -m registro_svc.publicar <carpeta>` (backend/README.md), que rechaza la carpeta si algo no cuadra.
+
 > **Fechas del plan 2.3 (06/11):** cada participante recolecta 30 días desde su primer envío (instalación hasta el 16/11, tope 15/12). El dataset se congela en tres cortes (ajuste del 08/11): el 03/12 la tanda 1 (estrena la cadena del modelo), el 07/12 la tanda 2 (evaluación preliminar con las dos) y el 16/12 todos (evaluación definitiva, 16–18/12). El histórico de uso vive en la PC: `extraccion.py` lee de las dos bases. Desde el 27/10, Elvis lleva esta hoja de ruta; S1 y S2 (limpieza, paradas, variables y conjuntos) quedaron hechas el 27/10 con datos inventados y falta validarlas con datos reales.
 
 **Lo que ya existe:**

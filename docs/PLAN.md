@@ -274,11 +274,11 @@ Reglas para quien recluta: nunca instalar con el celular fuera de la vista del d
 |---|---|---|---|
 | Apertura y cierre de apps | `UsageStatsManager.queryEvents` (`ACTIVITY_RESUMED`/`PAUSED`) | Cada 15 min (lotes) | Permiso especial concedido en Ajustes |
 | Desbloqueo y bloqueo | Eventos `KEYGUARD_HIDDEN` y `SCREEN_NON_INTERACTIVE` | Igual | Define la **sesión**: desde el desbloqueo hasta el bloqueo |
-| Ubicación | Fused Location, precisión equilibrada | Cada 15 min y al cambiar de actividad | En el launcher (v2) se toma **en el momento** de tocar la app crítica |
+| Ubicación | Fused Location, precisión equilibrada | Cada 15 min y al cambiar de actividad (en la práctica, cuando Android deja correr el trabajo periódico: ver M15) | En el launcher (v2) se usa **la misma regla que en el entrenamiento**, el último punto de los 15 min previos, y no un punto nuevo: el modelo aprendió con esa regla (decisión del 08/11) |
 | Movimiento | Activity Transition API (quieto, a pie, en vehículo) | Al cambiar | Permiso `ACTIVITY_RECOGNITION` |
 | Batería y tipo de red | `BatteryManager`, `PowerManager` y `ConnectivityManager` (sin permisos nuevos: `ACCESS_NETWORK_STATE` llega por WorkManager) | Cada 15 min | Calidad de datos y consumo. Evento `celular.muestreado.v1`, desde el PR #56 (v1 del 10/11); hasta entonces el consentimiento lo prometía sin que la app lo capturara. No es variable del modelo |
 
-**Limitación conocida:** en la fase recolectora, la ubicación de cada apertura de app se aproxima con la muestra más cercana (máximo 15 min de diferencia) o con la parada en curso. En el launcher (v2) es exacta.
+**Limitación conocida:** la ubicación de cada apertura se aproxima con la muestra más reciente de los 15 min previos. Android espacia el trabajo periódico, así que al 08/11 llegan de 4 a 76 puntos al día en vez de ≥ 96, y entre el 10 % y el 92 % de las aperturas críticas quedan sin ubicación (M15). El modelo lo aprende con el indicador «sin ubicación», y el launcher usa la misma regla para no mostrarle datos distintos de los que aprendió. Corregirlo exigiría un servicio en primer plano, que necesita un permiso nuevo, y los permisos están congelados desde el 13/10 (§11.2).
 
 ### 7.2 Qué se envía al servidor (minimización)
 
@@ -540,7 +540,7 @@ Así el FRR queda controlado **por diseño** (AbouGrad y Sankuru; Hu et al. fija
 | **Confirmación "fui yo"** | Tras un PIN correcto, ese evento pasa al historial normal del dueño | Adaptación al dueño |
 | **Detección de cambio de hábitos** | Si el PIN aparece en más del 10 % de las aperturas críticas durante 3 días, se recalibran los umbrales y se reentrena | Wen et al. (cambios sostenidos vs. anomalías puntuales) |
 | **Recalibración semanal** | Con los datos de la última semana | Xie et al.; Hu, Zhang, You y Tu |
-| **Degradación elegante** | Sin permiso de ubicación o sin GPS → se usa el modelo T. Con batería baja → menos muestreo | Diseño adaptativo |
+| **Degradación elegante** | Sin ubicación reciente, el mismo modelo recibe el indicador «sin ubicación» que ya vio en el entrenamiento, donde falta en el 10 % a 92 % de las aperturas críticas (M15). No hay un modelo T aparte: se descartó el 08/11 porque cubriría una parte grande de las aperturas y duplicaría modelos, umbrales y lógica. Si al congelar el modelo T rinde mejor que el elegido en las aperturas sin ubicación, se reconsidera | Diseño adaptativo |
 | **Explicación** | "Lugar no habitual a esta hora" al pedir el PIN | Transparencia (Mollik y Majeed; Podapati et al.) |
 
 El motor vive en [backend/adaptacion/](../backend/adaptacion/) en Python, para poder probarlo con pytest, y su especificación se implementa en `launcher/PoliticaProteccion.kt`.

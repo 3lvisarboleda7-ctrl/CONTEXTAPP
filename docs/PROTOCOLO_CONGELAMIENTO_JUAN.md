@@ -13,6 +13,16 @@ real congelado**. No contiene resultados ni afirma que las hipótesis se cumplan
 
 La tanda 2 se agregó el 08/11 (PLAN §13.2). Congelando solo el 03/12, la evaluación preliminar tendría 3 personas y la prueba de campo un solo voluntario posible: P04, que con P01 son los únicos que abren 5 o más apps críticas al día. Cada tanda va en su propia carpeta de `ml/datos/` y no se mezcla con las otras.
 
+### Quién termina y en qué tanda entra
+
+La lista sale de la base, no de una planilla: el día 1 lo fija el servidor con el primer envío (`0019`). Proyecto real, solo lectura:
+
+```bash
+supabase db query --linked --project-ref yjzbktkovfjwdsxdmhst "select codigo, (inicio_recoleccion at time zone 'America/Lima')::date as dia_1, (fn_fin_recoleccion(inicio_recoleccion) at time zone 'America/Lima')::date - 1 as ultimo_dia, case when (fn_fin_recoleccion(inicio_recoleccion) at time zone 'America/Lima')::date - 1 <= date '2026-12-02' then 'tanda 1 (03/12)' when (fn_fin_recoleccion(inicio_recoleccion) at time zone 'America/Lima')::date - 1 <= date '2026-12-06' then 'tanda 2 (07/12)' else 'final (16/12)' end as congelamiento, (fn_inicio_simulacros(inicio_recoleccion) at time zone 'America/Lima')::date as simulacros_desde from participantes where retirado_en is null and inicio_recoleccion is not null order by ultimo_dia, codigo"
+```
+
+Al 08/11 daba 8 personas: P02, P04 y P11 en la tanda 1; P01, P20, P21 y P22 (último día 05/12) y P15 (06/12) en la tanda 2. **Repetirla el 17/11**, con la instalación cerrada, para la lista definitiva, y otra vez el día de cada corte por si alguien se retiró. Quien no tiene día 1 todavía no envió datos y no aparece.
+
 Antes de cada corte, confirmar con Elvis la lista de personas, su día oficial,
 su último día y los retiros. Una persona todavía en recolección no entra en el
 grupo congelado aunque ya alcance el mínimo de 28 días y 70 %.

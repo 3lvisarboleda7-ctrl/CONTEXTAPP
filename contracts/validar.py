@@ -104,6 +104,37 @@ def main() -> int:
                           f"cubre la regla que este archivo rompe{FIN}")
                     fallos.append(f"{carpeta}/{ruta.name}: debería fallar y pasó")
 
+    # Los archivos que cruzan entre módulos (contracts/archivos/), como el
+    # manifiesto del modelo que ml/ le entrega al registro. No llevan sobre:
+    # cada ejemplo se valida directo contra el schema que nombra su archivo,
+    # <schema>.<caso>.json.
+    for ruta in sorted((RAIZ / "archivos").glob("*.json")):
+        schema = cargar(ruta)
+        Draft202012Validator.check_schema(schema)
+        val = Draft202012Validator(schema, format_checker=FORMATOS)
+        base = ruta.stem
+        sin_ejemplo.add(f"contracts/archivos/{ruta.name}")
+        for carpeta, debe_pasar in (("validos", True), ("invalidos", False)):
+            ejemplos = sorted((RAIZ / "ejemplos" / "archivos" / carpeta).glob(f"{base}.*.json"))
+            if not ejemplos:
+                fallos.append(f"archivos/{base}: sin ejemplos {carpeta}")
+                continue
+            sin_ejemplo.discard(f"contracts/archivos/{ruta.name}")
+            print(f"\narchivos/{carpeta}/ ({len(ejemplos)})")
+            for ej in ejemplos:
+                problemas = errores(val, cargar(ej))
+                paso = not problemas
+                if paso == debe_pasar:
+                    print(f"  {VERDE}OK{FIN}    {ej.name}")
+                    if not debe_pasar:
+                        print(f"        {GRIS}rechazado por: {problemas[0]}{FIN}")
+                else:
+                    print(f"  {ROJO}FALLA{FIN} {ej.name}")
+                    for pr in problemas:
+                        print(f"        {ROJO}{pr}{FIN}")
+                    fallos.append(f"archivos/{carpeta}/{ej.name}: "
+                                  + ("debería validar y no valida" if debe_pasar else "debería fallar y pasó"))
+
     # Un schema sin ejemplos no está probado: nadie se daría cuenta si cambia.
     if sin_ejemplo:
         print()
