@@ -28,6 +28,8 @@ Los números de este documento son conteos y métricas: nunca datos de participa
 | M7 | Por vigilar | Falta `Features.kt` | Juan preparó [100 casos sintéticos y 128 vectores](../ml/paridad/FEATURES.md) desde eventos; Android aún no los ejecuta | Implementar `Features.kt` y su paridad desde eventos (Steven, #95) |
 | M11 | Por vigilar | El reparto 16/7/7 estabiliza el FRR, pero Isolation Forest paga el recorte: su FAR sube de 0,39 a 0,48 frente al reparto 21/7/2 | 6 semillas y un dueño, solo con datos sintéticos muy separables | Repetir con datos reales al congelar (Juan) |
 
+| S11 | Baja | Un evento enviado durante el retiro sobrevive, y la ingesta vuelve a crear datos de un retirado (punto 6 de #90). Afecta a **todo envío que no sea el primero**: en el primero, el `update` de la `0019` bloquea la fila por casualidad | Dos sesiones en `test_carrera_retiro.py`: sin el bloqueo de `0020`, las dos carreras fallan («el retiro no esperó al envío en curso»). La primera versión de la prueba usaba el primer envío y por eso pasaba igual; se corrigió | Aplicar `0020` en dev y en real (Elvis). Después, cerrar #90 y borrar la rama `seguridad/auditoria-2026-11-06` |
+
 ## Riesgos aceptados
 
 | ID | Riesgo | Por qué se acepta | Cómo se mitiga |
@@ -61,6 +63,7 @@ Los números de este documento son conteos y métricas: nunca datos de participa
 |---|---|
 | Fuga de información en el pipeline | Control nulo con datos inventados: AUC de 0,50 a 0,52 en 7 algoritmos y 3 grupos |
 | Supervisados con AUC bajo 0,5 en dev (árbol 0,36) | Era ruido. Con 30 repartos y las dos mitades como dueño: árbol 0,507, kNN 0,495, regresión logística 0,497, MLP 0,470 (error estándar ≈0,012) |
+| `for share`, como sugería la auditoría, para cerrar la carrera del retiro (S11) | Cierra la carrera: las pruebas pasan con él. Pero desde la `0019` el primer envío hace `update participantes`, y dos primeros envíos simultáneos tomarían el bloqueo compartido y se trabarían entre sí. Se usa `for no key update`, que los pone en fila |
 | La identidad de la app influye en el modelo | Cambiar paquete y hash deja la matriz idéntica; ninguna variable los usa |
 | El modelo o los umbrales ven el futuro | Alterar los días de prueba no cambia ningún umbral |
 | Secretos en git o en la APK | Árbol e historial sin secretos reales; la APK publicada solo lleva la clave pública |
