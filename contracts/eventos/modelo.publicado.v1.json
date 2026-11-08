@@ -11,7 +11,8 @@
     "grupoVariables",
     "rutaOnnx",
     "umbralMedio",
-    "umbralAlto"
+    "umbralAlto",
+    "sha256"
   ],
   "properties": {
     "modeloId": {
@@ -45,22 +46,26 @@
       ]
     },
     "rutaOnnx": {
-      "description": "Ruta dentro del bucket de Storage, no una URL: la firma se pide al descargar.",
+      "description": "Ruta dentro del bucket privado modelos, no una URL: <participante_id>/<archivo>.onnx. Supabase rechaza una ruta fuera de la carpeta del participante.",
       "type": "string",
       "minLength": 1,
-      "maxLength": 300
+      "maxLength": 300,
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[A-Za-z0-9_.-]+\\.onnx$"
+    },
+    "sha256": {
+      "description": "Huella SHA-256 del archivo ONNX, en hexadecimal. El launcher la comprueba antes de cargar el modelo.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
     },
     "umbralMedio": {
-      "description": "Percentil 95 de los puntajes del propio participante: pide PIN.",
+      "description": "Percentil 95 de los puntajes del propio participante, en la escala del modelo (#96): pide PIN.",
       "type": "number",
-      "minimum": 0,
-      "maximum": 1
+      "minimum": 0
     },
     "umbralAlto": {
-      "description": "Percentil 99: oculta las apps criticas.",
+      "description": "Percentil 99, en la misma escala: oculta las apps criticas.",
       "type": "number",
-      "minimum": 0,
-      "maximum": 1
+      "minimum": 0
     },
     "metricas": {
       "description": "FAR, FRR, EER, AUC-ROC y AUC-PR por escenario, como las deja evaluar.py. La accuracy se reporta pero no elige el modelo (PLAN 9.6).",

@@ -51,13 +51,14 @@ async def _sembrar_supabase(datos, p: str) -> None:
         "insert into public.eventos_riesgo (participante_id, evento_id, ocurrido_en,"
         " modelo_version, puntaje, nivel, accion)"
         " values (%(p)s, gen_random_uuid(), now(), 'v1', 0.5, 'bajo', 'permitio')",
-        "insert into public.modelos (participante_id, version, ruta_onnx, familia,"
+        "insert into public.modelos (participante_id, version, ruta_onnx, sha256, familia,"
         " grupo_variables, umbral_medio, umbral_alto)"
-        " values (%(p)s, 'v1', 'ruta.onnx', 'arbol', 'T', 0.5, 0.9)",
+        " values (%(p)s, 'v1', %(ruta)s, repeat('a', 64), 'arbol', 'T',"
+        " 0.5, 0.9)",
     ]
     async with datos.cursor() as cur:
         for sentencia in filas:
-            await cur.execute(sentencia, {"p": p})
+            await cur.execute(sentencia, {"p": p, "ruta": f"{p}/v1.onnx"})
 
 
 async def _ingerir(servicios, crudo: dict) -> None:

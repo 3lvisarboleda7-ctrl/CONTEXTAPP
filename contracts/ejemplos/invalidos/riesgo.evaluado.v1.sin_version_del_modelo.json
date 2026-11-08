@@ -14,6 +14,7 @@
     "eventoRiesgoId": "9e5f0000-0000-4000-8000-000000000003",
     "puntaje": 0.5,
     "nivel": "medio",
-    "accion": "pidio_pin"
+    "accion": "pidio_pin",
+    "modo": "activo"
   }
 }

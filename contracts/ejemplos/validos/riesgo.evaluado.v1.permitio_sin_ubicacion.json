@@ -16,6 +16,7 @@
     "puntaje": 0.1203,
     "nivel": "bajo",
     "accion": "permitio",
+    "modo": "activo",
     "esCritica": true,
     "categoria": "billetera",
     "latenciaMs": 41

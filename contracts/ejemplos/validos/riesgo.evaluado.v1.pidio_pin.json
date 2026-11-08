@@ -16,6 +16,7 @@
     "puntaje": 0.8412,
     "nivel": "medio",
     "accion": "pidio_pin",
+    "modo": "activo",
     "esCritica": true,
     "categoria": "banca",
     "actividad": "en_vehiculo",
