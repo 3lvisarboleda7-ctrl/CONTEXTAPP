@@ -53,7 +53,7 @@ async def _vigentes(datos, participante: str) -> list[tuple]:
 async def test_publica_con_sha256_y_umbrales_en_su_escala(datos, alta):
     p = alta
     crudo = _modelo(p, "v3")
-    await vuelta._publicar_modelo(datos, leer(crudo), LOG)
+    await vuelta.aplicar_resultado(datos, leer(crudo), LOG)
 
     assert await _vigentes(datos, p) == [
         ("v3", crudo["data"]["sha256"], 1.8412, 3.2075)
@@ -62,20 +62,20 @@ async def test_publica_con_sha256_y_umbrales_en_su_escala(datos, alta):
 
 async def test_una_version_nueva_reemplaza_a_la_vigente(datos, alta):
     p = alta
-    await vuelta._publicar_modelo(datos, leer(_modelo(p, "v3")), LOG)
-    await vuelta._publicar_modelo(datos, leer(_modelo(p, "v4", sha256="b" * 64)), LOG)
+    await vuelta.aplicar_resultado(datos, leer(_modelo(p, "v3")), LOG)
+    await vuelta.aplicar_resultado(datos, leer(_modelo(p, "v4", sha256="b" * 64)), LOG)
 
     assert [v[:2] for v in await _vigentes(datos, p)] == [("v4", "b" * 64)]
 
 
 async def test_una_ruta_ajena_no_deja_al_participante_sin_modelo(datos, alta):
     p = alta
-    await vuelta._publicar_modelo(datos, leer(_modelo(p, "v3")), LOG)
+    await vuelta.aplicar_resultado(datos, leer(_modelo(p, "v3")), LOG)
 
     otro = str(uuid.uuid4())
     malo = _modelo(p, "v4", rutaOnnx=f"{otro}/v4.onnx")
     with pytest.raises(psycopg.errors.CheckViolation):
-        await vuelta._publicar_modelo(datos, leer(malo), LOG)
+        await vuelta.aplicar_resultado(datos, leer(malo), LOG)
 
     assert [v[0] for v in await _vigentes(datos, p)] == ["v3"], (
         "el insert rechazado deshace también el apagado de la versión anterior"

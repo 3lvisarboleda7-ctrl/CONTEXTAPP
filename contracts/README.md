@@ -82,6 +82,10 @@ Así que la regla vive donde se puede hacer cumplir: el tipo `numeric(6,4)` / `n
 - `consentimiento.cambiado.v1` exige `versionTexto` solo cuando `vigente` es `true` (`if`/`then`): al revocar no aplica.
 - Los valores de `actividad` son los del modelo, no los de Android: `STILL` → `quieto`, `WALKING` y `RUNNING` → `a_pie`, `ON_BICYCLE` e `IN_VEHICLE` → `en_vehiculo`. El mapeo lo hace la app.
 
+## Archivos entre módulos (`archivos/`)
+
+Además de los eventos, `contracts/` define los archivos que cruzan de un módulo a otro sin pasar por el bus. Hoy hay uno: [`manifiesto_modelo.v1.json`](archivos/manifiesto_modelo.v1.json), que `ml/` deja junto a `modelo.onnx` en la carpeta de cada modelo y que `registro_svc.publicar` valida antes de subirlo (decisión H). Lo que el esquema no puede comprobar lo comprueba el registro: que el `sha256` y el tamaño sean los del archivo real, y que `umbralAlto ≥ umbralMedio`. Sus ejemplos están en `ejemplos/archivos/`, con el nombre `<schema>.<caso>.json`, y `validar.py` los prueba igual que a los eventos.
+
 ## Reglas de versionado
 
 - Campo opcional nuevo: se mantiene la versión.

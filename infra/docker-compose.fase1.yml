@@ -150,6 +150,11 @@ services:
       # La ingesta normaliza en Supabase, no en el Postgres local: ml/extraccion.py
       # saca el dataset de ahi. Sin esta variable, el servicio no arranca.
       SUPABASE_DB_URL: ${SUPABASE_DB_URL}
+      # El registro de modelos borra del bucket `modelos` el ONNX de quien se
+      # retira (registro_svc.consumidor). Sin estas dos, ese consumidor muere al
+      # arrancar y el lanzador detiene a todos, la ingesta incluida.
+      SUPABASE_URL: ${SUPABASE_URL:?definir SUPABASE_URL en infra/.env}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?definir SUPABASE_SERVICE_ROLE_KEY en infra/.env}
       # 9110 y no 9100: ese lo usa Flutter DevTools en la PC del equipo.
       PUERTO_METRICAS: "9110"
       HOST_METRICAS: "0.0.0.0"

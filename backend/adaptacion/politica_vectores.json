@@ -1,0 +1,509 @@
+{
+ "version": 1,
+ "casos": [
+  {
+   "puntaje": 0.0,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": true,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.0,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.365,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": true,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.365,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.73,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": true,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.73,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.8225,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": true,
+   "nivel": "medio",
+   "accion": {
+    "activo": "pidio_pin",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.8225,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.915,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": true,
+   "nivel": "medio",
+   "accion": {
+    "activo": "pidio_pin",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.915,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 1.3725,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": true,
+   "nivel": "alto",
+   "accion": {
+    "activo": "oculto",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 1.3725,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": null,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": true,
+   "nivel": "alto",
+   "accion": {
+    "activo": "oculto",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": null,
+   "umbralMedio": 0.73,
+   "umbralAlto": 0.915,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.0,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": true,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.0,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 1.355,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": true,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 1.355,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 2.71,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": true,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 2.71,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 4.154999999999999,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": true,
+   "nivel": "medio",
+   "accion": {
+    "activo": "pidio_pin",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 4.154999999999999,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 5.6,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": true,
+   "nivel": "medio",
+   "accion": {
+    "activo": "pidio_pin",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 5.6,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 8.399999999999999,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": true,
+   "nivel": "alto",
+   "accion": {
+    "activo": "oculto",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 8.399999999999999,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": null,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": true,
+   "nivel": "alto",
+   "accion": {
+    "activo": "oculto",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": null,
+   "umbralMedio": 2.71,
+   "umbralAlto": 5.6,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.0,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": true,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.0,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.25,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": true,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.25,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.5,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": true,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.5,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.5,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": true,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.5,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.5,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": true,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.5,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.75,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": true,
+   "nivel": "alto",
+   "accion": {
+    "activo": "oculto",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": 0.75,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": null,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": true,
+   "nivel": "alto",
+   "accion": {
+    "activo": "oculto",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  },
+  {
+   "puntaje": null,
+   "umbralMedio": 0.5,
+   "umbralAlto": 0.5,
+   "critica": false,
+   "nivel": "bajo",
+   "accion": {
+    "activo": "permitio",
+    "sombra": "permitio",
+    "pausado": "permitio"
+   }
+  }
+ ]
+}

@@ -213,6 +213,8 @@ docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --bui
 
 **Antes de desplegar:** `--build` usa la carpeta tal como está, así que hay que estar en `main` y al día. No basta con recrear `backend`: `relay` usa la misma imagen y se quedaría con el código viejo. Después, comprobar que los eventos llegan: los recibidos en Supabase deben coincidir con los guardados en la PC, con las colas en 0.
 
+**Desde el 08/11, el lanzador también levanta el consumidor de `registro.q`**, que borra del bucket los modelos de quien se retira. Necesita `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` en el contenedor: el compose las toma de `infra/.env` y no arranca si faltan. El consumidor las pide recién con el primer retiro: si faltaran, ese retiro fallaría con el error en el log y se reintentaría, pero la ingesta y los demás seguirían (lo comprueba `tests_integracion/test_lanzador.py`). Al primer arranque procesa los 74 `consentimiento.cambiado` que se acumularon en `registro.q` sin hacer nada con ellos (revocar no borra, decisión E), y la cola queda en 0.
+
 Una sola imagen ([backend/Dockerfile](../backend/Dockerfile)) para el relay y el lanzador: cambia el `command`, no la imagen. Tres cosas que no son obvias:
 
 - **El contexto de build es la raíz del repo**, no `backend/`. La imagen necesita también `contracts/`, porque `sobre.py` valida cada evento contra esos JSON Schema y sin ellos el servicio arranca y se cae al primer mensaje. Se copian **dentro** de la imagen y no se montan: montados, el contenedor podría estar validando contra una versión distinta de la que se probó.
