@@ -29,6 +29,21 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | **Juan** | 17 | 9 (53 %) | 12 (**71 %**) | 5,5 (32 %) | 9 de 9 (**100 %**) |
 | **Equipo** | ≥ 20 instalaciones al 03/11 | 20 | **8** cuentas con datos de 24 (**40 %** de la meta) | — | Mayor riesgo; la instalación cierra el 16/11 |
 
+**Por semana** (hechas / tareas del plan; ◐ cuenta 0,5). Las tablas por integrante, abajo, dicen qué falta y quién lo hizo.
+
+| Semana | Elvis | Steven | Juan | Hito |
+|---|---|---|---|---|
+| **S0** 11–12/10 | ✅ 3/3 | ✅ 1/1 | ✅ 3/3 | ✅ APK v0 instalable |
+| **S1** 13–19/10 | ✅ 2/2 | ◐ 1,5/3: falta medir batería; guía sin Samsung ni Huawei | ✅ 1/1 | ✗ la instalación en clase del 13/10 no se hizo |
+| **S2** 20–26/10 | — (siguen las de S1) | — | — | ✅ consentimiento, cuentas y rama `recoleccion` |
+| **S3** 27/10–02/11 | ✅ 3/3 | ✅ 1/1 | ✅ 2/2 | ✗ ≥ 20 instalaciones al 03/11: hay **8** |
+| **S4** 03–09/11 *(en curso)* | ◐ 1,5/2: falta la firma de la carta | ✅ 2/2 | ✅ 3/3 | ✅ pipeline de punta a punta · ⏳ reunión con el profesor |
+| **S5** 10–16/11 | ◐ 0,5/2 ⏩ registro de modelos a medias; motor de política sin empezar | ✅ 1/1 ⏩ | ✅ 2/2 ⏩ | ⚠️ 16/11: cierre de la instalación |
+| **S6** 17–23/11 | ☐ 0/1 (adaptación, esqueleto) | ✅ 1/1 ⏩ (solo dev) | ✅ 1/1 ⏩ | Resultados preliminares al profesor |
+| **S7** 24–30/11 | ☐ 0/1 | ◐ 0,5/1 ⏩ (política provisional) | ☐ 0/1 | Simulacros desde el 26/11: protocolo y `0021` listos |
+| **S8–S12** 01/12 → | ☐ 0/5 (el comando del 31/12 ya existe, #122) | ☐ 0/4 | ☐ 0/4 | 02/12 fin del grupo principal · 15/12 fin de la recolección |
+| **Total** | **10/19** | **8/14** | **12/17** | |
+
 <details>
 <summary><b>Elvis</b>: plataforma</summary>
 
