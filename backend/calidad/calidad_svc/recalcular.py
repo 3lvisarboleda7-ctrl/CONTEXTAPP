@@ -121,7 +121,7 @@ async def recalcular(
             )
 
     resumen: dict[str, dict] = {}
-    for (p, d), n in por_dia.items():
+    for (p, _dia), n in por_dia.items():
         r = resumen.setdefault(p, {"participante": p, "dias": 0, "ventanas": 0})
         r["dias"] += 1
         r["ventanas"] += n
