@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:contextapp/core/entorno.dart';
+import 'package:contextapp/datos/local/base_local.dart';
 import 'package:contextapp/datos/nativo/captura_nativa.dart';
 import 'package:contextapp/datos/remoto/participantes.dart';
 import 'package:contextapp/dominio/modelos/consentimiento.dart';
@@ -48,6 +51,86 @@ void main() {
 
   void aceptarUsoApps() =>
       participantes.vigentes[TipoConsentimiento.usoApps] = versionConsentimiento;
+
+  group('sin red (#106)', () {
+    late BaseLocal base;
+    setUp(() {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      base = BaseLocal(NativeDatabase.memory());
+    });
+    tearDown(() => base.close());
+
+    Onboarding conRecuerdo() => Onboarding(
+      participantes: participantes,
+      captura: CapturaNativa(),
+      entorno: Entorno.recoleccion,
+      base: base,
+    );
+
+    test('la primera vez, sin nada recordado, el error sigue: hace falta red', () async {
+      aceptarUsoApps();
+      participantes.sinRed = true;
+      await expectLater(conRecuerdo().siguientePaso(), throwsA(isA<Exception>()));
+    });
+
+    test('con red recuerda; sin red entra con lo recordado', () async {
+      aceptarUsoApps();
+      final o = conRecuerdo();
+      expect(await o.siguientePaso(), PasoOnboarding.listo);
+      expect(o.desdeRecuerdo, isFalse);
+
+      participantes.sinRed = true;
+      expect(await o.siguientePaso(), PasoOnboarding.listo);
+      expect(o.desdeRecuerdo, isTrue);
+    });
+
+    test('lo recordado vale solo para la misma cuenta', () async {
+      aceptarUsoApps();
+      await conRecuerdo().siguientePaso();
+      participantes
+        ..sinRed = true
+        ..uidLocal = 'uid-de-otra-cuenta';
+      await expectLater(conRecuerdo().siguientePaso(), throwsA(isA<Exception>()));
+    });
+
+    test('quien se retiró sigue retirado sin red', () async {
+      participantes.retirado = DateTime(2026, 11, 7);
+      await conRecuerdo().siguientePaso();
+      participantes.sinRed = true;
+      expect(await conRecuerdo().siguientePaso(), PasoOnboarding.retirado);
+    });
+
+    test('un consentimiento viejo recordado sigue pidiendo el texto nuevo', () async {
+      participantes.vigentes[TipoConsentimiento.usoApps] = '2026-10';
+      await conRecuerdo().siguientePaso();
+      participantes.sinRed = true;
+      expect(await conRecuerdo().siguientePaso(), PasoOnboarding.consentimiento);
+    });
+
+    test('si el servidor contesta con un error, no se usa lo recordado', () async {
+      aceptarUsoApps();
+      await conRecuerdo().siguientePaso();
+      participantes.errorDelServidor = true;
+      await expectLater(conRecuerdo().siguientePaso(), throwsA(isA<Exception>()));
+    });
+
+    testWidgets('si el servidor no contesta, a los 5 s entra con lo recordado', (tester) async {
+      aceptarUsoApps();
+      await tester.runAsync(() => conRecuerdo().siguientePaso());
+      participantes.retiradoColgado = Completer();
+      PasoOnboarding? paso;
+      final o = conRecuerdo();
+      unawaited(o.siguientePaso().then((p) => paso = p));
+
+      await tester.pump(Onboarding.limite - const Duration(seconds: 1));
+      expect(paso, isNull);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+      expect(paso, PasoOnboarding.listo);
+      expect(o.desdeRecuerdo, isTrue);
+    });
+  });
 
   group('siguientePaso', () {
     test('sin sesión pide el login', () async {

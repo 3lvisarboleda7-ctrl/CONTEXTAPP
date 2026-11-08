@@ -1,4 +1,11 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// El servidor no llegó a contestar: sin red, señal mala o tardó demasiado.
+/// Una respuesta del servidor, aunque sea un error, no cuenta: ese sí dijo algo.
+bool esFaltaDeRed(Object error) =>
+    error is TimeoutException || (error is! PostgrestException && error is! AuthException);
 
 /// Un mensaje que el participante entienda. Los participantes no son del
 /// equipo: "PostgrestException 42501" no les dice qué hacer.
@@ -13,7 +20,9 @@ String mensajeDeError(Object error) {
     return 'El servidor no aceptó la operación (${error.message}). Avísale al equipo.';
   }
   final texto = error.toString();
-  if (texto.contains('SocketException') || texto.contains('ClientException')) {
+  if (error is TimeoutException ||
+      texto.contains('SocketException') ||
+      texto.contains('ClientException')) {
     return 'Sin conexión a internet. Inténtalo otra vez.';
   }
   return 'Algo salió mal: $texto';

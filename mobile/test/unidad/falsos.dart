@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'package:contextapp/datos/remoto/participantes.dart';
 import 'package:contextapp/dominio/modelos/consentimiento.dart';
@@ -8,6 +11,23 @@ import 'package:contextapp/dominio/modelos/perfil.dart';
 class ParticipantesFalsos implements Participantes {
   @override
   bool haySesion = true;
+  @override
+  String? uidLocal = 'uid-p01';
+
+  /// El servidor no contesta: las consultas fallan como sin internet.
+  var sinRed = false;
+
+  /// El servidor contestó, pero con un error (RLS, permisos…).
+  var errorDelServidor = false;
+
+  /// Con señal mala la consulta del retiro no falla: se queda esperando.
+  Completer<DateTime?>? retiradoColgado;
+
+  void _alServidor() {
+    if (sinRed) throw const SocketException('sin red');
+    if (errorDelServidor) throw const PostgrestException(message: 'rechazado');
+  }
+
   final vigentes = <TipoConsentimiento, String>{};
   final otorgados = <TipoConsentimiento>[];
   bool perfilEnviado = false;
@@ -36,7 +56,11 @@ class ParticipantesFalsos implements Participantes {
   @override
   Future<void> cerrarSesion() async => haySesion = false;
   @override
-  Future<Map<TipoConsentimiento, String>> consentimientosVigentes() async => Map.of(vigentes);
+  Future<Map<TipoConsentimiento, String>> consentimientosVigentes() async {
+    _alServidor();
+    return Map.of(vigentes);
+  }
+
   @override
   Future<void> otorgar(TipoConsentimiento tipo) async {
     otorgados.add(tipo);
@@ -44,7 +68,11 @@ class ParticipantesFalsos implements Participantes {
   }
 
   @override
-  Future<bool> tienePerfil() async => perfilEnviado;
+  Future<bool> tienePerfil() async {
+    _alServidor();
+    return perfilEnviado;
+  }
+
   @override
   Future<void> guardarPerfil(Perfil perfil) async => perfilEnviado = true;
   @override
@@ -54,7 +82,10 @@ class ParticipantesFalsos implements Participantes {
     required String flavor,
   }) async => celular = {'modelo': modelo, 'versionAndroid': versionAndroid, 'flavor': flavor};
   @override
-  Future<String> codigo() async => 'P01';
+  Future<String> codigo() async {
+    _alServidor();
+    return 'P01';
+  }
 
   final revocados = <TipoConsentimiento>[];
   DateTime? retirado;
@@ -82,5 +113,9 @@ class ParticipantesFalsos implements Participantes {
   }
 
   @override
-  Future<DateTime?> retiradoEn() async => retirado;
+  Future<DateTime?> retiradoEn() async {
+    if (retiradoColgado case final c?) return c.future;
+    _alServidor();
+    return retirado;
+  }
 }
