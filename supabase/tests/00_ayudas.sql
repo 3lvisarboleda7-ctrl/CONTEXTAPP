@@ -106,6 +106,20 @@ as $fn$
   insert into auth.users (id, aud, role) values (uid, 'authenticated', 'authenticated');
 $fn$;
 
+-- ContextApp: deja al participante en su día [dia] de recolección (día 1 = hoy,
+-- en hora de Lima). Los simulacros solo se abren en los días 24 a 30 (0021), así
+-- que toda prueba que abre uno con sesión de participante empieza con
+--     select test_dia_de_recoleccion('1111…', 24);
+-- Llamar antes de test_como(), o después de reset role.
+create or replace function test_dia_de_recoleccion(uid uuid, dia int)
+returns void
+language sql
+as $fn$
+  update public.participantes
+  set inicio_recoleccion = now() - make_interval(days => dia - 1)
+  where id = uid;
+$fn$;
+
 -- ContextApp: un sobre válido, como lo arma la app antes de llamar a
 -- fn_publicar_evento. [tipo] va sin el prefijo pe.uni.contextapp., p. ej.
 -- 'uso.registrado.v1'. Para probar un sobre roto, modificar el resultado con
@@ -146,5 +160,6 @@ grant execute on function
   test_ok(text),
   test_como(text, uuid),
   test_usuario(uuid),
+  test_dia_de_recoleccion(uuid, int),
   test_sobre(text, jsonb, uuid)
 to public;

@@ -109,8 +109,9 @@ El detalle con criterio de "listo" por tarea está en [PLAN §14.1](../docs/PLAN
 
 - **Modo simulacro** (`ui/simulacro/`): un interruptor que marca todo lo capturado con `origen: simulacro` y el escenario (A o B), y emite `simulacro.iniciado` / `simulacro.terminado`. Es lo que genera las etiquetas de la evaluación: si falla, no hay conjuntos de prueba A y B.
 - **Marcar apps críticas propias:** el participante puede añadir apps a su lista de críticas, además del catálogo.
-- **Aviso de cobertura baja:** si `calidad.alerta` llegó para este participante, mostrarlo en la pantalla de estado con qué revisar.
-- **Estado al 02/11:** modo simulacro (#49), apps críticas propias (#50), aviso de autoencendido en Xiaomi (#48) y batería y tipo de conexión (`celular.muestreado`, #58) ya en `main`. El aviso de cobertura baja sigue pendiente.
+- **Aviso de cobertura baja:** si `calidad.alerta` llegó para este participante, mostrarlo en la pantalla de estado con qué revisar. **No se hará en esta recolección** (#94, cerrada el 08/11): necesita una APK para todos, la de noviembre ya se usó, y en diciembre llegaría con el grupo principal terminando. Mientras tanto, Elvis revisa la cobertura a diario en Grafana y escribe por WhatsApp. Queda como mejora para una versión futura: una tabla en Supabase que llene `relay_svc/vuelta.py` y una consulta en `EstadoPantalla`.
+- **Mensaje del simulacro rechazado:** desde la `0021`, el servidor rechaza abrir un simulacro fuera de los días 24 a 30 con la pista `fuera_de_ventana_simulacros`, pero `seccion_simulacro.dart` muestra cualquier error como «hace falta internet». En una próxima APK, mostrar «Tu semana de simulacros es del … al …» con esa pista.
+- **Estado al 08/11:** modo simulacro (#49), apps críticas propias (#50), aviso de autoencendido en Xiaomi (#48) y batería y tipo de conexión (`celular.muestreado`, #58) ya en `main`. El aviso de cobertura baja queda para después (#94).
 - Publicar la v1, con el consentimiento `2026-11` y el corte a los 30 días (plan 2.3), por *pull request* a `recoleccion`, avisando antes al grupo.
 
 ### S5–S7 (10/11–30/11): launcher e inferencia

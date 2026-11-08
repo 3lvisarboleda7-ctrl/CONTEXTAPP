@@ -7,6 +7,8 @@ begin;
 
 select test_usuario('11111111-1111-1111-1111-111111111111');
 select test_usuario('22222222-2222-2222-2222-222222222222');
+-- Abre un simulacro más abajo: solo se puede en los días 24 a 30 (0021).
+select test_dia_de_recoleccion('11111111-1111-1111-1111-111111111111', 24);
 
 -- Oposición: revocar avisa al bus --------------------------------------------
 select test_como('authenticated', '11111111-1111-1111-1111-111111111111');
