@@ -128,6 +128,15 @@ Future<void> _flujo(
       await tester.pumpAndSettle();
       expect(find.textContaining('Sin conexión'), findsNothing);
       expect(find.text('Todo en verde'), findsOneWidget);
+      expect(find.text('Participante …'), findsOneWidget, reason: 'el código lo da el servidor');
+
+      // Vuelve la señal y desliza para actualizar: aparece su código.
+      participantes.sinRed = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pumpAndSettle();
+      expect(find.text('Participante P01'), findsOneWidget);
 
       // Mientras tanto salió un texto nuevo del consentimiento. Al volver la
       // señal, la app vuelve a preguntar sola y lo muestra.

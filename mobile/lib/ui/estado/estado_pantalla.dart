@@ -29,7 +29,9 @@ class EstadoPantalla extends StatefulWidget {
   });
 
   final Entorno entorno;
-  final Future<String> codigo;
+
+  /// El código P01…: lo da el servidor. Se pide de nuevo hasta conseguirlo.
+  final Future<String> Function() codigo;
   final CapturaNativa captura;
   final Sincronizador sincronizador;
   final Privacidad privacidad;
@@ -44,7 +46,11 @@ typedef _Lectura = ({bool capturaActiva, List<Chequeo> chequeos, PeriodoSimulacr
 
 class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObserver {
   late Future<_Lectura> _lectura = _leer();
-  late Future<bool> _aceptoSimulacros = _leerAceptoSimulacros();
+
+  /// Lo que se le pregunta al servidor, aparte de lo del celular. Nulo: todavía
+  /// no se sabe (sin red). Se conserva lo último conocido si una consulta falla.
+  String? _codigo;
+  bool? _aceptaSimulacros;
 
   /// El último día lo sabe el servidor: se pide aparte para no frenar lo que
   /// se lee del celular. Se conserva el último conocido mientras llega otro.
@@ -58,7 +64,7 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
     WidgetsBinding.instance.addObserver(this);
     // Al abrir la app se envía lo pendiente sin esperar al worker.
     _sincronizar();
-    _leerRecoleccion();
+    _leerDelServidor();
   }
 
   @override
@@ -90,20 +96,39 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
     );
   }
 
+  /// Se llama al abrir y tras cada envío o recarga: si se entró sin red (#106),
+  /// así aparecen el código y los simulacros en cuanto vuelve la señal.
+  Future<void> _leerDelServidor() async {
+    await Future.wait([_leerRecoleccion(), _leerCodigo(), _leerAceptaSimulacros()]);
+  }
+
   Future<void> _leerRecoleccion() async {
     final recoleccion = await widget.privacidad.estadoRecoleccion();
     if (!mounted || recoleccion == null) return;
     setState(() => _recoleccion = recoleccion);
   }
 
+  /// No cambia: basta con conseguirlo una vez.
+  Future<void> _leerCodigo() async {
+    if (_codigo != null) return;
+    try {
+      final codigo = await widget.codigo().timeout(EstadoRecoleccion.limite);
+      if (mounted) setState(() => _codigo = codigo);
+    } catch (_) {
+      // Sin red: se queda «…» hasta la próxima recarga.
+    }
+  }
+
   /// El consentimiento de simulacros es por tipo de dato: sin él, el modo no
   /// aparece. Sin red no se puede saber, y tampoco se podría abrir uno.
-  Future<bool> _leerAceptoSimulacros() async {
-    if (widget.sincronizador.simulacros == null) return false;
+  Future<void> _leerAceptaSimulacros() async {
+    if (widget.sincronizador.simulacros == null) return;
     try {
-      return (await widget.privacidad.consentimientos()).containsKey(TipoConsentimiento.simulacros);
+      final vigentes = await widget.privacidad.consentimientos().timeout(EstadoRecoleccion.limite);
+      if (!mounted) return;
+      setState(() => _aceptaSimulacros = vigentes.containsKey(TipoConsentimiento.simulacros));
     } catch (_) {
-      return false;
+      // Se conserva lo último conocido.
     }
   }
 
@@ -111,7 +136,7 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
     setState(() {
       _lectura = _leer();
     });
-    _leerRecoleccion();
+    _leerDelServidor();
   }
 
   Future<void> _sincronizar() async {
@@ -134,7 +159,7 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
       _sinConexion = sinConexion;
       _lectura = _leer();
     });
-    _leerRecoleccion();
+    _leerDelServidor();
   }
 
   Future<void> _resolver(AccionChequeo accion) async {
@@ -185,7 +210,6 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
     );
     if (!mounted) return;
     // Pudo haber quitado o dado el consentimiento de simulacros allí.
-    _aceptoSimulacros = _leerAceptoSimulacros();
     _refrescar();
   }
 
@@ -217,7 +241,7 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
             child: ListView(
               children: [
                 _Panel(
-                  codigo: widget.codigo,
+                  codigo: _codigo,
                   chequeos: lectura?.chequeos,
                   terminada: _recoleccion?.terminada == true,
                 ),
@@ -240,20 +264,16 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
                             alResolver: c.accion == null ? null : () => _resolver(c.accion!),
                           ),
                         ],
-                      if (lectura != null && widget.sincronizador.simulacros != null)
-                        FutureBuilder(
-                          future: _aceptoSimulacros,
-                          builder: (context, acepto) =>
-                              lectura.simulacro == null && acepto.data != true
-                              ? const SizedBox.shrink()
-                              : Padding(
-                                  padding: const EdgeInsets.only(top: 20),
-                                  child: SeccionSimulacro(
-                                    simulacros: widget.sincronizador.simulacros!,
-                                    enCurso: lectura.simulacro,
-                                    alCambiar: _refrescar,
-                                  ),
-                                ),
+                      if (lectura != null &&
+                          widget.sincronizador.simulacros != null &&
+                          (lectura.simulacro != null || _aceptaSimulacros == true))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 20),
+                          child: SeccionSimulacro(
+                            simulacros: widget.sincronizador.simulacros!,
+                            enCurso: lectura.simulacro,
+                            alCambiar: _refrescar,
+                          ),
                         ),
                       const SizedBox(height: 12),
                       const NotaAlPie(
@@ -316,7 +336,8 @@ List<Chequeo> _primeroLoPendiente(List<Chequeo> chequeos) => [
 class _Panel extends StatelessWidget {
   const _Panel({required this.codigo, required this.chequeos, required this.terminada});
 
-  final Future<String> codigo;
+  /// Nulo mientras no se sabe.
+  final String? codigo;
 
   /// Nulo mientras se lee el estado.
   final List<Chequeo>? chequeos;
@@ -337,12 +358,9 @@ class _Panel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FutureBuilder(
-            future: codigo,
-            builder: (context, codigo) => Text(
-              'Participante ${codigo.data ?? '…'}',
-              style: estilos.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.6)),
-            ),
+          Text(
+            'Participante ${codigo ?? '…'}',
+            style: estilos.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.6)),
           ),
           const SizedBox(height: 24),
           if (terminada)

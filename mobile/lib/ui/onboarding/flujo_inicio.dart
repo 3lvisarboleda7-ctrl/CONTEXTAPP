@@ -215,7 +215,7 @@ class _FlujoInicioState extends State<FlujoInicio> with WidgetsBindingObserver {
       ),
       PasoOnboarding.listo => EstadoPantalla(
         entorno: _o.entorno,
-        codigo: _o.participantes.codigo(),
+        codigo: _o.participantes.codigo,
         captura: _o.captura,
         sincronizador: widget.sincronizador,
         privacidad: widget.privacidad,

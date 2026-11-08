@@ -82,7 +82,10 @@ class ParticipantesFalsos implements Participantes {
     required String flavor,
   }) async => celular = {'modelo': modelo, 'versionAndroid': versionAndroid, 'flavor': flavor};
   @override
-  Future<String> codigo() async => 'P01';
+  Future<String> codigo() async {
+    _alServidor();
+    return 'P01';
+  }
 
   final revocados = <TipoConsentimiento>[];
   DateTime? retirado;
