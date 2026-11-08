@@ -112,16 +112,18 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 ### Antes del 26/11, cuando empiezan los simulacros
 
-- [ ] Definir quién coordina (#42). El [protocolo](PROTOCOLO_SIMULACROS.md) aún dice «por definir».
-- [ ] Probar en un celular, con Steven: iniciar y terminar un simulacro, y abrir la copia de datos. La `0017` ya está en real y cambió esas reglas (S6). Steven preguntó en #42 si en dev o en real, y qué día.
-- [ ] Decidir con Juan qué hacer con los **simulacros abiertos antes de tiempo**. En real hay 4, de P15, P21 y P22, entre el 06 y el 07/11: tres de menos de 15 s y uno de P21 (B) de 60 min, con 16 eventos, 7 de ellos usos. Los abrió el propio dueño probando la app, pero `conjuntos.py` los pondría en `prueba_B` como si fueran de un impostor. Opciones: que `ml/` ignore los simulacros antes del 26/11, o anotarlos para excluirlos. Y avisar al grupo que no toquen el botón hasta su día de simulacro.
+- [x] Definir quién coordina (#42): Elvis (08/11). Está en el [protocolo](PROTOCOLO_SIMULACROS.md), con la consulta para ver la semana de cada participante.
+- [ ] Aplicar la `0021` en dev y en real: solo deja abrir simulacros en los días 24 a 30 (S13). Después, fijar el día 1 de la cuenta de prueba de Steven en dev (P01, Motorola Edge 50).
+- [ ] Probar en un celular, con Steven, en **dev** (#42): iniciar y terminar un simulacro, abrir la copia de datos, y los casos nuevos de la `0021` (día 23 rechazado, día 24 aceptado). Propuesto el jueves 12/11 o el viernes 13/11 a las 19:00.
+- [ ] Avisar al grupo que no usen el botón de simulacro hasta su semana (08/11, texto en #42).
 
 ### Del 10 al 16/11
 
-- [ ] Dar el visto bueno a `registro_modelos`, y decidir los dos pares de umbrales (recomendado: sí). Ver la decisión H.
-- [ ] Decidir con Juan el rango del puntaje (#96). Juan prefiere la opción 2: puntaje crudo, sin `maximum: 1`, también en los umbrales de `modelo.publicado` y en las columnas `numeric(8,6)`. Al 08/11 nadie emite `riesgo.evaluado` ni `modelo.publicado` (0 en real), así que se puede cambiar la v1 sin crear una v2.
-- [ ] Responder a Steven en #94. Recomendado: no este mes, porque necesita otra APK.
-- [ ] Definir los voluntarios del launcher y su consentimiento aparte (#66, decisión C).
+- [x] Dar el visto bueno a `registro_modelos` (08/11). **Un solo par de umbrales**, no dos: medido en la PC, las aperturas en movimiento de 7 días van de 8 a 361 por participante, y un P99 pide unas 1000. Ver la decisión H.
+- [x] Decidir el rango del puntaje (#96, 08/11): la opción 2 que propuso Juan. Puntaje crudo, `null` si no es finito, y el campo `modo` de #66 en el mismo cambio. Se cambia la v1 porque nadie la emite (0 en dev y en real).
+- [x] Responder a Steven en #94 y cerrarla (08/11): no en esta recolección. Necesita una APK, y la de noviembre ya se usó.
+- [x] Responder el modo sombra de #66 (08/11): día 1 en sombra, días 2 a 5 activo si la tasa de PIN no pasa del 10 %, y un botón para pausar. Voluntarios: modelo válido y 5 o más apps críticas al día.
+- [ ] Responder los puntos 2 a 4 de #66: texto del consentimiento aparte (decisión C), dev o real para instalarlo, y fechas.
 
 ### Fusionar, desplegar y aplicar
 
@@ -140,7 +142,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Desmarcar la condición de corriente alterna de la tarea `ContextApp respaldo`.
 - [x] Confirmar que el registro público está apagado en dev y en real (07/11). Punto 2 de #90.
 - [ ] Poner contraseña o deshabilitar las otras cuentas de Windows (S3).
-- [ ] Borrar las colas v1 (S4). En `http://127.0.0.1:15672` → **Queues**, abrir cada una → **Delete**: `historial.q`, `contexto.q`, `recomendaciones.q`, `prediccion.q` y sus `.dlq`. Antes, comprobar que tengan 0 consumidores.
+- [ ] Borrar las colas v1 (S4). **7 de 8 borradas el 08/11**, después de comprobar que todo lo que tenían ya estaba en la PC. Falta `historial.q`: guarda el único sobre de un cierre de sesión de P11 que la PC no aplicó. Primero se aplica ese sobre en la PC (el modo automático no dejó hacerlo a Claude), y después se borra.
 - [ ] Cambiar las horas activas de Windows, que siguen en 8–17.
 - [ ] Revisar qué hace la PC al cerrar la tapa.
 - [x] Cerrar #90 y borrar la rama `seguridad/auditoria-2026-11-06` (08/11).
@@ -149,7 +151,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 ## Steven
 
 - [x] Revisar `mobile/` de #97. Sin nada urgente. Se corrigió en `main` que la pantalla de estado y el inicio esperaban la respuesta del servidor sin límite: sale con la próxima APK, no antes.
-- [ ] Probar los simulacros contra la `0017`, con Elvis, antes del 26/11.
+- [ ] Probar los simulacros contra la `0017` y la `0021`, con Elvis, en dev, antes del 26/11 (#42).
 - [ ] Pasos de Samsung y Huawei en la guía, y los 8 paquetes del catálogo por ADB (#40).
 - [x] `Features.kt` y su paridad desde los eventos (M7, #95): los 128 vectores de Juan coinciden (< 1e-4). Falta conectarlo al launcher en S8.
 - [x] Que el CI corra `FeaturesTest.kt` (07/11, `kotlin.yml`): corre las 25 pruebas JVM de la app, incluidas las de captura de la APK de producción. Antes **ningún workflow lo corría**: `apk.yml` solo hace `flutter test`, y `paridad-android.yml` prueba los modelos ONNX, no las variables. Un cambio en `features.py` o en `Features.kt` podría romper la paridad sin que nada avise.
@@ -160,7 +162,9 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 - [x] Revisar `ml/` de #97: reparto 16/7/7, recorte al inicio y `extraccion.py`. Lo corrigió en #103: los conjuntos y el perfil cuentan desde `inicio_recoleccion`.
 - [x] Preparar los vectores sintéticos de datos crudos a variables (#95): [100 casos y 128 vectores](../ml/paridad/FEATURES.md). Steven implementó `Features.kt` y su paridad en #107.
-- [ ] Decidir con Elvis el rango del puntaje (#96).
+- [x] Decidir con Elvis el rango del puntaje (#96): la opción 2, que él propuso.
+- [ ] En `asignar_escenario`, contar un simulacro solo si empezó en los días 24 a 30 de su dueño y duró menos de 60 min (#42, S13). Saca de la evaluación los 4 abiertos antes de tiempo.
+- [ ] Antes del 03/12, comparar la regla de actividad actual con «el último estado en el que entró y del que no salió» (M13, #43).
 - [x] Marcar en #43 lo que ya está hecho (08/11, en un comentario). Su comentario aún da `Features.kt` como pendiente, pero ya está desde #107.
 - [ ] Decidir qué hacer con #121: está en borrador y solo servía para probar el CI. Cerrarlo, o pasarlo a revisión con su nota como fila de la tabla «Registro» de HALLAZGOS.
 - [x] Implementar el filtro de dueños válidos en `evaluar_todos` (M3): [28 días y 70 %](VALIDEZ_PARTICIPANTES_JUAN.md), con cobertura exportada y motivos. Volver a extraer antes de usarlo con el dataset real.
@@ -199,16 +203,18 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | G | Protección de ramas con GitHub Pro | No: la cuenta institucional usa otro correo. Riesgo aceptado (S7) |
 | I | Sesión de Windows del servidor | Basta con entrar tras cada reinicio. Riesgo aceptado (S8) |
 
-### Falta confirmar
+### Tomadas el 08/11
 
-- [ ] **H. Cómo entrega `ml/` el modelo a `registro_modelos`.** Juan se lo encargó a Elvis. Propuesta: una carpeta con `modelo.onnx` y `manifiesto.json`, y el comando `registro_svc.publicar` en la PC; `registro.q` queda para borrar al retirarse. Antes hay que resolver: el umbral máximo de 1 en el contrato (#96), la falta de `sha256`, un par de umbrales frente a dos, y el bucket `modelos`, que no existe.
+| Letra | Tema | Decisión |
+|---|---|---|
+| H | Cómo entrega `ml/` el modelo a `registro_modelos` | Una carpeta con `modelo.onnx` y `manifiesto.json`, y el comando `registro_svc.publicar` en la PC. Con `sha256` en el manifiesto y en `modelo.publicado`; la ruta, en la carpeta del participante dentro del bucket privado `modelos`; **un solo par de umbrales**, en la escala del modelo (#96). Contrato y migración en la `0022` |
 
 ## 31/12
 
 - [ ] Contar lo que queda (no cambia nada): `cd backend; uv run --env-file ../infra/.env python -m ingesta_svc.reduccion`.
 - [ ] Aplicar en la PC y en Supabase a la vez: `cd backend; uv run --env-file ../infra/.env python -m ingesta_svc.reduccion --aplicar`. Antes del 31/12 se niega. Debe terminar con «no quedó ninguna coordenada con más de 3 decimales». Reemplaza a `fn_reducir_precision_ubicaciones()`, que solo cubría `ubicaciones`.
 - [ ] Hacer un respaldo nuevo y borrar los anteriores en `C:\respaldos\contextapp`: tienen 4 decimales.
-- [ ] Borrar las colas v1 de RabbitMQ, si siguen (S4): sus mensajes tienen coordenadas.
+- [ ] Comprobar que `historial.q`, la última cola v1, ya no exista (S4): sus mensajes tienen coordenadas.
 - [ ] Limpiar los parquet de cada máquina, según la decisión D.
 
 ## Opcional

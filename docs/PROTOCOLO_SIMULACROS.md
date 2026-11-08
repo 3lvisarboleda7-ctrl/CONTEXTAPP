@@ -6,14 +6,22 @@ Estado: **propuesta por aprobar**, conforme a PLAN §6.5 y a los contratos exist
 
 El dueño debe haber aceptado específicamente los simulacros y estar presente. Se puede detener la actividad en cualquier momento. Verificar la cuenta y el entorno de la APK: una prueba técnica en dev no se convierte en dato del estudio. No compartir contraseñas ni anotarlas en esta ficha.
 
-El main actualizado ya implementa el modo simulacro. En Estado, pulsar **Iniciar un simulacro**, elegir A o B y después **Terminar simulacro**. Hace falta red para iniciar y consentimiento vigente. El límite automático es de 60 minutos; no reemplaza el cierre manual. Confirmar con Steven que la APK instalada incluye esa versión y conserva el estado durante la captura. Si esa función todavía no está lista, se puede ensayar el procedimiento en dev, pero no etiquetar manualmente eventos reales para hacerlos pasar por un simulacro oficial.
+El main actualizado ya implementa el modo simulacro. En Estado, pulsar **Iniciar un simulacro**, elegir A o B y después **Terminar simulacro**. Hace falta red para iniciar y consentimiento vigente. El límite automático es de 60 minutos; no reemplaza el cierre manual. **Desde la `0021`, el servidor solo deja abrir un simulacro entre el día 24 y el día 30 del participante.** Con la APK actual, el rechazo se ve como «No se pudo iniciar: hace falta internet»: si eso aparece en su semana, revisar primero el día 1 del participante (consulta de abajo), y recién después la conexión. Confirmar con Steven que la APK instalada incluye esa versión y conserva el estado durante la captura. Si esa función todavía no está lista, se puede ensayar el procedimiento en dev, pero no etiquetar manualmente eventos reales para hacerlos pasar por un simulacro oficial.
 
 ## Calendario y responsables
 
 - **Cuándo:** entre el 26/11 y el 15/12, en la semana de prueba de cada participante: los días 24 a 30 desde su primer envío (PLAN §6.2).
 - **Cuántos:** al menos 2 del escenario A y 2 del B por participante.
 - **Cuánto dura una ronda:** *propuesta:* de 5 a 10 minutos. Basta para abrir las apps del guion, y queda lejos del límite automático de 60 minutos.
-- **Quién coordina:** *por definir.* Una persona del equipo agenda las rondas, lleva las fichas y comprueba la recepción.
+- **Quién coordina:** Elvis (acordado en #42, 08/11). Agenda las rondas con cada participante, lleva las fichas y comprueba la recepción en Supabase y en la PC.
+
+La semana de cada participante, para agendar (proyecto real, solo lectura):
+
+```bash
+supabase db query --linked --project-ref yjzbktkovfjwdsxdmhst "select codigo, (inicio_recoleccion at time zone 'America/Lima')::date as dia_1, (fn_inicio_simulacros(inicio_recoleccion) at time zone 'America/Lima')::date as desde, (fn_fin_recoleccion(inicio_recoleccion) at time zone 'America/Lima')::date - 1 as hasta from participantes where retirado_en is null and inicio_recoleccion is not null order by desde"
+```
+
+**Prueba en dev con un celular** (antes del 26/11): la cuenta de prueba necesita un día 1, porque sin él la `0021` no deja abrir ninguno. Para probar el rechazo, ponerla en su día 23 (`now() - interval '22 days'`); para probar que abre, en su día 24 (`now() - interval '23 days'`). Nunca hacerlo en el proyecto real: ahí el día 1 lo fija el primer envío.
 
 ## Escenarios y rondas
 

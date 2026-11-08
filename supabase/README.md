@@ -105,10 +105,11 @@ supabase db push      # luego, enlazado al proyecto real
 | `0018_catalogo_apps_comunes.sql` | Carga 16 apps comunes, sobre todo redes sociales, sin marcarlas como críticas. No necesita APK: la app descarga el catálogo en cada sincronización | Nueva (06/11) |
 | `0019_fin_recoleccion.sql` | 30 días desde el primer envío real, con tope el 15/12 y en hora de Lima. Lo posterior se rechaza con `recoleccion_terminada`; lo capturado a tiempo tiene 3 días de gracia. `fn_estado_recoleccion` le da a la app su último día. En el real, `inicio_recoleccion` se corrige a mano con las fechas de la PC | Nueva (06/11) |
 | `0020_carrera_retiro.sql` | Un trigger toma la fila del participante con `for no key update` antes de insertar en el outbox y vuelve a mirar `retirado_en`: un envío simultáneo al retiro ya no sobrevive (punto 6 de #90). `for no key update` y no `for share`, porque con este el `update` de la `0019` podría trabar dos primeros envíos | Aplicada en dev y real (07/11) |
+| `0021_ventana_simulacros.sql` | Con sesión de participante, un simulacro solo se abre entre el día 24 y el día 30 (`fn_inicio_simulacros` y `fn_fin_recoleccion`, en hora de Lima); fuera de esa semana, o sin día 1, se rechaza con `fuera_de_ventana_simulacros`. Cerrar no mira la ventana, y el servicio sigue sin pasar por estos controles. Las pruebas que abren simulacros fijan el día con `test_dia_de_recoleccion` (S13) | Nueva (08/11) |
 
 La CLI no aplica una migración con un número menor que la última que ya está en el proyecto: por eso el reset en dev, y por eso los números siguen el orden en que se crean.
 
-**Estado al 07/11/2026:** dev y real, hasta la `0020`.
+**Estado al 08/11/2026:** dev y real, hasta la `0020`. La `0021` está por aplicar.
 
 **Aplicar en el proyecto real sin el SQL Editor,** que tiene un límite de líneas y agrega saltos de línea de Windows al pegar:
 

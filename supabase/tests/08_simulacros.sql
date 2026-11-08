@@ -3,6 +3,10 @@ begin;
 
 select test_usuario('11111111-1111-1111-1111-111111111111');
 select test_usuario('22222222-2222-2222-2222-222222222222');
+-- Los simulacros solo se abren en los días 24 a 30 (0021); 21_ventana_simulacros.sql
+-- prueba esa regla.
+select test_dia_de_recoleccion('11111111-1111-1111-1111-111111111111', 24);
+select test_dia_de_recoleccion('22222222-2222-2222-2222-222222222222', 24);
 
 select test_como('authenticated', '22222222-2222-2222-2222-222222222222');
 select fn_otorgar_consentimiento('simulacros', '2026-10');
