@@ -123,6 +123,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 ### Fusionar, desplegar y aplicar
 
+- [ ] Aplicar la `0020` en dev y después en real, con los pasos de `supabase/README.md`. Comprobar el efecto: que exista el trigger `bloquear_participante` antes de `controlar_recoleccion`, y seguir un evento real hasta la PC.
 - [x] Fusionar #74, #91, #73, #75, #76, #77, #78, #93 y #97.
 - [x] Revisar y fusionar #103 (07/11). Como los PRs de fork no disparan el CI, se corrió con `workflow_dispatch` sobre una rama temporal con el PR fusionado en `main`, y dio verde. Además, las 8 mutaciones de la corrección hicieron fallar alguna prueba.
 - [ ] Hacer que el CI corra en los PRs de Juan: hoy vienen de un fork y **ninguno ha disparado nunca un workflow**. Lo más simple es darle acceso de escritura y que abra sus ramas en este repo, como Steven. Mientras tanto, `gh workflow run ml.yml --ref <rama temporal>` antes de fusionar.
@@ -139,7 +140,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [ ] Borrar las colas v1 (S4). En `http://127.0.0.1:15672` → **Queues**, abrir cada una → **Delete**: `historial.q`, `contexto.q`, `recomendaciones.q`, `prediccion.q` y sus `.dlq`. Antes, comprobar que tengan 0 consumidores.
 - [ ] Cambiar las horas activas de Windows, que siguen en 8–17.
 - [ ] Revisar qué hace la PC al cerrar la tapa.
-- [ ] Cerrar #90: los puntos 1 y 3 están resueltos, el 4 se resolvió con la decisión E y el 5 no aplica. Solo queda el 6, de prioridad baja. **Ojo con la solución que sugiere la auditoría** (`for share` en `fn_publicar_evento`): desde la `0019`, el primer evento real hace `update participantes` en la misma transacción, y dos envíos simultáneos con `for share` se trabarían entre sí (*deadlock*). Usar `for no key update`: pone en fila los envíos del mismo participante (la app ya los manda de a uno) y hace esperar al retiro. Falta tu visto bueno, porque toca la función por la que entra todo.
+- [ ] Cerrar #90 cuando la `0020` esté en real: resuelve el punto 6 (S11), que era el último. Después, borrar la rama `seguridad/auditoria-2026-11-06`, como dice la issue.
 - [x] Marcar lo hecho en #40, #42 y #43, y corregir la fecha en el título de #42 (07/11). #42 queda con una casilla: falta quién coordina.
 
 ## Steven
