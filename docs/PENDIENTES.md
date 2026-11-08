@@ -20,7 +20,7 @@ Marcar una casilla cambia este archivo, así que entra con el siguiente PR o dir
 
 Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por integrante. **¿Debía estar?** marca lo que tenía fecha hasta la semana en curso. **Estado**: ✅ hecho, ◐ a medias (cuenta 0,5), ☐ falta, ⏩ adelantado. **Lo hizo** sale de los autores de los commits: no mide revisiones, pruebas en el celular ni soporte. Se actualiza en cada revisión de esta lista.
 
-Última actualización: **07/11/2026**, semana S4 (03–09/11; S4 cuenta completa).
+Última actualización: **07/11/2026 por la noche**, semana S4 (03–09/11; S4 cuenta completa). Los avances de esa noche (#105 a #112) no completan tareas del plan: van en «Fuera del plan».
 
 | Integrante | Tareas en el plan | Debían estar | Estado real | Hechas por él mismo | Cumplido de lo que debía estar |
 |---|---|---|---|---|---|
@@ -50,7 +50,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | S7 | Informe de calidad y lista de quién termina | ☐ | ☐ | — |
 | S8–S12 | Congelar, microservicios, informe y reducir coordenadas (5) | ☐ | ☐ | — |
 
-**Fuera del plan:** corte a los 30 días (#97); retirarse borra todo y copia completa (#75); el servidor controla simulacros y retirados (#76); recuperación sola ante cortes y consumidor cancelado (#69, #70, #91); bus de a uno y reposición de lo perdido (#57, #59); límite de 5000 eventos al día (#52); batería y conexión en la captura (#58); capacidad para 80 (#51); apps comunes en el catálogo (#93); seguridad (#46, puntos de #90); interfaz de la app y autoencendido de Xiaomi (#37, #38, #48); guía en PDF con QR (#68); controles de los modelos (#77); pendientes y hallazgos (#78, #100); publicación de las APK; script para prender y apagar la PC; operación diaria de la PC, cuentas y soporte a participantes.
+**Fuera del plan:** corte a los 30 días (#97); retirarse borra todo y copia completa (#75); el servidor controla simulacros y retirados (#76); recuperación sola ante cortes y consumidor cancelado (#69, #70, #91); bus de a uno y reposición de lo perdido (#57, #59); límite de 5000 eventos al día (#52); batería y conexión en la captura (#58); capacidad para 80 (#51); apps comunes en el catálogo (#93); seguridad (#46, puntos de #90); interfaz de la app y autoencendido de Xiaomi (#37, #38, #48); guía en PDF con QR (#68); controles de los modelos (#77); pendientes y hallazgos (#78, #100); publicación de las APK; script para prender y apagar la PC (#104); revisión de #103 con su CI y mutaciones; pruebas Kotlin en el CI (#111); carrera entre un envío y el retiro (#112, falta aplicar la `0020`); operación diaria de la PC, cuentas y soporte a participantes.
 
 </details>
 
@@ -71,7 +71,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | S7 | PIN y ocultamiento | ☐ | ◐ ⏩ política provisional | Steven (#92) |
 | S8–S11 | Modelos reales, launcher v2, prueba de campo y demo (4) | ☐ | ☐ | — |
 
-**Fuera del plan:** `Features.kt` con paridad contra `features.py`, solo en dev (M7, #107); diagrama de arquitectura (#82, #83); ícono de ContextApp (#80); app en vertical y apps críticas al instante (#86); guía completa hasta dejar la app recolectando (#88); versiones del 05 y 06/11 (#84, #87); aspecto del launcher en la hoja de ruta (#67); `NaN` del modelo como riesgo alto (M4).
+**Fuera del plan:** `Features.kt` con paridad contra `features.py`, solo en dev (M7, #107); diagrama de arquitectura (#82, #83); ícono de ContextApp (#80); app en vertical y apps críticas al instante (#86); guía completa hasta dejar la app recolectando (#88); versiones del 05 y 06/11 (#84, #87); la pantalla de estado no espera al servidor y abre sin internet (#105, #108); aspecto del launcher en la hoja de ruta (#67); `NaN` del modelo como riesgo alto (M4).
 
 </details>
 
@@ -94,7 +94,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | S6 | Exportación ONNX y vectores de paridad | ☐ | ✅ ⏩ | Juan (#8, #79, #102) |
 | S7–S11 | Pipeline final, evaluaciones, figuras y redacción (5) | ☐ | ☐ | — |
 
-**Fuera del plan:** piloto interno con ONNX y prueba en el emulador Android (#8, #64); hipótesis H1 y H2 (`HIPOTESIS_JUAN.md`); paridad del bosque en float32 (#79); vectores para `Features.kt` (#95, #102); inicio oficial en conjuntos y perfil (#103).
+**Fuera del plan:** piloto interno con ONNX y prueba en el emulador Android (#8, #64); hipótesis H1 y H2 (`HIPOTESIS_JUAN.md`); paridad del bosque en float32 (#79); vectores para `Features.kt` (#95, #102); inicio oficial en conjuntos y perfil (#103); filtro de dueños válidos y protocolo de congelamiento (M3, #109).
 
 </details>
 
