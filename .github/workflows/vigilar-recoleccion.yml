@@ -14,7 +14,9 @@ name: Vigilar recoleccion
 # dispara otros workflows, así que restaurarla nunca publica una APK.
 #
 # `prueba/vigilante-recoleccion` existe solo para probar este workflow de punta
-# a punta con un borrado de verdad, sin tocar producción.
+# a punta con un borrado de verdad, sin tocar producción. Esa se restaura con
+# otro nombre (`...-restaurada`), que nadie vigila: si volviera con el mismo,
+# cada borrado la traería de vuelta y no se podría limpiar nunca.
 
 on:
   delete:
@@ -47,6 +49,7 @@ jobs:
       REPO: ${{ github.repository }}
       RAMA: ${{ github.event_name == 'workflow_dispatch' && inputs.rama || github.event.ref }}
       QUIEN: ${{ github.actor }}
+      DESTINO: ${{ (github.event_name == 'workflow_dispatch' && inputs.rama || github.event.ref) == 'prueba/vigilante-recoleccion' && 'prueba/vigilante-recoleccion-restaurada' || (github.event_name == 'workflow_dispatch' && inputs.rama || github.event.ref) }}
 
     steps:
       - name: Comprobar que de verdad falta
@@ -80,8 +83,8 @@ jobs:
       - name: Recrearla en ese commit
         if: steps.falta.outputs.falta == 'si'
         run: |
-          gh api "repos/$REPO/git/refs" -f ref="refs/heads/$RAMA" -f sha="${{ steps.commit.outputs.sha }}" --silent
-          gh api "repos/$REPO/branches/$RAMA" --jq '"Restaurada: \(.name) en \(.commit.sha)"'
+          gh api "repos/$REPO/git/refs" -f ref="refs/heads/$DESTINO" -f sha="${{ steps.commit.outputs.sha }}" --silent
+          gh api "repos/$REPO/branches/$DESTINO" --jq '"Restaurada: \(.name) en \(.commit.sha)"'
 
       - name: Avisar con una issue
         if: steps.falta.outputs.falta == 'si'
@@ -89,6 +92,6 @@ jobs:
           gh issue create --repo "$REPO" --assignee 3lvisarboleda7-ctrl \
             --title "Se borró la rama $RAMA y se restauró sola" \
             --body "$(printf '%s\n\n%s\n\n%s\n' \
-              "La borró **$QUIEN**. El workflow *Vigilar recoleccion* la recreó en \`${{ steps.commit.outputs.sha }}\`, el mismo commit que tenía, sin publicar ninguna APK." \
+              "La borró **$QUIEN**. El workflow *Vigilar recoleccion* la recreó como \`$DESTINO\` en \`${{ steps.commit.outputs.sha }}\`, el mismo commit que tenía, sin publicar ninguna APK." \
               "Si fue al fusionar un PR de \`recoleccion\` → \`main\`: en ese PR **nunca se pulsa Delete branch** (README, flujo de ramas)." \
-              "Comprobar: \`git ls-remote --heads origin $RAMA\`. Cerrar esta issue cuando se haya revisado.")"
+              "Comprobar: \`git ls-remote --heads origin $DESTINO\`. Cerrar esta issue cuando se haya revisado.")"
