@@ -186,6 +186,8 @@ Es **el** panel del proyecto: dice si los participantes están capturando o no. 
 
 Se abre en http://localhost:3000 → carpeta *ContextApp* → **Cobertura de captura**.
 
+**Desde el 08/11 cuenta por la hora del evento (S14), así que hoy y ayer siempre se ven más bajos de lo que van a quedar:** los eventos llegan en tandas, y al 08/11 el 10 % tardaba más de 13 h y el 1 %, más de 23,6 h. Las alertas revisan anteayer por eso. Para un día, la cifra buena es la de dos días después. El historial anterior se recalculó con `cd backend; uv run --env-file ../infra/.env python -m calidad_svc.recalcular --aplicar` (sin `--aplicar`, solo muestra el antes y el después).
+
 | Fila | Qué mirar |
 |---|---|
 | De un vistazo | Participantes con datos hoy, válidos (≥ 28 días y ≥ 70 %), cobertura media de 7 días, alertas de ayer |

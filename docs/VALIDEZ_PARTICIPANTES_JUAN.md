@@ -7,6 +7,7 @@ que entran al informe y a la media entre participantes.
 
 - Al menos **28 fechas locales con datos** en los 30 días oficiales.
 - Al menos **70 % de las 2.880 ventanas esperadas** (30 × 96 ventanas de 15 min).
+  **Desde el 08/11, `calidad.cobertura_diaria` cuenta cada ventana por la hora del evento** (S14): antes la contaba por la hora de llegada, y Android manda los eventos en tandas (M15), así que con el 70 % habrían quedado fuera P04, P01 y P22 sin que les faltaran datos. El cálculo de `validez.py` no cambia: lee la misma tabla, que se recalculó desde la copia cruda con `calidad_svc.recalcular`.
   El límite es inclusivo: 2.016 ventanas pasan; 2.015 no.
 - Los días sin datos permanecen en el denominador. No se calcula el porcentaje
   solo sobre los días observados, porque ocultaría los días perdidos.

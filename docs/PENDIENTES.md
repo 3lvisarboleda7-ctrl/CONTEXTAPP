@@ -153,6 +153,8 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 ### Fusionar, desplegar y aplicar
 
+- [ ] **Desplegar el backend y recalcular la cobertura (S14)**, en ese orden: `docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --build`; comprobar que los eventos llegan; y después `cd backend; uv run --env-file ../infra/.env python -m calidad_svc.recalcular --aplicar`. Activa también el consumidor de `registro.q`.
+
 - [x] Restaurar `recoleccion` en `f86d429` (07/11 por la noche), con el workflow APK apagado mientras tanto: no se publicó nada. Se había borrado el 07/11 a las 03:32 (O2).
 - [x] Aplicar la `0020` en dev y en real (07/11, 23:25). Trigger `bloquear_participante` antes de `controlar_recoleccion` en los dos, y eventos reales llegaron a la PC un segundo después.
 - [x] Fusionar #74, #91, #73, #75, #76, #77, #78, #93 y #97.
@@ -223,7 +225,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Motor de política en Python (08/11, adelantado de S5): niveles, acción según el modo, sombra del día 1 con el límite del 10 % y al menos 5 evaluaciones, pausa, cambio de hábitos y recalibración (solo con ≥ 100 puntajes). 34 pruebas; 16 mutaciones detectadas o equivalentes. Deja 42 casos en `backend/adaptacion/politica_vectores.json` para probar `PoliticaProteccion.kt`.
 - [ ] Consumidor de adaptación desplegado (S6): `riesgo.evaluado` y «fui yo» → `eventos_riesgo`, con la tasa de PIN por día. Hoy `adaptacion.q` acumula mensajes sin consumidor.
 - [x] Lista de quién termina y cuándo (adelantada de S7 a S5): la consulta está en el [protocolo de congelamiento](PROTOCOLO_CONGELAMIENTO_JUAN.md). Repetirla el 17/11 con la instalación cerrada.
-- [ ] **Cobertura por hora del evento (S14, urgente)**: `calidad` cuenta por recepción y la regla del 70 % dejaría fuera a P04, P01 y P22. Cambiar el cálculo, recalcular el historial y avisar a Juan.
+- [x] **Cobertura por hora del evento (S14)**, en el código (08/11): cuenta por la hora del evento, las alertas revisan anteayer y `calidad_svc.recalcular` reconstruye el historial. 7 de 7 mutaciones detectadas.
 - [ ] Informe de calidad v1, semanal (adelantado de S7 a S6).
 - [ ] Script de congelamiento, ensayado sobre una copia (adelantado de S8 a S7).
 - [ ] Borrador del informe técnico y de arquitectura (adelantado de S11 a S7), y esqueleto del artículo en `paper/` (S6).
