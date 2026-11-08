@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:contextapp/datos/local/base_local.dart';
 import 'package:contextapp/datos/nativo/captura_nativa.dart';
+import 'package:contextapp/datos/remoto/participantes.dart';
 import 'package:contextapp/dominio/modelos/consentimiento.dart';
 import 'package:contextapp/servicios/privacidad.dart';
 import 'package:contextapp/ui/privacidad/privacidad_pantalla.dart';
@@ -40,6 +43,26 @@ void main() {
 
   Privacidad privacidad(ParticipantesFalsos p) =>
       Privacidad(participantes: p, captura: CapturaNativa(), base: base);
+
+  testWidgets('si el servidor no responde, el último día queda en nulo al vencer el límite', (
+    tester,
+  ) async {
+    final p = ParticipantesFalsos()..estadoColgado = Completer();
+    EstadoRecoleccion? leido = const EstadoRecoleccion(terminada: true);
+    var listo = false;
+    unawaited(
+      privacidad(p).estadoRecoleccion().then((r) {
+        leido = r;
+        listo = true;
+      }),
+    );
+
+    await tester.pump(EstadoRecoleccion.limite - const Duration(seconds: 1));
+    expect(listo, isFalse);
+    await tester.pump(const Duration(seconds: 2));
+    expect(listo, isTrue);
+    expect(leido, isNull);
+  });
 
   test('retirarse avisa al servidor, vacía el celular y cierra la sesión', () async {
     final p = ParticipantesFalsos();

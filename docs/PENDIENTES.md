@@ -142,10 +142,10 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 ## Steven
 
-- [ ] Revisar `mobile/` de #97. Ya está publicado: lo que aparezca va como arreglo urgente.
+- [x] Revisar `mobile/` de #97. Sin nada urgente. Se corrigió en `main` que la pantalla de estado y el inicio esperaban la respuesta del servidor sin límite: sale con la próxima APK, no antes.
 - [ ] Probar los simulacros contra la `0017`, con Elvis, antes del 26/11.
 - [ ] Pasos de Samsung y Huawei en la guía, y los 8 paquetes del catálogo por ADB (#40).
-- [ ] `Features.kt` y su paridad desde los eventos (M7, #95). Depende de los vectores de Juan.
+- [x] `Features.kt` y su paridad desde los eventos (M7, #95): los 128 vectores de Juan coinciden (< 1e-4). Falta conectarlo al launcher en S8.
 - [ ] Medir la latencia en un celular de gama media.
 - [x] Tratar un `NaN` del modelo como riesgo alto en el launcher (M4).
 
