@@ -89,6 +89,22 @@ jobs:
         working-directory: mobile/android
         run: gradle --no-daemon :app:testDevDebugUnitTest -Ptarget=lib/main_dev.dart
 
+      # Gradle no dice cuántas pruebas corrió: un verde con 0 pruebas pasaría
+      # inadvertido. Este paso las cuenta en los XML de JUnit y falla si no hay.
+      - name: Contar las pruebas
+        if: always()
+        run: |
+          shopt -s nullglob
+          xmls=(build/app/test-results/testDevDebugUnitTest/*.xml)
+          total=0
+          for x in "${xmls[@]}"; do
+            grep -o 'testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$x"
+            n=$(grep -o 'testsuite name="[^"]*" tests="[0-9]*"' "$x" | sed 's/.*tests="\([0-9]*\)"/\1/')
+            total=$((total + n))
+          done
+          echo "Total: $total pruebas en ${#xmls[@]} clases"
+          test "$total" -gt 0 || { echo "No corrió ninguna prueba"; exit 1; }
+
       - name: Guardar el informe si algo falla
         if: failure()
         uses: actions/upload-artifact@v4
