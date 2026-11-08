@@ -115,3 +115,13 @@ Al congelar el dataset hay que repetir M2, M6, M11 y la comparación del bosque 
 | 04/11/2026 | Escaneo de seguridad, permisos, retiro, copia, simulacros y modelos. PR #75, #76 y #77. Se restringieron los permisos de `.env` y de los respaldos |
 | 06/11/2026 | Ingesta trabada por un consumidor cancelado (O1). Comparación de repartos con 6 semillas (M11). Mutaciones del corte: servidor, app y `ml/`. Prueba conjunta de todos los PR |
 | 07/11/2026 | Despliegue de `backend` y `relay`. Corte probado en un celular real con dev. `0016`–`0019` ensayadas y aplicadas en real. APK `f86d429` publicada, inspeccionada y comprobada con P02. Respaldo comparado con la base |
+
+## Comprobación del CI de Juan
+
+08/11/2026. Se configura el remoto `equipo` y se documenta el flujo de ramas
+`juan/<tema>` dentro de `3lvisarboleda7-ctrl/CONTEXTAPP`, con PR a su `main`.
+La rama `juan/ci-repo-equipo` modifica la guía de `ml/` para comprobar el
+disparador existente de `ML` mediante el evento `pull_request`.
+
+Estado: pendiente de publicar el PR y comprobar su ejecución automática.
+Se registrará aquí la evidencia; no se cambian los workflows ni sus permisos.
