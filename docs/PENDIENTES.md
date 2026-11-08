@@ -113,8 +113,8 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 ### Antes del 26/11, cuando empiezan los simulacros
 
 - [x] Definir quién coordina (#42): Elvis (08/11). Está en el [protocolo](PROTOCOLO_SIMULACROS.md), con la consulta para ver la semana de cada participante.
-- [ ] Aplicar la `0021` en dev y en real: solo deja abrir simulacros en los días 24 a 30 (S13). Después, fijar el día 1 de la cuenta de prueba de Steven en dev (P01, Motorola Edge 50).
-- [ ] Aplicar la `0022` en dev y en real (#96, #66, decisión H). Las dos tablas que cambia están vacías; crea el bucket privado `modelos`.
+- [x] Aplicar la `0021` en dev y en real (08/11, ensayo y efectos comprobados): solo deja abrir simulacros en los días 24 a 30 (S13). Después, fijar el día 1 de la cuenta de prueba de Steven en dev (P01, Motorola Edge 50).
+- [ ] Aplicar la `0022` en real, cuando Juan responda en #125 sin objeciones. **En dev ya está** (08/11): bucket privado `modelos` y su política creados. El archivo de ensayo y el definitivo los regenera Claude si hace falta.
 - [ ] Probar en un celular, con Steven, en **dev** (#42): iniciar y terminar un simulacro, abrir la copia de datos, y los casos nuevos de la `0021` (día 23 rechazado, día 24 aceptado). Propuesto el jueves 12/11 o el viernes 13/11 a las 19:00.
 - [ ] Avisar al grupo que no usen el botón de simulacro hasta su semana (08/11, texto en #42).
 
@@ -143,7 +143,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Desmarcar la condición de corriente alterna de la tarea `ContextApp respaldo`.
 - [x] Confirmar que el registro público está apagado en dev y en real (07/11). Punto 2 de #90.
 - [ ] Poner contraseña o deshabilitar las otras cuentas de Windows (S3).
-- [ ] Borrar las colas v1 (S4). **7 de 8 borradas el 08/11**, después de comprobar que todo lo que tenían ya estaba en la PC. Falta `historial.q`: guarda el único sobre de un cierre de sesión de P11 que la PC no aplicó. Primero se aplica ese sobre en la PC (el modo automático no dejó hacerlo a Claude), y después se borra.
+- [x] Borrar las colas v1 (S4, 08/11): las 8. Antes se aplicó en la PC el único cierre de sesión que solo estaba en `historial.q`.
 - [ ] Cambiar las horas activas de Windows, que siguen en 8–17.
 - [ ] Revisar qué hace la PC al cerrar la tapa.
 - [x] Cerrar #90 y borrar la rama `seguridad/auditoria-2026-11-06` (08/11).
@@ -218,7 +218,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [ ] Contar lo que queda (no cambia nada): `cd backend; uv run --env-file ../infra/.env python -m ingesta_svc.reduccion`.
 - [ ] Aplicar en la PC y en Supabase a la vez: `cd backend; uv run --env-file ../infra/.env python -m ingesta_svc.reduccion --aplicar`. Antes del 31/12 se niega. Debe terminar con «no quedó ninguna coordenada con más de 3 decimales». Reemplaza a `fn_reducir_precision_ubicaciones()`, que solo cubría `ubicaciones`.
 - [ ] Hacer un respaldo nuevo y borrar los anteriores en `C:\respaldos\contextapp`: tienen 4 decimales.
-- [ ] Comprobar que `historial.q`, la última cola v1, ya no exista (S4): sus mensajes tienen coordenadas.
+- [x] Colas v1 de RabbitMQ (S4): borradas el 08/11.
 - [ ] Limpiar los parquet de cada máquina, según la decisión D.
 
 ## Opcional
