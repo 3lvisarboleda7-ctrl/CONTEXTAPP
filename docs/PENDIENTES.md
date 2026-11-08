@@ -2,7 +2,7 @@
 
 La lista viva del proyecto, por integrante. Se marca `[x]` al terminar, y lo terminado se queda para ver el avance. El detalle de cada hallazgo (`S1`, `M2`…) está en [HALLAZGOS.md](HALLAZGOS.md).
 
-Marcar una casilla cambia este archivo, así que entra con el siguiente PR o directo en la rama de trabajo. Última revisión: 07/11/2026.
+Marcar una casilla cambia este archivo, así que entra con el siguiente PR o directo en la rama de trabajo. Última revisión: 08/11/2026.
 
 ## Fechas que no se mueven
 
@@ -105,19 +105,21 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Publicar la APK con el consentimiento `2026-11` y el corte (07/11, `f86d429`). Es la cuarta de noviembre: no debe salir otra este mes, salvo emergencia.
 - [x] Comprobar la APK publicada en un celular real: P02 aceptó `2026-11`, envía eventos y Estado muestra su último día.
 - [x] Avisar al grupo de la actualización (08/11), y a P01, P21 y P22 por privado.
-- [ ] Seguir quién actualiza: en `consentimientos`, quien no tenga `version_texto = '2026-11'` vigente. Quien no actualice sigue capturando en su celular después de su último día.
-- [ ] Repartir las cuentas, hasta el 16/11. **Es el mayor riesgo:** 8 de 24 cuentas tienen datos (07/11), y el plan pide de 15 a 20 o más. Comprobar la contraseña de cada una antes de entregarla.
+- [ ] Seguir quién actualiza: en `consentimientos`, quien no tenga `version_texto = '2026-11'` vigente. Quien no actualice sigue capturando en su celular después de su último día. **Al 08/11, 08:20, faltan P01, P07 y P22**; P21 ya actualizó.
+- [ ] Repartir las cuentas, hasta el 16/11. **Es el mayor riesgo:** 8 de 24 cuentas tienen datos (08/11), y el plan pide de 15 a 20 o más. Comprobar la contraseña de cada una antes de entregarla.
+- [ ] Escribirle a P07: aceptó el consentimiento el 06/11 a las 18:53 y **nunca envió un dato** (0 en Supabase y en la PC). Lo más probable es que le falte un permiso o el autoencendido; que abra la app y deje la pantalla de estado en verde.
 - [ ] Hablar con el profesor: temor por el uso de los datos, carta, recolección extendida y simulacros. Llevar impresas la [carta](entrega/CARTA_PRESENTACION.pdf) para que la firme y la [hoja informativa](entrega/HOJA_INFORMATIVA.pdf). Pedirle también que valide el protocolo de simulacros.
 
 ### Antes del 26/11, cuando empiezan los simulacros
 
 - [ ] Definir quién coordina (#42). El [protocolo](PROTOCOLO_SIMULACROS.md) aún dice «por definir».
-- [ ] Probar en un celular, con Steven: iniciar y terminar un simulacro, y abrir la copia de datos. La `0017` ya está en real y cambió esas reglas (S6).
+- [ ] Probar en un celular, con Steven: iniciar y terminar un simulacro, y abrir la copia de datos. La `0017` ya está en real y cambió esas reglas (S6). Steven preguntó en #42 si en dev o en real, y qué día.
+- [ ] Decidir con Juan qué hacer con los **simulacros abiertos antes de tiempo**. En real hay 4, de P15, P21 y P22, entre el 06 y el 07/11: tres de menos de 15 s y uno de P21 (B) de 60 min, con 16 eventos, 7 de ellos usos. Los abrió el propio dueño probando la app, pero `conjuntos.py` los pondría en `prueba_B` como si fueran de un impostor. Opciones: que `ml/` ignore los simulacros antes del 26/11, o anotarlos para excluirlos. Y avisar al grupo que no toquen el botón hasta su día de simulacro.
 
 ### Del 10 al 16/11
 
 - [ ] Dar el visto bueno a `registro_modelos`, y decidir los dos pares de umbrales (recomendado: sí). Ver la decisión H.
-- [ ] Decidir con Juan el rango del puntaje (#96).
+- [ ] Decidir con Juan el rango del puntaje (#96). Juan prefiere la opción 2: puntaje crudo, sin `maximum: 1`, también en los umbrales de `modelo.publicado` y en las columnas `numeric(8,6)`. Al 08/11 nadie emite `riesgo.evaluado` ni `modelo.publicado` (0 en real), así que se puede cambiar la v1 sin crear una v2.
 - [ ] Responder a Steven en #94. Recomendado: no este mes, porque necesita otra APK.
 - [ ] Definir los voluntarios del launcher y su consentimiento aparte (#66, decisión C).
 
@@ -127,7 +129,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Aplicar la `0020` en dev y en real (07/11, 23:25). Trigger `bloquear_participante` antes de `controlar_recoleccion` en los dos, y eventos reales llegaron a la PC un segundo después.
 - [x] Fusionar #74, #91, #73, #75, #76, #77, #78, #93 y #97.
 - [x] Revisar y fusionar #103 (07/11). Como los PRs de fork no disparan el CI, se corrió con `workflow_dispatch` sobre una rama temporal con el PR fusionado en `main`, y dio verde. Además, las 8 mutaciones de la corrección hicieron fallar alguna prueba.
-- [ ] Hacer que el CI corra en los PRs de Juan: hoy vienen de un fork y **ninguno ha disparado nunca un workflow**. Juan **ya tiene acceso de escritura** (comprobado el 07/11): falta que suba sus ramas a este repo en vez de a su fork, como Steven. Los comandos están en el mensaje del 07/11. Mientras tanto, `gh workflow run ml.yml --ref <rama temporal>` antes de fusionar.
+- [x] Hacer que el CI corra en los PRs de Juan (08/11). Abrió #121 desde una rama de este repo, y `ml.yml` corrió solo y pasó: los PRs de fork ya no hacen falta.
 - [x] Desplegar `backend` y `relay` (07/11). La imagen anterior quedó como `contextapp-backend:previo`: borrarla cuando ya no haga falta.
 - [x] Comprobar que `paradas.q` y `paradas.dlq` queden en 0.
 - [x] Aplicar `0016`, `0017`, `0018` y `0019` en dev y en real (07/11), con el día 1 de las 7 cuentas que ya tenían datos.
@@ -159,7 +161,8 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Revisar `ml/` de #97: reparto 16/7/7, recorte al inicio y `extraccion.py`. Lo corrigió en #103: los conjuntos y el perfil cuentan desde `inicio_recoleccion`.
 - [x] Preparar los vectores sintéticos de datos crudos a variables (#95): [100 casos y 128 vectores](../ml/paridad/FEATURES.md). Steven implementó `Features.kt` y su paridad en #107.
 - [ ] Decidir con Elvis el rango del puntaje (#96).
-- [ ] Marcar en #43 lo que ya está hecho: `exportar_onnx.py` y `ml/paridad/` ya existen.
+- [x] Marcar en #43 lo que ya está hecho (08/11, en un comentario). Su comentario aún da `Features.kt` como pendiente, pero ya está desde #107.
+- [ ] Decidir qué hacer con #121: está en borrador y solo servía para probar el CI. Cerrarlo, o pasarlo a revisión con su nota como fila de la tabla «Registro» de HALLAZGOS.
 - [x] Implementar el filtro de dueños válidos en `evaluar_todos` (M3): [28 días y 70 %](VALIDEZ_PARTICIPANTES_JUAN.md), con cobertura exportada y motivos. Volver a extraer antes de usarlo con el dataset real.
 - [ ] Al congelar el 03/12, repetir con datos reales el reparto 16/7/7 (M11), la calibración (M2), la categoría anterior (M6) y la comparación del bosque (M8). [Procedimiento preparado](PROTOCOLO_CONGELAMIENTO_JUAN.md); pendiente de datos reales.
 - [x] Revisar #77 y decidir la configuración del bosque (M8).
