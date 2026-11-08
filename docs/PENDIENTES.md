@@ -20,11 +20,11 @@ Marcar una casilla cambia este archivo, así que entra con el siguiente PR o dir
 
 Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por integrante. **¿Debía estar?** marca lo que tenía fecha hasta la semana en curso. **Estado**: ✅ hecho, ◐ a medias (cuenta 0,5), ☐ falta, ⏩ adelantado. **Lo hizo** sale de los autores de los commits: no mide revisiones, pruebas en el celular ni soporte. Se actualiza en cada revisión de esta lista.
 
-Última actualización: **08/11/2026**, semana S4 (03–09/11; S4 cuenta completa). Los avances de esa noche (#105 a #112) no completan tareas del plan: van en «Fuera del plan».
+Última actualización: **08/11/2026 por la tarde**, semana S4 (03–09/11; S4 cuenta completa). De lo de la tarde (#122 a #126), solo el registro de modelos avanza una tarea del plan (◐, adelantada); el resto va en «Fuera del plan».
 
 | Integrante | Tareas en el plan | Debían estar | Estado real | Hechas por él mismo | Cumplido de lo que debía estar |
 |---|---|---|---|---|---|
-| **Elvis** | 19 | 10 (53 %) | 9,5 (**50 %**) | 9,5 (50 %) | 9,5 de 10 (**95 %**) |
+| **Elvis** | 19 | 10 (53 %) | 10 (**53 %**) | 10 (53 %) | 9,5 de 10 (**95 %**); falta la firma de la carta |
 | **Steven** | 14 | 7 (50 %) | 8 (**57 %**) | 6 (43 %) | 4,5 de 7 (**64 %**); va adelantado en el launcher |
 | **Juan** | 17 | 9 (53 %) | 12 (**71 %**) | 5,5 (32 %) | 9 de 9 (**100 %**) |
 | **Equipo** | ≥ 20 instalaciones al 03/11 | 20 | **8** cuentas con datos de 24 (**40 %** de la meta) | — | Mayor riesgo; la instalación cierra el 16/11 |
@@ -44,13 +44,13 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | S3 | Alertas de cobertura | ☑ | ✅ en el servidor; llevarlas al celular es #94 | Elvis |
 | S4 | Histórico en la PC, barrido y respaldo diario | ☑ | ✅ | Elvis |
 | S4 | Carta de presentación del profesor | ☑ | ◐ redactada el 08/11 ([PDF](entrega/CARTA_PRESENTACION.pdf)); falta la firma | Elvis |
-| S5 | Registro de modelos | ☐ | ☐ esqueleto | — |
+| S5 | Registro de modelos | ☐ | ◐ ⏩ contrato, `0022` (dev) y relay con `sha256` (#125); falta `registro_svc.publicar` | Elvis |
 | S5 | Motor de política | ☐ | ☐ | — |
 | S6 | Consumidor de adaptación | ☐ | ☐ esqueleto | — |
 | S7 | Informe de calidad y lista de quién termina | ☐ | ☐ | — |
 | S8–S12 | Congelar, microservicios, informe y reducir coordenadas (5) | ☐ | ☐ | — |
 
-**Fuera del plan:** corte a los 30 días (#97); retirarse borra todo y copia completa (#75); el servidor controla simulacros y retirados (#76); recuperación sola ante cortes y consumidor cancelado (#69, #70, #91); bus de a uno y reposición de lo perdido (#57, #59); límite de 5000 eventos al día (#52); batería y conexión en la captura (#58); capacidad para 80 (#51); apps comunes en el catálogo (#93); seguridad (#46, puntos de #90); interfaz de la app y autoencendido de Xiaomi (#37, #38, #48); guía en PDF con QR (#68); controles de los modelos (#77); pendientes y hallazgos (#78, #100); publicación de las APK; script para prender y apagar la PC (#104); revisión de #103 con su CI y mutaciones; pruebas Kotlin en el CI (#111); carrera entre un envío y el retiro (#112, falta aplicar la `0020`); operación diaria de la PC, cuentas y soporte a participantes.
+**Fuera del plan:** corte a los 30 días (#97); retirarse borra todo y copia completa (#75); el servidor controla simulacros y retirados (#76); recuperación sola ante cortes y consumidor cancelado (#69, #70, #91); bus de a uno y reposición de lo perdido (#57, #59); límite de 5000 eventos al día (#52); batería y conexión en la captura (#58); capacidad para 80 (#51); apps comunes en el catálogo (#93); seguridad (#46, puntos de #90); interfaz de la app y autoencendido de Xiaomi (#37, #38, #48); guía en PDF con QR (#68); controles de los modelos (#77); pendientes y hallazgos (#78, #100); publicación de las APK; script para prender y apagar la PC (#104); revisión de #103 con su CI y mutaciones; pruebas Kotlin en el CI (#111); carrera entre un envío y el retiro (#112, `0020` aplicada el 07/11); comando de reducción de coordenadas del 31/12 (#122); simulacros solo en los días 24 a 30 (`0021`, #124, aplicada en dev y real); colas v1 borradas tras comparar sus 18 032 mensajes con la PC (S4); mediciones de actividad, apps críticas y movimiento que decidieron #96, #66 y H (M13, M14); operación diaria de la PC, cuentas y soporte a participantes.
 
 </details>
 
@@ -90,7 +90,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | S4 | Hoja informativa con un evento real | ☑ | ✅ 08/11 ([PDF](entrega/HOJA_INFORMATIVA.pdf)), con un evento de ejemplo del contrato | Elvis |
 | S4 | Regresión logística, árbol y *k* vecinos | ☑ | ✅ en código | Elvis (#36) |
 | S5 | Los 6 algoritmos | ☐ | ✅ ⏩ son 7 | Elvis (#36) y Juan (#45) |
-| S5 | Protocolo de simulacros | ☐ | ✅ ⏩ falta quién coordina (Elvis) | Juan y Elvis (#72) |
+| S5 | Protocolo de simulacros | ☐ | ✅ ⏩ coordina Elvis (08/11), y la `0021` impone la semana de cada uno | Juan y Elvis (#72, #124) |
 | S6 | Exportación ONNX y vectores de paridad | ☐ | ✅ ⏩ | Juan (#8, #79, #102) |
 | S7–S11 | Pipeline final, evaluaciones, figuras y redacción (5) | ☐ | ☐ | — |
 
