@@ -127,7 +127,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Aplicar la `0020` en dev y en real (07/11, 23:25). Trigger `bloquear_participante` antes de `controlar_recoleccion` en los dos, y eventos reales llegaron a la PC un segundo después.
 - [x] Fusionar #74, #91, #73, #75, #76, #77, #78, #93 y #97.
 - [x] Revisar y fusionar #103 (07/11). Como los PRs de fork no disparan el CI, se corrió con `workflow_dispatch` sobre una rama temporal con el PR fusionado en `main`, y dio verde. Además, las 8 mutaciones de la corrección hicieron fallar alguna prueba.
-- [ ] Comprobar el CI de Juan con un PR desde una rama de este repo: remoto `equipo` configurado y flujo documentado en [ml/README.md](../ml/README.md#ramas-de-juan-y-ci-del-repositorio-del-equipo). Rama de comprobación: `juan/ci-repo-equipo` → `main`. Falta verificar la ejecución automática de `ML` y registrar su resultado.
+- [x] Comprobar el CI de Juan con ramas de este repo (08/11): remoto `equipo` configurado, [flujo documentado](../ml/README.md#ramas-de-juan-y-ci-del-repositorio-del-equipo) y [PR #121](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/121) desde `juan/ci-repo-equipo` a `main`, ambos en el repo del equipo. [ML se ejecutó automáticamente por `pull_request` y pasó](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/actions/runs/42451934365), sin `workflow_dispatch` ni rama temporal de integración.
 - [x] Desplegar `backend` y `relay` (07/11). La imagen anterior quedó como `contextapp-backend:previo`: borrarla cuando ya no haga falta.
 - [x] Comprobar que `paradas.q` y `paradas.dlq` queden en 0.
 - [x] Aplicar `0016`, `0017`, `0018` y `0019` en dev y en real (07/11), con el día 1 de las 7 cuentas que ya tenían datos.

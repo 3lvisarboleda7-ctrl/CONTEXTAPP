@@ -123,5 +123,10 @@ Al congelar el dataset hay que repetir M2, M6, M11 y la comparación del bosque 
 La rama `juan/ci-repo-equipo` modifica la guía de `ml/` para comprobar el
 disparador existente de `ML` mediante el evento `pull_request`.
 
-Estado: pendiente de publicar el PR y comprobar su ejecución automática.
-Se registrará aquí la evidencia; no se cambian los workflows ni sus permisos.
+Resultado: [PR #121](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/pull/121),
+autor `jc2709`, con origen y destino en el repo del equipo. El commit `9f14b38`
+disparó [ML automáticamente](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/actions/runs/42451934365)
+con evento `pull_request`: lint, pruebas y comandos terminaron en verde.
+No se utilizó `workflow_dispatch`, ni una rama temporal que fusionara el fork,
+ni se cambiaron los workflows o sus permisos. La comprobación se hizo en un
+PR en borrador; verificar el CI no requiere fusionar primero el cambio.
