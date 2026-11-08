@@ -207,9 +207,9 @@ Desarrollar y evaluar un modelo predictivo que, a partir de la correlación entr
 | Instalación y reclutamiento | 27/10 – 16/11 | Instalación en clase el 27/10, consentimiento y perfil. El 16/11 es el último día que permite completar 30 días antes del tope |
 | **Recolección** | **30 días por participante, tope 15/12** | Uso normal del celular, sin intervención. El día 1 es el de su primer envío de datos, y lo fija el servidor (`0019_fin_recoleccion.sql`). Al pasar el día 30, el servidor rechaza lo nuevo y la app deja de capturar. P11 cuenta desde su regreso, el 03/11 |
 | Simulacros | 26/11 – 15/12 | Cada participante, dentro de **su** semana de prueba (días 24 a 30 desde su primer envío) |
-| Congelamiento del dataset | 03/12 (grupo principal) y 16/12 (todos) | El 03/12 se congela a quienes ya cumplieron 30 días (P02, P04 y P11 terminan el 02/12); el 16/12, al resto |
+| Congelamiento del dataset | 03/12 (tanda 1), 07/12 (tanda 2) y 16/12 (todos) | El 03/12, quienes terminaron al 02/12 (P02, P04 y P11); el 07/12, quienes terminaron al 06/12 (P01, P15, P20, P21 y P22); el 16/12, el resto. La tanda 2 se agregó el 08/11: congelando solo el 03/12, la evaluación preliminar tendría 3 personas y la prueba de campo un solo voluntario posible (P04) |
 
-**Regla de la extensión.** La división temporal (§9.5) se cuenta desde el primer envío de **cada** participante, así que entrar tarde no cambia el protocolo: solo retrasa cuándo se puede evaluar a esa persona. Como impostores cruzados, todos cuentan en los días que se solapan. La evaluación final se corre dos veces: preliminar el 03/12 con quienes ya terminaron y definitiva el 16/12 con todos (§13.2).
+**Regla de la extensión.** La división temporal (§9.5) se cuenta desde el primer envío de **cada** participante, así que entrar tarde no cambia el protocolo: solo retrasa cuándo se puede evaluar a esa persona. Como impostores cruzados, todos cuentan en los días que se solapan. La evaluación se corre en tres cortes (§13.2): el 03/12 con la tanda 1, que estrena la cadena del modelo con datos reales; el 07/12 con las tandas 1 y 2, que es la evaluación preliminar; y del 16 al 18/12 con todos, la definitiva.
 
 ### 6.3 Consentimiento informado (una página, firmado)
 
@@ -624,15 +624,17 @@ gantt
   Recoleccion oficial               :crit, e3, 2026-10-27, 36d
   Recoleccion extendida (tardios)   :e5, 2026-12-02, 14d
   Simulacros A y B                  :e4, 2026-11-26, 20d
-  Dataset congelado (grupo principal) :milestone, m1, 2026-12-03, 0d
+  Dataset congelado (tanda 1)       :milestone, m1, 2026-12-03, 0d
+  Dataset congelado (tanda 2)       :milestone, m8, 2026-12-07, 0d
   Dataset congelado (todos)         :milestone, m6, 2026-12-16, 0d
   section Plataforma - Elvis
   Supabase, RLS y CI con flavors    :p1, 2026-10-11, 3d
   Relay, bus, ingesta y calidad     :p2, 2026-10-13, 14d
   Historico en la PC y barrido      :crit, p6, 2026-11-02, 8d
-  Registro de modelos               :p3, 2026-11-10, 7d
-  Motor de politica y adaptacion    :p4, 2026-11-10, 14d
-  Microservicios minimos            :p5, 2026-12-08, 7d
+  Registro de modelos               :p3, 2026-11-08, 7d
+  Motor de politica y adaptacion    :p4, 2026-11-08, 14d
+  Ensayo de la cadena del modelo    :crit, p7, 2026-11-17, 7d
+  Servicios desplegados            :p5, 2026-11-17, 7d
   section Celular - Steven
   APK v0 recolectora                :crit, c1, 2026-10-11, 3d
   APK v1 con modo simulacro         :c2, 2026-10-27, 14d
@@ -645,7 +647,7 @@ gantt
   Evaluacion preliminar             :m5, 2026-12-03, 7d
   Evaluacion definitiva, H1 y H2    :crit, m7, 2026-12-16, 6d
   section Cierre
-  Articulo e informe                :f1, 2026-12-15, 14d
+  Articulo e informe                :f1, 2026-11-17, 42d
   Ensayo y reto en vivo             :f2, 2026-12-22, 7d
 ```
 
@@ -658,14 +660,16 @@ gantt
 | **S2** | 20–26/10 | Continúan las tareas de S1 | Continúan las tareas de S1 | Continúan las tareas de S1 | Consentimiento, cuentas y rama `recoleccion` listos |
 | **S3** | 27/10–02/11 | Consumidor de paradas; exportación a parquet; alertas de cobertura | APK v1 (modo simulacro, marcar apps críticas) | Variables T, L y M; armado de conjuntos de prueba | **27/10: instalación en clase e inicio de la recolección.** 03/11: ≥ 20 instalaciones |
 | **S4** | 03–09/11 | **Histórico en la PC**: `ingesta` escribe `usos`, `sesiones`, `movimiento` y los eventos crudos en el Postgres local; barrido diario del outbox; respaldo diario (§8.5). Carta de presentación del profesor (§6.6) | Publicar v1 (10/11). Guía: paso para revisar los permisos y botón de copia de datos (§6.6). Soporte de instalación | `extraccion.py` lee de la PC además de Supabase. Hoja informativa con un evento real (§6.6). Regresión logística, árbol y *k* vecinos con 1 semana de datos | **03/11: confianza y extensión ante el profesor.** Pipeline de punta a punta |
-| **S5** | 10–16/11 | Registro de modelos (Storage + tabla `modelos`). Motor de política en Python (percentiles, niveles) y especificación para Kotlin | Esqueleto del launcher | Los 6 algoritmos con 2 semanas de datos (preliminar); protocolo de simulacros | **16/11: cierre de la instalación.** Demo de la arquitectura de eventos |
-| **S6** | 17–23/11 | Consumidor de adaptación ("fui yo", recalibración) | ONNX Runtime en el launcher con un modelo de prueba | Exportación ONNX y vectores de paridad | Resultados preliminares al profesor |
-| **S7** | 24–30/11 | Informe de calidad de datos; lista de quién termina y cuándo | Interfaz de PIN y ocultamiento | Pipeline final listo | **Simulacros A y B**, desde el 26/11 |
-| **S8** | 01–07/12 | Congelar al grupo principal (03/12) y publicar sus modelos | Integrar los modelos reales | **Evaluación preliminar** con el grupo principal: 3 conjuntos de prueba, ablación H1 | **02/12: fin de la recolección del grupo principal** |
-| **S9** | 08–14/12 | Microservicios mínimos (si se mantienen) | Launcher v2 completo y probado | Selección del modelo, interpretabilidad, figuras; simulacros de los tardíos | **Resultados preliminares al profesor** |
-| **S10** | 15–21/12 | Congelar a todos (16/12) y publicar los modelos finales; monitoreo de la prueba de campo | Prueba de campo (5 días): FRR real, latencia, batería | **Evaluación definitiva** con todos (16–18/12), análisis H2; redacción de métodos y resultados | **15/12: fin de la recolección extendida.** Borrador del artículo |
-| **S11** | 22–28/12 | Informe técnico y arquitectura | Demo y modo simulacro para el aula | Discusión y limitaciones | Ensayo general; preparación del reto en vivo |
-| **S12** | 29/12 → | Reducir coordenadas a 3 decimales (31/12) | — | — | **Presentación final** (fecha por confirmar) |
+| **S5** | 10–16/11 | Registro de modelos: `registro_svc.publicar` (carpeta de `ml/` → bucket `modelos` → `modelo.publicado`). Motor de política en Python (niveles, sombra del día 1, pausa), que es la especificación de `PoliticaProteccion.kt`. **Adelantado de S7:** lista de quién termina y cuándo. Cierre de las cuentas y carta firmada | Esqueleto del launcher (hecho). Prueba de simulacros en dev con Elvis. **Pendientes de S1:** pasos de Samsung y Huawei antes del 16/11, y medición de batería | Los 6 algoritmos y el protocolo de simulacros (hechos). `manifiesto.json` con `sha256` y un solo par de umbrales (decisión H). Regla de `asignar_escenario`: días 24 a 30 y menos de 60 min | **16/11: cierre de la instalación.** Demo de la arquitectura de eventos |
+| **S6** | 17–23/11 | Consumidor de adaptación desplegado ("fui yo", tasa de PIN, recalibración). **Ensayo de la cadena del modelo en dev**, con Steven. Calendario de simulacros: 2 visitas por persona, con una ronda A y una B en cada una. **Adelantado de S7:** informe de calidad v1, semanal. Decidir dónde corre la prueba de campo (#66), la degradación sin ubicación y el consentimiento de los voluntarios | ONNX Runtime con un modelo de prueba (hecho en dev). Launcher: descarga del modelo con `sha256`, `modo`, `puntaje: null`, pausa, "fui yo" y el recorrido eventos → `Features.kt` → puntaje (#43) | Exportación ONNX y paridad (hechas). **Adelantado de S7:** pipeline final, con una primera corrida sobre los datos reales a la fecha | **Resultados preliminares al profesor** (corrida de control, sin conclusiones). Cadena del modelo funcionando en dev |
+| **S7** | 24–30/11 | Coordinar los simulacros desde el 26/11, primero P02, P04 y P11. **Adelantado de S8:** script de congelamiento, ensayado sobre una copia. **Adelantado de S11:** borrador del informe técnico y de arquitectura | Sombra del día 1 y activación automática. PIN y ocultamiento completos. Latencia en un celular de gama media | Decidir M13 y M14 con la corrida de S6. **Adelantado de S9 y S10:** interpretabilidad, figuras, ablación H1 y H2, probadas sobre esa corrida | **Simulacros A y B**, desde el 26/11. Todo listo para congelar |
+| **S8** | 01–07/12 | **03/12: congelar la tanda 1** (P02, P04, P11) y publicar sus modelos. **07/12: congelar la tanda 2** (P01, P15, P20, P21, P22). Simulacros hasta el 06/12 | Integrar los modelos reales de la tanda 1 | Correr la cadena el 03/12 con la tanda 1. **Evaluación preliminar** con las tandas 1 y 2 el 07/12: 3 conjuntos de prueba y ablación H1 | **02/12: fin de la recolección de la tanda 1** |
+| **S9** | 08–14/12 | Publicar los modelos de la tanda 2 (09/12). Consentimiento de los voluntarios firmado. Simulacros de quienes instalaron tarde. Los servicios ya corren desde S6 | Launcher v2 completo y probado. **14/12: versión para el equipo y los voluntarios.** Guion de la demo para el aula | Selección del modelo, interpretabilidad y figuras; simulacros de los tardíos | **Resultados preliminares al profesor** |
+| **S10** | 15–21/12 | Congelar a todos (16/12) y publicar los modelos finales; monitoreo de la prueba de campo | Prueba de campo (5 días): día 1 en sombra (15/12); días 2 a 5 activo si la tasa de PIN del día 1 no pasa del 10 %. FRR real, latencia, batería | **Evaluación definitiva** con todos (16–18/12), análisis H2; métodos y resultados en el artículo | **15/12: fin de la recolección extendida.** Borrador del artículo |
+| **S11** | 22–28/12 | Cerrar el informe técnico y de arquitectura (borrador desde S7) | Demo y modo simulacro para el aula | Discusión y limitaciones | Ensayo general; preparación del reto en vivo |
+| **S12** | 29/12 → | Reducir coordenadas a 3 decimales (31/12) con `ingesta_svc.reduccion` (listo desde #122); respaldo nuevo, y borrar los anteriores y los parquet | — | — | **Presentación final** (fecha por confirmar) |
+
+**Ajuste del 08/11: adelantar todo lo que no dependa de los datos reales ni de fechas fijas.** La cadena del modelo (`ml/` → registro → bucket → launcher → `riesgo.evaluado` → adaptación) se construye y se ensaya en dev en S6, con modelos entrenados con los datos reales a la fecha. Así, el 03/12 solo hay que correrla, no construirla. Lo que no se puede adelantar: congelar, publicar los modelos reales, la evaluación definitiva, los simulacros (días 24 a 30 de cada uno), la prueba de campo y la reducción del 31/12. **Artículo:** esqueleto e introducción en S6, métodos en S7, resultados preliminares en S8 y S9, borrador en S10 (los tres).
 
 ### 13.3 Puntos de control con el profesor (martes)
 
@@ -675,8 +679,8 @@ gantt
 | 03/11 | Primera semana (batería, cobertura); carta y hoja informativa (§6.6); extensión de la recolección (§6.2) y capacidad para 80 (§8.5) |
 | 16/11 | Cierre de la instalación, APK v1 y cobertura de la primera quincena |
 | 17/11 | Demo de la arquitectura de eventos y modelos preliminares |
-| 02/12 | Fin de la recolección del grupo principal: participantes válidos y estadísticas (congelado el 03/12) |
-| 08/12 | Resultados preliminares: comparación de algoritmos y H1 con el grupo principal |
+| 02/12 | Fin de la recolección de la tanda 1: participantes válidos y estadísticas (congelada el 03/12; la tanda 2, el 07/12) |
+| 08/12 | Resultados preliminares: comparación de algoritmos y H1 con las tandas 1 y 2 |
 | 22/12 | Resultados definitivos con todos (H1 y H2), launcher funcionando y borrador del artículo |
 
 ---

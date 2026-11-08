@@ -7,8 +7,11 @@ real congelado**. No contiene resultados ni afirma que las hipótesis se cumplan
 
 | Corte | Grupo | Uso |
 |---|---|---|
-| 03/12/2026 | Participantes cuyos treinta días ya terminaron al cierre del 02/12 | Evaluación preliminar |
+| 03/12/2026 | Tanda 1: participantes cuyos treinta días terminaron al cierre del 02/12 (P02, P04 y P11) | Estrenar la cadena del modelo con datos reales y publicar sus modelos |
+| 07/12/2026 | Tanda 2: los que terminaron al cierre del 06/12 (P01, P15, P20, P21 y P22) | **Evaluación preliminar** con las tandas 1 y 2, y modelos para los voluntarios de la prueba de campo |
 | 16/12/2026 | Resto de la recolección, con tope del 15/12 | Evaluación definitiva del 16 al 18/12 |
+
+La tanda 2 se agregó el 08/11 (PLAN §13.2). Congelando solo el 03/12, la evaluación preliminar tendría 3 personas y la prueba de campo un solo voluntario posible: P04, que con P01 son los únicos que abren 5 o más apps críticas al día. Cada tanda va en su propia carpeta de `ml/datos/` y no se mezcla con las otras.
 
 Antes de cada corte, confirmar con Elvis la lista de personas, su día oficial,
 su último día y los retiros. Una persona todavía en recolección no entra en el
