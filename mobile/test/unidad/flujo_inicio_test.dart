@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -21,12 +23,21 @@ import 'falsos.dart';
 /// Las pantallas se prueban por separado en `pantallas_onboarding_test.dart`.
 /// Aquí se prueba lo que las une: que cada paso lleve al siguiente.
 void main() {
-  testWidgets('del login a la pantalla de estado', (tester) async {
+  testWidgets('del login a la pantalla de estado', (tester) => _flujo(tester));
+
+  testWidgets('si el servidor no responde, la pantalla de estado no lo espera', (tester) async {
+    await _flujo(tester, servidorColgado: true);
+  });
+}
+
+Future<void> _flujo(WidgetTester tester, {bool servidorColgado = false}) async {
+  {
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     final participantes = ParticipantesFalsos()..haySesion = false;
+    if (servidorColgado) participantes.estadoColgado = Completer();
     var activa = true;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel(CapturaNativa.nombreCanal),
@@ -103,6 +114,26 @@ void main() {
       reason: 'antes del primer envío no hay fecha',
     );
 
+    if (servidorColgado) {
+      // Lo del celular ya se ve; la fecha aparece cuando el servidor contesta.
+      participantes.estadoColgado!.complete(EstadoRecoleccion(ultimoDia: DateTime(2026, 12, 2)));
+      await tester.pumpAndSettle();
+      expect(find.text('Tu participación termina el 02/12/2026.'), findsOneWidget);
+      // Y si nunca contesta, el límite la suelta sin errores.
+      participantes.estadoColgado = Completer();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(EstadoRecoleccion.limite + const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Todo en verde'), findsOneWidget);
+      expect(
+        find.text('Tu participación termina el 02/12/2026.'),
+        findsOneWidget,
+        reason: 'se conserva la última',
+      );
+      return;
+    }
+
     // El servidor ya fijó el día 1: la pantalla muestra el último día.
     participantes.recoleccion = EstadoRecoleccion(ultimoDia: DateTime(2026, 12, 2));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -123,5 +154,5 @@ void main() {
     expect(find.text('Participación terminada'), findsOneWidget);
     expect(find.text('Reanudar'), findsNothing);
     expect(find.textContaining('revisar'), findsNothing);
-  });
+  }
 }

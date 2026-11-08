@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:contextapp/datos/remoto/participantes.dart';
 import 'package:contextapp/dominio/modelos/consentimiento.dart';
 import 'package:contextapp/dominio/modelos/perfil.dart';
@@ -15,8 +17,13 @@ class ParticipantesFalsos implements Participantes {
   var recoleccion = const EstadoRecoleccion();
   var estadoFalla = false;
 
+  /// Con señal mala la consulta no falla: se queda esperando. Mientras no se
+  /// complete, así responde el servidor.
+  Completer<EstadoRecoleccion>? estadoColgado;
+
   @override
   Future<EstadoRecoleccion> estadoRecoleccion() async {
+    if (estadoColgado case final c?) return c.future;
     if (estadoFalla) throw Exception('sin red');
     return recoleccion;
   }

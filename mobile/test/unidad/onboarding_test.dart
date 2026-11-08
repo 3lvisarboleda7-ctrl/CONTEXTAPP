@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -163,6 +165,18 @@ void main() {
     await onboarding().alTerminar();
     expect(llamadasNativas, contains('pausar'));
     expect(llamadasNativas, isNot(contains('activar')));
+  });
+
+  testWidgets('si el servidor no responde, no frena el inicio: activa la captura', (tester) async {
+    participantes.estadoColgado = Completer();
+    var listo = false;
+    unawaited(onboarding().alTerminar().then((_) => listo = true));
+
+    await tester.pump(EstadoRecoleccion.limite - const Duration(seconds: 1));
+    expect(listo, isFalse);
+    await tester.pump(const Duration(seconds: 2));
+    expect(listo, isTrue);
+    expect(llamadasNativas, contains('activar'));
   });
 
   test('sin red no se sabe si terminó: la captura se activa', () async {
