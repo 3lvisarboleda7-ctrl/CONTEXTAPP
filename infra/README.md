@@ -34,11 +34,27 @@ Copy-Item infra/.env.example infra/.env   # solo la primera vez, y completar
 docker compose -f infra/docker-compose.fase1.yml up -d
 ```
 
-**El día a día**, para retomar y dejar:
+**El día a día**, para retomar y dejar, con el script `infra/proyecto.ps1`:
 
 ```powershell
-docker compose -f infra/docker-compose.fase1.yml start   # volver
-docker compose -f infra/docker-compose.fase1.yml stop    # dejar
+powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 prender   # al prender la PC
+powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 apagar    # antes de apagarla
+powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 estado    # chequeo, sin cambiar nada
+```
+
+| Acción | Qué hace |
+|---|---|
+| `prender` | Abre Docker Desktop si no responde (y avisa si está colgado), hace `start` de todo, incluido el perfil `servicios`, y espera a que Postgres y RabbitMQ estén *healthy*. Después sigue el vaciado tramo por tramo (outbox de Supabase → `ingesta.q` → `ingesta.eventos`): si un tramo no avanza en ~1,5 min, reinicia una vez ese servicio. Al final compara los conteos de las últimas 48 h entre Supabase y la PC, revisa las DLQ y respalda si el último respaldo tiene más de 12 h |
+| `apagar` | Respalda si hace falta y hace `stop` de todo: conserva datos y colas, y Postgres no arranca en recuperación la próxima vez |
+| `estado` | Contenedores, colas, DLQ, pendientes en Supabase, último guardado en la PC, conteos comparados y edad del último respaldo |
+
+`-ExecutionPolicy Bypass` hace falta porque Windows no deja correr scripts sin firmar por defecto. El archivo va en UTF-8 **con BOM**: sin él, PowerShell 5.1 rompe las tildes.
+
+A mano, el núcleo son estos dos comandos, con `--profile servicios` para incluir al relay y al backend:
+
+```powershell
+docker compose -f infra/docker-compose.fase1.yml --profile servicios start   # volver
+docker compose -f infra/docker-compose.fase1.yml --profile servicios stop    # dejar
 ```
 
 | Comando | Qué hace |
