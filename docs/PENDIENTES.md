@@ -124,6 +124,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] Avisar al grupo de la actualización (08/11), y a P01, P21 y P22 por privado.
 - [ ] Seguir quién actualiza: en `consentimientos`, quien no tenga `version_texto = '2026-11'` vigente. Quien no actualice sigue capturando en su celular después de su último día. **Al 08/11, 08:20, faltan P01, P07 y P22**; P21 ya actualizó.
 - [ ] Repartir las cuentas, hasta el 16/11. **Es el mayor riesgo:** 8 de 24 cuentas tienen datos (08/11), y el plan pide de 15 a 20 o más. Comprobar la contraseña de cada una antes de entregarla.
+- [ ] **Escribirle a P11:** con la cobertura ya bien medida, tiene 34 % por día completo (el resto, de 64 % a 86 %). Le faltan datos de verdad: casi seguro es el ahorro de batería de su marca. P01 (64 %) y P22 (65 %) están cerca del 70 %, y además no actualizaron la APK.
 - [ ] Escribirle a P07: aceptó el consentimiento el 06/11 a las 18:53 y **nunca envió un dato** (0 en Supabase y en la PC). Lo más probable es que le falte un permiso o el autoencendido; que abra la app y deje la pantalla de estado en verde.
 - [ ] Hablar con el profesor: temor por el uso de los datos, carta, recolección extendida y simulacros. Llevar impresas la [carta](entrega/CARTA_PRESENTACION.pdf) para que la firme y la [hoja informativa](entrega/HOJA_INFORMATIVA.pdf). Pedirle también que valide el protocolo de simulacros.
 
@@ -153,7 +154,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 ### Fusionar, desplegar y aplicar
 
-- [ ] **Desplegar el backend y recalcular la cobertura (S14)**, en ese orden: `docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --build`; comprobar que los eventos llegan; y después `cd backend; uv run --env-file ../infra/.env python -m calidad_svc.recalcular --aplicar`. Activa también el consumidor de `registro.q`.
+- [x] **Desplegar el backend y recalcular la cobertura (S14)** (08/11, 21:08). Supabase y la PC coinciden (7621); el consumidor de `registro.q` arrancó y procesó los 74 mensajes que esperaban. Cobertura por día completo después del recálculo: P04 84 %, P02 84 %, P20 86 %, P21 86 %, P22 65 %, P01 64 % y P11 34 %.
 
 - [x] Restaurar `recoleccion` en `f86d429` (07/11 por la noche), con el workflow APK apagado mientras tanto: no se publicó nada. Se había borrado el 07/11 a las 03:32 (O2).
 - [x] Aplicar la `0020` en dev y en real (07/11, 23:25). Trigger `bloquear_participante` antes de `controlar_recoleccion` en los dos, y eventos reales llegaron a la PC un segundo después.
