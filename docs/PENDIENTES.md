@@ -149,7 +149,8 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [ ] Ensayo de la cadena del modelo en dev, con Steven y Juan: un modelo de `ml/` → `registro_svc.publicar` → bucket → launcher → `riesgo.evaluado` → `eventos_riesgo`.
 - [ ] Calendario de simulacros: 8 participantes, 2 visitas cada uno con una ronda A y una B, de día, entre el 26/11 y el 06/12. Primero P02, P04 y P11, cuya semana cierra el 02/12.
 - [x] Decidir dónde corre la prueba de campo (decisión J: en dev) y la degradación sin ubicación (decisión K: el mismo modelo con el indicador), 08/11, con mediciones en la PC.
-- [ ] Texto del consentimiento de los voluntarios (decisión C): tiene que ser un documento aparte, porque `CONSENTIMIENTO.md` es lo que firman los 24 participantes.
+- [x] Borrador del consentimiento de los voluntarios (decisión C, 08/11): [CONSENTIMIENTO_LAUNCHER.md](CONSENTIMIENTO_LAUNCHER.md), aparte del que firman los participantes.
+- [ ] Completar lo que dice **[POR CONFIRMAR]** en ese borrador (fechas, plazo de borrado y recuperación del PIN, este último con Steven) y validarlo con el profesor antes de imprimirlo.
 - [ ] Resultados preliminares al profesor (hito de S6), con la corrida de control de Juan.
 
 ### Fusionar, desplegar y aplicar
@@ -229,7 +230,8 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 - [x] **Cobertura por hora del evento (S14)**, en el código (08/11): cuenta por la hora del evento, las alertas revisan anteayer y `calidad_svc.recalcular` reconstruye el historial. 7 de 7 mutaciones detectadas.
 - [ ] Informe de calidad v1, semanal (adelantado de S7 a S6).
 - [ ] Script de congelamiento, ensayado sobre una copia (adelantado de S8 a S7).
-- [ ] Borrador del informe técnico y de arquitectura (adelantado de S11 a S7), y esqueleto del artículo en `paper/` (S6).
+- [x] Borradores editables del informe técnico ([INFORME_TECNICO.md](INFORME_TECNICO.md), adelantado de S11) y del artículo ([paper/articulo.md](../paper/articulo.md), con introducción, trabajos relacionados y métodos), 08/11.
+- [ ] Completar las secciones **[PENDIENTE]** del artículo y del informe a medida que haya datos: métodos en S7, resultados en S8–S10.
 
 ## Decisiones
 

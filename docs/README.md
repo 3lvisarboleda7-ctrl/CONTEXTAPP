@@ -35,7 +35,9 @@ En [apoyo/](apoyo/) se conservan las comprobaciones y pendientes del equipo:
 | `PRIVACIDAD.md` | Elvis | Pendiente para S2, 26/10: tratamiento, derechos ARCO, retención e incidentes |
 | `PROTOCOLO_SIMULACROS.md` | Todos | Pendiente para S4, 09/11; detalle operativo en PLAN §6.5 |
 | [Diagrama de arquitectura](arquitectura/diagrama.png) | Steven | 05/11: celular, Supabase, PC del equipo, `ml/` y publicación; también [oscuro](arquitectura/diagrama-oscuro.png) y [HTML](arquitectura/diagrama.html) |
-| `ARQUITECTURA.md` | Elvis | Pendiente para S10 |
+| [INFORME_TECNICO.md](INFORME_TECNICO.md) | Elvis | **Borrador editable** (08/11): arquitectura, datos, seguridad, calidad, operación, pruebas y decisiones. Reemplaza al `ARQUITECTURA.md` pendiente |
+| [CONSENTIMIENTO_LAUNCHER.md](CONSENTIMIENTO_LAUNCHER.md) | Elvis | **Borrador editable** (08/11) del consentimiento de los voluntarios de la prueba de campo (decisión C). Faltan las fechas, el plazo de borrado y cómo se recupera el PIN, y validarlo con el profesor |
+| [paper/articulo.md](../paper/articulo.md) | Todos | **Borrador editable** (08/11): introducción, trabajos relacionados y métodos; resultados pendientes de los datos congelados |
 
 Las buenas prácticas están en [PLAN §18](PLAN.md#18-buenas-prácticas), [ramas y flujo de trabajo](../README.md#ramas-y-flujo-de-trabajo), [supabase/README.md](../supabase/README.md) y [contracts/README.md](../contracts/README.md). El catálogo de eventos está en [PLAN §8.3](PLAN.md#83-catálogo-de-eventos-cloudevents-10-prefijo-peunicontextapp) y los schemas en [contracts/](../contracts/).
 

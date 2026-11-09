@@ -1,0 +1,126 @@
+# Informe técnico y de arquitectura — ContextApp v2
+
+**BORRADOR EDITABLE** · 08/11/2026 · Responsable: Elvis (con Steven y Juan en sus secciones)
+
+> **Para el equipo.** Es el entregable de S11 (PLAN §13.2), adelantado a S7 porque la arquitectura ya no cambia. Reemplaza al `ARQUITECTURA.md` que figuraba como pendiente en el índice. Describe **cómo está hecho y por qué**; el detalle vivo sigue en los README de cada carpeta y en el código, así que aquí se resume y se enlaza, no se copia. Lo marcado **[PENDIENTE]** se completa con los datos o las pruebas finales.
+
+## 1. Qué es
+
+ContextApp es un **modelo predictivo de seguridad móvil**. Detecta si el uso del celular (dónde, cuándo y qué tipo de app) es del dueño o de otra persona, y en un *launcher* pide un PIN u oculta las apps críticas. **El modelo es el núcleo; la APK es el instrumento de recolección.** El problema, los objetivos y las hipótesis están en [PLAN §2 y §3](PLAN.md#2-problema-objetivos-y-beneficios).
+
+## 2. Arquitectura
+
+![Arquitectura de ContextApp](arquitectura/diagrama.png)
+
+```
+Celular (Flutter + Kotlin) ──RPC──▶ Supabase (fuente de verdad, outbox)
+                                        │ LISTEN/NOTIFY + barrido del outbox
+                                        ▼
+    PC del equipo: relay ──▶ RabbitMQ ──▶ ingesta · calidad · paradas · registro
+                                        │             └──▶ Postgres ──▶ Grafana
+                                        ▼
+                      ml/ (entrenamiento por lotes) ──▶ registro de modelos
+                                        │
+                                        ▼
+Celular ◀── ONNX + umbrales ── Supabase Storage (bucket privado `modelos`)
+```
+
+| Componente | Qué hace | Dónde |
+|---|---|---|
+| App de recolección | Captura uso de apps, desbloqueos, ubicación, movimiento y estado del celular; guarda en un *buffer* local y envía por RPC | [mobile/](../mobile/README.md) |
+| Supabase | Identidad, consentimientos, ubicaciones, simulacros, modelos y un *outbox* de 3 días. RLS en todas las tablas | [supabase/](../supabase/README.md) |
+| Relay | Lleva el outbox a RabbitMQ (*ida*) y escribe en Supabase lo que vuelve a la app, como `modelo.publicado` (*vuelta*) | `backend/relay/` |
+| Ingesta | Valida, normaliza y guarda el histórico (`usos`, `sesiones`, `movimiento` y la copia cruda de cada sobre) en la PC | `backend/ingesta/` |
+| Calidad | Cobertura por participante, que decide la validez, y alertas | `backend/calidad/` |
+| Paradas | Paradas y lugares habituales diarios, para vigilar la recolección | `backend/paradas/` |
+| Registro de modelos | Publica los modelos de `ml/` y borra del bucket los de quien se retira | `backend/registro_modelos/` |
+| Adaptación | Motor de política (niveles, sombra, cambio de hábitos, recalibración). [PENDIENTE: consumidor] | `backend/adaptacion/` |
+| `ml/` | Limpieza, paradas, variables, 7 algoritmos, evaluación, exportación ONNX y paridad | [ml/](../ml/README.md) |
+| Launcher (v2) | Inferencia ONNX en el celular y política de protección | `mobile/.../launcher/`, `inferencia/` |
+| Infraestructura | RabbitMQ, Postgres, Prometheus y Grafana en Docker Compose en la PC del equipo | [infra/](../infra/README.md) |
+
+### 2.1 El pipeline del curso
+
+| Etapa | Cómo se cubre |
+|---|---|
+| **Contexto** | Captura nativa en Kotlin (`UsoAppsCollector`, `UbicacionCollector`, `MovimientoCollector`) |
+| **Procesamiento** | Paradas y lugares habituales; variables de la sesión con el mismo cálculo en `features.py` y `Features.kt` |
+| **Decisión** | Puntaje del modelo ONNX en el celular y nivel según los percentiles del dueño |
+| **Adaptación** | Launcher: uso normal, PIN u ocultar; sombra del día 1; «fui yo»; cambio de hábitos y recalibración |
+
+### 2.2 Arquitectura orientada a eventos
+
+- **Contrato único:** 13 eventos CloudEvents 1.0 y un contrato de archivo, el manifiesto del modelo, todos en [contracts/](../contracts/README.md). Ningún productor ni consumidor se implementa sin su esquema, y el CI valida cada ejemplo.
+- **Bus:** RabbitMQ, *exchange* `contextapp.eventos` de tipo *topic*, colas *quorum* con su DLQ.
+- **Consumidores idempotentes** por `id` del evento.
+- **Coreografía del retiro:** `participante.retirado` hace que cada servicio borre lo suyo; el registro, además, los modelos del bucket.
+- **Un servicio no importa a otro.** Lo que dos piezas tienen que hacer igual va a `contextapp_comun`, como la escritura de `modelos`.
+
+## 3. Datos
+
+| Dónde | Qué | Por qué allí |
+|---|---|---|
+| Supabase | Identidad, consentimientos, ubicaciones, simulacros, modelos, outbox (3 días) | Es la fuente de verdad, y la app solo habla con Supabase |
+| PC del equipo | Histórico de `usos`, `sesiones`, `movimiento` y la copia cruda de cada sobre | Capacidad para 80 participantes en el plan gratuito (PLAN §8.5); respaldo diario |
+| `ml/datos/` | Extracciones y cortes congelados | Nunca en git; se borran después del 31/12 (decisión D) |
+
+**Reglas que explican casi todas las decisiones:**
+- **El celular nunca es autoridad** sobre nada que afecte el modelo, la privacidad o la identidad.
+- **Ninguna variable usa la identidad de la app.**
+- **Toda fecha se convierte a `America/Lima`** antes de contar días o ventanas.
+
+## 4. Seguridad y privacidad
+
+- **RLS en todas las tablas**, con pruebas SQL que se comprueban por mutación. Cada migración da sus propios permisos.
+- **El servidor controla** los simulacros (`0017`, `0021`), el retiro (`0020`), el corte a los 30 días (`0019`) y la ruta de los modelos (`0022`).
+- **Seudonimización:** el identificador es un UUID más un código `Pxx`, sin IMEI (ADR 0005). La hoja que vincula código y persona está fuera del sistema.
+- **Coordenadas a 4 decimales**, reducidas a 3 el 31/12 en Supabase y en la PC (`ingesta_svc.reduccion`, ADR 0004).
+- **Derechos del participante:** copia de sus datos, retiro con borrado en todas las bases y quitar un tipo de dato.
+- **Permisos de la APK congelados** desde el 13/10 (`permisos.yml`).
+- [PENDIENTE: resumen de las auditorías del 04/11 y del 06/11, y riesgos aceptados (HALLAZGOS).]
+
+## 5. Calidad de datos
+
+- **Validez:** ≥ 28 días con datos y ≥ 70 % de las ventanas de 15 min. Desde el 08/11, la ventana se cuenta **por la hora del evento**, acotada por la de llegada (S14). Contar por llegada medía cada cuánto hablaba el celular, no si faltaban datos.
+- **M15, captura espaciada:** Android espacia el trabajo periódico, y la ubicación falta en el 10 % a 92 % de las aperturas críticas. Se declara como limitación.
+- **Panel de cobertura en Grafana** y alertas por participante.
+- [PENDIENTE: informe de calidad final por participante, al congelar.]
+
+## 6. Operación
+
+- **Prender y apagar la PC:** `infra/proyecto.ps1 prender|apagar|estado`, con vaciado del outbox, comparación de conteos y respaldo.
+- **Respaldo diario** del histórico (`infra/respaldos/respaldar.sh`).
+- **Fallas conocidas:** síntoma, detección y contingencia en [infra/README.md](../infra/README.md#fallas-conocidas-y-qué-hacer).
+- **Ramas:** `main` con CI; `recoleccion` es producción y se protege con `vigilar-recoleccion.yml`.
+
+## 7. Pruebas y validación
+
+| Nivel | Qué | Dónde |
+|---|---|---|
+| Contratos | 13 eventos y el manifiesto, con ejemplos válidos e inválidos | `contratos.yml` |
+| SQL | Migraciones sobre una base desechable con la imagen de Supabase | `supabase-sql.yml` |
+| Backend | Unitarias e integración real (RabbitMQ y dos Postgres) | `backend.yml` |
+| `ml/` | Pruebas y paridad Python–ONNX; paridad en Android con emulador | `ml.yml`, `paridad-android.yml` |
+| App | `flutter test` y pruebas JVM, incluida la paridad de variables | `apk.yml`, `kotlin.yml` |
+
+**Cómo se valida cada cambio:**
+- **Mutaciones:** se rompe la regla y alguna prueba tiene que fallar, siempre con una línea base sin romper que pase. Las del 08/11 están registradas en HALLAZGOS.
+- **Comparar alternativas antes de decidir.**
+- **Seguir un evento real** hasta la PC después de cada despliegue.
+
+## 8. Decisiones
+
+- **ADR 0001–0005:** Supabase y RabbitMQ, CloudEvents, ubicación como hipótesis, coordenadas en el servidor, identificador sin IMEI.
+- **Decisiones A–K** de [PENDIENTES](PENDIENTES.md#decisiones). Las más recientes:
+  - H, entrega de modelos;
+  - J, prueba de campo en dev;
+  - K, degradación sin ubicación con el mismo modelo.
+
+## 9. Pendientes del informe
+
+[PENDIENTE: completar al cerrar la recolección.]
+
+- Resultados de la prueba de campo: FRR real, latencia y batería.
+- Capacidad usada al final.
+- Incidentes de operación.
+- Qué quedó para la Fase 2.
