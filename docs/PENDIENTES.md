@@ -43,18 +43,24 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 
 **Por semana** (hechas / tareas del plan; ◐ cuenta 0,5). Las tablas por integrante, abajo, dicen qué falta y quién lo hizo. Desde el 08/11 se adelanta todo lo que no depende de los datos reales ni de fechas fijas: qué se adelanta y a qué semana está en [PLAN §13.2](PLAN.md#132-detalle-semanal).
 
-| Semana | Elvis | Steven | Juan | Hito |
-|---|---|---|---|---|
-| **S0** 11–12/10 | ✅ 3/3 | ✅ 1/1 | ✅ 3/3 | ✅ APK v0 instalable |
-| **S1** 13–19/10 | ✅ 2/2 | ◐ 1,5/3: falta medir batería; guía sin Samsung ni Huawei | ✅ 1/1 | ✗ la instalación en clase del 13/10 no se hizo |
-| **S2** 20–26/10 | — (siguen las de S1) | — | — | ✅ consentimiento, cuentas y rama `recoleccion` |
-| **S3** 27/10–02/11 | ✅ 3/3 | ✅ 1/1 | ✅ 2/2 | ✗ ≥ 20 instalaciones al 03/11: hay **8** |
-| **S4** 03–09/11 *(en curso)* | ◐ 1,5/2: falta la firma de la carta | ✅ 2/2 | ✅ 3/3 | ✅ pipeline de punta a punta · ⏳ reunión con el profesor |
-| **S5** 10–16/11 | ✅ 2/2 ⏩ registro de modelos y motor de política | ✅ 1/1 ⏩ | ✅ 2/2 ⏩ | ⚠️ 16/11: cierre de la instalación |
-| **S6** 17–23/11 | ☐ 0/1 (adaptación, esqueleto) | ✅ 1/1 ⏩ (solo dev) | ✅ 1/1 ⏩ | Resultados preliminares al profesor |
-| **S7** 24–30/11 | ◐ 0,5/1 ⏩ lista de quién termina; falta el informe de calidad | ◐ 0,5/1 ⏩ (política provisional) | ☐ 0/1 | Simulacros desde el 26/11: protocolo y `0021` listos |
-| **S8–S12** 01/12 → | ☐ 0/5 (el comando del 31/12 ya existe, #122) | ☐ 0/4 | ☐ 0/4 | 03/12 y 07/12: congelar las tandas 1 y 2 · 14/12 launcher v2 · 15/12 fin de la recolección |
-| **Total** | **12/19** | **8/14** | **12/17** | |
+| Semana | 👤 Elvis | 👤 Steven | 👤 Juan | 🏁 Hito | 📊 Semana |
+|---|---|---|---|---|:---:|
+| **S0** 11–12/10 | ✅ Migraciones y RLS<br>✅ CI y QR<br>✅ Consentimiento | ✅ APK v0 | ✅ Alcance<br>✅ Guía<br>✅ Entorno de Python | ✅ APK v0 instalable | 🟩 **100 %** |
+| **S1** 13–19/10 | ✅ Relay, ingesta y calidad<br>✅ Panel de cobertura | ✅ Errores del piloto<br>⬜ Medir batería<br>🟨 Pasos por marca | ✅ GPS y paradas *(Elvis)* | ❌ Instalación del 13/10 | 🟨 **75 %** |
+| **S2** 20–26/10 | — siguen las de S1 | — | — | ✅ Cuentas y `recoleccion` | — |
+| **S3** 27/10–02/11 | ✅ Consumidor de paradas<br>✅ Parquet<br>✅ Alertas | ✅ APK v1 *(Elvis)* | ✅ Variables T, L y M<br>✅ Conjuntos *(Elvis)* | ❌ ≥ 20 instalaciones (hay 8) | 🟩 **100 %** |
+| **S4** 03–09/11 ⏳ | ✅ Histórico en la PC<br>🟨 Carta (falta la firma) | ✅ Publicar la v1 *(Elvis)*<br>✅ Permisos y copia | ✅ Extracción *(Elvis)*<br>✅ Hoja informativa *(Elvis)*<br>✅ 3 algoritmos *(Elvis)* | ✅ Pipeline completo<br>⏳ Profesor (martes) | 🟩 **93 %** |
+| **S5** 10–16/11 | ✅⏩ Registro de modelos<br>✅⏩ Motor de política | ✅⏩ Esqueleto del launcher | ✅⏩ 7 algoritmos<br>✅⏩ Protocolo de simulacros | ⚠️ 16/11: cierre de la instalación | 🟩 **100 %** |
+| **S6** 17–23/11 | ⬜ Consumidor de adaptación | ✅⏩ ONNX en el celular | ✅⏩ ONNX y paridad | ⬜ Preliminares al profesor | 🟨 **67 %** |
+| **S7** 24–30/11 | 🟨⏩ Informe de calidad y lista | 🟨⏩ PIN y ocultamiento | ⬜ Pipeline final | ⬜ Simulacros desde el 26/11 | 🟨 **33 %** |
+| **S8** 01–07/12 | ⬜ Congelar 03/12 y 07/12, publicar modelos | ⬜ Modelos reales | ⬜ Evaluación preliminar y H1 | ⬜ Fin de la tanda 1 | ⬜ **0 %** |
+| **S9** 08–14/12 | ⬜ Modelos de la tanda 2 y voluntarios | ⬜ Launcher v2 (14/12) | ⬜ Selección y figuras | ⬜ Preliminares al profesor | ⬜ **0 %** |
+| **S10** 15–21/12 | ⬜ Congelar a todos y vigilar la prueba de campo | ⬜ Prueba de campo | ⬜ Evaluación definitiva y H2 | ⬜ Fin de la recolección y borrador del artículo | ⬜ **0 %** |
+| **S11** 22–28/12 | ⬜ Informe técnico *(borrador listo)* | ⬜ Demo en el aula | ⬜ Discusión | ⬜ Ensayo general | ⬜ **0 %** |
+| **S12** 29/12 → | ⬜ Reducir coordenadas *(comando listo)* | — | — | ⬜ Presentación final | ⬜ **0 %** |
+| **📊 Total** | 🟩 **12/19 · 63 %** | 🟩 **8/14 · 57 %** | 🟩 **12/17 · 71 %** | | 🟩 **32/50 · 64 %** |
+
+**Leyenda:** ✅ hecho · 🟨 a medias · ⬜ falta · ⏩ adelantado · ⏳ en curso · ❌ hito no cumplido. *(Elvis)* = la tarea es de otro integrante, pero la hizo Elvis. Las semanas 🟩 tienen 90 % o más; las 🟨 están por debajo.
 
 <details>
 <summary><b>Elvis</b>: plataforma</summary>
