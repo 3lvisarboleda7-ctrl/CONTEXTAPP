@@ -111,6 +111,47 @@ Sigue el cronograma del [PLAN §13.2](../docs/PLAN.md#132-detalle-semanal). Adem
 
 **Cómo trabajar.** Una rama por tema (`juan/<tema>`) y *pull request* a `main` ([README → Ramas](../README.md#ramas-y-flujo-de-trabajo)). Para preparar el entorno: `uv sync` en `ml/` y en `backend/`.
 
+### Ramas de Juan y CI del repositorio del equipo
+
+Publicar las ramas en `3lvisarboleda7-ctrl/CONTEXTAPP`. El origen y el destino
+del PR deben ser ese repositorio: rama `juan/<tema>` → `main`. Así las
+comprobaciones se ejecutan y se revisan en el repositorio del equipo.
+
+Una sola vez, desde la carpeta local del proyecto, añadir el remoto si todavía
+no existe y comprobar su dirección:
+
+```console
+git remote add equipo https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP.git
+git remote get-url equipo
+```
+
+Para cada tema, con los cambios anteriores guardados:
+
+```console
+git fetch equipo
+git switch -c juan/<tema> equipo/main
+```
+
+Después de hacer los cambios, comprobarlos y crear los commits:
+
+```console
+git push -u equipo juan/<tema>
+```
+
+Abrir el enlace para crear el PR que muestra Git al publicar la rama y elegir
+`main` como destino en el repo del equipo. Si está instalada y autenticada la
+CLI de GitHub, también se puede usar:
+
+```console
+gh pr create --repo 3lvisarboleda7-ctrl/CONTEXTAPP --base main --head juan/<tema>
+```
+
+Un PR que modifica `ml/**` o `.github/workflows/ml.yml` dispara el workflow
+`ML` automáticamente, incluso en borrador. Comprobar en el PR que la ejecución
+pertenece al repositorio del equipo, que su evento es `pull_request` y que
+termina en verde antes de fusionar. Los workflows se filtran por las rutas
+cambiadas: no se espera que todos corran en un PR solo de documentación.
+
 > **Entrega de modelos (decisión H, 08/11):** cada modelo va en su carpeta, con `modelo.onnx` y `manifiesto.json` según [`contracts/archivos/manifiesto_modelo.v1.json`](../contracts/archivos/manifiesto_modelo.v1.json). El manifiesto lleva el `sha256`, el tamaño, un solo par de umbrales en la escala del modelo, la paridad (error máximo ≤ 1e-4 en los vectores) y la trazabilidad (corte y commit). Elvis lo publica con `python -m registro_svc.publicar <carpeta>` (backend/README.md), que rechaza la carpeta si algo no cuadra.
 
 > **Fechas del plan 2.3 (06/11):** cada participante recolecta 30 días desde su primer envío (instalación hasta el 16/11, tope 15/12). El dataset se congela en tres cortes (ajuste del 08/11): el 03/12 la tanda 1 (estrena la cadena del modelo), el 07/12 la tanda 2 (evaluación preliminar con las dos) y el 16/12 todos (evaluación definitiva, 16–18/12). El histórico de uso vive en la PC: `extraccion.py` lee de las dos bases. Desde el 27/10, Elvis lleva esta hoja de ruta; S1 y S2 (limpieza, paradas, variables y conjuntos) quedaron hechas el 27/10 con datos inventados y falta validarlas con datos reales.
