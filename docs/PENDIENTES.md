@@ -31,6 +31,16 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | **Juan** | 17 | 9 (53 %) | 12 (**71 %**) | 5,5 (32 %) | 9 de 9 (**100 %**) |
 | **Equipo** | ≥ 20 instalaciones al 03/11 | 20 | **8** cuentas con datos de 24 (**40 %** de la meta) | — | Mayor riesgo; la instalación cierra el 16/11 |
 
+**Aporte real de cada uno** (08/11, 22:10). La tabla de arriba mide si **las tareas de cada uno** van al día, y se las acredita a su dueño aunque las haya hecho otro. Esta mide **quién hizo el trabajo**, incluido lo que está fuera del plan: configuraciones, despliegues, migraciones aplicadas, cuentas, seguridad y soporte.
+
+| Integrante | Tareas del plan que hizo (de cualquiera) | Trabajos fuera del plan | Casillas cumplidas en esta lista | PR fusionados | Commits en `main` |
+|---|---|---|---|---|---|
+| **Elvis** | 21,1 de 32 (**66 %**) | 24 | 38 | 76 de 108 (**70 %**) | 91 de 137 (**66 %**) |
+| **Steven** | 5,6 de 32 (**17 %**) | 9 | 4 | 23 de 108 (**21 %**) | 21 de 137 (**15 %**) |
+| **Juan** | 5,3 de 32 (**17 %**) | 6 | 6 | 9 de 108 (**8 %**) | 25 de 137 (**18 %**) |
+
+De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compartida se reparte en partes iguales); los «Fuera del plan» de cada uno; las casillas `[x]` de su sección (las de «Lo que hace Claude» llevan la autoría de Elvis); y `gh pr list` y `git log` sobre `main`. Las operaciones que no dejan commit (aplicar migraciones, desplegar, crear cuentas, escribir a los participantes) solo aparecen en las casillas.
+
 **Por semana** (hechas / tareas del plan; ◐ cuenta 0,5). Las tablas por integrante, abajo, dicen qué falta y quién lo hizo. Desde el 08/11 se adelanta todo lo que no depende de los datos reales ni de fechas fijas: qué se adelanta y a qué semana está en [PLAN §13.2](PLAN.md#132-detalle-semanal).
 
 | Semana | Elvis | Steven | Juan | Hito |
