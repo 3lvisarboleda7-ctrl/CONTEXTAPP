@@ -207,6 +207,23 @@ Un panel con un error de SQL **no falla al provisionarse**: aparece en el tabler
 
 También comprueba que cada métrica que citan los paneles de Prometheus **exista con ese nombre exacto**. `prometheus_client` le agrega `_total` al nombre de todo `Counter`, así que una consulta a `contextapp_eventos_procesados` no encuentra nada: la serie se llama `contextapp_eventos_procesados_total`. Un panel así sale vacío y parece «todavía no hay datos». Tres paneles tenían ese error cuando se escribieron.
 
+## El reporte visual para el profesor
+
+Un PDF con formato APA 7 que reúne lo importante del estudio: participación, avance de cada uno en sus 30 días, eventos por día, cobertura por participante, muestreo de GPS (M15), patrones de uso, ubicación y movimiento, perfil de la muestra, pruebas del CI y avance frente al plan. Tiene 16 figuras y 8 tablas: el texto va en negro y los gráficos, en color. Se hizo para la clase del 10/11 y sirve como **informe de calidad semanal** (S7).
+
+```bash
+powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 prender   # primero: que lo acumulado llegue a la PC
+bash infra/reporte/generar.sh                                         # → infra/reporte/salida/Reporte_ContextApp.pdf
+bash infra/reporte/generar.sh --docente "Nombre del docente"          # con el docente en la portada
+```
+
+- **Solo lectura.** `extraer.py` consulta Supabase real y el Postgres de la PC sin escribir nada.
+- **Solo agregados.** El archivo `salida/datos.json` guarda conteos por código `Pxx`, por día y por categoría. No guarda coordenadas ni UUID, y el perfil va sin código. `salida/` está en el `.gitignore`: el PDF se entrega a mano.
+- **Las cifras se recalculan en cada corrida.** El texto del PDF se arma con los datos, con el «Avance frente al plan» de [PENDIENTES](../docs/PENDIENTES.md#avance-frente-al-plan) y con el conteo de las pruebas del repo. Si el avance no está al día, el PDF tampoco. Si la tabla del avance cambia de forma, `leer_avance()` se detiene con un error en vez de inventar cifras.
+- **La cobertura se cuenta en días completos:** sin el día 1, que empieza a medio día, y sin hoy ni ayer, por la misma razón que las alertas (ver el apartado anterior). Si se cuentan, la cobertura sale más baja de lo que va a quedar.
+- **Pide Times New Roman** (`C:\Windows\Fonts`), así que se genera en la PC del equipo. Las versiones de las bibliotecas están fijas en `generar.sh`.
+- **Revisar el PDF antes de entregarlo,** página por página: el texto se escribe solo, pero algunas frases dependen de la fecha (el cierre de la instalación el 16/11, los simulacros desde el 26/11 y el congelamiento del 03/12). Los criterios de éxito, los riesgos y los hitos son tablas fijas en `reporte.py`.
+
 ## Los servicios en Docker
 
 ```powershell

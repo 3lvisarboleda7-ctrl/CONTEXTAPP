@@ -84,7 +84,8 @@ Celular ◀── ONNX + umbrales ── Supabase Storage (bucket privado `model
 - **Validez:** ≥ 28 días con datos y ≥ 70 % de las ventanas de 15 min. Desde el 08/11, la ventana se cuenta **por la hora del evento**, acotada por la de llegada (S14). Contar por llegada medía cada cuánto hablaba el celular, no si faltaban datos.
 - **M15, captura espaciada:** Android espacia el trabajo periódico, y la ubicación falta en el 10 % a 92 % de las aperturas críticas. Se declara como limitación.
 - **Panel de cobertura en Grafana** y alertas por participante.
-- [PENDIENTE: informe de calidad final por participante, al congelar.]
+- **Reporte de calidad y avance** en PDF, con formato APA (`bash infra/reporte/generar.sh`, desde el 10/11). Incluye la cobertura por participante en días completos, el muestreo de GPS y el avance frente al plan.
+- [PENDIENTE: informe de calidad final por participante, al congelar; se genera con ese mismo comando.]
 
 ## 6. Operación
 

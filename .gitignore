@@ -14,6 +14,8 @@ key.properties
 # ---------------------------------------------------------------
 ml/datos/
 ml/modelos/
+# Reporte visual: agregados por participante y el PDF que se entrega a mano
+infra/reporte/salida/
 *.parquet
 *.joblib
 *.pkl

@@ -15,7 +15,10 @@ docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --bui
 docker compose -f infra/docker-compose.fase1.yml --profile servicios ps
 docker compose -f infra/docker-compose.fase1.yml logs -f relay
 bash infra/grafana/dashboards/verificar.sh      # paneles con SQL roto no fallan al provisionarse — esto los detecta
+bash infra/reporte/generar.sh                   # reporte visual (PDF, APA) → infra/reporte/salida/, fuera de git
 ```
+
+**Reporte visual (`infra/reporte/`):** la cobertura se cuenta en días completos (sin el día 1 ni hoy ni ayer), como las alertas; contar los días incompletos la baja de 66 % a 56 % (10/11). `ingesta.usos.latitud` está vacía (la app no la manda con el uso): la ubicación de una apertura se cruza con `paradas.puntos` en los 15 min previos. El avance lo lee de `docs/PENDIENTES.md`, así que se actualiza esa lista antes de generarlo.
 
 | `down` | Borra contenedores, **conserva volúmenes** (no se pierden datos) |
 | `down -v` | Borra también volúmenes — **esto sí borra todo**, pedir confirmación antes de sugerirlo |

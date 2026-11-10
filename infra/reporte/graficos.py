@@ -1,0 +1,456 @@
+"""Gráficos del reporte. Texto en negro (APA); las marcas, en color.
+
+Cada función recibe los datos agregados y guarda un PNG grande (ancho
+completo de la página) en la carpeta de figuras. Devuelve la ruta.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.dates as mdates
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.patches import Patch
+
+# Paleta categórica validada (orden fijo, nunca ciclado) y rampa azul.
+S = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
+AZUL = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#2a78d6", "#1c5cab", "#104281", "#0d366b"]
+GRIS = "#8a8984"
+GRIS_CLARO = "#e4e3df"
+TINTA = "#000000"
+TINTA_2 = "#333333"
+
+ANCHO = 6.5  # pulgadas: ancho útil de A4 con márgenes de 2,54 cm
+DPI = 220
+
+plt.rcParams.update({
+    "font.family": "Times New Roman",
+    "font.size": 12,
+    "axes.titlesize": 12,
+    "axes.labelsize": 12,
+    "xtick.labelsize": 11,
+    "ytick.labelsize": 11,
+    "legend.fontsize": 11,
+    "text.color": TINTA,
+    "axes.labelcolor": TINTA,
+    "xtick.color": TINTA_2,
+    "ytick.color": TINTA_2,
+    "axes.edgecolor": "#b9b8b3",
+    "axes.linewidth": 0.6,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.grid": False,
+    "grid.color": GRIS_CLARO,
+    "grid.linewidth": 0.6,
+    "legend.frameon": False,
+    "figure.dpi": DPI,
+    "savefig.dpi": DPI,
+    "savefig.bbox": "tight",
+    "savefig.pad_inches": 0.08,
+})
+
+MAPA_AZUL = LinearSegmentedColormap.from_list("azul", AZUL)
+MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def fecha_corta(d: dt.date) -> str:
+    return f"{d.day:02d}/{d.month:02d}"
+
+
+def _guardar(fig, carpeta: Path, nombre: str) -> Path:
+    ruta = carpeta / f"{nombre}.png"
+    fig.savefig(ruta, facecolor="white")
+    plt.close(fig)
+    return ruta
+
+
+def _grid_y(ax):
+    ax.yaxis.grid(True)
+    ax.set_axisbelow(True)
+
+
+def _grid_x(ax):
+    ax.xaxis.grid(True)
+    ax.set_axisbelow(True)
+
+
+# --------------------------------------------------------------- participación
+def embudo(etapas: list[tuple[str, int]], meta: int, carpeta: Path) -> Path:
+    fig, ax = plt.subplots(figsize=(ANCHO, 3.9))
+    nombres = [e[0] for e in etapas][::-1]
+    valores = [e[1] for e in etapas][::-1]
+    y = np.arange(len(etapas))
+    ax.barh(y, valores, color=S[0], height=0.6, zorder=3)
+    for yi, v in zip(y, valores):
+        ax.text(v + 0.3, yi, f"{v}", va="center", fontsize=12, fontweight="bold")
+    ax.axvline(meta, color=S[7], linewidth=1.6, zorder=4)
+    ax.text(meta + 0.3, 0, f"meta: {meta}", color=TINTA, fontsize=11, va="center",
+            bbox=dict(facecolor="white", edgecolor="none", pad=1.5), zorder=5)
+    ax.set_yticks(y, nombres)
+    ax.set_xlabel("Número de cuentas")
+    ax.set_xlim(0, max(max(valores), meta) + 4)
+    _grid_x(ax)
+    return _guardar(fig, carpeta, "embudo")
+
+
+def gantt(participantes: list[dict], hoy: dt.date, hitos: list[tuple[dt.date, str]],
+          carpeta: Path) -> Path:
+    ps = sorted(participantes, key=lambda p: (p["inicio"], p["codigo"]), reverse=True)
+    alto = max(3.2, 0.42 * len(ps) + 1.6)
+    fig, ax = plt.subplots(figsize=(ANCHO, alto))
+    for i, p in enumerate(ps):
+        ini = p["inicio"]
+        fin = ini + dt.timedelta(days=29)
+        ax.barh(i, 30, left=mdates.date2num(ini), color=GRIS_CLARO, height=0.62, zorder=2)
+        hecho = min(30, (hoy - ini).days + 1)
+        ax.barh(i, hecho, left=mdates.date2num(ini), color=S[0], height=0.62, zorder=3)
+        # Días 24 a 30: ventana de simulacros.
+        ax.barh(i, 7, left=mdates.date2num(ini + dt.timedelta(days=23)), height=0.62,
+                facecolor="none", edgecolor=S[1], hatch="////", linewidth=0, zorder=4)
+        ax.text(mdates.date2num(fin) + 1.2, i, f"día {hecho} de 30", va="center", fontsize=11)
+    for fecha, nombre in hitos:
+        x = mdates.date2num(fecha)
+        ax.plot([x, x], [-0.6, len(ps) - 0.4], color=TINTA_2, linewidth=0.8, zorder=1)
+        ax.text(x, len(ps) - 0.3, nombre, rotation=0, ha="center", va="bottom", fontsize=10,
+                bbox=dict(facecolor="white", edgecolor="none", pad=1))
+    xh = mdates.date2num(hoy) + 1  # el día de hoy cuenta entero en la barra
+    ax.plot([xh, xh], [-0.6, len(ps) - 0.4], color=S[7], linewidth=1.6, zorder=5)
+    ax.set_yticks(range(len(ps)), [p["codigo"] for p in ps])
+    ax.set_ylim(-0.7, len(ps) + 1.4)
+    x0 = min(p["inicio"] for p in ps) - dt.timedelta(days=2)
+    x1 = max(max(p["inicio"] for p in ps) + dt.timedelta(days=29), hitos[-1][0]) + dt.timedelta(days=9)
+    ax.set_xlim(mdates.date2num(x0), mdates.date2num(x1))
+    ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=mdates.MO))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+    ax.spines["left"].set_visible(False)
+    ax.tick_params(axis="y", length=0)
+    leyenda = [Patch(color=S[0], label="Días transcurridos"),
+               Patch(color=GRIS_CLARO, label="Días por recolectar"),
+               Patch(facecolor="white", edgecolor=S[1], hatch="////", label="Ventana de simulacros (días 24–30)"),
+               matplotlib.lines.Line2D([], [], color=S[7], linewidth=1.6, label=f"Hoy ({fecha_corta(hoy)})")]
+    ax.legend(handles=leyenda, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2, fontsize=10)
+    return _guardar(fig, carpeta, "gantt")
+
+
+# --------------------------------------------------------------- volumen
+def eventos_por_dia(dias: list[dt.date], series: dict[str, list[int]], carpeta: Path) -> Path:
+    fig, ax = plt.subplots(figsize=(ANCHO, 4.2))
+    x = mdates.date2num(dias)
+    base = np.zeros(len(dias))
+    for i, (nombre, vals) in enumerate(series.items()):
+        v = np.array(vals, dtype=float)
+        ax.bar(x, v, bottom=base, width=0.82, color=S[i], label=nombre,
+               edgecolor="white", linewidth=0.6, zorder=3)
+        base += v
+    pico = int(np.argmax(base))
+    ax.text(x[pico], base[pico] * 1.02, f"{int(base[pico]):,}".replace(",", " "),
+            ha="center", va="bottom", fontsize=11)
+    ax.xaxis.set_major_locator(mdates.DayLocator(interval=3))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+    ax.set_ylabel("Eventos por día")
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{int(v):,}".replace(",", " ")))
+    _grid_y(ax)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=3)
+    return _guardar(fig, carpeta, "eventos_dia")
+
+
+# --------------------------------------------------------------- calidad
+def mapa_cobertura(codigos: list[str], dias: list[dt.date], matriz: np.ndarray,
+                   inicios: dict[str, dt.date], carpeta: Path) -> Path:
+    alto = max(3.4, 0.36 * len(codigos) + 1.8)
+    fig, ax = plt.subplots(figsize=(ANCHO, alto))
+    m = np.ma.masked_invalid(matriz)
+    cmap = MAPA_AZUL.copy()
+    cmap.set_bad("white")
+    im = ax.imshow(m, aspect="auto", cmap=cmap, vmin=0, vmax=1, interpolation="nearest")
+    # Separación de 2 px entre celdas.
+    ax.set_xticks(np.arange(-0.5, len(dias), 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(codigos), 1), minor=True)
+    ax.grid(which="minor", color="white", linewidth=1.4)
+    ax.tick_params(which="minor", length=0)
+    for i, c in enumerate(codigos):
+        if c in inicios and inicios[c] in dias:
+            j = dias.index(inicios[c])
+            ax.plot(j - 0.5, i, marker=">", color=S[1], markersize=7, clip_on=False, zorder=5)
+    paso = 3
+    ax.set_xticks(range(0, len(dias), paso), [fecha_corta(d) for d in dias[::paso]])
+    ax.set_yticks(range(len(codigos)), codigos)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    ax.tick_params(length=0)
+    cb = fig.colorbar(im, ax=ax, fraction=0.035, pad=0.02, ticks=[0, 0.25, 0.5, 0.7, 1])
+    cb.ax.set_yticklabels(["0 %", "25 %", "50 %", "70 %\n(meta)", "100 %"])
+    cb.outline.set_visible(False)
+    cb.set_label("Ventanas de 15 min con datos")
+    ax.plot([], [], marker=">", color=S[1], linestyle="none", label="Día 1 de su recolección")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=1)
+    return _guardar(fig, carpeta, "mapa_cobertura")
+
+
+def barras_cobertura(codigos: list[str], cobertura: list[float], dias: list[int],
+                     carpeta: Path) -> Path:
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(ANCHO, max(3.2, 0.36 * len(codigos) + 1.3)),
+                                 sharey=True, gridspec_kw={"wspace": 0.12})
+    y = np.arange(len(codigos))[::-1]
+    caja = dict(facecolor="white", edgecolor="none", pad=0.8)
+    a1.barh(y, [c * 100 for c in cobertura], color=S[0], height=0.6, zorder=3)
+    a1.axvline(70, color=S[7], linewidth=1.6, zorder=4)
+    a1.text(72, len(codigos) - 0.4, "meta 70 %", fontsize=10.5, va="bottom", ha="left")
+    for yi, c in zip(y, cobertura):
+        a1.text(c * 100 + 1.5, yi, f"{c*100:.0f} %", va="center", fontsize=10.5, bbox=caja, zorder=5)
+    a1.set_xlim(0, 112)
+    a1.set_xlabel("Cobertura en días completos (%)")
+    a1.set_yticks(y, codigos)
+    _grid_x(a1)
+    a2.barh(y, dias, color=S[2], height=0.6, zorder=3)
+    a2.axvline(28, color=S[7], linewidth=1.6, zorder=4)
+    a2.text(27, len(codigos) - 0.4, "meta 28 días", fontsize=10.5, va="bottom", ha="right")
+    for yi, d in zip(y, dias):
+        a2.text(d + 0.5, yi, f"{d}", va="center", fontsize=10.5)
+    a2.set_xlim(0, 31)
+    a2.set_xlabel("Días con datos")
+    a2.tick_params(axis="y", length=0)
+    _grid_x(a2)
+    a1.set_ylim(-0.6, len(codigos) + 0.3)
+    return _guardar(fig, carpeta, "barras_cobertura")
+
+
+# --------------------------------------------------------------- uso
+def mapa_horario(matriz: np.ndarray, carpeta: Path, etiqueta: str) -> Path:
+    fig, ax = plt.subplots(figsize=(ANCHO, 4.4))
+    cmap = MAPA_AZUL
+    im = ax.imshow(matriz, aspect="auto", cmap=cmap, interpolation="nearest", vmin=0)
+    ax.set_xticks(np.arange(-0.5, 24, 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, 7, 1), minor=True)
+    ax.grid(which="minor", color="white", linewidth=1.4)
+    ax.tick_params(which="both", length=0)
+    ax.set_xticks(range(0, 24, 2), [f"{h:02d}:00" for h in range(0, 24, 2)], rotation=0, fontsize=10)
+    ax.set_yticks(range(7), ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"])
+    ax.set_xlabel("Hora del día (Lima)")
+    for s in ax.spines.values():
+        s.set_visible(False)
+    cb = fig.colorbar(im, ax=ax, fraction=0.035, pad=0.02)
+    cb.outline.set_visible(False)
+    cb.set_label(etiqueta)
+    return _guardar(fig, carpeta, "mapa_horario")
+
+
+def categorias(nombres: list[str], no_criticas: list[int], criticas: list[int],
+               carpeta: Path) -> Path:
+    fig, ax = plt.subplots(figsize=(ANCHO, max(3.4, 0.34 * len(nombres) + 1.0)))
+    y = np.arange(len(nombres))[::-1]
+    ax.barh(y, no_criticas, color=S[0], height=0.62, label="App no crítica", zorder=3,
+            edgecolor="white", linewidth=0.8)
+    ax.barh(y, criticas, left=no_criticas, color=S[1], height=0.62, label="App crítica (la elige el participante)",
+            zorder=3, edgecolor="white", linewidth=0.8)
+    total = sum(no_criticas) + sum(criticas)
+    for yi, a, b in zip(y, no_criticas, criticas):
+        ax.text(a + b + total * 0.004, yi, f"{(a+b)/total*100:.1f} %", va="center", fontsize=10.5)
+    ax.set_yticks(y, nombres)
+    ax.set_xlabel("Aperturas de apps")
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{int(v):,}".replace(",", " ")))
+    ax.set_xlim(0, max(a + b for a, b in zip(no_criticas, criticas)) * 1.13)
+    _grid_x(ax)
+    ax.legend(loc="lower right")
+    return _guardar(fig, carpeta, "categorias")
+
+
+def sesiones(duraciones_min: np.ndarray, apps: np.ndarray, carpeta: Path) -> Path:
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(ANCHO, 3.5), gridspec_kw={"wspace": 0.3})
+    bordes = [0, 0.5, 1, 2, 5, 10, 20, 30, 60, 1e9]
+    etiquetas = ["<½", "½–1", "1–2", "2–5", "5–10", "10–20", "20–30", "30–60", ">60"]
+    cuenta, _ = np.histogram(duraciones_min, bins=bordes)
+    pct = cuenta / max(1, cuenta.sum()) * 100
+    a1.bar(range(len(etiquetas)), pct, color=S[0], width=0.75, zorder=3)
+    a1.set_xticks(range(len(etiquetas)), etiquetas, rotation=45, fontsize=10)
+    a1.set_xlabel("Duración de la sesión (min)")
+    a1.set_ylabel("Sesiones (%)")
+    _grid_y(a1)
+    med = float(np.median(duraciones_min)) if len(duraciones_min) else 0
+    a1.set_title(f"Mediana: {med:.1f} min", fontsize=11)
+    tope = 8
+    a = np.clip(apps, 0, tope)
+    valores = [int((a == k).sum()) for k in range(0, tope + 1)]
+    pct2 = np.array(valores) / max(1, sum(valores)) * 100
+    a2.bar(range(0, tope + 1), pct2, color=S[2], width=0.75, zorder=3)
+    a2.set_xticks(range(0, tope + 1), [str(k) for k in range(tope)] + [f"{tope}+"])
+    a2.set_xlabel("Apps abiertas en la sesión")
+    a2.set_ylabel("Sesiones (%)")
+    _grid_y(a2)
+    m = int(np.median(apps))
+    a2.set_title(f"Mediana: {m} app{'s' if m != 1 else ''}", fontsize=11)
+    return _guardar(fig, carpeta, "sesiones")
+
+
+def contexto(codigos: list[str], pct_todas: list[float], pct_criticas: list[float | None],
+             actividades: list[tuple[str, int]], carpeta: Path) -> Path:
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(ANCHO, max(3.8, 0.48 * len(codigos) + 1.5)),
+                                 gridspec_kw={"wspace": 0.42, "width_ratios": [1.25, 1]})
+    y = np.arange(len(codigos))[::-1]
+    h = 0.36
+    a1.barh(y + h / 2, pct_todas, color=S[0], height=h, zorder=3, label="Todas las aperturas")
+    crit = [v if v is not None else 0 for v in pct_criticas]
+    a1.barh(y - h / 2, crit, color=S[1], height=h, zorder=3, label="Aperturas críticas")
+    for yi, v in zip(y, pct_todas):
+        a1.text(v + 1.5, yi + h / 2, f"{v:.0f} %", va="center", fontsize=9.5)
+    for yi, v in zip(y, pct_criticas):
+        a1.text((v or 0) + 1.5, yi - h / 2, "sin críticas" if v is None else f"{v:.0f} %",
+                va="center", fontsize=9.5)
+    a1.set_yticks(y, codigos)
+    a1.set_xlim(0, 118)
+    a1.set_xlabel("Con GPS en los 15 min previos (%)")
+    a1.set_title("Ubicación disponible al abrir una app", fontsize=11.5)
+    a1.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=1, fontsize=10)
+    _grid_x(a1)
+    nombres = [a[0] for a in actividades]
+    v = np.array([a[1] for a in actividades], dtype=float)
+    pct = v / max(1, v.sum()) * 100
+    yy = np.arange(len(nombres))[::-1]
+    a2.barh(yy, pct, color=S[2], height=0.45, zorder=3)
+    for yi, p in zip(yy, pct):
+        a2.text(p + 1.5, yi, f"{p:.0f} %", va="center", fontsize=10.5)
+    a2.set_yticks(yy, nombres)
+    a2.set_ylim(-1.2, len(nombres) + 0.2)
+    a2.set_xlim(0, max(pct) * 1.3 if len(pct) else 1)
+    a2.set_xlabel("Cambios de actividad (%)")
+    a2.set_title("Movimiento detectado", fontsize=11.5)
+    _grid_x(a2)
+    return _guardar(fig, carpeta, "contexto")
+
+
+def muestreo(codigos: list[str], gps: dict[str, list[int]], celular: dict[str, list[int]],
+             esperado: int, carpeta: Path) -> Path:
+    fig, ejes = plt.subplots(1, 2, figsize=(ANCHO, max(3.4, 0.36 * len(codigos) + 1.5)),
+                             sharey=True, gridspec_kw={"wspace": 0.1})
+    y = np.arange(len(codigos))[::-1]
+    rng = np.random.default_rng(7)
+    for ax, datos, color, titulo in ((ejes[0], gps, S[0], "Puntos GPS por día"),
+                                     (ejes[1], celular, S[2], "Muestras del celular por día")):
+        for yi, c in zip(y, codigos):
+            v = np.array(datos.get(c, []), dtype=float)
+            if len(v) == 0:
+                continue
+            ax.scatter(v, yi + rng.uniform(-0.16, 0.16, len(v)), s=26, color=color, alpha=0.75,
+                       edgecolor="white", linewidth=0.6, zorder=3)
+            med = float(np.median(v))
+            ax.plot([med, med], [yi - 0.32, yi + 0.32], color=TINTA, linewidth=1.8, zorder=4)
+        ax.axvline(esperado, color=S[7], linewidth=1.6, zorder=2)
+        ax.text(esperado - 2, len(codigos) - 0.35, f"esperado: {esperado}", ha="right", fontsize=10)
+        tope = max([esperado] + [max(v) for v in datos.values() if v])
+        ax.set_xlim(0, tope * 1.08)
+        ax.set_title(titulo, fontsize=11.5)
+        ax.set_xlabel("Por día completo")
+        _grid_x(ax)
+    ejes[0].set_yticks(y, codigos)
+    ejes[0].set_ylim(-0.7, len(codigos) - 0.1)
+    ejes[1].tick_params(axis="y", length=0)
+    ejes[0].plot([], [], color=TINTA, linewidth=1.8, label="Mediana del participante")
+    ejes[0].scatter([], [], color=GRIS, s=26, label="Un día")
+    ejes[0].legend(loc="upper center", bbox_to_anchor=(1.05, -0.16), ncol=2, fontsize=10)
+    return _guardar(fig, carpeta, "muestreo")
+
+
+def perfil(paneles: list[tuple[str, list[tuple[str, int]]]], carpeta: Path) -> Path:
+    n = len(paneles)
+    fig, ejes = plt.subplots(2, 2, figsize=(ANCHO, 5.4), gridspec_kw={"wspace": 0.55, "hspace": 0.55})
+    for ax, (titulo, valores), color in zip(ejes.flat, paneles, [S[0], S[2], S[6], S[1]]):
+        nombres = [v[0] for v in valores][::-1]
+        cuentas = [v[1] for v in valores][::-1]
+        ax.barh(range(len(nombres)), cuentas, color=color, height=0.6, zorder=3)
+        for i, c in enumerate(cuentas):
+            ax.text(c + 0.1, i, str(c), va="center", fontsize=10.5)
+        ax.set_yticks(range(len(nombres)), nombres, fontsize=10.5)
+        ax.set_title(titulo, fontsize=11.5)
+        ax.set_xlim(0, max(cuentas) + 1.2)
+        ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
+        _grid_x(ax)
+    for ax in list(ejes.flat)[n:]:
+        ax.set_visible(False)
+    return _guardar(fig, carpeta, "perfil")
+
+
+def dispositivos(marcas: list[tuple[str, int]], versiones: list[tuple[str, int]], carpeta: Path) -> Path:
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(ANCHO, 3.0), gridspec_kw={"wspace": 0.4})
+    for ax, datos, color, titulo in ((a1, marcas, S[0], "Marca del celular"),
+                                     (a2, versiones, S[6], "Versión de Android")):
+        nombres = [d[0] for d in datos][::-1]
+        v = [d[1] for d in datos][::-1]
+        ax.barh(range(len(v)), v, color=color, height=0.5, zorder=3)
+        ax.set_ylim(-0.8, len(v) - 0.2)
+        for i, c in enumerate(v):
+            ax.text(c + 0.08, i, str(c), va="center", fontsize=10.5)
+        ax.set_yticks(range(len(v)), nombres)
+        ax.set_xlim(0, max(v) + 1)
+        ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
+        ax.set_title(titulo, fontsize=11.5)
+        ax.set_xlabel("Participantes")
+        _grid_x(ax)
+    return _guardar(fig, carpeta, "dispositivos")
+
+
+# --------------------------------------------------------------- avance
+def avance_semanas(semanas: list[str], pct: list[float | None], actual: str, carpeta: Path) -> Path:
+    fig, ax = plt.subplots(figsize=(ANCHO, 3.6))
+    x = np.arange(len(semanas))
+    for xi, s, p in zip(x, semanas, pct):
+        if p is None:
+            ax.bar(xi, 100, color="white", edgecolor=GRIS_CLARO, width=0.7, zorder=2)
+            ax.text(xi, 2, "—", ha="center", va="bottom", fontsize=10)
+            continue
+        ax.bar(xi, 100, color=GRIS_CLARO, width=0.7, zorder=2)
+        ax.bar(xi, p, color=S[0] if s != actual else S[1], width=0.7, zorder=3)
+        if p > 0:
+            ax.text(xi, p + 2, f"{p:.0f} %", ha="center", va="bottom", fontsize=10.5)
+    ax.set_xticks(x, semanas)
+    ax.set_ylim(0, 112)
+    ax.set_ylabel("Tareas del plan cumplidas (%)")
+    _grid_y(ax)
+    ax.legend(handles=[Patch(color=S[0], label="Semana pasada o adelantada"),
+                       Patch(color=S[1], label=f"Semana en curso ({actual})"),
+                       Patch(color=GRIS_CLARO, label="Lo que falta")],
+              loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=3, fontsize=10)
+    return _guardar(fig, carpeta, "avance_semanas")
+
+
+def avance_integrantes(nombres: list[str], hechas: list[float], total: list[int],
+                       debian: list[int], carpeta: Path) -> Path:
+    fig, ax = plt.subplots(figsize=(ANCHO, 2.7))
+    y = np.arange(len(nombres))[::-1]
+    for yi, h, t, d in zip(y, hechas, total, debian):
+        ax.barh(yi, t, color=GRIS_CLARO, height=0.55, zorder=2)
+        ax.barh(yi, h, color=S[0], height=0.55, zorder=3)
+        ax.plot([d, d], [yi - 0.36, yi + 0.36], color=S[7], linewidth=2.2, zorder=4)
+        ax.text(t + 0.3, yi, f"{h:g} de {t} ({h/t*100:.0f} %)".replace(".", ","), va="center", fontsize=11)
+    ax.set_yticks(y, nombres)
+    ax.set_xlim(0, max(total) + 7)
+    ax.set_xlabel("Tareas del plan")
+    _grid_x(ax)
+    ax.legend(handles=[Patch(color=S[0], label="Hechas"), Patch(color=GRIS_CLARO, label="Del plan completo"),
+                       matplotlib.lines.Line2D([], [], color=S[7], linewidth=2.2, label="Las que debían estar a la fecha")],
+              loc="upper center", bbox_to_anchor=(0.5, -0.3), ncol=3, fontsize=10)
+    return _guardar(fig, carpeta, "avance_integrantes")
+
+
+def division_temporal(carpeta: Path) -> Path:
+    fig, ax = plt.subplots(figsize=(ANCHO, 2.3))
+    tramos = [(1, 16, "Entrenamiento\n16 días", S[0]), (17, 7, "Validación\ny umbrales\n7 días", S[2]),
+              (24, 7, "Prueba\n7 días", S[1])]
+    for ini, largo, nombre, color in tramos:
+        ax.barh(0, largo, left=ini - 0.5, color=color, height=0.62, edgecolor="white", linewidth=2, zorder=3)
+        ax.text(ini - 0.5 + largo / 2, 0, nombre, ha="center", va="center", color="white",
+                fontsize=11, fontweight="bold", linespacing=1.05)
+    ax.barh(-0.62, 7, left=23.5, height=0.22, facecolor="none", edgecolor=S[7], hatch="////", linewidth=0, zorder=3)
+    ax.text(23.2, -0.62, "Simulacros A y B (días 24 a 30) →", ha="right", va="center", fontsize=10.5)
+    ax.set_xlim(0.5, 30.5)
+    ax.set_ylim(-0.9, 0.45)
+    ax.set_xticks([1, 16, 23, 30], ["día 1", "día 16", "día 23", "día 30"])
+    ax.set_xlabel("Día de recolección de cada participante")
+    ax.set_yticks([])
+    ax.spines["left"].set_visible(False)
+    return _guardar(fig, carpeta, "division")
