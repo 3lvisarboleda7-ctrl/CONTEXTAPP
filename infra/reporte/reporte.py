@@ -1,0 +1,976 @@
+"""Arma el reporte visual en PDF con formato APA 7 (texto en negro).
+
+Uso: python reporte.py <datos.json> <raíz del repo> <salida.pdf> [--docente "Nombre"]
+
+Se corre con infra/reporte/generar.sh. Las cifras salen de datos.json
+(extraer.py), del avance de docs/PENDIENTES.md y de contar las pruebas del
+repo, así que el texto no se reescribe a mano: se regenera.
+"""
+
+from __future__ import annotations
+
+import argparse
+import collections
+import datetime as dt
+import json
+import re
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import graficos as g
+import numpy as np
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import cm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import (
+    CondPageBreak,
+    Image,
+    KeepTogether,
+    PageBreak,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
+
+LIMA = ZoneInfo("America/Lima")
+
+# ------------------------------------------------------------------ fuentes
+# APA pide Times New Roman 12; viene con Windows, que es lo que corre en la PC.
+F = "C:/Windows/Fonts/"
+if not Path(F + "times.ttf").exists():
+    raise SystemExit(f"No está Times New Roman en {F}: el reporte se genera en la PC del equipo (Windows).")
+pdfmetrics.registerFont(TTFont("TNR", F + "times.ttf"))
+pdfmetrics.registerFont(TTFont("TNR-B", F + "timesbd.ttf"))
+pdfmetrics.registerFont(TTFont("TNR-I", F + "timesi.ttf"))
+pdfmetrics.registerFont(TTFont("TNR-BI", F + "timesbi.ttf"))
+pdfmetrics.registerFontFamily("TNR", normal="TNR", bold="TNR-B", italic="TNR-I", boldItalic="TNR-BI")
+
+NEGRO = colors.black
+DOBLE = 24          # interlineado doble para 12 pt (APA 7)
+SANGRIA = 1.27 * cm
+MARGEN = 2.54 * cm
+ANCHO_TEXTO = A4[0] - 2 * MARGEN
+
+cuerpo = ParagraphStyle("cuerpo", fontName="TNR", fontSize=12, leading=DOBLE,
+                        firstLineIndent=SANGRIA, alignment=TA_LEFT, textColor=NEGRO)
+cuerpo_sin = ParagraphStyle("cuerpo_sin", parent=cuerpo, firstLineIndent=0)
+vineta = ParagraphStyle("vineta", parent=cuerpo, firstLineIndent=0, leftIndent=SANGRIA,
+                        bulletIndent=SANGRIA * 0.45)
+h1 = ParagraphStyle("h1", fontName="TNR-B", fontSize=12, leading=DOBLE, alignment=TA_CENTER,
+                    spaceBefore=6, textColor=NEGRO)
+h2 = ParagraphStyle("h2", fontName="TNR-B", fontSize=12, leading=DOBLE, alignment=TA_LEFT,
+                    textColor=NEGRO)
+h3 = ParagraphStyle("h3", fontName="TNR-BI", fontSize=12, leading=DOBLE, alignment=TA_LEFT,
+                    textColor=NEGRO)
+centro = ParagraphStyle("centro", parent=cuerpo, firstLineIndent=0, alignment=TA_CENTER)
+titulo_portada = ParagraphStyle("tp", parent=centro, fontName="TNR-B")
+fig_num = ParagraphStyle("fn", fontName="TNR-B", fontSize=12, leading=DOBLE, textColor=NEGRO)
+fig_tit = ParagraphStyle("ft", fontName="TNR-I", fontSize=12, leading=DOBLE, textColor=NEGRO,
+                         spaceAfter=4)
+nota = ParagraphStyle("nota", fontName="TNR", fontSize=10.5, leading=14, textColor=NEGRO,
+                      spaceBefore=4)
+celda = ParagraphStyle("celda", fontName="TNR", fontSize=10.5, leading=13, textColor=NEGRO)
+celda_b = ParagraphStyle("celda_b", parent=celda, fontName="TNR-B")
+cifra = ParagraphStyle("cifra", fontName="TNR-B", fontSize=24, leading=28, alignment=TA_CENTER,
+                       textColor=NEGRO)
+cifra_t = ParagraphStyle("cifra_t", fontName="TNR", fontSize=10.5, leading=13,
+                         alignment=TA_CENTER, textColor=NEGRO)
+referencia = ParagraphStyle("ref", parent=cuerpo, firstLineIndent=-SANGRIA, leftIndent=SANGRIA)
+
+
+def miles(n: float) -> str:
+    return f"{int(round(n)):,}".replace(",", "\u202f")
+
+
+def pct(x: float, dec: int = 0) -> str:
+    return f"{x * 100:.{dec}f}".replace(".", ",") + " %"
+
+
+def num(x: float, dec: int = 1) -> str:
+    return f"{x:.{dec}f}".replace(".", ",")
+
+
+def lista(xs) -> str:
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " y " + xs[-1]
+
+
+def fecha(d: dt.date) -> str:
+    return f"{d.day:02d}/{d.month:02d}"
+
+
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+         "septiembre", "octubre", "noviembre", "diciembre"]
+
+
+class Doc:
+    def __init__(self, carpeta: Path):
+        self.story: list = []
+        self.nfig = 0
+        self.ntab = 0
+        self.carpeta = carpeta
+
+    def p(self, texto: str, estilo=cuerpo):
+        self.story.append(Paragraph(texto, estilo))
+
+    def vinetas(self, items: list[str]):
+        for t in items:
+            self.story.append(Paragraph(t, vineta, bulletText="•"))
+
+    def h1(self, t: str, nueva_pagina: bool = False):
+        if nueva_pagina:
+            self.story.append(PageBreak())
+        else:
+            self.story.append(CondPageBreak(4 * cm))
+        self.story.append(Paragraph(t, h1))
+
+    def h2(self, t: str):
+        self.story.append(CondPageBreak(3.5 * cm))
+        self.story.append(Paragraph(t, h2))
+
+    def h3(self, t: str):
+        self.story.append(CondPageBreak(3 * cm))
+        self.story.append(Paragraph(t, h3))
+
+    def figura(self, ruta: Path, titulo: str, nota_txt: str | None = None,
+               ancho: float = ANCHO_TEXTO, alto_max: float = 17.5 * cm) -> int:
+        self.nfig += 1
+        img = Image(str(ruta))
+        w, h = img.imageWidth, img.imageHeight
+        escala = min(ancho / w, alto_max / h)
+        img.drawWidth, img.drawHeight = w * escala, h * escala
+        img.hAlign = "CENTER"
+        bloque = [Paragraph(f"Figura {self.nfig}", fig_num), Paragraph(titulo, fig_tit), img]
+        if nota_txt:
+            bloque.append(Paragraph(f"<i>Nota.</i> {nota_txt}", nota))
+        bloque.append(Spacer(1, 10))
+        self.story.append(KeepTogether(bloque))
+        return self.nfig
+
+    def tabla(self, titulo: str, filas: list[list], anchos: list[float],
+              nota_txt: str | None = None, alinear_derecha: tuple[int, ...] = ()) -> int:
+        self.ntab += 1
+        datos = []
+        for i, fila in enumerate(filas):
+            est = celda_b if i == 0 else celda
+            datos.append([c if not isinstance(c, str) else Paragraph(c, est) for c in fila])
+        t = Table(datos, colWidths=[a * ANCHO_TEXTO for a in anchos], repeatRows=1, hAlign="LEFT")
+        estilo = [
+            ("LINEABOVE", (0, 0), (-1, 0), 1.0, NEGRO),
+            ("LINEBELOW", (0, 0), (-1, 0), 0.6, NEGRO),
+            ("LINEBELOW", (0, -1), (-1, -1), 1.0, NEGRO),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("TOPPADDING", (0, 0), (-1, -1), 3),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ]
+        t.setStyle(TableStyle(estilo))
+        cabeza = [Paragraph(f"Tabla {self.ntab}", fig_num), Paragraph(titulo, fig_tit)]
+        pie = [Paragraph(f"<i>Nota.</i> {nota_txt}", nota)] if nota_txt else []
+        if len(filas) <= 14:
+            self.story.append(KeepTogether(cabeza + [t] + pie + [Spacer(1, 10)]))
+        else:
+            self.story.append(KeepTogether(cabeza + [t]))
+            self.story.extend(pie + [Spacer(1, 10)])
+        return self.ntab
+
+    def cifras(self, items: list[tuple[str, str]], por_fila: int = 4):
+        filas = []
+        for i in range(0, len(items), por_fila):
+            trozo = items[i:i + por_fila]
+            filas.append([Paragraph(v, cifra) for v, _ in trozo] + [""] * (por_fila - len(trozo)))
+            filas.append([Paragraph(e, cifra_t) for _, e in trozo] + [""] * (por_fila - len(trozo)))
+        t = Table(filas, colWidths=[ANCHO_TEXTO / por_fila] * por_fila)
+        estilo = [("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                  ("LINEABOVE", (0, 0), (-1, 0), 1.0, NEGRO),
+                  ("LINEBELOW", (0, -1), (-1, -1), 1.0, NEGRO),
+                  ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]
+        for r in range(2, len(filas), 2):
+            estilo.append(("LINEABOVE", (0, r), (-1, r), 0.4, colors.Color(0.6, 0.6, 0.6)))
+        t.setStyle(TableStyle(estilo))
+        self.story.append(t)
+        self.story.append(Spacer(1, 14))
+
+
+def numero_pagina(canvas, doc):
+    canvas.saveState()
+    canvas.setFont("TNR", 12)
+    canvas.setFillColor(NEGRO)
+    canvas.drawRightString(A4[0] - MARGEN, A4[1] - 1.5 * cm, str(doc.page))
+    canvas.restoreState()
+
+
+# ------------------------------------------------------------------ datos
+TIPOS = [
+    ("uso.registrado", "Aperturas de apps"),
+    ("sesion.", "Sesiones (inicio y fin)"),
+    ("ubicacion.muestreada", "Ubicación (GPS)"),
+    ("celular.muestreado", "Estado del celular"),
+    ("movimiento.cambiado", "Movimiento"),
+]
+CATEGORIAS = {"redes": "Redes sociales", "mensajeria": "Mensajería", "otro": "Otras",
+              "productividad": "Productividad", "navegador": "Navegador",
+              "entretenimiento": "Entretenimiento", "correo": "Correo",
+              "billetera": "Billetera digital", "transporte": "Transporte", "banca": "Banca"}
+ACTIVIDADES = {"quieto": "Quieto", "a_pie": "A pie", "en_vehiculo": "En vehículo",
+               "desconocida": "Desconocida"}
+PERFIL = {
+    "perfil_edad": ("Rango de edad", ["18-24", "25-34", "35-49", "50-64", "65+", "prefiero_no_responder"]),
+    "perfil_civil": ("Estado civil", ["soltero", "casado_o_conviviente", "divorciado_o_separado",
+                                      "viudo", "prefiero_no_responder"]),
+    "perfil_ingresos": ("Ingreso mensual", ["sin_ingresos", "hasta_1025", "1026_2500", "2501_5000",
+                                            "5001_10000", "mas_de_10000", "prefiero_no_responder"]),
+    "perfil_ocupacion": ("Ocupación", ["estudia", "trabaja", "ambos", "otro", "prefiero_no_responder"]),
+}
+ETIQ_PERFIL = {"18-24": "18 a 24", "25-34": "25 a 34", "35-49": "35 a 49", "50-64": "50 a 64",
+               "65+": "65 o más", "prefiero_no_responder": "Prefiere no decir",
+               "soltero": "Soltero(a)", "casado_o_conviviente": "Casado(a) o conviviente",
+               "divorciado_o_separado": "Divorciado(a)", "viudo": "Viudo(a)",
+               "sin_ingresos": "Sin ingresos", "hasta_1025": "Hasta S/ 1025",
+               "1026_2500": "S/ 1026–2500", "2501_5000": "S/ 2501–5000",
+               "5001_10000": "S/ 5001–10 000", "mas_de_10000": "Más de S/ 10 000",
+               "estudia": "Estudia", "trabaja": "Trabaja", "ambos": "Estudia y trabaja",
+               "otro": "Otra"}
+
+
+def d(s: str) -> dt.date:
+    return dt.date.fromisoformat(s[:10])
+
+
+# ------------------------------------------------------------------ repo
+def contar_pruebas(raiz: Path) -> dict[str, int]:
+    """Cuenta las pruebas en cada corrida: un número escrito a mano envejece."""
+    def_test = re.compile(r"^\s*(async\s+)?def test_", re.M)
+    backend = sum(len(def_test.findall(p.read_text(encoding="utf-8")))
+                  for p in (raiz / "backend").rglob("test_*.py"))
+    ml = sum(len(def_test.findall(p.read_text(encoding="utf-8")))
+             for p in (raiz / "ml" / "tests").rglob("test_*.py"))
+    # Cada prueba SQL es una llamada a una ayuda test_*(…) de 00_ayudas.sql,
+    # que define las ayudas y por eso no se cuenta.
+    llamada = re.compile(r"\btest_[a-z_]+\(")
+    sql = sum(len(llamada.findall(p.read_text(encoding="utf-8")))
+              for p in sorted((raiz / "supabase" / "tests").glob("[0-9][0-9]_*.sql"))
+              if p.name != "00_ayudas.sql")
+    ejemplos = sum(1 for sub in ("validos", "invalidos")
+                   for p in (raiz / "contracts" / "ejemplos" / sub).rglob("*.json"))
+    app = (sum(1 for _ in (raiz / "mobile").rglob("*_test.dart"))
+           + sum(1 for _ in (raiz / "mobile").rglob("*Test.kt")))
+    return {"backend": backend, "ml": ml, "sql": sql, "ejemplos": ejemplos, "app": app}
+
+
+def leer_avance(raiz: Path, hoy: dt.date) -> dict:
+    """Lee «Avance frente al plan» de docs/PENDIENTES.md (la fuente del equipo)."""
+    texto = (raiz / "docs" / "PENDIENTES.md").read_text(encoding="utf-8")
+    def nro(s: str) -> float:
+        return float(s.replace(",", "."))
+
+    m = re.search(r"Última actualización: \*\*(\d{2})/(\d{2})/(\d{4})", texto)
+    if not m:
+        raise SystemExit("PENDIENTES.md: no encontré «Última actualización» del avance.")
+    revision = dt.date(int(m[3]), int(m[2]), int(m[1]))
+    semanas, pct, inicios = [], [], []
+    for fila in re.finditer(r"^\| \*\*(S\d+)\*\* ([^|]*)\|(.*)\|\s*$", texto, re.M):
+        nombre, fechas, resto = fila[1], fila[2], fila[3]
+        ultima = resto.split("|")[-1]
+        v = re.search(r"\*\*(\d+(?:,\d+)?) %\*\*", ultima)
+        semanas.append(nombre)
+        pct.append(nro(v[1]) if v else None)
+        f = re.search(r"(\d{1,2})(?:/(\d{1,2}))?[–-]", fechas) or re.search(r"(\d{1,2})/(\d{1,2})", fechas)
+        mes = int(f[2]) if f[2] else int(re.search(r"[–-]\d{1,2}/(\d{1,2})", fechas)[1])
+        inicios.append(dt.date(2026, mes, int(f[1])))
+    if len(semanas) < 10:
+        raise SystemExit("PENDIENTES.md: la tabla «Por semana» cambió de forma; revisar leer_avance().")
+    actual = [s for s, i in zip(semanas, inicios) if i <= hoy][-1]
+    total = re.search(r"^\| \*\*📊 Total\*\* \|(.*)\|\s*$", texto, re.M)
+    celdas = re.findall(r"(\d+(?:,\d+)?)/(\d+) · (\d+) %", total[1])
+    integrantes = {}
+    for nombre, (hechas, del_plan, _) in zip(("Elvis", "Steven", "Juan"), celdas):
+        fila = re.search(rf"^\| \*\*{nombre}\*\* \| (\d+) \| (\d+) \(", texto, re.M)
+        integrantes[nombre] = {"hechas": nro(hechas), "plan": int(del_plan), "debian": int(fila[2])}
+    h, t, p = celdas[3]
+    return {"revision": revision, "semanas": semanas, "pct": pct, "actual": actual,
+            "integrantes": integrantes, "total_hechas": nro(h), "total_plan": int(t), "total_pct": int(p)}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("datos")
+    ap.add_argument("raiz", type=Path)
+    ap.add_argument("salida")
+    ap.add_argument("--docente", default="")
+    args = ap.parse_args()
+    diagrama = args.raiz / "docs" / "arquitectura" / "diagrama.png"
+
+    D = json.loads(Path(args.datos).read_text(encoding="utf-8"))
+    salida = Path(args.salida)
+    figs = salida.parent / "figuras"
+    figs.mkdir(parents=True, exist_ok=True)
+
+    ahora = dt.datetime.now(LIMA)
+    hoy = ahora.date()
+    ventanas_hoy = max(1, (ahora.hour * 60 + ahora.minute) // 15)
+    pruebas = contar_pruebas(args.raiz)
+    total_pruebas = pruebas["backend"] + pruebas["ml"] + pruebas["sql"]
+    av = leer_avance(args.raiz, hoy)
+    CIERRE = dt.date(2026, 11, 16)
+    SIMULACROS = dt.date(2026, 11, 26)
+    CONGELA = dt.date(2026, 12, 3)
+
+    # ---------------------------------------------------- participantes
+    P = D["participantes"]
+    cuentas = len(P)
+    instalaron = [p for p in P if p["flavor"]]
+    con_consent = [p for p in P if p["consentimiento"]]
+    con_perfil = [p for p in P if p["tiene_perfil"]]
+    activos = sorted([p for p in P if p["inicio"] and not p["retirado"]], key=lambda p: p["codigo"])
+    for p in activos:
+        p["inicio"] = d(p["inicio"])
+    codigos = [p["codigo"] for p in activos]
+    inicio = {p["codigo"]: p["inicio"] for p in activos}
+    meta_part = 20
+
+    # ---------------------------------------------------- cobertura
+    cob = collections.defaultdict(dict)
+    for r in D["cobertura"]:
+        cob[r["codigo"]][d(r["dia"])] = r
+    dia0 = min(min(inicio.values()), min((d(r["dia"]) for r in D["cobertura"]), default=hoy))
+    dias = [dia0 + dt.timedelta(days=i) for i in range((hoy - dia0).days + 1)]
+    matriz = np.full((len(codigos), len(dias)), np.nan)
+    # La cobertura acumulada se cuenta solo en días completos, como las alertas
+    # (infra/README → «El panel de cobertura»): sin el día 1, que empieza a
+    # medio día, y sin hoy ni ayer, porque los eventos llegan en tandas y esos
+    # días todavía se están llenando.
+    ultimo_completo = hoy - dt.timedelta(days=2)
+    resumen = {}
+    for i, c in enumerate(codigos):
+        esperadas = vistas = 0
+        dias_con = 0
+        for j, dia in enumerate(dias):
+            r = cob[c].get(dia)
+            esp = ventanas_hoy if dia == hoy else 96
+            if r and r["ventanas"] > 0:
+                matriz[i, j] = min(1.0, r["ventanas"] / esp)
+            elif dia >= inicio[c]:
+                matriz[i, j] = 0.0
+            if dia >= inicio[c]:
+                dias_con += 1 if (r and r["ventanas"] > 0) else 0
+            if inicio[c] < dia <= ultimo_completo:
+                esperadas += 96
+                vistas += r["ventanas"] if r else 0
+        resumen[c] = {"cobertura": vistas / esperadas if esperadas else None,
+                      "completos": esperadas // 96, "dias_con": dias_con,
+                      "dia": min(30, (hoy - inicio[c]).days + 1)}
+    con_cob = [c for c in codigos if resumen[c]["cobertura"] is not None]
+    cob_media = float(np.mean([resumen[c]["cobertura"] for c in con_cob])) if con_cob else 0.0
+
+    # ---------------------------------------------------- eventos
+    por_tipo_dia = collections.defaultdict(lambda: collections.Counter())
+    total_tipo = collections.Counter()
+    for r in D["eventos_tipo_dia"]:
+        tipo = r["tipo"].replace("pe.uni.contextapp.", "")
+        nombre = next((n for pref, n in TIPOS if tipo.startswith(pref)), "Otros")
+        dia = d(r["dia"])
+        if dia < dia0 or dia > hoy:
+            continue
+        por_tipo_dia[nombre][dia] += r["n"]
+        total_tipo[nombre] += r["n"]
+    # «Otros» son los cambios de consentimiento: unos pocos, no se dibujan.
+    total_tipo.pop("Otros", 0)
+    nombres_series = [n for _, n in TIPOS]
+    series = {n: [por_tipo_dia[n][x] for x in dias] for n in nombres_series}
+    total_eventos = sum(total_tipo.values())
+    eventos_real = next((e["n"] for e in D["eventos_origen"] if e["origen"] == "real"), 0)
+
+    # ---------------------------------------------------- uso
+    cats = collections.defaultdict(lambda: [0, 0])
+    for r in D["usos_categoria"]:
+        cats[r["categoria"]][1 if r["es_critica"] else 0] += r["n"]
+    orden = sorted(cats, key=lambda k: -(cats[k][0] + cats[k][1]))
+    aperturas = sum(a + b for a, b in cats.values())
+    criticas = sum(b for _, b in cats.values())
+    hora = np.zeros((7, 24))
+    for r in D["usos_hora"]:
+        hora[r["dow"] - 1, r["hora"]] += r["n"]
+    # Cada día de la semana no aparece las mismas veces: se divide por los
+    # días-participante con datos de ese día de la semana.
+    dias_part = np.zeros(7)
+    for c in codigos:
+        for dia, r in cob[c].items():
+            if r["eventos"] > 0 and dia < hoy:
+                dias_part[dia.isoweekday() - 1] += 1
+    hora_prom = hora / np.maximum(1, dias_part)[:, None]
+    franja = hora.sum(axis=0)
+    hora_pico = int(np.argmax(franja))
+    madrugada = franja[0:6].sum() / max(1, franja.sum())
+    prom_habil = hora_prom[0:5].sum(axis=1).mean()
+    prom_finde = hora_prom[5:7].sum(axis=1).mean()
+    sesiones = D["sesiones"]
+    dur = np.array([s["duracion_s"] / 60 for s in sesiones])
+    apps = np.array([s["apps_abiertas"] or 0 for s in sesiones])
+    sin_apps = float((apps == 0).mean()) if len(apps) else 0
+    crit_ses = float(np.mean([(s["apps_criticas_abiertas"] or 0) > 0 for s in sesiones])) if sesiones else 0
+
+    # ---------------------------------------------------- contexto
+    gps_ap = collections.defaultdict(lambda: {True: [0, 0], False: [0, 0]})
+    for r in D["gps_en_aperturas"]:
+        gps_ap[r["codigo"]][r["es_critica"]][0] += r["aperturas"]
+        gps_ap[r["codigo"]][r["es_critica"]][1] += r["con_gps"]
+    cod_ctx = [c for c in codigos if c in gps_ap]
+    pct_todas, pct_crit = [], []
+    for c in cod_ctx:
+        t = gps_ap[c][True][0] + gps_ap[c][False][0]
+        con = gps_ap[c][True][1] + gps_ap[c][False][1]
+        pct_todas.append(con / t * 100 if t else 0)
+        ct = gps_ap[c][True]
+        pct_crit.append(ct[1] / ct[0] * 100 if ct[0] else None)
+    crit_validos = [v for v in pct_crit if v is not None]
+    sin_gps_crit = [100 - v for v in crit_validos]
+    actividades = [(ACTIVIDADES.get(r["actividad"], r["actividad"]), r["n"]) for r in D["movimiento"]]
+    total_mov = sum(n for _, n in actividades)
+
+    gps_dia = collections.defaultdict(list)
+    for r in D["ubicaciones_dia"]:
+        c, dia = r["codigo"], d(r["dia"])
+        if c in inicio and inicio[c] < dia < hoy:
+            gps_dia[c].append(r["n"])
+    cel_dia = collections.defaultdict(list)
+    for r in D["celular"]:
+        c, dia = r["codigo"], d(r["dia"])
+        if c in inicio and inicio[c] < dia < hoy:
+            cel_dia[c].append(r["muestras"])
+    med_gps_c = {c: float(np.median(v)) for c, v in gps_dia.items() if v}
+    med_cel_c = {c: float(np.median(v)) for c, v in cel_dia.items() if v}
+    med_cel = list(med_cel_c.values())
+    gps_min = min(med_gps_c, key=med_gps_c.get)
+    gps_max = max(med_gps_c, key=med_gps_c.get)
+    gps_bajo = sorted(c for c, v in med_gps_c.items() if v < 48)
+    gps_alto = sorted(c for c, v in med_gps_c.items() if v >= 48)
+    total_gps = sum(r["n"] for r in D["ubicaciones_dia"])
+    lugares = collections.Counter(r["tipo"] for r in D["lugares"] for _ in range(r["n"]))
+    con_casa = len({r["codigo"] for r in D["lugares"] if r["tipo"] == "casa"})
+
+    # ---------------------------------------------------- perfil y equipos
+    paneles = []
+    for clave, (titulo, valores) in PERFIL.items():
+        cuenta = {r["valor"]: r["n"] for r in D[clave]}
+        paneles.append((titulo, [(ETIQ_PERFIL.get(v, v), cuenta.get(v, 0)) for v in valores]))
+    n_perfil = sum(r["n"] for r in D["perfil_edad"])
+    rangos_edad = sum(1 for r in D["perfil_edad"] if r["n"] >= 2 and r["valor"] != "prefiero_no_responder")
+    marcas = collections.Counter(p["modelo_celular"].split()[0].capitalize() for p in instalaron if p["modelo_celular"])
+    versiones = collections.Counter(f"Android {13 if p['version_android']==33 else 14 if p['version_android']==34 else 15 if p['version_android']==35 else 16 if p['version_android']==36 else p['version_android']}" for p in instalaron if p["version_android"])
+    alertas = {r["codigo"]: r["n"] for r in D["alertas"]}
+    simulacros = {r["escenario"]: r["n"] for r in D["simulacros"]}
+    tam_pc = D["tamano"][0]["bytes"] / 1e6
+    tam_sb = D["supabase_tamano"][0]["bytes"] / 1e6
+
+    # ---------------------------------------------------- figuras
+    hitos = [(dt.date(2026, 11, 16), "16/11\ncierre de\ninstalación"),
+             (dt.date(2026, 11, 26), "26/11\ninicio de\nsimulacros"),
+             (dt.date(2026, 12, 15), "15/12\ntope")]
+    f_embudo = g.embudo([("Cuentas creadas", cuentas), ("Instalaron la app", len(instalaron)),
+                         ("Con consentimiento vigente", len(con_consent)),
+                         ("Completaron el perfil", len(con_perfil)),
+                         ("Envían datos reales", len(activos))], meta_part, figs)
+    f_gantt = g.gantt(activos, hoy, hitos, figs)
+    f_eventos = g.eventos_por_dia(dias, series, figs)
+    f_mapa = g.mapa_cobertura(codigos, dias, matriz, inicio, figs)
+    f_barras = g.barras_cobertura(codigos, [resumen[c]["cobertura"] or 0 for c in codigos],
+                                  [resumen[c]["dias_con"] for c in codigos], figs)
+    f_muestreo = g.muestreo(codigos, gps_dia, cel_dia, 96, figs)
+    f_hora = g.mapa_horario(hora_prom, figs, "Aperturas por participante\ny día (promedio)")
+    f_cat = g.categorias([CATEGORIAS.get(k, k) for k in orden], [cats[k][0] for k in orden],
+                         [cats[k][1] for k in orden], figs)
+    f_ses = g.sesiones(dur, apps, figs)
+    f_ctx = g.contexto(cod_ctx, pct_todas, pct_crit, actividades, figs)
+    f_perfil = g.perfil(paneles, figs)
+    f_disp = g.dispositivos(marcas.most_common(), sorted(versiones.items()), figs)
+    f_div = g.division_temporal(figs)
+    f_sem = g.avance_semanas(av["semanas"], av["pct"], av["actual"], figs)
+    integ = av["integrantes"]
+    f_int = g.avance_integrantes(["Elvis (plataforma)", "Steven (celular)", "Juan (modelo)"],
+                                 [integ[n]["hechas"] for n in ("Elvis", "Steven", "Juan")],
+                                 [integ[n]["plan"] for n in ("Elvis", "Steven", "Juan")],
+                                 [integ[n]["debian"] for n in ("Elvis", "Steven", "Juan")], figs)
+
+    # ---------------------------------------------------- documento
+    doc = Doc(figs)
+    dia_txt = f"{hoy.day} de {MESES[hoy.month - 1]} de {hoy.year}"
+    hora_txt = f"{ahora.hour:02d}:{ahora.minute:02d}"
+
+    # Portada (APA 7, trabajo de estudiante)
+    doc.story.append(Spacer(1, 5.2 * cm))
+    doc.p("ContextApp: reporte de avance de la recolección de datos para un modelo "
+          "predictivo de seguridad móvil", titulo_portada)
+    doc.p("", centro)
+    doc.p("Elvis Arboleda, Steven Cadillo y Juan Medina", centro)
+    doc.p("Facultad de Ingeniería Industrial y de Sistemas, Universidad Nacional de Ingeniería", centro)
+    doc.p("Desarrollo Adaptativo e Integración con Software", centro)
+    if args.docente:
+        doc.p(args.docente, centro)
+    doc.p(dia_txt, centro)
+    doc.story.append(PageBreak())
+
+    # Resumen
+    doc.p("Resumen", h1)
+    doc.p(
+        f"ContextApp busca detectar si el celular lo está usando su dueño u otra persona, a partir de "
+        f"<i>dónde</i>, <i>cuándo</i> y <i>qué tipo de aplicación</i> se abre, para pedir un PIN u ocultar "
+        f"las aplicaciones críticas cuando el riesgo es alto. Este reporte presenta el estado del estudio al "
+        f"{dia_txt}. De {cuentas} cuentas creadas, {len(activos)} participantes envían datos reales; la meta es "
+        f"{meta_part}. La plataforma ha recibido {miles(eventos_real)} eventos reales, entre ellos "
+        f"{miles(aperturas)} aperturas de aplicaciones ({pct(criticas / aperturas, 1)} críticas), "
+        f"{miles(len(sesiones))} sesiones de uso y {miles(total_gps)} puntos de ubicación. La cobertura media "
+        f"de captura, medida en ventanas de 15 minutos de los días completos, es de {pct(cob_media)} frente a una "
+        f"meta de 70 %. "
+        f"El hallazgo principal de esta etapa es que la captura en segundo plano depende del celular: con la "
+        f"misma aplicación, la mediana de puntos de GPS por día va de {med_gps_c[gps_min]:.0f} ({gps_min}) a "
+        f"{med_gps_c[gps_max]:.0f} ({gps_max}), cuando el diseño esperaba 96, porque Android y algunos fabricantes "
+        f"espacian el trabajo en segundo plano. En los celulares con menos muestras, buena parte de las "
+        f"aperturas críticas queda sin ubicación reciente, lo que se declara como limitación para la "
+        f"hipótesis H1. "
+        + ("El modelo, con siete algoritmos ya implementados y validados con datos sintéticos, se entrenará "
+           "con los datos reales congelados a partir del 03/12." if hoy < CONGELA else
+           "Los resultados del modelo con los datos congelados se presentan por separado."), cuerpo_sin)
+    doc.p("<i>Palabras clave:</i> autenticación continua, detección de impostores, contexto móvil, "
+          "ubicación, inferencia en el dispositivo", cuerpo)
+    doc.story.append(Spacer(1, 12))
+    doc.p("Resumen en cifras", h2)
+    doc.cifras([
+        (f"{len(activos)} / {meta_part}", "participantes enviando datos (meta)"),
+        (miles(eventos_real), "eventos reales recibidos"),
+        (miles(aperturas), "aperturas de apps registradas"),
+        (miles(len(sesiones)), "sesiones de uso"),
+        (miles(total_gps), "puntos de ubicación"),
+        (pct(cob_media), "cobertura media (meta 70 %)"),
+        (miles(total_pruebas), "pruebas automáticas en el CI"),
+        ("13", "tipos de evento con contrato"),
+    ])
+    doc.p(f"<i>Nota.</i> Datos al {fecha(hoy)}/{hoy.year}, {hora_txt} (hora de Lima). Las pruebas "
+          f"automáticas suman las unitarias y de integración del backend ({pruebas['backend']}), del modelo "
+          f"({pruebas['ml']}) y las comprobaciones SQL de Supabase ({pruebas['sql']}). La cobertura se cuenta en "
+          f"días completos, hasta el {fecha(ultimo_completo)}.", nota)
+
+    # Introducción
+    doc.h1("Introducción", nueva_pagina=True)
+    doc.p("En los robos al paso y los secuestros express, el delincuente obliga a la víctima a "
+          "desbloquear el celular y abrir sus aplicaciones bancarias, que están a la vista en la pantalla. "
+          "El bloqueo de Android es binario: una vez desbloqueado, todo queda accesible (Mayrhofer et al., "
+          "2024). No existe una segunda capa que considere dónde, cuándo y cómo se está usando el teléfono.")
+    doc.p("El objetivo del proyecto es desarrollar y evaluar un modelo predictivo que, a partir de la "
+          "correlación entre <b>ubicación, tiempo y aplicación</b>, estime si el uso actual corresponde al "
+          "patrón habitual del dueño, y que active protecciones graduales sobre las aplicaciones críticas "
+          "cuando el riesgo es alto. La aplicación móvil no es el producto: es el instrumento de recolección. "
+          "El modelo es el núcleo, y se ejecuta en el propio celular.")
+    doc.h2("Preguntas e hipótesis")
+    doc.p("La pregunta principal es si un modelo que correlaciona ubicación, tiempo y aplicación puede "
+          "distinguir el uso del dueño del uso de otra persona con tasas de error aceptables. Se plantean "
+          "dos hipótesis. <b>H1:</b> añadir la ubicación a un modelo de tiempo y aplicación mejora la "
+          "detección de uso ajeno; se prueba por ablación (modelos T, LT y LTM) con intervalos de confianza "
+          "por <i>bootstrap</i>. Su antecedente directo es Fridman et al. (2017), que con 200 personas "
+          "durante 30 días encontraron que la ubicación era la señal que más ayudaba a identificar al dueño. "
+          "<b>H2</b> (exploratoria): el error del modelo varía según la edad, el estado civil y el nivel de "
+          "ingresos; con una muestra de alrededor de 20 personas se reporta solo de forma descriptiva.")
+    doc.p("Se evalúan por separado dos escenarios de amenaza. En el escenario A, otra persona usa el "
+          "celular en otro lugar u horario, y se espera una detección alta. En el escenario B, la coacción "
+          "ocurre en la ruta y la hora habituales del dueño; solo la secuencia de uso puede delatarla, por "
+          "lo que se espera una detección baja y se declara como limitación.")
+
+    # Método
+    doc.h1("Método")
+    doc.h2("Diseño del estudio y muestra")
+    doc.p("Es un estudio de campo con participantes voluntarios de Lima que instalan la aplicación de "
+          "recolección en su propio celular Android (versión 10 o superior). Cada participante aporta "
+          "30 días de datos contados desde su primer envío; la instalación cierra el 16/11 y la recolección "
+          "termina, a más tardar, el 15/12. Un participante es <b>válido</b> si reúne al menos 28 días con "
+          "datos y al menos el 70 % de las ventanas de 15 minutos esperadas. Antes de instalar, cada persona "
+          "firma un consentimiento informado y completa un perfil de control (edad, estado civil, ingresos "
+          "y ocupación) que nunca entra al modelo.")
+    doc.h2("Datos que se capturan y variables del modelo")
+    doc.p("La aplicación registra cada apertura de una app con su contexto, las sesiones (de un "
+          "desbloqueo al siguiente bloqueo), la ubicación, el estado de movimiento y el estado del "
+          "celular. La decisión de riesgo se toma por sesión y no por evento aislado, porque la literatura "
+          "muestra que agregar por sesión mejora el rendimiento (Hu et al., 2021; Wen et al., 2024). Una "
+          "regla de diseño atraviesa todo el proyecto: <b>ninguna variable usa la identidad de la app</b>. "
+          "Si se usara, un impostor se delataría solo por tener apps distintas, y el modelo aprendería a "
+          "reconocer otro celular, no otra persona (Stragapede et al., 2022).")
+    doc.tabla("Variables del modelo por grupo", [
+        ["Grupo", "Variables", "Modelos"],
+        ["Tiempo (T)", "Hora (seno y coseno), día de la semana, día hábil o fin de semana", "T, LT, LTM"],
+        ["Aplicación (T)", "Categoría, si es crítica, posición en la sesión, segundos desde el desbloqueo, "
+                           "categoría anterior, apps críticas abiertas en la sesión, duración", "T, LT, LTM"],
+        ["Ubicación (L)", "Si está en un lugar habitual, distancia al lugar habitual más cercano, frecuencia "
+                          "de ese lugar en esa franja horaria, distancia a los <i>k</i> vecinos del historial",
+         "LT, LTM"],
+        ["Movimiento (M)", "Estado (quieto, a pie, en vehículo) y velocidad aproximada", "LTM"],
+    ], [0.18, 0.64, 0.18],
+        "Los lugares habituales se obtienen filtrando puntos atípicos del GPS (Pereira y Sofia, 2022), "
+        "detectando paradas de al menos 5 minutos en un radio de 65 m y agrupándolas con DBSCAN.")
+
+    doc.h2("Arquitectura del sistema")
+    doc.p("El sistema sigue una arquitectura orientada a eventos. El celular envía cada evento a Supabase, "
+          "que es la fuente de verdad y lo deja en una bandeja de salida (<i>outbox</i>). Un servicio de "
+          "retransmisión lo publica en RabbitMQ, y desde allí lo consumen los servicios de ingesta, calidad "
+          "y paradas, que guardan el histórico en PostgreSQL. El entrenamiento es por lotes; el modelo "
+          "resultante se exporta a ONNX y vuelve al celular, donde se ejecuta sin consultar al servidor. "
+          "Los 13 tipos de evento siguen el estándar CloudEvents 1.0 y tienen un contrato único "
+          "(JSON Schema) que el CI valida con cada cambio.")
+    # Sin el encabezado ni el pie del diagrama: el título ya lo da la figura.
+    from PIL import Image as PILImage
+    dg = PILImage.open(diagrama)
+    ancho_dg, alto_dg = dg.size
+    recorte = figs / "arquitectura.png"
+    dg.crop((int(ancho_dg * 0.025), int(alto_dg * 0.148), int(ancho_dg * 0.975), int(alto_dg * 0.885))).save(recorte)
+    doc.figura(recorte, "Arquitectura de ContextApp: del celular al modelo y de vuelta",
+               "Las flechas azules son el flujo de datos. Supabase guarda identidad, consentimientos, "
+               "ubicaciones y modelos; la PC del equipo guarda el histórico de uso y lo respalda a diario.")
+    doc.tabla("Cobertura del pipeline del curso", [
+        ["Etapa", "Cómo se cubre en ContextApp"],
+        ["Contexto", "Captura nativa en Kotlin: uso de apps, sesiones, ubicación, movimiento y estado del celular"],
+        ["Procesamiento", "Limpieza del GPS, paradas y lugares habituales; variables de la sesión con el mismo "
+                          "cálculo en Python y en Kotlin"],
+        ["Decisión", "Puntaje del modelo ONNX en el celular y nivel de riesgo según los percentiles del dueño"],
+        ["Adaptación", "Launcher: uso normal, PIN u ocultar las apps críticas; confirmación «fui yo», detección "
+                       "de cambio de hábitos y recalibración semanal"],
+    ], [0.2, 0.8])
+
+    doc.h2("Modelo y protocolo de evaluación")
+    doc.p("Se comparan siete algoritmos en dos familias. Los supervisados, exigidos por el curso, aprenden a "
+          "separar al dueño de otros participantes; los de una clase aprenden solo del dueño, que es el "
+          "escenario realista de un producto, porque en la práctica no hay datos del impostor. La brecha "
+          "entre ambas familias es en sí un resultado (Hu et al., 2021).")
+    doc.tabla("Algoritmos que se comparan", [
+        ["Familia", "Algoritmo", "Entrena con", "Papel"],
+        ["Supervisado", "Regresión logística", "Dueño frente a impostores cruzados", "Línea base interpretable"],
+        ["Supervisado", "Árbol de decisión y bosque aleatorio", "Igual", "Importancia de variables"],
+        ["Supervisado", "Red neuronal MLP", "Igual", "Comparación no lineal"],
+        ["Una clase", "Distancia a <i>k</i> vecinos", "Solo el dueño", "Línea base de novedad"],
+        ["Una clase", "Isolation Forest", "Solo el dueño", "Detección de anomalías clásica"],
+        ["Una clase", "Autoencoder", "Solo el dueño", "Escenario realista de producto"],
+    ], [0.17, 0.3, 0.29, 0.24])
+    doc.p("La división de los datos es temporal y por participante, nunca aleatoria, para no evaluar con "
+          "días que el modelo ya vio. Las métricas principales son las de autenticación: FAR (impostores "
+          "aceptados), FRR (dueño rechazado), EER, AUC-ROC y AUC-PR. La exactitud (<i>accuracy</i>) se "
+          "reporta, pero no se usa para elegir el modelo, porque puede ser alta aunque el modelo falle "
+          "(Cheng et al., 2026; Thivaios et al., 2026). Como referencia realista, los mejores sistemas de "
+          "una competencia internacional en condiciones reales lograron un AUC de 0,58 a 0,66 (Stragapede "
+          "et al., 2022); la meta del proyecto es un AUC de al menos 0,75 en impostores cruzados.")
+    doc.figura(f_div, "División temporal de los 30 días de cada participante",
+               "Los umbrales se fijan con los días de validación: debajo del percentil 95 de los puntajes del "
+               "dueño, uso normal; entre el 95 y el 99, se pide PIN; sobre el 99, se ocultan las apps críticas. "
+               "Así, el rechazo del dueño queda acotado por diseño a cerca del 5 %.")
+
+    doc.h2("Privacidad y aspectos éticos")
+    doc.p("El estudio se rige por la Ley N.° 29733 de Protección de Datos Personales y su reglamento "
+          "(Decreto Supremo N.° 016-2024-JUS). No se usa el IMEI: cada participante se identifica con un "
+          "código seudónimo (P01, P02…), y la hoja que vincula el código con la persona está fuera del "
+          "sistema. Todas las tablas tienen seguridad por fila, de modo que cada participante solo ve lo "
+          "suyo; las coordenadas se guardan con cuatro decimales y se reducen a tres el 31/12. Cada "
+          "participante puede descargar una copia de sus datos o retirarse, y al retirarse se borran sus "
+          "datos en todas las bases. <b>Este reporte muestra solo agregados</b>: no incluye coordenadas ni "
+          "mapas, y el perfil se presenta sin vincularlo a ningún código.")
+
+    # Resultados
+    doc.h1("Resultados de la recolección", nueva_pagina=True)
+    doc.h2("Participación")
+    falta = max(0, meta_part - len(activos))
+    pasos = [("crear la cuenta", cuentas), ("instalar la aplicación", len(instalaron)),
+             ("aceptar el consentimiento", len(con_consent)), ("completar el perfil", len(con_perfil)),
+             ("enviar datos reales", len(activos))]
+    k = max(range(len(pasos) - 1), key=lambda i: pasos[i][1] - pasos[i + 1][1])
+    nexo = "e" if pasos[k + 1][0].startswith("i") else "y"
+    caida = (f"la mayor caída está entre {pasos[k][0]} {nexo} {pasos[k + 1][0]} "
+             f"({pasos[k][1]} → {pasos[k + 1][1]})")
+    if k == 0:
+        caida += ", lo que apunta a la confianza al instalar más que a fallas técnicas"
+    cierre = ("y la instalación cierra el 16/11: es el mayor riesgo del proyecto" if hoy <= CIERRE
+              else "y la instalación cerró el 16/11")
+    doc.p(f"Al {fecha(hoy)} hay {cuentas} cuentas creadas, de las cuales {len(instalaron)} instalaron la "
+          f"aplicación, {len(con_consent)} tienen el consentimiento vigente y {len(activos)} envían datos "
+          f"reales. Faltan {falta} participantes para la meta de {meta_part}, {cierre}. La Figura 3 muestra "
+          f"dónde se pierden personas en el camino: {caida}.")
+    doc.figura(f_embudo, "Embudo de participación: de la cuenta creada al envío de datos reales",
+               "La línea roja marca la meta de participantes. «Envían datos reales» cuenta a quienes ya tienen "
+               "fijado su día 1 de recolección.")
+    doc.p("La Figura 4 ubica a cada participante en su ventana de 30 días. Como todos empezaron entre el "
+          f"{fecha(min(inicio.values()))} y el {fecha(max(inicio.values()))}, terminarán entre el "
+          f"{fecha(min(inicio.values()) + dt.timedelta(days=29))} y el "
+          f"{fecha(max(inicio.values()) + dt.timedelta(days=29))}. Los días 24 a 30 de cada uno forman la "
+          "ventana de simulacros, en la que otra persona usa el celular bajo un protocolo controlado para "
+          "obtener ejemplos reales de uso ajeno.")
+    doc.figura(f_gantt, "Avance de cada participante en sus 30 días de recolección",
+               "Cada barra va del día 1 al día 30 del participante. El tramo azul son los días ya "
+               "transcurridos, y el rayado naranja, la ventana de simulacros. La línea roja es la fecha de este "
+               "reporte.")
+
+    doc.h2("Volumen de datos")
+    reparto = lista(f"{n[0].lower() + n[1:]} ({pct(total_tipo[n] / total_eventos)})" for n in nombres_series
+                    if total_tipo[n]).replace("(GPS)", "(GPS)")
+    doc.p(f"Entre el {fecha(dia0)} y el {fecha(hoy)} llegaron {miles(total_eventos)} eventos reales con fecha "
+          f"en ese periodo. Por tipo, se reparten así: {reparto}. El volumen diario crece a medida que se suman "
+          f"participantes, y el último día aparece incompleto porque el celular envía en tandas y algunos "
+          f"eventos llegan horas después.")
+    doc.figura(f_eventos, "Eventos reales recibidos por día, según su tipo",
+               "Los eventos se cuentan por la hora en que ocurrieron en el celular (hora de Lima), no por la de "
+               "llegada. Se excluyen los de prueba del equipo y los de simulacros.")
+
+    doc.h2("Calidad de la captura")
+    bajo = [c for c in con_cob if resumen[c]["cobertura"] < 0.7]
+    doc.p(f"La cobertura mide qué parte de las ventanas de 15 minutos de cada día tiene al menos un evento. "
+          f"La media en días completos es de {pct(cob_media)}: sin el día 1 de cada participante, que empieza "
+          f"a medio día, ni los dos últimos, que todavía se están llenando porque el celular envía en tandas. "
+          f"Con esa cuenta, "
+          f"{len(bajo)} de {len(codigos)} participantes están por debajo de la meta del 70 % "
+          f"({lista(bajo) if bajo else 'ninguno'}). El sistema envió {alertas.get('cobertura_baja', 0)} "
+          f"alertas de cobertura baja y {alertas.get('sin_datos', 0)} de días sin datos, que el equipo usa "
+          f"para contactar al participante en menos de 48 horas."
+          + (" Ningún participante llega aún a los 28 días porque la recolección comenzó hace poco: lo que "
+             "importa en esta etapa es que no se acumulen días vacíos."
+             if max(resumen[c]["dias_con"] for c in codigos) < 28 else ""))
+    doc.figura(f_mapa, "Cobertura diaria de captura por participante",
+               "Cada celda es un día. Las celdas en blanco son días anteriores al día 1 del participante (o sin "
+               "datos durante la prueba piloto); una celda clara después del día 1 indica un día con poca "
+               "captura. El día de hoy se compara solo con las ventanas ya transcurridas.")
+    doc.figura(f_barras, "Cobertura acumulada y días con datos frente a las metas de validez",
+               f"Un participante es válido al final si cumple ambas metas: al menos 70 % de cobertura y al "
+               f"menos 28 días con datos. La cobertura cuenta los días completos hasta el {fecha(ultimo_completo)}; "
+               f"los días con datos, todos hasta hoy.")
+    cob_bajo = lista(f"{c} ({pct(resumen[c]['cobertura'])})" for c in gps_bajo)
+    peores = set(sorted(con_cob, key=lambda c: resumen[c]["cobertura"])[:len(gps_bajo)])
+    coincide = (f", y son también los de menor cobertura: {cob_bajo}" if peores == set(gps_bajo)
+                else f" (sus coberturas: {cob_bajo})")
+    doc.p(f"La Figura 8 explica buena parte de esas diferencias. El plan suponía una muestra de ubicación "
+          f"y otra del estado del celular cada 15 minutos (96 al día). En {lista(gps_alto)} los puntos de "
+          f"GPS se acercan a lo esperado, pero en {lista(gps_bajo)} la mediana queda por debajo de la mitad"
+          f"{coincide}. La causa es que Android agrupa y espacia el "
+          f"trabajo en segundo plano para ahorrar batería, y cada fabricante lo aplica con distinta intensidad. "
+          f"Las muestras del estado del celular van de {min(med_cel):.0f} a {max(med_cel):.0f} al día. Es una "
+          f"restricción del sistema operativo, no un error de la aplicación, y se registró como el hallazgo "
+          f"M15; para los participantes afectados se refuerzan los pasos de la guía por marca (ahorro de "
+          f"batería y autoinicio).")
+    doc.figura(f_muestreo, "Muestras diarias de ubicación y del estado del celular frente a las esperadas",
+               "Cada punto es un día completo de un participante; la marca negra es su mediana. La línea roja "
+               "son las 96 muestras diarias que se obtendrían con una muestra cada 15 minutos.")
+    filas_tab = [["Código", "Día 1", "Día actual", "Días con datos", "Cobertura", "Aperturas", "Críticas"]]
+    up = {r["codigo"]: r for r in D["usos_participante"]}
+    for c in codigos:
+        u = up.get(c, {"aperturas": 0, "criticas": 0})
+        filas_tab.append([c, fecha(inicio[c]), f"{resumen[c]['dia']} de 30", str(resumen[c]["dias_con"]),
+                          pct(resumen[c]["cobertura"]) if resumen[c]["cobertura"] is not None else "—",
+                          miles(u["aperturas"]), miles(u["criticas"])])
+    doc.tabla("Estado de cada participante", filas_tab, [0.12, 0.12, 0.15, 0.17, 0.15, 0.15, 0.14],
+              "«Críticas» son las aperturas de las apps que el propio participante marcó como críticas "
+              "(banca, billeteras, correo y otras).")
+
+    doc.h2("Patrones de uso del celular")
+    doc.p(f"Las {miles(aperturas)} aperturas registradas muestran un patrón diario claro (Figura 9): el uso se "
+          f"concentra entre la mañana y la noche, con su pico alrededor de las {hora_pico:02d}:00, mientras que "
+          f"entre las 00:00 y las 06:00 ocurre solo el {pct(madrugada)} de las aperturas. En promedio, un "
+          f"participante abre {prom_habil:.0f} apps en un día hábil y {prom_finde:.0f} en un día de fin de semana. "
+          f"Este patrón es la base de las variables de tiempo: una apertura de la app del banco a una hora en la "
+          f"que el dueño nunca usa el celular es una señal de riesgo.")
+    doc.figura(f_hora, "Aperturas de apps por día de la semana y hora",
+               "Cada celda es el promedio de aperturas en esa hora por participante y por día con datos, para "
+               "que los días de la semana con más participantes no pesen más. Con "
+               f"{(hoy - min(inicio.values())).days} días de recolección, cada celda reúne pocos días y se lee "
+               "como un patrón general.")
+    dos = [CATEGORIAS.get(k, k).lower() for k in orden[:2]]
+    doc.p(f"Por categoría (Figura 10), dominan {dos[0]} y {dos[1]}, con el "
+          f"{pct(sum(cats[orden[0]] + cats[orden[1]]) / aperturas)} de las aperturas. Las aperturas críticas son el "
+          f"{pct(criticas / aperturas, 1)} del total, y el {pct(crit_ses)} de las sesiones incluye al menos una. "
+          f"Que sean pocas es lo esperado y es justamente lo que se quiere proteger: el launcher solo evalúa el "
+          f"riesgo al abrir una app crítica, así que el dueño casi nunca verá un PIN en su uso diario.")
+    doc.figura(f_cat, "Aperturas de apps por categoría y criticidad",
+               "La criticidad la define cada participante al elegir sus apps críticas, por lo que una misma "
+               "categoría (por ejemplo, redes sociales) puede tener aperturas críticas y no críticas. El "
+               "porcentaje es sobre el total de aperturas.")
+    m_apps = int(np.median(apps))
+    doc.p(f"Las sesiones son cortas (Figura 11): la mediana dura {num(float(np.median(dur)))} minutos y abre "
+          f"{m_apps} app{'s' if m_apps != 1 else ''}. El {pct(sin_apps)} de las sesiones no abre ninguna app, lo que "
+          f"corresponde a desbloqueos para mirar la hora o una notificación. Como la decisión se toma por sesión, "
+          f"este dato fija cuánta información tiene el modelo en cada decisión.")
+    doc.figura(f_ses, "Duración de las sesiones y número de apps abiertas en cada una",
+               f"Se incluyen las {miles(len(sesiones))} sesiones terminadas con duración registrada.")
+
+    doc.h2("Contexto: ubicación y movimiento")
+    rango_sin = (f"entre el {min(sin_gps_crit):.0f} % y el {max(sin_gps_crit):.0f} %" if sin_gps_crit else "—")
+    doc.p(f"La ubicación solo sirve al modelo si hay un punto de GPS reciente al abrir la app. Con la regla de "
+          f"15 minutos, {rango_sin} de las aperturas críticas de cada participante quedan sin ubicación "
+          f"(Figura 12, panel izquierdo). Para esos casos el modelo recibe el indicador «sin ubicación», que ya "
+          f"vio durante el entrenamiento, en lugar de usar un modelo aparte. Esto reduce la potencia de la "
+          f"prueba de H1, y se reportará como limitación. El servicio de paradas ya identificó la casa de "
+          f"{con_casa} de {len(codigos)} participantes y {lugares.get('trabajo', 0)} lugares de trabajo o "
+          f"estudio, que alimentan la variable «está en un lugar habitual». En movimiento (panel derecho) se "
+          f"registraron {miles(total_mov)} cambios de actividad.")
+    doc.figura(f_ctx, "Ubicación disponible al abrir una app y actividad detectada",
+               "Izquierda: porcentaje de aperturas con al menos un punto de GPS en los 15 minutos previos. "
+               "Derecha: reparto de las entradas a cada actividad según la API de reconocimiento de actividad "
+               "de Google.")
+
+    doc.h2("Características de la muestra")
+    edad_top = max(D["perfil_edad"], key=lambda r: r["n"])
+    civil_top = max(D["perfil_civil"], key=lambda r: r["n"])
+    quien_civil = "todos son" if civil_top["n"] == n_perfil else f"{civil_top['n']} son"
+    plural_civil = {"soltero": "solteros", "casado_o_conviviente": "casados o convivientes",
+                    "divorciado_o_separado": "divorciados o separados", "viudo": "viudos",
+                    "prefiero_no_responder": "de estado civil no declarado"}
+    recluta = " y se buscará reclutar personas mayores hasta el 16/11" if hoy <= CIERRE else ""
+    doc.p(f"De los {n_perfil} participantes que completaron el perfil, {edad_top['n']} tienen entre "
+          f"{ETIQ_PERFIL[edad_top['valor']].replace(' a ', ' y ')} años y {quien_civil} "
+          f"{plural_civil[civil_top['valor']]} (Figura 13). El plan pide al menos tres rangos de edad con "
+          f"dos personas o más, y hoy se cumple{'n' if rangos_edad != 1 else ''} {rangos_edad}."
+          + (f" Con esta composición, H2 no podrá comparar grupos de edad; se reportará de forma descriptiva"
+             f"{recluta}." if rangos_edad < 3 else "")
+          + " En cuanto a los equipos (Figura 14), la muestra incluye varias marcas, lo que importa porque cada "
+          "fabricante restringe de forma distinta el trabajo en segundo plano.")
+    doc.figura(f_perfil, "Perfil de control de los participantes",
+               "Se muestran todas las categorías del formulario, incluidas las que no tienen a nadie, para "
+               "que se vea la falta de diversidad. El perfil no se vincula con ningún código de participante.")
+    doc.figura(f_disp, "Marca del celular y versión de Android de quienes instalaron la app",
+               "Incluye a todos los que instalaron la app, envíen o no datos todavía.")
+
+    # Validación técnica
+    doc.h1("Validación técnica del sistema", nueva_pagina=True)
+    doc.p("Cada cambio en el repositorio pasa por integración continua (CI) antes de llegar a los "
+          "participantes. Además, cada prueba nueva se comprueba rompiendo a propósito el código que vigila "
+          "(prueba de mutación): si la prueba no falla, no vale.")
+    doc.tabla("Pruebas automáticas que se ejecutan con cada cambio", [
+        ["Nivel", "Qué se verifica", "Cantidad"],
+        ["Contratos", "Los 13 eventos y el manifiesto del modelo, con ejemplos válidos e inválidos", f"{pruebas['ejemplos']} ejemplos"],
+        ["Base de datos", "Migraciones, seguridad por fila, controles del servidor (simulacros, retiro, corte a "
+                          "los 30 días) sobre una base desechable", f"{pruebas['sql']} comprobaciones"],
+        ["Backend", "Servicios de ingesta, calidad, paradas, registro de modelos y política, con integración "
+                    "real contra RabbitMQ y dos PostgreSQL", f"{pruebas['backend']} pruebas"],
+        ["Modelo", "Limpieza, variables, conjuntos, evaluación y exportación ONNX", f"{pruebas['ml']} pruebas"],
+        ["Paridad", "El mismo puntaje en Python y en Kotlin/Android para 200 vectores fijos", "diferencia < 0,0001"],
+        ["Aplicación", "Pruebas de Flutter y de Kotlin; el manifiesto de permisos está congelado", f"{pruebas['app']} archivos"],
+    ], [0.17, 0.6, 0.23])
+    doc.p("Dos validaciones del modelo merecen mención. Primero, un <b>control nulo</b>: si el dueño y el "
+          "impostor se comportan igual, el AUC debe rondar 0,5; con datos inventados dio entre 0,50 y 0,52 "
+          "en los siete algoritmos, lo que descarta fugas de información en el pipeline. Segundo, la "
+          "<b>paridad</b> entre Python y el celular asegura que el modelo entrenado en la PC puntúe igual "
+          "en el teléfono.")
+    doc.p(f"En capacidad, la base de Supabase ocupa {tam_sb:.0f} MB de los 500 MB del plan gratuito, porque el "
+          f"histórico se traslada a la PC del equipo ({tam_pc:.0f} MB, con respaldo diario) y la bandeja de "
+          f"salida conserva solo los últimos tres días. El diseño admite hasta 80 participantes sin pagar. "
+          + (f"Se ensayaron {sum(simulacros.values())} simulacros de prueba ({simulacros.get('A', 0)} del "
+             f"escenario A y {simulacros.get('B', 0)} del B) para comprobar el protocolo antes de la ventana real."
+             if hoy < SIMULACROS else
+             f"Hay {sum(simulacros.values())} simulacros registrados ({simulacros.get('A', 0)} del escenario A "
+             f"y {simulacros.get('B', 0)} del B)."))
+
+    # Avance
+    doc.h1("Avance frente al plan")
+    i_act = av["semanas"].index(av["actual"])
+    pasadas = [s for s, v in zip(av["semanas"][:i_act], av["pct"][:i_act]) if v is not None and v < 100]
+    adelantadas = [s for s, v in zip(av["semanas"][i_act + 1:], av["pct"][i_act + 1:]) if v]
+    doc.p(f"El plan tiene {av['total_plan']} tareas repartidas en {len(av['semanas'])} semanas. A la revisión del "
+          f"{fecha(av['revision'])} se cumplieron {num(av['total_hechas'], 1).replace(',0', '')} "
+          f"({av['total_pct']} %), y la semana en curso es {av['actual']}."
+          + (f" Hay tareas adelantadas de {lista(adelantadas)}." if adelantadas else "")
+          + (f" {lista(pasadas)} no llegaron al 100 %; lo que falta está en la lista de pendientes del "
+             f"repositorio." if pasadas else ""))
+    doc.figura(f_sem, "Avance del plan por semana",
+               "Una semana sin barra no tiene tareas propias. Una tarea a medias cuenta la mitad. Fuente: "
+               f"«Avance frente al plan» de la lista de pendientes del repositorio, revisión del "
+               f"{fecha(av['revision'])}.")
+    doc.figura(f_int, "Tareas del plan cumplidas por integrante",
+               "La marca roja indica cuántas tareas debían estar terminadas a la fecha según el cronograma; "
+               "pasarla significa que el integrante va adelantado.")
+    cumple_cob = "Cumple" if cob_media >= 0.7 else "Por debajo"
+    doc.tabla("Criterios de éxito medibles y su estado actual", [
+        ["Criterio", "Meta", f"Al {fecha(hoy)}", "Estado"],
+        ["Participantes válidos", "≥ 18", f"{len(activos)} recolectando", "En riesgo"],
+        ["Diversidad de edades", "3 rangos con ≥ 2 personas", f"{rangos_edad} rangos", "En riesgo"],
+        ["Cobertura media de captura", "≥ 70 %", pct(cob_media), cumple_cob],
+        ["Batería atribuible a la app", "≤ 3 % al día", "Sin medir", "Pendiente"],
+        ["AUC-ROC en impostores cruzados", "≥ 0,75", "Desde el 03/12", "Pendiente"],
+        ["FRR en el nivel medio", "≈ 5 %", "Desde el 03/12", "Pendiente"],
+        ["H1: diferencia de AUC (LT − T)", "Reportada con IC 95 %", "Desde el 08/12", "Pendiente"],
+        ["Latencia de la inferencia", "< 100 ms", "Prueba de campo", "Pendiente"],
+        ["Paridad Python–Kotlin", "< 0,0001", "Cumple en CI", "Cumple"],
+        ["Borrador del artículo", "Completo al 22/12", "Introducción y métodos", "En curso"],
+    ], [0.34, 0.24, 0.24, 0.18])
+
+    # Riesgos
+    doc.h1("Riesgos, limitaciones y próximos pasos")
+    doc.tabla("Riesgos principales y cómo se atienden", [
+        ["Riesgo o limitación", "Efecto", "Qué se hace"],
+        [f"Pocos participantes ({len(activos)} de {meta_part})", "Menos potencia estadística y menos impostores "
+         "cruzados", "Reclutamiento hasta el 16/11, carta del profesor, hoja informativa y copia de datos en la app"],
+        ["Android espacia la captura (M15)", "Aperturas críticas sin ubicación reciente; H1 pierde potencia",
+         "Indicador «sin ubicación» en el modelo; se declara como limitación"],
+        ["Muestra joven y homogénea", "H2 no podrá comparar grupos", "Reclutar personas mayores; H2 solo descriptiva"],
+        ["Coacción en la ruta habitual (escenario B)", "Detección baja esperada",
+         "Se reporta por separado y se declara como limitación"],
+        ["Un participante deja de enviar", "Días perdidos que no se recuperan",
+         "Alertas automáticas y contacto en 48 h; guía por marca de celular"],
+        ["Falla de la PC del equipo", "Retraso del histórico", "Los eventos esperan en Supabase y RabbitMQ; "
+         "respaldo diario"],
+    ], [0.3, 0.32, 0.38])
+    doc.tabla("Próximos hitos", [
+        ["Fecha", "Hito"],
+        ["16/11", "Cierre de la instalación (último día para completar 30 días)"],
+        ["17/11", "Demostración de la arquitectura de eventos y modelos preliminares"],
+        ["26/11", "Comienza la ventana de simulacros (días 24 a 30 de cada participante)"],
+        ["03/12", "Se congela la primera tanda (P02, P04 y P11) y se publican sus modelos"],
+        ["07/12", "Se congela la segunda tanda: evaluación preliminar y H1"],
+        ["14/12", "Launcher con PIN y ocultamiento para el equipo y voluntarios"],
+        ["15/12 al 16/12", "Fin de la recolección y congelamiento de todos los datos"],
+        ["22/12", "Resultados definitivos (H1 y H2), launcher funcionando y borrador del artículo"],
+    ], [0.2, 0.8])
+    doc.p("En síntesis, la plataforma de recolección está completa y validada, y los datos que llegan ya "
+          "muestran patrones de uso diferenciados por hora, categoría y lugar, que son la materia prima del "
+          "modelo."
+          + (" El cuello de botella no es técnico sino de reclutamiento: sumar participantes, sobre todo "
+             "de mayor edad, antes del 16/11 es la prioridad de la semana." if hoy <= CIERRE else ""))
+
+    # Referencias
+    doc.h1("Referencias", nueva_pagina=True)
+    refs = [
+        "Cheng, C.-S., Chang, K.-C., Chen, H.-C., y Chou, C.-L. (2026). Continuous smartphone authentication "
+        "via multimodal biometrics and optimized ensemble learning. <i>Mathematics, 14</i>(2), 311. "
+        "https://doi.org/10.3390/math14020311",
+        "Decreto Supremo N.° 016-2024-JUS. (2024). <i>Reglamento de la Ley N.° 29733, Ley de Protección de "
+        "Datos Personales</i>. https://www.gob.pe/institucion/smv/normas-legales/6426760-016-2024-jus",
+        "Fridman, L., Weber, S., Greenstadt, R., y Kam, M. (2017). Active authentication on mobile devices via "
+        "stylometry, application usage, web browsing, and GPS location. <i>IEEE Systems Journal, 11</i>(2), "
+        "513–521. https://doi.org/10.1109/JSYST.2015.2472579",
+        "Hu, G., He, Z., y Lee, R. B. (2021). <i>Smartphone impostor detection with behavioral data privacy and "
+        "minimalist hardware support</i> [Preprint]. arXiv. https://arxiv.org/abs/2103.06453",
+        "Ley N.° 29733. (2011). <i>Ley de Protección de Datos Personales</i>. Congreso de la República del Perú. "
+        "https://www.gob.pe/institucion/congreso-de-la-republica/normas-legales/243470",
+        "Mayrhofer, R., Vander Stoep, J., Brubaker, C., Hackborn, D., Bonné, B., Tuncay, G. S., Jover, R. P., y "
+        "Specter, M. A. (2024). <i>The Android platform security model (2023)</i> [Preprint]. arXiv. "
+        "https://arxiv.org/abs/1904.05572v3",
+        "Pereira, F. M., y Sofia, R. C. (2022). An analysis of ML-based outlier detection from mobile phone "
+        "trajectories. <i>Future Internet, 15</i>(1), 4. https://doi.org/10.3390/fi15010004",
+        "Stragapede, G., Vera-Rodriguez, R., Tolosana, R., Morales, A., Fierrez, J., Ortega-Garcia, J., "
+        "Rasnayaka, S., Seneviratne, S., Dissanayake, V., Liebers, J., Islam, A., Belhaouari, S. B., Ahmad, S., "
+        "y Jabin, S. (2022). <i>IJCB 2022 Mobile Behavioral Biometrics Competition (MobileB2C)</i> [Preprint]. "
+        "arXiv. https://arxiv.org/abs/2210.03072",
+        "Thivaios, S., Kostopoulos, G., Stefani, A., y Kotsiantis, S. (2026). A survey of machine learning and "
+        "deep learning for financial fraud detection: Architectures, data modalities, and real-world "
+        "deployment challenges. <i>Algorithms, 19</i>(5), 354. https://doi.org/10.3390/a19050354",
+        "Wen, H., Cao, S., Rasheed, Z., Shafique, K. H., y Akoglu, L. (2024). <i>Uncertainty-aware human "
+        "mobility modeling and anomaly detection</i> [Preprint]. arXiv. https://arxiv.org/abs/2410.01281",
+    ]
+    for r in refs:
+        doc.p(r, referencia)
+
+    pdf = SimpleDocTemplate(str(salida), pagesize=A4, leftMargin=MARGEN, rightMargin=MARGEN,
+                            topMargin=MARGEN, bottomMargin=MARGEN,
+                            title="ContextApp: reporte de avance", author="Elvis Arboleda, Steven Cadillo, Juan Medina",
+                            subject="Reporte de avance de la recolección de datos")
+    pdf.build(doc.story, onFirstPage=numero_pagina, onLaterPages=numero_pagina)
+    print("ok", salida, "figuras:", doc.nfig, "tablas:", doc.ntab)
+
+
+if __name__ == "__main__":
+    main()

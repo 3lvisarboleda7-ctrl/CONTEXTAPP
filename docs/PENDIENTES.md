@@ -22,22 +22,22 @@ Marcar una casilla cambia este archivo, así que entra con el siguiente PR o dir
 
 Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por integrante. **¿Debía estar?** marca lo que tenía fecha hasta la semana en curso. **Estado**: ✅ hecho, ◐ a medias (cuenta 0,5), ☐ falta, ⏩ adelantado. **Lo hizo** sale de los autores de los commits: no mide revisiones, pruebas en el celular ni soporte. Se actualiza en cada revisión de esta lista.
 
-Última actualización: **08/11/2026, 17:10**, semana S4 (03–09/11; S4 cuenta completa). Adelantados de S5 y S7: el registro de modelos y el motor de política (hechos) y la lista de quién termina (la mitad de la tarea de S7).
+Última actualización: **10/11/2026, 15:40**, semana S5 (10–16/11; S5 cuenta completa). Adelantados de S6 y S7: el ONNX en el celular y su paridad, el esqueleto del launcher y su política provisional, y el informe de calidad con la lista de quién termina (S7, hecho el 10/11 con el reporte visual de `infra/reporte`).
 
 | Integrante | Tareas en el plan | Debían estar | Estado real | Hechas por él mismo | Cumplido de lo que debía estar |
 |---|---|---|---|---|---|
-| **Elvis** | 19 | 10 (53 %) | 12 (**63 %**) | 12 (63 %) | 9,5 de 10 (**95 %**); falta la firma de la carta |
-| **Steven** | 14 | 7 (50 %) | 8 (**57 %**) | 6 (43 %) | 4,5 de 7 (**64 %**); va adelantado en el launcher |
-| **Juan** | 17 | 9 (53 %) | 12 (**71 %**) | 5,5 (32 %) | 9 de 9 (**100 %**) |
+| **Elvis** | 19 | 12 (63 %) | 12,5 (**66 %**) | 12,5 (66 %) | 11,5 de 12 (**96 %**); falta la firma de la carta |
+| **Steven** | 14 | 8 (57 %) | 8 (**57 %**) | 6 (43 %) | 5,5 de 8 (**69 %**); va adelantado en el launcher |
+| **Juan** | 17 | 11 (65 %) | 12 (**71 %**) | 5,5 (32 %) | 11 de 11 (**100 %**) |
 | **Equipo** | ≥ 20 instalaciones al 03/11 | 20 | **8** cuentas con datos de 24 (**40 %** de la meta) | — | Mayor riesgo; la instalación cierra el 16/11 |
 
-**Aporte real de cada uno** (08/11, 22:10). La tabla de arriba mide si **las tareas de cada uno** van al día, y se las acredita a su dueño aunque las haya hecho otro. Esta mide **quién hizo el trabajo**, incluido lo que está fuera del plan: configuraciones, despliegues, migraciones aplicadas, cuentas, seguridad y soporte.
+**Aporte real de cada uno** (10/11, 15:40). La tabla de arriba mide si **las tareas de cada uno** van al día, y se las acredita a su dueño aunque las haya hecho otro. Esta mide **quién hizo el trabajo**, incluido lo que está fuera del plan: configuraciones, despliegues, migraciones aplicadas, cuentas, seguridad y soporte.
 
 | Integrante | Tareas del plan que hizo (de cualquiera) | Trabajos fuera del plan | Casillas cumplidas en esta lista | PR fusionados | Commits en `main` |
 |---|---|---|---|---|---|
-| **Elvis** | 21,1 de 32 (**66 %**) | 24 | 38 | 76 de 108 (**70 %**) | 91 de 137 (**66 %**) |
-| **Steven** | 5,6 de 32 (**17 %**) | 9 | 4 | 23 de 108 (**21 %**) | 21 de 137 (**15 %**) |
-| **Juan** | 5,3 de 32 (**17 %**) | 6 | 6 | 9 de 108 (**8 %**) | 25 de 137 (**18 %**) |
+| **Elvis** | 21,6 de 32,5 (**66 %**) | 24 | 39 | 79 de 111 (**71 %**) | 94 de 140 (**67 %**) |
+| **Steven** | 5,6 de 32,5 (**17 %**) | 9 | 4 | 23 de 111 (**21 %**) | 21 de 140 (**15 %**) |
+| **Juan** | 5,3 de 32,5 (**16 %**) | 6 | 6 | 9 de 111 (**8 %**) | 25 de 140 (**18 %**) |
 
 De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compartida se reparte en partes iguales); los «Fuera del plan» de cada uno; las casillas `[x]` de su sección (las de «Lo que hace Claude» llevan la autoría de Elvis); y `gh pr list` y `git log` sobre `main`. Las operaciones que no dejan commit (aplicar migraciones, desplegar, crear cuentas, escribir a los participantes) solo aparecen en las casillas.
 
@@ -49,16 +49,16 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | **S1** 13–19/10 | ✅ Relay, ingesta y calidad<br>✅ Panel de cobertura | ✅ Errores del piloto<br>⬜ Medir batería<br>🟨 Pasos por marca | ✅ GPS y paradas *(Elvis)* | ❌ Instalación del 13/10 | 🟨 **75 %** |
 | **S2** 20–26/10 | — siguen las de S1 | — | — | ✅ Cuentas y `recoleccion` | — |
 | **S3** 27/10–02/11 | ✅ Consumidor de paradas<br>✅ Parquet<br>✅ Alertas | ✅ APK v1 *(Elvis)* | ✅ Variables T, L y M<br>✅ Conjuntos *(Elvis)* | ❌ ≥ 20 instalaciones (hay 8) | 🟩 **100 %** |
-| **S4** 03–09/11 ⏳ | ✅ Histórico en la PC<br>🟨 Carta (falta la firma) | ✅ Publicar la v1 *(Elvis)*<br>✅ Permisos y copia | ✅ Extracción *(Elvis)*<br>✅ Hoja informativa *(Elvis)*<br>✅ 3 algoritmos *(Elvis)* | ✅ Pipeline completo<br>⏳ Profesor (martes) | 🟩 **93 %** |
-| **S5** 10–16/11 | ✅⏩ Registro de modelos<br>✅⏩ Motor de política | ✅⏩ Esqueleto del launcher | ✅⏩ 7 algoritmos<br>✅⏩ Protocolo de simulacros | ⚠️ 16/11: cierre de la instalación | 🟩 **100 %** |
+| **S4** 03–09/11 | ✅ Histórico en la PC<br>🟨 Carta (falta la firma) | ✅ Publicar la v1 *(Elvis)*<br>✅ Permisos y copia | ✅ Extracción *(Elvis)*<br>✅ Hoja informativa *(Elvis)*<br>✅ 3 algoritmos *(Elvis)* | ✅ Pipeline completo<br>⏳ Profesor (martes) | 🟩 **93 %** |
+| **S5** 10–16/11 ⏳ | ✅⏩ Registro de modelos<br>✅⏩ Motor de política | ✅⏩ Esqueleto del launcher | ✅⏩ 7 algoritmos<br>✅⏩ Protocolo de simulacros | ⚠️ 16/11: cierre de la instalación | 🟩 **100 %** |
 | **S6** 17–23/11 | ⬜ Consumidor de adaptación | ✅⏩ ONNX en el celular | ✅⏩ ONNX y paridad | ⬜ Preliminares al profesor | 🟨 **67 %** |
-| **S7** 24–30/11 | 🟨⏩ Informe de calidad y lista | 🟨⏩ PIN y ocultamiento | ⬜ Pipeline final | ⬜ Simulacros desde el 26/11 | 🟨 **33 %** |
+| **S7** 24–30/11 | ✅⏩ Informe de calidad y lista | 🟨⏩ PIN y ocultamiento | ⬜ Pipeline final | ⬜ Simulacros desde el 26/11 | 🟨 **50 %** |
 | **S8** 01–07/12 | ⬜ Congelar 03/12 y 07/12, publicar modelos | ⬜ Modelos reales | ⬜ Evaluación preliminar y H1 | ⬜ Fin de la tanda 1 | ⬜ **0 %** |
 | **S9** 08–14/12 | ⬜ Modelos de la tanda 2 y voluntarios | ⬜ Launcher v2 (14/12) | ⬜ Selección y figuras | ⬜ Preliminares al profesor | ⬜ **0 %** |
 | **S10** 15–21/12 | ⬜ Congelar a todos y vigilar la prueba de campo | ⬜ Prueba de campo | ⬜ Evaluación definitiva y H2 | ⬜ Fin de la recolección y borrador del artículo | ⬜ **0 %** |
 | **S11** 22–28/12 | ⬜ Informe técnico *(borrador listo)* | ⬜ Demo en el aula | ⬜ Discusión | ⬜ Ensayo general | ⬜ **0 %** |
 | **S12** 29/12 → | ⬜ Reducir coordenadas *(comando listo)* | — | — | ⬜ Presentación final | ⬜ **0 %** |
-| **📊 Total** | 🟩 **12/19 · 63 %** | 🟩 **8/14 · 57 %** | 🟩 **12/17 · 71 %** | | 🟩 **32/50 · 64 %** |
+| **📊 Total** | 🟩 **12,5/19 · 66 %** | 🟩 **8/14 · 57 %** | 🟩 **12/17 · 71 %** | | 🟩 **32,5/50 · 65 %** |
 
 **Leyenda:** ✅ hecho · 🟨 a medias · ⬜ falta · ⏩ adelantado · ⏳ en curso · ❌ hito no cumplido. *(Elvis)* = la tarea es de otro integrante, pero la hizo Elvis. Las semanas 🟩 tienen 90 % o más; las 🟨 están por debajo.
 
@@ -77,10 +77,10 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | S3 | Alertas de cobertura | ☑ | ✅ en el servidor; llevarlas al celular es #94 | Elvis |
 | S4 | Histórico en la PC, barrido y respaldo diario | ☑ | ✅ | Elvis |
 | S4 | Carta de presentación del profesor | ☑ | ◐ redactada el 08/11 ([PDF](entrega/CARTA_PRESENTACION.pdf)); falta la firma | Elvis |
-| S5 | Registro de modelos | ☐ | ✅ ⏩ `registro_svc.publicar`, contrato del manifiesto, bucket y borrado al retirarse (S15) | Elvis |
-| S5 | Motor de política | ☐ | ✅ ⏩ con 42 casos para `PoliticaProteccion.kt` | Elvis |
+| S5 | Registro de modelos | ☑ | ✅ ⏩ `registro_svc.publicar`, contrato del manifiesto, bucket y borrado al retirarse (S15) | Elvis |
+| S5 | Motor de política | ☑ | ✅ ⏩ con 42 casos para `PoliticaProteccion.kt` | Elvis |
 | S6 | Consumidor de adaptación | ☐ | ☐ esqueleto | — |
-| S7 | Informe de calidad y lista de quién termina | ☐ | ◐ ⏩ la lista (consulta en el protocolo de congelamiento); el informe espera el arreglo de la cobertura (S14) | Elvis |
+| S7 | Informe de calidad y lista de quién termina | ☐ | ✅ ⏩ la lista (consulta en el protocolo de congelamiento) y el informe: el reporte visual con la cobertura por participante, que se regenera con `bash infra/reporte/generar.sh` (10/11) | Elvis |
 | S8–S12 | Congelar, microservicios, informe y reducir coordenadas (5) | ☐ | ☐ | — |
 
 **Fuera del plan:** corte a los 30 días (#97); retirarse borra todo y copia completa (#75); el servidor controla simulacros y retirados (#76); recuperación sola ante cortes y consumidor cancelado (#69, #70, #91); bus de a uno y reposición de lo perdido (#57, #59); límite de 5000 eventos al día (#52); batería y conexión en la captura (#58); capacidad para 80 (#51); apps comunes en el catálogo (#93); seguridad (#46, puntos de #90); interfaz de la app y autoencendido de Xiaomi (#37, #38, #48); guía en PDF con QR (#68); controles de los modelos (#77); pendientes y hallazgos (#78, #100); publicación de las APK; script para prender y apagar la PC (#104); revisión de #103 con su CI y mutaciones; pruebas Kotlin en el CI (#111); carrera entre un envío y el retiro (#112, `0020` aplicada el 07/11); comando de reducción de coordenadas del 31/12 (#122); simulacros solo en los días 24 a 30 (`0021`, #124, aplicada en dev y real); colas v1 borradas tras comparar sus 18 032 mensajes con la PC (S4); mediciones de actividad, apps críticas y movimiento que decidieron #96, #66 y H (M13, M14); operación diaria de la PC, cuentas y soporte a participantes.
@@ -99,7 +99,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | S3 | APK v1: modo simulacro y apps críticas | ☑ | ✅ | Elvis (#49, #50) |
 | S4 | Publicar la v1 | ☑ | ✅ 07/11 | Elvis |
 | S4 | Paso de permisos y botón de copia | ☑ | ✅ | Steven (#62) y Elvis (#75) |
-| S5 | Esqueleto del launcher | ☐ | ✅ ⏩ | Steven (#65) |
+| S5 | Esqueleto del launcher | ☑ | ✅ ⏩ | Steven (#65) |
 | S6 | ONNX Runtime con un modelo de prueba | ☐ | ✅ ⏩ solo en dev | Steven (#85) |
 | S7 | PIN y ocultamiento | ☐ | ◐ ⏩ política provisional | Steven (#92) |
 | S8–S11 | Modelos reales, launcher v2, prueba de campo y demo (4) | ☐ | ☐ | — |
@@ -122,8 +122,8 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | S4 | `extraccion.py` lee también de la PC | ☑ | ✅ | Elvis (#54) |
 | S4 | Hoja informativa con un evento real | ☑ | ✅ 08/11 ([PDF](entrega/HOJA_INFORMATIVA.pdf)), con un evento de ejemplo del contrato | Elvis |
 | S4 | Regresión logística, árbol y *k* vecinos | ☑ | ✅ en código | Elvis (#36) |
-| S5 | Los 6 algoritmos | ☐ | ✅ ⏩ son 7 | Elvis (#36) y Juan (#45) |
-| S5 | Protocolo de simulacros | ☐ | ✅ ⏩ coordina Elvis (08/11), y la `0021` impone la semana de cada uno | Juan y Elvis (#72, #124) |
+| S5 | Los 6 algoritmos | ☑ | ✅ ⏩ son 7 | Elvis (#36) y Juan (#45) |
+| S5 | Protocolo de simulacros | ☑ | ✅ ⏩ coordina Elvis (08/11), y la `0021` impone la semana de cada uno | Juan y Elvis (#72, #124) |
 | S6 | Exportación ONNX y vectores de paridad | ☐ | ✅ ⏩ | Juan (#8, #79, #102) |
 | S7–S11 | Pipeline final, evaluaciones, figuras y redacción (5) | ☐ | ☐ | — |
 
@@ -244,7 +244,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [ ] Consumidor de adaptación desplegado (S6): `riesgo.evaluado` y «fui yo» → `eventos_riesgo`, con la tasa de PIN por día. Hoy `adaptacion.q` acumula mensajes sin consumidor.
 - [x] Lista de quién termina y cuándo (adelantada de S7 a S5): la consulta está en el [protocolo de congelamiento](PROTOCOLO_CONGELAMIENTO_JUAN.md). Repetirla el 17/11 con la instalación cerrada.
 - [x] **Cobertura por hora del evento (S14)**, en el código (08/11): cuenta por la hora del evento, las alertas revisan anteayer y `calidad_svc.recalcular` reconstruye el historial. 7 de 7 mutaciones detectadas.
-- [ ] Informe de calidad v1, semanal (adelantado de S7 a S6).
+- [x] Informe de calidad v1, semanal (adelantado de S7 a S5, 10/11): el reporte visual para el profesor, en PDF con formato APA, con la cobertura por participante en días completos, el muestreo de GPS (M15), el uso, el perfil y el avance. Se regenera con `bash infra/reporte/generar.sh`; ver [infra/README](../infra/README.md#el-reporte-visual-para-el-profesor). Primera entrega: 10/11, para la clase.
 - [ ] Script de congelamiento, ensayado sobre una copia (adelantado de S8 a S7).
 - [x] Borradores editables del informe técnico ([INFORME_TECNICO.md](INFORME_TECNICO.md), adelantado de S11) y del artículo ([paper/articulo.md](../paper/articulo.md), con introducción, trabajos relacionados y métodos), 08/11.
 - [ ] Completar las secciones **[PENDIENTE]** del artículo y del informe a medida que haya datos: métodos en S7, resultados en S8–S10.

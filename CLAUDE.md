@@ -85,6 +85,7 @@ powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 estado    # chequeo 
 docker compose -f infra/docker-compose.fase1.yml up -d        # primera vez o tras cambiar .env
 bash infra/grafana/dashboards/verificar.sh                     # paneles de Grafana sin SQL roto
 bash infra/respaldos/respaldar.sh                              # respaldo del histórico de la PC
+bash infra/reporte/generar.sh                                  # reporte visual en PDF (APA) para el profesor; con la Fase 1 prendida
 ```
 
 CI (`.github/workflows/`): `backend.yml`, `ml.yml`, `contratos.yml`, `permisos.yml` (congela el manifiesto Android), `supabase-sql.yml`, `supabase-keepalive.yml`, `apk.yml` (compila y publica el APK solo si el cambio toca `mobile/`, `contracts/` o el propio workflow).
