@@ -215,6 +215,10 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [ ] En `asignar_escenario`, contar un simulacro solo si empezó en los días 24 a 30 de su dueño y duró menos de 60 min (#42, S13). Saca de la evaluación los 4 abiertos antes de tiempo.
 - [ ] **Pipeline final, adelantado a S6**: extracción → variables → 7 algoritmos × T, LT y LTM → mejor modelo por participante → ONNX → manifiesto. Primera corrida con los datos reales a la fecha, para el hito de S6 (resultados preliminares, como control).
 - [ ] **Adelantado a S7**: interpretabilidad, figuras, ablación H1 y H2, probadas sobre esa corrida, para que el 03 y el 07/12 solo haya que ejecutarlas.
+- [ ] **Consultas del docente (10/11)**, con su sustento en [SUSTENTO_DECISIONES.pdf](entrega/SUSTENTO_DECISIONES.pdf):
+  - decidir si XGBoost entra como 8.º algoritmo (recomendado, Alotaibi et al., 2019). Si entra: `modelos.py`, su exportación a ONNX y su paridad; Elvis agrega `xgboost` al contrato del manifiesto, a la restricción de `modelos` (`0008`) y al registro. No exige otra APK;
+  - importancia de variables **por permutación** sobre el AUC, para todos los algoritmos, y SHAP en los de árboles; sumada por grupo (T, L, M) y por participante. No la importancia por defecto del bosque, que está sesgada (Strobl et al., 2007);
+  - **un notebook por algoritmo** en `ml/notebooks/`: importan `contextapp_ml` sin copiarlo, corren completos desde cero y guardan solo agregados por `Pxx` (Rule et al., 2019).
 - [ ] Que `exportar_onnx.py` deje `manifiesto.json` según el [contrato](../contracts/archivos/manifiesto_modelo.v1.json) (decisión H): `sha256`, tamaño, un solo par de umbrales en la escala del modelo, la paridad (error máximo ≤ 1e-4) y la trazabilidad (corte y commit). `registro_svc.publicar` rechaza la carpeta si falta algo.
 - [ ] **En S7 (antes del 30/11)**, comparar la regla de actividad actual con «el último estado en el que entró y del que no salió» (M13, #43), y revisar M14. Si M13 cambia, `Features.kt` y los vectores de paridad cambian antes de congelar.
 - [x] Marcar en #43 lo que ya está hecho (08/11, en un comentario). Su comentario aún da `Features.kt` como pendiente, pero ya está desde #107.
@@ -227,6 +231,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 
 - [ ] Correr `extraccion` en cada máquina con el dataset si alguien se retira, y no dejar `ml/datos/` al alcance de otras cuentas.
 - [ ] Lista de quién termina y cuándo (S7 del plan).
+- [ ] Leer [SUSTENTO_DECISIONES.pdf](entrega/SUSTENTO_DECISIONES.pdf) antes de la próxima sustentación; la Tabla 5 tiene las respuestas breves a las preguntas probables.
 - [ ] Ver en real, el 02/12, que el corte detenga la captura en la versión de los participantes.
 
 ## Lo que hace Claude cuando se le pida
@@ -245,6 +250,8 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [x] Lista de quién termina y cuándo (adelantada de S7 a S5): la consulta está en el [protocolo de congelamiento](PROTOCOLO_CONGELAMIENTO_JUAN.md). Repetirla el 17/11 con la instalación cerrada.
 - [x] **Cobertura por hora del evento (S14)**, en el código (08/11): cuenta por la hora del evento, las alertas revisan anteayer y `calidad_svc.recalcular` reconstruye el historial. 7 de 7 mutaciones detectadas.
 - [x] Informe de calidad v1, semanal (adelantado de S7 a S5, 10/11): el reporte visual para el profesor, en PDF con formato APA, con la cobertura por participante en días completos, el muestreo de GPS (M15), el uso, el perfil y el avance. Se regenera con `bash infra/reporte/generar.sh`; ver [infra/README](../infra/README.md#el-reporte-visual-para-el-profesor). Primera entrega: 10/11, para la clase.
+- [x] Sustento de las decisiones del modelo (10/11), para las consultas del docente: [SUSTENTO_DECISIONES.pdf](entrega/SUSTENTO_DECISIONES.pdf), 13 páginas en APA 7 con 25 referencias leídas en su texto completo. Cambió H1 a una afirmación con su H0 y sumó el escenario C (PLAN §3). Se regenera con `bash paper/sustento/generar.sh`.
+- [ ] Reporte visual con **gráficas por participante** y el nombre de las apps del catálogo (las que no están en él, como «otras»), como pidió el docente el 10/11. El perfil sigue agregado.
 - [ ] Script de congelamiento, ensayado sobre una copia (adelantado de S8 a S7).
 - [x] Borradores editables del informe técnico ([INFORME_TECNICO.md](INFORME_TECNICO.md), adelantado de S11) y del artículo ([paper/articulo.md](../paper/articulo.md), con introducción, trabajos relacionados y métodos), 08/11.
 - [ ] Completar las secciones **[PENDIENTE]** del artículo y del informe a medida que haya datos: métodos en S7, resultados en S8–S10.

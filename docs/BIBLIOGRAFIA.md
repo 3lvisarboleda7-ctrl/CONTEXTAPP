@@ -58,6 +58,46 @@ Se usa el año de la versión citada. Los preprints se identifican como tales y 
 
 24. Di Xu; Hongli Chen; Yansen Zeng; Yifan Yang; Jinghan Huang; Jiarui Song; Yan Zhan (2026). *Privacy-Preserving Federated Deep Learning for Robust Anomaly Detection in Distributed Security Sensing Systems*. Sensors, 26(12), 3901. [Referencia comprobable](https://doi.org/10.3390/s26123901).
 
+## Agregadas el 10/11/2026: sustento de los algoritmos y de la evaluación
+
+Leídas en su texto completo, salvo Riva et al. y Eberz et al., de los que solo se comprobó el resumen oficial. Se citan en [entrega/SUSTENTO_DECISIONES.pdf](entrega/SUSTENTO_DECISIONES.pdf), con la cifra que aporta cada una. Los PDF de acceso abierto están en `paper/fuentes/articulos/`, fuera de git.
+
+25. Saud Alotaibi; Abdulrahman Alruban; Steven Furnell; Nathan Clarke (2019). *A Novel Behaviour Profiling Approach to Continuous Authentication for Mobile Applications*. ICISSP 2019, 246-251. [Referencia comprobable](https://doi.org/10.5220/0007313302460251). Uso de apps con 76 personas: *gradient boosting* 26,98 % de EER, Random Forest 28,70 %, *k* vecinos 30,53 %.
+
+26. Tianqi Chen; Carlos Guestrin (2016). *XGBoost: A Scalable Tree Boosting System*. KDD 2016, 785-794. [Referencia comprobable](https://doi.org/10.1145/2939672.2939785).
+
+27. Evangelia Christodoulou; Jie Ma; Gary S. Collins; Ewout W. Steyerberg; Jan Y. Verbakel; Ben Van Calster (2019). *A systematic review shows no performance benefit of machine learning over logistic regression for clinical prediction models*. Journal of Clinical Epidemiology, 110, 12-22. [Referencia comprobable](https://doi.org/10.1016/j.jclinepi.2019.02.004). Sustenta la regresión logística como línea base.
+
+28. Simon Eberz; Kasper B. Rasmussen; Vincent Lenders; Ivan Martinovic (2017). *Evaluating Behavioral Biometrics for Continuous Authentication: Challenges and Metrics*. ASIA CCS 2017, 386-399. [Referencia comprobable](https://doi.org/10.1145/3052973.3053032). Reportar solo promedios oculta errores sistemáticos: resultados por participante.
+
+29. Aaron Fisher; Cynthia Rudin; Francesca Dominici (2019). *All Models are Wrong, but Many are Useful: Learning a Variable's Importance by Studying an Entire Class of Prediction Models Simultaneously*. Journal of Machine Learning Research, 20(177), 1-81. [Referencia comprobable](https://jmlr.org/papers/v20/18-760.html).
+
+30. Léo Grinsztajn; Edouard Oyallon; Gaël Varoquaux (2022). *Why do tree-based models still outperform deep learning on typical tabular data?* NeurIPS 2022, Datasets and Benchmarks. [Referencia comprobable](https://arxiv.org/abs/2207.08815).
+
+31. Eiji Hayashi; Sauvik Das; Shahriyar Amini; Jason Hong; Ian Oakley (2013). *CASA: Context-Aware Scalable Authentication*. SOUPS 2013, artículo 3. [Referencia comprobable](https://doi.org/10.1145/2501604.2501607). La ubicación como factor pasivo evita hasta el 68 % de las autenticaciones.
+
+32. Hilmi Güneş Kayacık; Mike Just; Lynne Baillie; David Aspinall; Nicholas Micallef (2014). *Data Driven Authentication: On the Effectiveness of User Behaviour Modelling with Mobile Device Sensors*. MoST 2014. [Referencia comprobable](https://arxiv.org/abs/1410.7743). El perfil se estabiliza en 1 a 14 días, la mayoría en unos 9.
+
+33. Hassan Khan; Aaron Atwater; Urs Hengartner (2014). *A Comparative Evaluation of Implicit Authentication Schemes*. RAID 2014, LNCS 8688, 255-275. [Referencia comprobable](https://doi.org/10.1007/978-3-319-11379-1_13). Contrapunto: el esquema por ubicación fue el peor de seis; origen del escenario C.
+
+34. Zhung-Xun Liao; Shou-Chun Li; Wen-Chih Peng; Philip S. Yu (2013). *On the Feature Discovery for App Usage Prediction in Smartphones*. Preprint, arXiv:1309.7982 (ICDM 2013). [Referencia comprobable](https://arxiv.org/abs/1309.7982). Las variables útiles cambian por usuario.
+
+35. Fei Tony Liu; Kai Ming Ting; Zhi-Hua Zhou (2008). *Isolation Forest*. ICDM 2008, 413-422. [Referencia comprobable](https://doi.org/10.1109/ICDM.2008.17).
+
+36. Scott M. Lundberg; Su-In Lee (2017). *A Unified Approach to Interpreting Model Predictions*. NeurIPS 2017, 4765-4774. [Referencia comprobable](https://arxiv.org/abs/1705.07874).
+
+37. Upal Mahbub; Rama Chellappa (2016). *PATH: Person Authentication using Trace Histories*. Preprint, arXiv:1610.07935 (IEEE UEMCON 2016). [Referencia comprobable](https://arxiv.org/abs/1610.07935). Solo con la ubicación: EER de 20,73 % en 45 usuarios.
+
+38. Abhinav Parate; Matthias Böhmer; David Chu; Deepak Ganesan; Benjamin M. Marlin (2013). *Practical Prediction and Prefetch for Faster Access to Applications on Mobile Phones*. UbiComp 2013, 275-284. [Referencia comprobable](https://doi.org/10.1145/2493432.2493490). Contrapunto: la ubicación sube la predicción de la app siguiente de 80,85 % a 81,10 %.
+
+39. Oriana Riva; Chuan Qin; Karin Strauss; Dimitrios Lymberopoulos (2012). *Progressive Authentication: Deciding When to Authenticate on Mobile Phones*. USENIX Security 2012, 301-316. [Referencia comprobable](https://www.usenix.org/conference/usenixsecurity12/technical-sessions/presentation/riva).
+
+40. Adam Rule; Amanda Birmingham; Cristal Zuniga; Ilkay Altintas; Shih-Cheng Huang; Rob Knight; Niema Moshiri; Mai H. Nguyen; Sara Brin Rosenthal; Fernando Pérez; Peter W. Rose (2019). *Ten simple rules for writing and sharing computational analyses in Jupyter Notebooks*. PLOS Computational Biology, 15(7), e1007007. [Referencia comprobable](https://doi.org/10.1371/journal.pcbi.1007007).
+
+41. Carolin Strobl; Anne-Laure Boulesteix; Achim Zeileis; Torsten Hothorn (2007). *Bias in random forest variable importance measures: Illustrations, sources and a solution*. BMC Bioinformatics, 8, 25. [Referencia comprobable](https://doi.org/10.1186/1471-2105-8-25).
+
+**No usar los resúmenes recibidos el 10/11** (archivos `01…09_*.md` y su `.bib`, ya descartados): atribuían arXiv:2103.06453 a «Oza y Patel» (es de Hu, He y Lee, n.° 3) y arXiv:2210.16819 a «Wang» (es de Hu, Zhang, You y Tu, n.° 4), citaban fuentes que no sostienen lo que se les atribuía y daban un dato de coordenadas que contradice el ADR 0004. **Cheng et al. (n.° 17):** no se pudo comprobar en el texto el «95,87 % de *accuracy* con 15,48 % de F1» que le atribuye el PLAN; una fuente secundaria da 99,23 % de *accuracy*. Revisarlo antes de citar esa cifra.
+
 ## Ajustes respecto de PLAN §20
 
 - **Wen et al.:** el título comprobado es *Uncertainty-aware Human Mobility Modeling and Anomaly Detection*. Se cita el preprint de 2024, con revisión de 2025; no se asigna una revista sin verificarla.

@@ -7,6 +7,7 @@ Empieza por [los dos PDF de entrega](entrega/): **alcance** y **guía de instala
 | Documento | Dónde abrirlo | Estado |
 |---|---|---|
 | Alcance del proyecto | [PDF de una página](entrega/ALCANCE.pdf) | Objetivos, beneficios, límites y metas |
+| Sustento de las decisiones del modelo | [PDF de 13 páginas, APA 7](entrega/SUSTENTO_DECISIONES.pdf) | Qué dice la literatura de cada decisión, con respuestas breves para sustentar; se regenera con `bash paper/sustento/generar.sh` |
 | Guía de instalación y uso inicial | [PDF de ocho páginas](entrega/GUIA_INSTALACION_PILOTO.pdf) | Prueba manual de Juan en TECNO KJ5 / Android 13; otros dos celulares y segundo plano pendientes |
 | Bibliografía | [Referencias académicas](BIBLIOGRAFIA.md) | 24 referencias cotejadas, con DOI/arXiv y fuentes oficiales |
 | Catálogo de apps críticas | [Nueve aplicaciones](CATALOGO_APPS_CRITICAS.md) | Carga manual en dev comprobada el 13/10; ADB y registro de la migración pendientes |

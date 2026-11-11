@@ -99,7 +99,7 @@ Desarrollar y evaluar un modelo predictivo que, a partir de la correlación entr
 
 | Hipótesis | Enunciado | Cómo se prueba |
 |---|---|---|
-| **H1** | Añadir la ubicación al modelo de tiempo + app mejora la detección de uso ajeno | Ablación: modelo T (tiempo + app) vs. LT (+ ubicación) vs. LTM (+ movimiento), por participante, con intervalos de confianza por *bootstrap* |
+| **H1** | La ubicación mejora la detección del uso ajeno del celular: un modelo con tiempo, aplicación y ubicación (LT) distingue al dueño de otra persona con un AUC mayor que un modelo con solo tiempo y aplicación (T). **H0:** no hay diferencia de AUC entre LT y T | Ablación: modelo T (tiempo + app) vs. LT (+ ubicación) vs. LTM (+ movimiento), por participante, con intervalos de confianza por *bootstrap* |
 | **H2** (exploratoria) | El error del modelo varía según la edad, el estado civil y el nivel de ingresos | Análisis descriptivo por grupo. Con n ≈ 20 **no se harán afirmaciones causales ni generalizaciones** |
 
 **Antecedente directo de H1:** Fridman et al. (2017), con 200 personas durante al menos 30 días, encontraron que la ubicación fue la señal que más ayudó a identificar al dueño. Esto no contradice que la ubicación aporte poco para *predecir qué app se usará* (el supuesto de la v1, recogido en [ADR 0003](adr/0003-ubicacion-como-hipotesis.md)): son problemas distintos.
@@ -110,6 +110,9 @@ Desarrollar y evaluar un modelo predictivo que, a partir de la correlación entr
 |---|---|---|---|
 | **A. Uso por otra persona en otro contexto** | Robo con uso posterior del teléfono, en otro lugar u horario | Lugar no habitual, hora atípica, secuencia distinta | Detección alta |
 | **B. Coacción en la ruta habitual** | Asalto en el trayecto diario, a la hora de siempre | Solo la secuencia: banca abierta justo tras desbloquear, varias apps críticas seguidas, "en vehículo" | Detección baja; **se declara como limitación** |
+| **C. Persona cercana en el mismo lugar** | Un familiar o amigo toma el celular en casa | Hora y secuencia; la ubicación no ayuda | Detección baja; **se declara como limitación**. No lo cubren los simulacros A ni B |
+
+**Por qué H1 es una afirmación (10/11):** el docente pidió enunciarla como algo que el estudio confirma o rechaza, no como una acción («Añadir…»). **Por qué el escenario C (10/11):** el 68 % de quienes acceden a un celular ajeno lo hacen donde lo encuentran, y el 44 % de los usuarios teme más a su familia y amigos que a extraños (Khan et al., 2014; Kayacık et al., 2014). El sustento completo de cada decisión, con sus fuentes, está en [entrega/SUSTENTO_DECISIONES.pdf](entrega/SUSTENTO_DECISIONES.pdf).
 
 ---
 
@@ -505,7 +508,7 @@ Los tres se reportan **por separado**. Los impostores cruzados tienden a inflar 
 | **FAR** (impostores aceptados) y **FRR** (dueño rechazado) en los umbrales elegidos | Son las que importan para la seguridad y la usabilidad |
 | **EER** | Comparable con la literatura |
 | **AUC-ROC** y **AUC-PR** | La curva precisión-*recall* es más honesta con clases desbalanceadas (Thivaios et al.) |
-| *Accuracy* | La pide el profesor; se reporta, **pero no se usa para elegir el modelo**. Puede ser alta aunque el modelo falle (Cheng et al.: 95,87 % de *accuracy* con 15,48 % de F1) |
+| *Accuracy* | La pide el profesor; se reporta, **pero no se usa para elegir el modelo**. Puede ser alta aunque el modelo falle (Cheng et al.: 95,87 % de *accuracy* con 15,48 % de F1; **cifra sin comprobar en el texto** el 10/11, ver [BIBLIOGRAFIA](BIBLIOGRAFIA.md#agregadas-el-10112026-sustento-de-los-algoritmos-y-de-la-evaluación)) |
 | Latencia y tamaño del modelo en el celular | Viabilidad de la inferencia local |
 
 **Expectativas realistas:** en condiciones reales, varias sesiones y sin supervisión, los mejores sistemas de MobileB2C lograron un AUC de 0,58–0,66. Un AUC ≥ 0,75 en impostores cruzados sería un buen resultado.
