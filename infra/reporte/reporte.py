@@ -571,8 +571,8 @@ def main() -> None:
     doc.h2("Preguntas e hipótesis")
     doc.p("La pregunta principal es si un modelo que correlaciona ubicación, tiempo y aplicación puede "
           "distinguir el uso del dueño del uso de otra persona con tasas de error aceptables. Se plantean "
-          "dos hipótesis. <b>H1:</b> añadir la ubicación a un modelo de tiempo y aplicación mejora la "
-          "detección de uso ajeno; se prueba por ablación (modelos T, LT y LTM) con intervalos de confianza "
+          "dos hipótesis. <b>H1:</b> la ubicación mejora la detección del uso ajeno: un modelo con tiempo, "
+          "aplicación y ubicación tiene un AUC mayor que uno con solo tiempo y aplicación; se prueba por ablación (modelos T, LT y LTM) con intervalos de confianza "
           "por <i>bootstrap</i>. Su antecedente directo es Fridman et al. (2017), que con 200 personas "
           "durante 30 días encontraron que la ubicación era la señal que más ayudaba a identificar al dueño. "
           "<b>H2</b> (exploratoria): el error del modelo varía según la edad, el estado civil y el nivel de "

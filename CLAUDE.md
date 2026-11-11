@@ -86,6 +86,7 @@ docker compose -f infra/docker-compose.fase1.yml up -d        # primera vez o tr
 bash infra/grafana/dashboards/verificar.sh                     # paneles de Grafana sin SQL roto
 bash infra/respaldos/respaldar.sh                              # respaldo del histórico de la PC
 bash infra/reporte/generar.sh                                  # reporte visual en PDF (APA) para el profesor; con la Fase 1 prendida
+bash paper/sustento/generar.sh                                 # sustento de las decisiones del modelo (APA) → docs/entrega/; sin datos, sin Fase 1
 ```
 
 CI (`.github/workflows/`): `backend.yml`, `ml.yml`, `contratos.yml`, `permisos.yml` (congela el manifiesto Android), `supabase-sql.yml`, `supabase-keepalive.yml`, `apk.yml` (compila y publica el APK solo si el cambio toca `mobile/`, `contracts/` o el propio workflow).

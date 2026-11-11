@@ -31,7 +31,7 @@ Este trabajo pregunta si un modelo que correlaciona **ubicación, tiempo y aplic
 
 **Hipótesis:**
 
-- **H1.** Añadir la ubicación al modelo de tiempo y aplicación mejora la detección de uso ajeno.
+- **H1.** La ubicación mejora la detección del uso ajeno del celular: un modelo con tiempo, aplicación y ubicación (LT) distingue al dueño de otra persona con un AUC mayor que un modelo con solo tiempo y aplicación (T). **H0:** no hay diferencia de AUC entre LT y T.
 - **H2** (exploratoria). El error del modelo varía según la edad, el estado civil y el nivel de ingresos. Con n ≈ 20 no se harán afirmaciones causales.
 
 ## 2. Trabajos relacionados

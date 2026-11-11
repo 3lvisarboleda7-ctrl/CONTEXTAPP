@@ -54,3 +54,6 @@ desktop.ini
 
 # Salida regenerable de demostracion ONNX (referencias congeladas en ml/paridad/)
 ml/paridad/demo/
+
+# PDF de los artículos citados: tienen derechos de autor, no se suben
+paper/fuentes/
