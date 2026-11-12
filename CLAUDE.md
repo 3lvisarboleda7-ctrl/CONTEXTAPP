@@ -85,11 +85,11 @@ powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 estado    # chequeo 
 docker compose -f infra/docker-compose.fase1.yml up -d        # primera vez o tras cambiar .env
 bash infra/grafana/dashboards/verificar.sh                     # paneles de Grafana sin SQL roto
 bash infra/respaldos/respaldar.sh                              # respaldo del histórico de la PC
-bash infra/reporte/generar.sh                                  # reporte visual en PDF (APA) para el profesor; con la Fase 1 prendida
+bash infra/reporte/generar.sh                                  # reporte en PDF (APA) + cuaderno Jupyter por participante, con fecha; con la Fase 1 prendida
 bash paper/sustento/generar.sh                                 # sustento de las decisiones del modelo (APA) → docs/entrega/; sin datos, sin Fase 1
 ```
 
-CI (`.github/workflows/`): `backend.yml`, `ml.yml`, `contratos.yml`, `permisos.yml` (congela el manifiesto Android), `supabase-sql.yml`, `supabase-keepalive.yml`, `apk.yml` (compila y publica el APK solo si el cambio toca `mobile/`, `contracts/` o el propio workflow).
+CI (`.github/workflows/`): `backend.yml`, `ml.yml`, `contratos.yml`, `permisos.yml` (congela el manifiesto Android), `supabase-sql.yml`, `supabase-keepalive.yml`, `reporte.yml` (ningún `.ipynb` con resultados; métricas y cuaderno del reporte con datos sintéticos), `apk.yml` (compila y publica el APK solo si el cambio toca `mobile/`, `contracts/` o el propio workflow).
 
 ## Gotchas transversales (ya costaron tiempo real)
 

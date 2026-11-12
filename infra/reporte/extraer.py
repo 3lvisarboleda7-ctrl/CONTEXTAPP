@@ -8,10 +8,15 @@ Guarda un JSON con tablas pequeñas en la carpeta de salida.
 from __future__ import annotations
 
 import json
+import os
 import sys
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import psycopg
+
+import participantes as pa
 
 
 def leer_env(ruta: Path) -> dict[str, str]:
@@ -78,6 +83,14 @@ SUPABASE = {
          group by 1, 2 order by 1, 2""",
     "simulacros": """
         select escenario, count(*)::int as n from public.simulacros group by 1""",
+    # Por participante: cuántos simulacros hizo, de qué escenario y cuánto duraron.
+    "simulacros_part": """
+        select participante_id::text as id, escenario, count(*)::int as n,
+               coalesce(sum(extract(epoch from terminado_en - iniciado_en)) / 60, 0)::float as minutos
+          from public.simulacros group by 1, 2""",
+    # El catálogo es público (el mismo para todos): da el nombre de cada paquete.
+    "catalogo": """
+        select paquete, nombre, categoria, es_critica from public.catalogo_apps""",
     "outbox": """
         select count(*)::int as total,
                count(*) filter (where publicado_en is null)::int as pendientes
@@ -142,7 +155,8 @@ PC = {
          group by 1, 2""",
     "sesiones": """
         select participante_id::text as id, duracion_s, apps_abiertas,
-               apps_criticas_abiertas
+               apps_criticas_abiertas,
+               (iniciada_en at time zone 'America/Lima')::date as dia
           from ingesta.sesiones
          where origen = 'real' and duracion_s is not null""",
     "movimiento": """
@@ -170,6 +184,59 @@ PC = {
         select participante_id::text as id, dia, count(*)::int as paradas,
                sum(duracion_s)::bigint as segundos
           from paradas.paradas group by 1, 2""",
+    # ---- Por participante (pedido del docente el 10/11) -------------------
+    "usos_hora_part": """
+        select participante_id::text as id,
+               extract(isodow from abierta_en at time zone 'America/Lima')::int as dow,
+               extract(hour from abierta_en at time zone 'America/Lima')::int as hora,
+               count(*)::int as n,
+               count(*) filter (where es_critica)::int as criticas
+          from ingesta.usos where origen = 'real'
+           and (abierta_en at time zone 'America/Lima')::date
+               < (now() at time zone 'America/Lima')::date
+         group by 1, 2, 3""",
+    "usos_dia_part": """
+        select participante_id::text as id,
+               (abierta_en at time zone 'America/Lima')::date as dia,
+               count(*)::int as n,
+               count(*) filter (where es_critica)::int as criticas,
+               sum(duracion_s)::bigint as segundos
+          from ingesta.usos where origen = 'real'
+         group by 1, 2""",
+    # Solo el nombre de las apps del catálogo: las demás llegan como hash con
+    # sal y aquí quedan en NULL («fuera del catálogo»); el hash no sale de la base.
+    "apps_part": """
+        select participante_id::text as id, paquete,
+               (abierta_en at time zone 'America/Lima')::date >= %(desde)s as desde_catalogo,
+               count(*)::int as n,
+               count(*) filter (where es_critica)::int as criticas,
+               sum(duracion_s)::bigint as segundos
+          from ingesta.usos where origen = 'real'
+         group by 1, 2, 3""",
+    # Uso de cada app del catálogo por hora del día, para ver a qué hora se usa qué.
+    "apps_hora_part": """
+        select participante_id::text as id, paquete,
+               extract(hour from abierta_en at time zone 'America/Lima')::int as hora,
+               count(*)::int as n, sum(duracion_s)::bigint as segundos
+          from ingesta.usos where origen = 'real' and paquete is not null
+           and (abierta_en at time zone 'America/Lima')::date >= %(desde)s
+         group by 1, 2, 3""",
+    "apps_distintas": """
+        select participante_id::text as id,
+               count(distinct coalesce(paquete, paquete_hash))::int as apps
+          from ingesta.usos where origen = 'real' group by 1""",
+    "categoria_part": """
+        select participante_id::text as id, categoria, count(*)::int as n,
+               count(*) filter (where es_critica)::int as criticas
+          from ingesta.usos where origen = 'real' group by 1, 2""",
+    "movimiento_part": """
+        select participante_id::text as id, actividad, count(*)::int as n
+          from ingesta.movimiento where origen = 'real' and transicion = 'entro'
+         group by 1, 2""",
+    "ultimo_envio": """
+        select participante_id::text as id, max(recibido_en) as recibido,
+               max((sobre->>'time')::timestamptz) as ocurrido
+          from ingesta.eventos where sobre->>'origen' = 'real' group by 1""",
     "tamano": """
         select pg_size_pretty(pg_database_size(current_database())) as base,
                pg_database_size(current_database())::bigint as bytes""",
@@ -180,7 +247,15 @@ def main() -> None:
     raiz = Path(sys.argv[1])
     salida = Path(sys.argv[2])
     env = leer_env(raiz / "infra" / ".env")
-    datos: dict[str, object] = {}
+    # Umbrales REPORTE_* de infra/.env; una variable de entorno del mismo nombre
+    # manda sobre el archivo (p. ej. REPORTE_HORAS_SIN_ENVIO=48 bash generar.sh).
+    P = pa.parametros({**env, **os.environ})
+    print("parametros:", ", ".join(f"{k}={v}" for k, v in P.items()))
+    datos: dict[str, object] = {
+        "parametros": P,
+        # Hora de la extracción: la usan el PDF y el cuaderno en vez de la suya.
+        "extraido_en": datetime.now(ZoneInfo(LIMA)).isoformat(timespec="seconds"),
+    }
 
     with psycopg.connect(env["SUPABASE_DB_URL"], connect_timeout=20) as con:
         con.read_only = True
@@ -196,7 +271,7 @@ def main() -> None:
         with con.cursor() as cur:
             for k, sql in PC.items():
                 try:
-                    datos[k] = filas(cur, sql)
+                    datos[k] = filas(cur, sql, {"desde": P["catalogo_desde"]} if "%(desde)s" in sql else None)
                 except psycopg.Error as e:
                     con.rollback()
                     print(f"pc {k}: ERROR {e}")

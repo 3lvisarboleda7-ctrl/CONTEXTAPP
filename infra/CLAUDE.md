@@ -15,10 +15,10 @@ docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --bui
 docker compose -f infra/docker-compose.fase1.yml --profile servicios ps
 docker compose -f infra/docker-compose.fase1.yml logs -f relay
 bash infra/grafana/dashboards/verificar.sh      # paneles con SQL roto no fallan al provisionarse — esto los detecta
-bash infra/reporte/generar.sh                   # reporte visual (PDF, APA) → infra/reporte/salida/, fuera de git
+bash infra/reporte/generar.sh                   # reporte (PDF, APA) + cuaderno por participante (.ipynb y .html), con fecha → infra/reporte/salida/, fuera de git
 ```
 
-**Reporte visual (`infra/reporte/`):** la cobertura se cuenta en días completos (sin el día 1 ni hoy ni ayer), como las alertas; contar los días incompletos la baja de 66 % a 56 % (10/11). `ingesta.usos.latitud` está vacía (la app no la manda con el uso): la ubicación de una apertura se cruza con `paradas.puntos` en los 15 min previos. El avance lo lee de `docs/PENDIENTES.md`, así que se actualiza esa lista antes de generarlo.
+**Reporte visual (`infra/reporte/`):** la cobertura se cuenta en días completos (sin el día 1 ni hoy ni ayer), como las alertas; contar los días incompletos la baja de 66 % a 56 % (10/11). `ingesta.usos.latitud` está vacía (la app no la manda con el uso): la ubicación de una apertura se cruza con `paradas.puntos` en los 15 min previos. El avance lo lee de `docs/PENDIENTES.md`, así que se actualiza esa lista antes de generarlo. Las métricas por participante viven en `participantes.py`, que usan el PDF y `participantes.ipynb`: no calcular nada en el cuaderno ni en `reporte.py` que el otro no vea. El `.ipynb` del repo va **sin resultados** (lo vigila `reporte.yml`); editarlo en Jupyter y limpiar las salidas antes del commit. Los umbrales (`REPORTE_*` de `infra/.env`) los valida `participantes.parametros()` y viajan en `datos.json["parametros"]`: el cálculo los toma de ahí, nunca de una constante ni del `.env` directamente, para que el PDF y el cuaderno de un mismo `datos` coincidan. Agregar uno nuevo = `PARAMETROS` + `.env.example` + prueba.
 
 | `down` | Borra contenedores, **conserva volúmenes** (no se pierden datos) |
 | `down -v` | Borra también volúmenes — **esto sí borra todo**, pedir confirmación antes de sugerirlo |
