@@ -1,7 +1,8 @@
 """Pruebas de participantes.py y del cuaderno, con datos sintéticos.
 
     uv run --no-project --with numpy --with pytest pytest infra/reporte
-    python infra/reporte/test_participantes.py escribir <datos.json>   # para ejecutar el cuaderno en el CI
+    uv run --no-project --with numpy --with pytest python infra/reporte/test_participantes.py escribir <datos.json>
+        # para ejecutar el cuaderno en el CI
 
 Nada de esto lee datos reales: datos_sinteticos() arma un datos.json con dos
 participantes inventados, con la misma forma que el de extraer.py.

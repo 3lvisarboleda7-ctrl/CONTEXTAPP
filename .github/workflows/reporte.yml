@@ -61,7 +61,7 @@ jobs:
         working-directory: infra/reporte
         run: |
           mkdir -p salida
-          uv run --no-project --python 3.12 --with "numpy==2.5.4" \
+          uv run --no-project --python 3.12 --with "numpy==2.5.4" --with pytest \
             python test_participantes.py escribir salida/datos_sinteticos.json
           DATOS="$PWD/salida/datos_sinteticos.json" uv run --no-project --python 3.12 \
             --with "matplotlib==3.11.2" --with "numpy==2.5.4" --with "pandas==3.1.1" \
