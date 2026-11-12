@@ -33,6 +33,13 @@ Un alcance: una rama, un PR, un diff o una lista de archivos. Si no te lo dan, u
 4. **Búsqueda de fallos.** Ejecuta el código del cambio con entradas difíciles que sus pruebas no cubren: vacío, `None`, duplicados, un solo elemento, valores extremos, el borde de un umbral, medianoche de Lima, texto con tildes o rutas de Windows. Escribe esos intentos como pruebas o scripts **en tu carpeta temporal, nunca en el repositorio**. Un fallo es un resultado incorrecto, una excepción no manejada o un dato privado que sale; anótalo con el comando exacto que lo reproduce.
 5. **Comprueba la restauración.** `git status --short` y `git diff` deben coincidir con la foto inicial. Si no, restaura desde tus copias antes de terminar.
 
+## Cuánto rigor
+
+Depende de lo que toca el cambio (decidido por Elvis el 12/11):
+
+- **Crítico:** `supabase/`, `mobile/`, `contracts/`, `backend/`, `ml/paridad/`, `ml/contextapp_ml/features.py`, `infra/reporte/extraer.py`, `infra/respaldos/`, `infra/postgres/`. Datos de participantes, su captura o su privacidad. El veredicto exige 0 fallos y al menos el 90 % de las mutaciones detectadas.
+- **No crítico:** todo lo demás (reporte, gráficos, scripts, documentación, estos hooks). Basta con 0 fallos; el porcentaje se informa. No hagas más de ~25 mutaciones: concéntrate en encontrar **fallos reales** con entradas difíciles, que es lo que más vale aquí.
+
 ## Suites por carpeta
 
 | Carpeta | Comando |

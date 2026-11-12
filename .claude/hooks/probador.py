@@ -48,7 +48,20 @@ from pathlib import Path
 NO_CODIGO = (".md", ".pdf", ".png", ".jpg", ".jpeg", ".svg", ".gif")
 # El informe termina exactamente con esta línea.
 RESULTADO = re.compile(r"RESULTADO: detectadas=(\d+) total=(\d+) fallos=(\d+)")
-SEPARADOR = re.compile(r"&&|\|\||[;&|\n]")
+# Rigor según lo que se toca (decidido por Elvis el 12/11). Lo que maneja datos
+# de participantes, su captura o su privacidad es crítico: el veredicto exige
+# 0 fallos y al menos MIN_DETECCION de las mutaciones detectadas. En lo demás
+# (reporte, gráficos, scripts, documentación, estos hooks) basta con 0 fallos:
+# el porcentaje solo se informa. Exigir el 100 % no termina nunca, porque cada
+# pasada del probador inventa mutaciones nuevas.
+RUTAS_CRITICAS = ("supabase/", "mobile/", "contracts/", "backend/", "ml/paridad/",
+                  "ml/contextapp_ml/features.py", "infra/reporte/extraer.py", "infra/respaldos/",
+                  "infra/postgres/")
+MIN_DETECCION = 0.9
+
+
+def es_critico(rutas) -> bool:
+    return any(p.replace("\\", "/").startswith(RUTAS_CRITICAS) for p in rutas)
 GIT_CON_VALOR = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--config-env"}
 GH_CON_VALOR = {"-R", "--repo"}
 GH_ACCIONES = {"create", "new", "merge"}  # «gh pr new» es un alias de create
@@ -138,16 +151,72 @@ def carpeta(raiz: Path) -> Path:
     return c
 
 
+def ruta_windows(ruta: str) -> str:
+    """En Windows, /d/x (Git Bash) o /cygdrive/d/x es D:/x; en otro sistema, la ruta queda igual."""
+    if os.name == "nt":
+        m = re.match(r"^/(?:cygdrive/)?([a-zA-Z])(/.*)?$", ruta)
+        if m:
+            return f"{m.group(1).upper()}:{m.group(2) or '/'}"
+    return ruta
+
+
 def raiz_de(entrada: dict, extra: str | None = None) -> Path:
-    cwd = entrada.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or "."
+    cwd = ruta_windows(entrada.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".")
     if extra:
-        cwd = str(Path(cwd) / extra)  # una ruta absoluta en extra reemplaza a cwd
+        cwd = str(Path(cwd) / ruta_windows(extra))  # una ruta absoluta en extra reemplaza a cwd
     if not Path(cwd).is_dir():
         raise RuntimeError(f"no existe la carpeta {cwd}")
     return Path(git(Path(cwd), "rev-parse", "--show-toplevel").strip())
 
 
 # ------------------------------------------------------------------ comandos
+
+# Palabras tras las que viene un comando entre comillas: bash -c '…', powershell -Command "…", cmd /c "…".
+PALABRAS_DE_COMANDO = {"-c", "-command", "/c"}
+
+
+def sin_heredocs(comando: str) -> str:
+    """Quita el cuerpo de los heredoc (<<'EOF' … EOF) y de los here-string de PowerShell (@' … '@).
+
+    Es texto, no comandos: un mensaje de commit que dice «git push» no es un push.
+    """
+    comando = re.sub(r"@(['\"])\r?\n.*?\r?\n\1@", "''", comando, flags=re.S)
+    out, lineas, i = [], comando.split("\n"), 0
+    while i < len(lineas):
+        out.append(lineas[i])
+        m = re.search(r"<<-?\s*(['\"]?)(\w+)\1", lineas[i])
+        i += 1
+        if m:
+            while i < len(lineas) and lineas[i].strip() != m.group(2):
+                i += 1
+            i += 1  # la línea del delimitador
+    return "\n".join(out)
+
+
+def tramos(comando: str) -> list[str]:
+    """Corta en ;, &&, ||, |, & y saltos de línea, pero no dentro de comillas."""
+    out, actual, comilla, i = [], [], None, 0
+    while i < len(comando):
+        ch = comando[i]
+        if comilla:
+            if ch == comilla:
+                comilla = None
+            actual.append(ch)
+        elif ch in "'\"":
+            comilla = ch
+            actual.append(ch)
+        elif comando.startswith(("&&", "||"), i):
+            out.append("".join(actual))
+            actual = []
+            i += 1
+        elif ch in ";&|\n":
+            out.append("".join(actual))
+            actual = []
+        else:
+            actual.append(ch)
+        i += 1
+    out.append("".join(actual))
+    return out
 
 def palabras(tramo: str) -> list[str]:
     """Palabras del tramo sin comillas. posix=False conserva las \\ de Windows."""
@@ -192,26 +261,31 @@ def acciones(comando: str, prof: int = 0) -> list[dict]:
     """
     out = []
     cd = None  # un cd/Set-Location anterior en el mismo comando cambia el repositorio
-    for tramo in SEPARADOR.split(comando or ""):
+    for tramo in tramos(sin_heredocs(comando or "")):
         # «x=$(git», «`git», «(git», «& git»: lo que va pegado delante no es parte del comando.
         ws = [limpiar(w) for w in palabras(tramo)]
         if ws and ws[0].lower() in CAMBIO_DE_CARPETA and len(ws) > 1:
-            cd = str(Path(cd or ".") / ws[1])
+            cd = str(Path(cd or ".") / ruta_windows(ws[1]))
             continue
         for i, w in enumerate(ws):
             n = Path(w.replace("\\", "/")).name.lower()
             if n in ("git", "git.exe"):
                 resto, carpetas = sin_opciones(ws, i + 1, GIT_CON_VALOR)
                 if resto and resto[0] in ("commit", "push") and not AYUDA & set(resto):
-                    carpetas = [str(Path(cd) / c) for c in carpetas] if cd else carpetas
-                    out.append({"accion": resto[0], "carpetas": carpetas or ([cd] if cd else []),
-                                "args": resto[1:]})
-            elif n in ("gh", "gh.exe"):
+                    # Como git: cada -C se suma al anterior (y al cd previo).
+                    carpeta = cd
+                    for c in carpetas:
+                        carpeta = str(Path(carpeta or ".") / ruta_windows(c))
+                    out.append({"accion": resto[0], "carpetas": [carpeta] if carpeta else [], "args": resto[1:]})
+                break  # el resto del tramo son argumentos de git (un mensaje de commit no es un comando)
+            if n in ("gh", "gh.exe"):
                 resto, _ = sin_opciones(ws, i + 1, GH_CON_VALOR)
                 if len(resto) >= 2 and resto[0] == "pr" and resto[1] in GH_ACCIONES and not AYUDA & set(resto):
                     out.append({"accion": "merge" if resto[1] == "merge" else "gh", "carpetas": [cd] if cd else [],
                                 "args": resto[2:]})
-            elif prof < 4 and re.search(r"\s", w):  # un comando entre comillas: bash -c '…'
+                break
+            # Un comando entre comillas tras bash -c, powershell -Command o cmd /c.
+            if prof < 4 and i > 0 and ws[i - 1].lower() in PALABRAS_DE_COMANDO and re.search(r"\s", w):
                 out += acciones(w, prof + 1)
     return out
 
@@ -331,6 +405,7 @@ def fin(entrada: dict) -> dict | None:
     if h:
         veredicto = {"huella": h, "fecha": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
                      "agente": agente, "detectadas": det, "total": tot, "fallos": fal,
+                     "critico": es_critico(foto(raiz, solo_codigo=True)),
                      "arbol_igual": ini is not None and not distintos, "informe": informe[-6000:]}
         (carpeta(raiz) / f"{h}.json").write_text(json.dumps(veredicto, ensure_ascii=False, indent=1),
                                                  encoding="utf-8")
@@ -347,8 +422,10 @@ def problemas(v: dict) -> list[str]:
         out.append("el informe no terminó con una línea RESULTADO válida")
     if v["fallos"] > 0:
         out.append(f"encontró {v['fallos']} fallo(s)")
-    if v["detectadas"] < v["total"]:
-        out.append(f"{v['total'] - v['detectadas']} de {v['total']} mutaciones no las detecta ninguna prueba")
+    # Un veredicto viejo, sin el campo, se trata como crítico.
+    if v.get("critico", True) and v["total"] and v["detectadas"] < MIN_DETECCION * v["total"]:
+        out.append(f"el cambio toca rutas críticas y las pruebas detectan {v['detectadas']} de {v['total']} "
+                   f"mutaciones, menos del {MIN_DETECCION:.0%} que se exige ahí")
     if v["total"] == 0 and v["fallos"] == 0:
         out.append("no probó ninguna mutación")
     return out

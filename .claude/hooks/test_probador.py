@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -175,7 +176,6 @@ def test_el_veredicto_sobrevive_al_commit(repo):
 
 @pytest.mark.parametrize("informe, texto", [
     ("RESULTADO: detectadas=3 total=3 fallos=1", "fallo"),
-    ("RESULTADO: detectadas=2 total=3 fallos=0", "no las detecta"),
     ("RESULTADO: detectadas=0 total=0 fallos=0", "ninguna mutación"),
 ])
 def test_veredicto_sucio_pregunta(repo, informe, texto):
@@ -459,5 +459,108 @@ def test_cd_antes_de_publicar(repo, tmp_path):
     git(limpio, "add", ".")
     git(limpio, "commit", "-q", "-m", "z")
     for c in (f'cd "{repo}" && git commit -am x', f'Set-Location "{repo}"; git commit -am x',
-              f'pushd "{repo}" && git push'):
+              f'pushd "{repo}" && git push', f'cd "{repo}"\ngit commit -am x', f'cd "{repo}" && gh pr create -t x'):
         assert pregunta(exigir(limpio, c, cwd=str(limpio))), c
+    # cd a la carpeta de arriba y -C relativo: se combinan como en git, sin error.
+    s = exigir(limpio, f'cd "{repo.parent}" && git -C {repo.name} commit -am x', cwd=str(limpio))
+    assert pregunta(s) and "no pudo comprobar" not in motivo(s)
+
+
+# ---------------------------------------------------------------- quinta pasada del probador (12/11)
+
+@pytest.mark.parametrize("comando", [
+    "bash -c 'git add . && git push'", "bash -c 'git commit -am x && git push'",
+    'powershell -Command "git add .; git push"', "GIT push", "Git.exe commit -m x",
+])
+def test_separadores_y_mayusculas_dentro_del_comando(repo, comando):
+    escribir(repo / "a.py", "x = 2")
+    assert pregunta(exigir(repo, comando)), comando
+
+
+def test_un_mensaje_de_commit_no_es_un_comando(repo):
+    escribir(repo / "a.py", "x = 2")
+    probar(repo)
+    assert exigir(repo, 'git commit -am "listo para git push"') is None
+    heredoc = "git commit -F - <<'EOF'\nAntes del git push, revisar\ngit push origin otra\nEOF"
+    assert exigir(repo, heredoc) is None
+    assert exigir(repo, "echo 'git push'") is None
+
+
+def test_rutas_de_git_bash(repo):
+    if os.name != "nt":
+        pytest.skip("las rutas /d/… solo existen en Windows (Git Bash)")
+    escribir(repo / "a.py", "x = 2")
+    probar(repo)
+    git(repo, "commit", "-qam", "probado")
+    unidad, resto = str(repo).replace("\\", "/").split(":", 1)
+    msys = f"/{unidad.lower()}{resto}"
+    assert exigir(repo, f"cd {msys} && git push origin rama") is None
+    assert exigir(repo, f"git -C {msys} push origin rama") is None
+
+
+def test_varios_C_se_combinan(repo):
+    escribir(repo / "a.py", "x = 2")
+    probar(repo)
+    git(repo, "commit", "-qam", "probado")
+    assert exigir(repo, f'git -C "{repo.parent}" -C {repo.name} push origin rama') is None
+
+
+def test_push_con_algo_preparado_sin_commitear(repo):
+    escribir(repo / "a.py", "x = 2")
+    probar(repo)
+    git(repo, "add", "a.py")
+    s = exigir(repo, "git push origin rama")
+    assert pregunta(s) and "sin commitear" in motivo(s)
+
+
+def test_la_base_es_origin_main(repo):
+    # origin/main va adelante de main con un cambio de código que la rama ya trae.
+    git(repo, "switch", "-q", "main")
+    escribir(repo / "b.py", "b = 1")
+    git(repo, "add", "b.py")
+    git(repo, "commit", "-qm", "en origin")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "reset", "-q", "--hard", "HEAD~1")
+    git(repo, "switch", "-q", "-c", "nueva", "origin/main")
+    escribir(repo / "a.py", "x = 2")
+    probar(repo)
+    git(repo, "commit", "-qam", "c")
+    assert exigir(repo, "git push origin nueva") is None  # con main de base, b.py contaría y preguntaría
+
+
+# ---------------------------------------------------------------- rigor según lo que se toca (12/11)
+
+@pytest.mark.parametrize("informe, pasa", [
+    ("RESULTADO: detectadas=2 total=3 fallos=0", True),  # no crítico: el porcentaje solo se informa
+    ("RESULTADO: detectadas=2 total=3 fallos=1", False),  # pero un fallo siempre cuenta
+])
+def test_no_critico_basta_con_cero_fallos(repo, informe, pasa):
+    escribir(repo / "a.py", "x = 2")
+    probar(repo, informe)
+    assert (exigir(repo, "git commit -am x") is None) == pasa
+
+
+@pytest.mark.parametrize("ruta", ["supabase/migrations/0099_x.sql", "mobile/lib/x.dart", "contracts/x.json",
+                                  "backend/ingesta/x.py", "infra/reporte/extraer.py", "ml/paridad/x.py"])
+@pytest.mark.parametrize("informe, pasa", [
+    ("RESULTADO: detectadas=9 total=10 fallos=0", True),
+    ("RESULTADO: detectadas=8 total=10 fallos=0", False),
+])
+def test_critico_exige_el_90(repo, ruta, informe, pasa):
+    (repo / ruta).parent.mkdir(parents=True, exist_ok=True)
+    escribir(repo / ruta, "cambio")
+    probar(repo, informe)
+    s = exigir(repo, "git add . && git commit -m x")
+    assert (s is None) == pasa, ruta
+    if not pasa:
+        assert "rutas críticas" in motivo(s)
+
+
+def test_veredicto_viejo_sin_campo_se_trata_como_critico(repo):
+    escribir(repo / "a.py", "x = 2")
+    probar(repo, "RESULTADO: detectadas=2 total=3 fallos=0")
+    for v in (repo / ".git" / "probador").glob("*.json"):
+        d = json.loads(v.read_text(encoding="utf-8"))
+        d.pop("critico")
+        v.write_text(json.dumps(d), encoding="utf-8")
+    assert pregunta(exigir(repo, "git commit -am x"))
