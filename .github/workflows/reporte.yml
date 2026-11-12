@@ -1,0 +1,71 @@
+name: Reporte y cuadernos
+
+# Vigila el reporte por participante (infra/reporte/) y todos los cuadernos
+# Jupyter del repositorio:
+#
+# 1. Ningún .ipynb entra a git con resultados. Un cuaderno ejecutado guarda sus
+#    tablas y gráficas dentro del archivo: subirlo así sería subir datos de
+#    participantes (Ley 29733). Los resultados viven solo en
+#    infra/reporte/salida/, que está en el .gitignore.
+# 2. Las métricas de participantes.py, con datos sintéticos.
+# 3. El cuaderno participantes.ipynb se ejecuta de punta a punta con esos datos
+#    sintéticos, para que no se rompa sin que nadie lo note hasta el día del
+#    reporte.
+#
+# No usa secretos ni lee ninguna base: los datos son inventados.
+
+on:
+  push:
+    branches: [main, recoleccion]
+    paths:
+      - "infra/reporte/**"
+      - "**/*.ipynb"
+      - ".github/workflows/reporte.yml"
+  pull_request:
+    paths:
+      - "infra/reporte/**"
+      - "**/*.ipynb"
+      - ".github/workflows/reporte.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reporte-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probar:
+    name: Cuadernos sin resultados, métricas y ejecución
+    # Fijo, no ubuntu-latest (ver contratos.yml).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      # Incluye la prueba de que ningún .ipynb del repo tiene resultados.
+      - name: Pruebas de las métricas y de los cuadernos
+        run: uv run --no-project --python 3.12 --with "numpy==2.5.4" --with pytest pytest -q infra/reporte
+
+      # Mismas versiones que generar.sh. Sin Times New Roman en Linux,
+      # matplotlib usa otra fuente y solo avisa: no cambia ninguna cifra.
+      - name: Ejecutar el cuaderno con datos sintéticos
+        working-directory: infra/reporte
+        run: |
+          mkdir -p salida
+          uv run --no-project --python 3.12 --with "numpy==2.5.4" \
+            python test_participantes.py escribir salida/datos_sinteticos.json
+          DATOS="$PWD/salida/datos_sinteticos.json" uv run --no-project --python 3.12 \
+            --with "matplotlib==3.11.2" --with "numpy==2.5.4" --with "pandas==3.1.1" \
+            --with "nbconvert==7.17.2" --with "ipykernel==7.4.0" \
+            jupyter nbconvert --to notebook --execute participantes.ipynb \
+            --output-dir salida --output ejecutado --ExecutePreprocessor.timeout=300
+          test -s salida/ejecutado.ipynb

@@ -17,7 +17,6 @@ import re
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import graficos as g
 import numpy as np
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
@@ -37,6 +36,9 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+
+import graficos as g
+import participantes as pa
 
 LIMA = ZoneInfo("America/Lima")
 
@@ -114,6 +116,8 @@ class Doc:
         self.story: list = []
         self.nfig = 0
         self.ntab = 0
+        self.anexo = ""
+        self.nfig_anexo = 0
         self.carpeta = carpeta
 
     def p(self, texto: str, estilo=cuerpo):
@@ -140,13 +144,19 @@ class Doc:
 
     def figura(self, ruta: Path, titulo: str, nota_txt: str | None = None,
                ancho: float = ANCHO_TEXTO, alto_max: float = 17.5 * cm) -> int:
-        self.nfig += 1
+        # En un anexo, APA numera aparte: Figura A1, A2…
+        if self.anexo:
+            self.nfig_anexo += 1
+            etiqueta = f"{self.anexo}{self.nfig_anexo}"
+        else:
+            self.nfig += 1
+            etiqueta = str(self.nfig)
         img = Image(str(ruta))
         w, h = img.imageWidth, img.imageHeight
         escala = min(ancho / w, alto_max / h)
         img.drawWidth, img.drawHeight = w * escala, h * escala
         img.hAlign = "CENTER"
-        bloque = [Paragraph(f"Figura {self.nfig}", fig_num), Paragraph(titulo, fig_tit), img]
+        bloque = [Paragraph(f"Figura {etiqueta}", fig_num), Paragraph(titulo, fig_tit), img]
         if nota_txt:
             bloque.append(Paragraph(f"<i>Nota.</i> {nota_txt}", nota))
         bloque.append(Spacer(1, 10))
@@ -215,12 +225,10 @@ TIPOS = [
     ("celular.muestreado", "Estado del celular"),
     ("movimiento.cambiado", "Movimiento"),
 ]
-CATEGORIAS = {"redes": "Redes sociales", "mensajeria": "Mensajería", "otro": "Otras",
-              "productividad": "Productividad", "navegador": "Navegador",
-              "entretenimiento": "Entretenimiento", "correo": "Correo",
-              "billetera": "Billetera digital", "transporte": "Transporte", "banca": "Banca"}
-ACTIVIDADES = {"quieto": "Quieto", "a_pie": "A pie", "en_vehiculo": "En vehículo",
-               "desconocida": "Desconocida"}
+# Los nombres viven en participantes.py para que el cuaderno no tenga que importar
+# este archivo (que registra las fuentes de Windows al cargarse).
+CATEGORIAS = pa.CATEGORIAS
+ACTIVIDADES = pa.ACTIVIDADES
 PERFIL = {
     "perfil_edad": ("Rango de edad", ["18-24", "25-34", "35-49", "50-64", "65+", "prefiero_no_responder"]),
     "perfil_civil": ("Estado civil", ["soltero", "casado_o_conviviente", "divorciado_o_separado",
@@ -247,7 +255,7 @@ def d(s: str) -> dt.date:
 # ------------------------------------------------------------------ repo
 def contar_pruebas(raiz: Path) -> dict[str, int]:
     """Cuenta las pruebas en cada corrida: un número escrito a mano envejece."""
-    def_test = re.compile(r"^\s*(async\s+)?def test_", re.M)
+    def_test = re.compile(r"^\s*(async\s+)?def test_", re.MULTILINE)
     backend = sum(len(def_test.findall(p.read_text(encoding="utf-8")))
                   for p in (raiz / "backend").rglob("test_*.py"))
     ml = sum(len(def_test.findall(p.read_text(encoding="utf-8")))
@@ -276,7 +284,7 @@ def leer_avance(raiz: Path, hoy: dt.date) -> dict:
         raise SystemExit("PENDIENTES.md: no encontré «Última actualización» del avance.")
     revision = dt.date(int(m[3]), int(m[2]), int(m[1]))
     semanas, pct, inicios = [], [], []
-    for fila in re.finditer(r"^\| \*\*(S\d+)\*\* ([^|]*)\|(.*)\|\s*$", texto, re.M):
+    for fila in re.finditer(r"^\| \*\*(S\d+)\*\* ([^|]*)\|(.*)\|\s*$", texto, re.MULTILINE):
         nombre, fechas, resto = fila[1], fila[2], fila[3]
         ultima = resto.split("|")[-1]
         v = re.search(r"\*\*(\d+(?:,\d+)?) %\*\*", ultima)
@@ -288,11 +296,11 @@ def leer_avance(raiz: Path, hoy: dt.date) -> dict:
     if len(semanas) < 10:
         raise SystemExit("PENDIENTES.md: la tabla «Por semana» cambió de forma; revisar leer_avance().")
     actual = [s for s, i in zip(semanas, inicios) if i <= hoy][-1]
-    total = re.search(r"^\| \*\*📊 Total\*\* \|(.*)\|\s*$", texto, re.M)
+    total = re.search(r"^\| \*\*📊 Total\*\* \|(.*)\|\s*$", texto, re.MULTILINE)
     celdas = re.findall(r"(\d+(?:,\d+)?)/(\d+) · (\d+) %", total[1])
     integrantes = {}
     for nombre, (hechas, del_plan, _) in zip(("Elvis", "Steven", "Juan"), celdas):
-        fila = re.search(rf"^\| \*\*{nombre}\*\* \| (\d+) \| (\d+) \(", texto, re.M)
+        fila = re.search(rf"^\| \*\*{nombre}\*\* \| (\d+) \| (\d+) \(", texto, re.MULTILINE)
         integrantes[nombre] = {"hechas": nro(hechas), "plan": int(del_plan), "debian": int(fila[2])}
     h, t, p = celdas[3]
     return {"revision": revision, "semanas": semanas, "pct": pct, "actual": actual,
@@ -313,9 +321,11 @@ def main() -> None:
     figs = salida.parent / "figuras"
     figs.mkdir(parents=True, exist_ok=True)
 
-    ahora = dt.datetime.now(LIMA)
+    # El instante de la extracción, no el de esta corrida: así el PDF y el
+    # cuaderno, que leen el mismo datos.json, dan las mismas cifras.
+    ahora = (dt.datetime.fromisoformat(D["extraido_en"]).astimezone(LIMA) if "extraido_en" in D
+             else dt.datetime.now(LIMA))
     hoy = ahora.date()
-    ventanas_hoy = max(1, (ahora.hour * 60 + ahora.minute) // 15)
     pruebas = contar_pruebas(args.raiz)
     total_pruebas = pruebas["backend"] + pruebas["ml"] + pruebas["sql"]
     av = leer_avance(args.raiz, hoy)
@@ -337,36 +347,12 @@ def main() -> None:
     meta_part = 20
 
     # ---------------------------------------------------- cobertura
-    cob = collections.defaultdict(dict)
-    for r in D["cobertura"]:
-        cob[r["codigo"]][d(r["dia"])] = r
-    dia0 = min(min(inicio.values()), min((d(r["dia"]) for r in D["cobertura"]), default=hoy))
-    dias = [dia0 + dt.timedelta(days=i) for i in range((hoy - dia0).days + 1)]
-    matriz = np.full((len(codigos), len(dias)), np.nan)
-    # La cobertura acumulada se cuenta solo en días completos, como las alertas
-    # (infra/README → «El panel de cobertura»): sin el día 1, que empieza a
-    # medio día, y sin hoy ni ayer, porque los eventos llegan en tandas y esos
-    # días todavía se están llenando.
-    ultimo_completo = hoy - dt.timedelta(days=2)
-    resumen = {}
-    for i, c in enumerate(codigos):
-        esperadas = vistas = 0
-        dias_con = 0
-        for j, dia in enumerate(dias):
-            r = cob[c].get(dia)
-            esp = ventanas_hoy if dia == hoy else 96
-            if r and r["ventanas"] > 0:
-                matriz[i, j] = min(1.0, r["ventanas"] / esp)
-            elif dia >= inicio[c]:
-                matriz[i, j] = 0.0
-            if dia >= inicio[c]:
-                dias_con += 1 if (r and r["ventanas"] > 0) else 0
-            if inicio[c] < dia <= ultimo_completo:
-                esperadas += 96
-                vistas += r["ventanas"] if r else 0
-        resumen[c] = {"cobertura": vistas / esperadas if esperadas else None,
-                      "completos": esperadas // 96, "dias_con": dias_con,
-                      "dia": min(30, (hoy - inicio[c]).days + 1)}
+    # La misma cuenta que el cuaderno (participantes.py): días completos, sin el
+    # día 1 ni hoy ni ayer.
+    M = pa.calcular(D, ahora)
+    C = M["cobertura"]
+    cob, dia0, dias, matriz = C["cob"], C["dia0"], C["dias"], C["matriz"]
+    resumen, ultimo_completo = C["resumen"], C["ultimo_completo"]
     con_cob = [c for c in codigos if resumen[c]["cobertura"] is not None]
     cob_media = float(np.mean([resumen[c]["cobertura"] for c in con_cob])) if con_cob else 0.0
 
@@ -514,7 +500,7 @@ def main() -> None:
     doc.p("Desarrollo Adaptativo e Integración con Software", centro)
     if args.docente:
         doc.p(args.docente, centro)
-    doc.p(dia_txt, centro)
+    doc.p(f"{dia_txt}, {hora_txt} (hora de Lima)", centro)
     doc.story.append(PageBreak())
 
     # Resumen
@@ -757,16 +743,8 @@ def main() -> None:
     doc.figura(f_muestreo, "Muestras diarias de ubicación y del estado del celular frente a las esperadas",
                "Cada punto es un día completo de un participante; la marca negra es su mediana. La línea roja "
                "son las 96 muestras diarias que se obtendrían con una muestra cada 15 minutos.")
-    filas_tab = [["Código", "Día 1", "Día actual", "Días con datos", "Cobertura", "Aperturas", "Críticas"]]
-    up = {r["codigo"]: r for r in D["usos_participante"]}
-    for c in codigos:
-        u = up.get(c, {"aperturas": 0, "criticas": 0})
-        filas_tab.append([c, fecha(inicio[c]), f"{resumen[c]['dia']} de 30", str(resumen[c]["dias_con"]),
-                          pct(resumen[c]["cobertura"]) if resumen[c]["cobertura"] is not None else "—",
-                          miles(u["aperturas"]), miles(u["criticas"])])
-    doc.tabla("Estado de cada participante", filas_tab, [0.12, 0.12, 0.15, 0.17, 0.15, 0.15, 0.14],
-              "«Críticas» son las aperturas de las apps que el propio participante marcó como críticas "
-              "(banca, billeteras, correo y otras).")
+    doc.p("El estado de cada participante, con estas y otras métricas, está en la sección «Resultados por "
+          "participante», y su detalle, en las fichas del Anexo A.")
 
     doc.h2("Patrones de uso del celular")
     doc.p(f"Las {miles(aperturas)} aperturas registradas muestran un patrón diario claro (Figura 9): el uso se "
@@ -834,6 +812,192 @@ def main() -> None:
                "que se vea la falta de diversidad. El perfil no se vincula con ningún código de participante.")
     doc.figura(f_disp, "Marca del celular y versión de Android de quienes instalaron la app",
                "Incluye a todos los que instalaron la app, envíen o no datos todavía.")
+
+    # ------------------------------------------------ resultados por participante
+    # Pedido del docente el 10/11: las gráficas por participante y el nombre de
+    # las apps. Las mismas cifras salen en el cuaderno participantes.ipynb.
+    Fp = M["filas"]
+    desde_cat = M["catalogo_desde"]
+    h_atencion, h_sin_envio = f"{M['parametros']['horas_atencion']:g}", f"{M['parametros']['horas_sin_envio']:g}"
+    doc.h1("Resultados por participante", nueva_pagina=True)
+    nuevos = [c for c in codigos if (hoy - inicio[c]).days <= 3]
+    sin_env = [c for c in codigos if Fp[c]["estado"] == "sin enviar"]
+    atencion = [c for c in codigos if Fp[c]["estado"] == "atención"]
+    sin_ini = M["sin_inicio"]
+    doc.p(f"Esta sección compara a los {len(codigos)} participantes que envían datos reales, y el Anexo A trae "
+          f"una ficha de cada uno. Las cifras son las mismas que las del cuaderno <i>participantes.ipynb</i>, "
+          f"que se ejecuta con los mismos datos en cada corrida."
+          + (f" {lista(nuevos)} se suma{'n' if len(nuevos) > 1 else ''} desde el "
+             f"{fecha(min(inicio[c] for c in nuevos))}, así que sus promedios todavía descansan en pocos días."
+             if nuevos else "")
+          + (f" {lista(sin_ini)} aceptó el consentimiento pero aún no tiene día 1, por lo que no se cuenta."
+             if sin_ini else ""))
+
+    doc.h2("Estado de la captura")
+    def horas_txt(h):
+        if h is None:
+            return "—"
+        if h < 1:
+            return "&lt; 1 h"
+        return f"hace {h:.0f} h" if h < 48 else f"hace {h / 24:.0f} días"
+    def o(v, f, vacio="—"):
+        return vacio if v is None else f(v)
+    filas_cap = [["Código", "Día", "Días con datos", "Días vacíos", "Cober­tura", "GPS por día",
+                  "Celular por día", "Último envío", "Estado"]]
+    for c in codigos:
+        r = Fp[c]
+        filas_cap.append([c, f"{r['dia']} de 30", str(r["dias_con"]), str(r["dias_vacios"]),
+                          o(r["cobertura"], pct), o(r["gps_dia"], lambda v: f"{v:.0f}"),
+                          o(r["celular_dia"], lambda v: f"{v:.0f}"), horas_txt(r["horas_sin_envio"]),
+                          f"<b>{r['estado']}</b>" if r["estado"] != "al día" else r["estado"]])
+    doc.p(f"La Tabla {doc.ntab + 1} resume la captura. "
+          + (f"{lista(sin_env)} lleva{'n' if len(sin_env) > 1 else ''} más de {h_sin_envio} horas sin enviar "
+             f"datos, lo que pide contactarlo{'s' if len(sin_env) > 1 else ''} hoy mismo: puede ser el ahorro de "
+             f"batería o que se cerró la aplicación. " if sin_env else "Todos enviaron datos en las últimas 24 horas. ")
+          + (f"{lista(atencion)} no envía{'n' if len(atencion) > 1 else ''} hace más de {h_atencion} horas, "
+             f"algo normal de noche porque el celular manda en tandas. " if atencion else "")
+          + "Los días vacíos son días ya cerrados, desde el día 1, sin ningún evento: cada uno es un día que no "
+          "se recupera.")
+    doc.tabla(f"Estado de la captura de cada participante al {fecha(hoy)}, {hora_txt}", filas_cap,
+              [0.09, 0.11, 0.1, 0.1, 0.1, 0.1, 0.11, 0.14, 0.15],
+              "La cobertura cuenta los días completos (sin el día 1 ni los dos últimos). GPS y celular son la mediana "
+              "de muestras por día completo; se esperan 96. «Último envío» es la llegada del último evento a la "
+              f"plataforma: «atención» desde {h_atencion} h y «sin enviar» desde {h_sin_envio} h.")
+
+    doc.h2("Uso del celular")
+    filas_uso = [["Código", "Aper\u00adturas por día", "Minu\u00adtos por día", "Críti\u00adcas",
+                  "Apps dis\u00adtintas", "Apps más usadas", "Sesio\u00adnes por día", "Sesión mediana",
+                  "Hora pico"]]
+    for c in codigos:
+        r = Fp[c]
+        filas_uso.append([c, o(r["aperturas_dia"], lambda v: f"{v:.0f}"), o(r["minutos_dia"], lambda v: f"{v:.0f}"),
+                          o(r["pct_criticas"], lambda v: pct(v, 1)), str(r["apps_distintas"]), r["apps_top"],
+                          o(r["sesiones_dia"], lambda v: f"{v:.0f}"),
+                          o(r["sesion_mediana_min"], lambda v: f"{num(v)} min"),
+                          o(r["hora_pico"], lambda v: f"{v:02d}:00")])
+    con_ap = [c for c in codigos if Fp[c]["aperturas_dia"] is not None]
+    if con_ap:
+        a_min = min(con_ap, key=lambda c: Fp[c]["aperturas_dia"])
+        a_max = max(con_ap, key=lambda c: Fp[c]["aperturas_dia"])
+        doc.p(f"Los participantes usan el celular de forma muy distinta (Tabla {doc.ntab + 1}): en un día completo, "
+              f"{a_min} abre {Fp[a_min]['aperturas_dia']:.0f} apps y {a_max}, {Fp[a_max]['aperturas_dia']:.0f}. "
+              "Esa diferencia es la razón de que el modelo se entrene por participante: lo que es normal para uno "
+              "sería raro para otro.")
+    doc.tabla("Uso del celular de cada participante", filas_uso,
+              [0.08, 0.1, 0.1, 0.1, 0.1, 0.22, 0.1, 0.11, 0.09],
+              "Los promedios por día usan los días completos (sin el día 1 ni hoy). «Apps distintas» cuenta también "
+              "las que no están en el catálogo, que llegan sin nombre. «Apps más usadas» son las dos del catálogo con "
+              f"más aperturas desde el {fecha(desde_cat)}. «Minutos por día» suma el tiempo con una app en "
+              "primer plano. La sesión va del desbloqueo al bloqueo de la pantalla.")
+
+    doc.h2("Contexto")
+    filas_ctx = [["Código", "Con GPS", "Críticas con GPS", "Casa", "Otros lugares", "Paradas por día",
+                  "Actividad frecuente", "Batería media", "Simula\u00adcros A/B"]]
+    for c in codigos:
+        r = Fp[c]
+        filas_ctx.append([c, o(r["pct_gps"], pct), o(r["pct_gps_criticas"], pct, "sin críticas"),
+                          "sí" if r["casa"] else "no", str(r["trabajo"] + r["otros_lugares"]),
+                          o(r["paradas_dia"], lambda v: f"{v:.0f}"),
+                          ACTIVIDADES.get(r["actividad_top"], r["actividad_top"] or "—"),
+                          o(r["bateria"], lambda v: f"{v:.0f} %"), f"{r['simulacros_a']} / {r['simulacros_b']}"])
+    sin_casa = [c for c in codigos if not Fp[c]["casa"]]
+    doc.p(f"La Tabla {doc.ntab + 1} muestra con qué contexto cuenta el modelo en cada caso. "
+          + (f"Todavía no se identificó la casa de {lista(sin_casa)}, porque hacen falta varias noches de datos "
+             "en el mismo lugar. " if sin_casa else "Ya se identificó la casa de todos. ")
+          + "Los simulacros registrados hasta ahora son ensayos del protocolo; los reales van en los días 24 a 30.")
+    doc.tabla("Contexto disponible para el modelo en cada participante", filas_ctx,
+              [0.09, 0.09, 0.12, 0.07, 0.1, 0.1, 0.15, 0.1, 0.18],
+              "«Con GPS»: aperturas con un punto de ubicación en los 15 minutos previos. «Otros lugares»: lugares "
+              "frecuentes además de la casa (trabajo, estudio u otros), sin coordenadas. La actividad es la entrada "
+              "más frecuente según el reconocimiento de actividad de Google.")
+
+    doc.h2("Uso por app")
+    apps_top = pa.apps_globales(M, 12)
+    if apps_top:
+        ap_dia, min_dia = pa.uso_apps_global(M, apps_top)
+        orden_ap = sorted(range(len(apps_top)), key=lambda i: -ap_dia[i])
+        apps_top = [apps_top[i] for i in orden_ap]
+        ap_dia, min_dia = [ap_dia[i] for i in orden_ap], [min_dia[i] for i in orden_ap]
+        f_uso_apps = g.uso_apps(apps_top, ap_dia, min_dia, figs)
+        f_apps_part = g.apps_participantes(codigos, apps_top, pa.matriz_apps(M, apps_top), figs)
+        m_apps = pa.matriz_apps(M, apps_top)
+        fuera = [float(v) for v in m_apps[:, -1] if np.isfinite(v)]
+        lider = {c: apps_top[int(np.nanargmax(m_apps[i, :-1]))] for i, c in enumerate(codigos)
+                 if np.isfinite(m_apps[i, :-1]).any() and np.nanmax(m_apps[i, :-1]) > 0}
+        cuenta_lider = collections.Counter(lider.values()).most_common(1)[0]
+        n1, n2 = doc.nfig + 1, doc.nfig + 2
+        doc.p(f"Desde el {fecha(desde_cat)}, el catálogo de apps comunes permite nombrar las apps más usadas "
+              f"(Figura {n1}). {apps_top[0]} es la más abierta, con {num(ap_dia[0])} aperturas y "
+              f"{min_dia[0]:.0f} minutos por día en promedio. La Figura {n2} muestra cuánto pesa cada app en cada "
+              f"participante: {apps_top[0] if cuenta_lider[0] == apps_top[0] else cuenta_lider[0]} es la primera "
+              f"en {cuenta_lider[1]} de {len(lider)}, y lo que queda fuera del catálogo va del "
+              f"{min(fuera) * 100:.0f} % al {max(fuera) * 100:.0f} % de sus aperturas. El modelo no usa el nombre "
+              "de la app, solo su categoría y si es crítica, para no aprender a reconocer <i>otro celular</i> en "
+              "lugar de <i>otra persona</i>; los nombres sirven para describir el uso.")
+        doc.figura(f_uso_apps, "Uso por app: aperturas y minutos de uso por día",
+                   f"Las 12 apps del catálogo con más aperturas desde el {fecha(desde_cat)}, promediadas entre los "
+                   f"{len(codigos)} participantes (un participante que no usa la app cuenta como cero). Antes de esa "
+                   "fecha estas apps llegaban sin nombre.")
+        doc.figura(f_apps_part, "Parte de las aperturas de cada participante que va a cada app",
+                   "Cada fila suma 100 %. La última columna son las apps fuera del catálogo: viajan como un código "
+                   "cifrado distinto para cada participante, para no revelar apps de salud, religión o citas, y por "
+                   "eso no se pueden nombrar.")
+
+    doc.h2("Uso por hora")
+    m_h = pa.matriz_horas(M)
+    picos = [Fp[c]["hora_pico"] for c in codigos]
+    f_horas = g.horas_participantes(codigos, m_h, picos, figs)
+    con_pico = [c for c in codigos if Fp[c]["hora_pico"] is not None]
+    noche = sorted((c for c in codigos if Fp[c]["pct_noche"] is not None), key=lambda c: -Fp[c]["pct_noche"])
+    n1 = doc.nfig + 1
+    doc.p(f"Cada participante tiene su propio horario (Figura {n1}): la hora pico va de las "
+          f"{min(Fp[c]['hora_pico'] for c in con_pico):02d}:00 a las {max(Fp[c]['hora_pico'] for c in con_pico):02d}:00"
+          + (f", y {noche[0]} es quien más usa el celular de madrugada ({pct(Fp[noche[0]]['pct_noche'])} de sus "
+             f"aperturas entre las 00:00 y las 06:00)" if noche else "")
+          + ". Por eso las variables de tiempo se comparan con el horario de cada dueño y no con un horario común.")
+    doc.figura(f_horas, "Uso por hora del día de cada participante",
+               "Cada fila suma 100 %: es la parte de las aperturas del participante en cada hora, sin contar hoy. "
+               "El recuadro naranja marca su hora pico. La escala se corta en el percentil 98 para que quienes "
+               "tienen un solo día de datos, que concentran sus aperturas en pocas horas, no apaguen al resto.")
+    if apps_top:
+        apps_h = apps_top[:10]
+        f_apps_h = g.apps_hora(apps_h, pa.apps_por_hora(M, apps_h), figs)
+        mh = pa.apps_por_hora(M, apps_h)
+        pico_app = {a: int(np.nanargmax(mh[i])) for i, a in enumerate(apps_h) if np.isfinite(mh[i]).any()}
+        # Para ordenar, la madrugada (antes de las 05:00) es el final del día, no el comienzo.
+        def orden_dia(a):
+            return pico_app[a] + (24 if pico_app[a] < 5 else 0)
+        tarde = max(pico_app, key=orden_dia)
+        temprano = min(pico_app, key=orden_dia)
+        doc.p(f"El cruce de app y hora (Figura {doc.nfig + 1}) muestra que no todas las apps se usan a la misma "
+              f"hora: el pico más temprano es el de {temprano}, a las {pico_app[temprano]:02d}:00, y el más "
+              f"tardío, el de {tarde}, a las {pico_app[tarde]:02d}:00. Para el modelo, abrir una app crítica a una hora en la que el dueño no "
+              "suele usarla es una señal de riesgo.")
+        doc.figura(f_apps_h, "Uso por hora de cada app",
+                   f"Las 10 apps del catálogo con más aperturas desde el {fecha(desde_cat)}, de todos los "
+                   "participantes juntos. Cada fila suma 100 %.")
+
+    doc.h2("Uso por categoría")
+    tot_cat = collections.Counter()
+    for c in codigos:
+        tot_cat.update(M["categorias"][c])
+    cats_top = [k for k, _ in tot_cat.most_common() if k != "otro"][:7]
+    nombres_cat = [CATEGORIAS.get(k, k) for k in cats_top] + ["Otras"]
+    m_cat = np.full((len(codigos), len(cats_top) + 1), np.nan)
+    for i, c in enumerate(codigos):
+        t = sum(M["categorias"][c].values())
+        if t:
+            for j, k in enumerate(cats_top):
+                m_cat[i, j] = M["categorias"][c].get(k, 0) / t
+            m_cat[i, -1] = 1 - np.nansum(m_cat[i, :-1])
+    f_cat_p = g.categorias_participantes(codigos, nombres_cat, m_cat, figs)
+    doc.p(f"La categoría es lo que el modelo sí usa de la app. La Figura {doc.nfig + 1} muestra que el reparto "
+          "cambia de un participante a otro, lo que ayuda a distinguir al dueño de otra persona en el mismo "
+          "celular.")
+    doc.figura(f_cat_p, "Reparto de las aperturas de cada participante por categoría de app",
+               "Todas las aperturas desde el día 1, también las anteriores al catálogo de apps comunes: antes de esa "
+               "fecha la categoría era la que declara Android para cada app. «Otras» reúne las categorías menos "
+               "frecuentes.")
 
     # Validación técnica
     doc.h1("Validación técnica del sistema", nueva_pagina=True)
@@ -964,9 +1128,31 @@ def main() -> None:
     for r in refs:
         doc.p(r, referencia)
 
+    # Anexo A: una ficha por participante (APA: los anexos van después de las referencias).
+    doc.h1("Anexo A. Ficha de cada participante", nueva_pagina=True)
+    doc.p("Cada ficha reúne, para un participante, sus aperturas por día (a), su uso por hora (b), su uso por "
+          "app (c) y a qué hora abre cada app (d). El naranja marca las apps críticas que él mismo eligió. El uso "
+          f"por app cuenta desde el {fecha(desde_cat)}, cuando el catálogo de apps comunes empezó a dar nombre a "
+          "las apps de uso general.")
+    doc.anexo = "A"
+    for c in codigos:
+        r = Fp[c]
+        f_ficha = g.ficha(carpeta=figs, **pa.datos_ficha(M, c))
+        partes = [f"día {r['dia']} de 30 (del {fecha(r['inicio'])} al {fecha(r['fin'])})",
+                  f"{r['dias_con']} días con datos y {r['dias_vacios']} vacíos",
+                  f"cobertura {o(r['cobertura'], pct)}",
+                  f"{o(r['aperturas_dia'], lambda v: f'{v:.0f}')} aperturas y "
+                  f"{o(r['minutos_dia'], lambda v: f'{v:.0f}')} minutos de uso por día",
+                  f"{o(r['pct_criticas'], lambda v: pct(v, 1))} de aperturas críticas",
+                  f"último envío {horas_txt(r['horas_sin_envio'])} ({r['estado']})"]
+        doc.story.append(CondPageBreak(20 * cm))
+        doc.figura(f_ficha, f"Ficha de {c}", "; ".join(partes).capitalize() + ".", alto_max=19.5 * cm)
+    doc.anexo = ""
+
     pdf = SimpleDocTemplate(str(salida), pagesize=A4, leftMargin=MARGEN, rightMargin=MARGEN,
                             topMargin=MARGEN, bottomMargin=MARGEN,
-                            title="ContextApp: reporte de avance", author="Elvis Arboleda, Steven Cadillo, Juan Medina",
+                            title=f"ContextApp: reporte de avance al {fecha(hoy)}/{hoy.year} {hora_txt}",
+                            author="Elvis Arboleda, Steven Cadillo, Juan Medina",
                             subject="Reporte de avance de la recolección de datos")
     pdf.build(doc.story, onFirstPage=numero_pagina, onLaterPages=numero_pagina)
     print("ok", salida, "figuras:", doc.nfig, "tablas:", doc.ntab)

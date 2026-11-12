@@ -276,10 +276,10 @@ def sesiones(duraciones_min: np.ndarray, apps: np.ndarray, carpeta: Path) -> Pat
     a1.set_title(f"Mediana: {med:.1f} min", fontsize=11)
     tope = 8
     a = np.clip(apps, 0, tope)
-    valores = [int((a == k).sum()) for k in range(0, tope + 1)]
+    valores = [int((a == k).sum()) for k in range(tope + 1)]
     pct2 = np.array(valores) / max(1, sum(valores)) * 100
-    a2.bar(range(0, tope + 1), pct2, color=S[2], width=0.75, zorder=3)
-    a2.set_xticks(range(0, tope + 1), [str(k) for k in range(tope)] + [f"{tope}+"])
+    a2.bar(range(tope + 1), pct2, color=S[2], width=0.75, zorder=3)
+    a2.set_xticks(range(tope + 1), [str(k) for k in range(tope)] + [f"{tope}+"])
     a2.set_xlabel("Apps abiertas en la sesión")
     a2.set_ylabel("Sesiones (%)")
     _grid_y(a2)
@@ -454,3 +454,192 @@ def division_temporal(carpeta: Path) -> Path:
     ax.set_yticks([])
     ax.spines["left"].set_visible(False)
     return _guardar(fig, carpeta, "division")
+
+
+# --------------------------------------------------------------- por participante
+def _texto_celda(ax, m: np.ndarray, vmax: float, minimo: float = 0.005, tam: float = 8.5):
+    for i in range(m.shape[0]):
+        for j in range(m.shape[1]):
+            v = m[i, j]
+            if np.isnan(v) or v < minimo:
+                continue
+            ax.text(j, i, f"{v * 100:.0f}", ha="center", va="center", fontsize=tam,
+                    color="white" if v > vmax * 0.55 else TINTA)
+
+
+def _mapa(ax, m: np.ndarray, vmax: float):
+    cmap = MAPA_AZUL.copy()
+    cmap.set_bad("white")
+    im = ax.imshow(np.ma.masked_invalid(m), aspect="auto", cmap=cmap, vmin=0, vmax=vmax,
+                   interpolation="nearest")
+    ax.set_xticks(np.arange(-0.5, m.shape[1], 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, m.shape[0], 1), minor=True)
+    ax.grid(which="minor", color="white", linewidth=1.4)
+    ax.tick_params(which="both", length=0)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    return im
+
+
+def _barra_pct(fig, im, ax, etiqueta: str, extender: bool = False):
+    cb = fig.colorbar(im, ax=ax, fraction=0.035, pad=0.02, extend="max" if extender else "neither")
+    cb.outline.set_visible(False)
+    cb.ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v * 100:.0f} %"))
+    cb.set_label(etiqueta)
+
+
+def apps_participantes(codigos: list[str], apps: list[str], m: np.ndarray, carpeta: Path) -> Path:
+    """Participante × app: qué parte de sus aperturas va a cada app (la última columna, fuera del catálogo)."""
+    fig, ax = plt.subplots(figsize=(ANCHO, max(3.4, 0.34 * len(codigos) + 2.3)))
+    solo_apps = m.copy()
+    solo_apps[:, -1] = np.nan
+    vmax = float(np.nanmax(solo_apps)) if np.isfinite(solo_apps).any() else 1.0
+    im = _mapa(ax, solo_apps, vmax)
+    # «Fuera del catálogo» va en gris: no es una app, es lo que no se puede nombrar.
+    for i in range(m.shape[0]):
+        v = m[i, -1]
+        if np.isfinite(v):
+            ax.add_patch(plt.Rectangle((m.shape[1] - 1.5, i - 0.5), 1, 1, color=GRIS_CLARO, zorder=1))
+            ax.text(m.shape[1] - 1, i, f"{v * 100:.0f}", ha="center", va="center", fontsize=8.5, zorder=2)
+    _texto_celda(ax, solo_apps, vmax)
+    ax.set_xticks(range(len(apps) + 1), apps + ["Fuera del catálogo"], rotation=55, ha="right",
+                  rotation_mode="anchor", fontsize=10)
+    ax.set_yticks(range(len(codigos)), codigos)
+    _barra_pct(fig, im, ax, "Parte de sus aperturas")
+    return _guardar(fig, carpeta, "apps_participantes")
+
+
+def uso_apps(apps: list[str], aperturas: list[float], minutos: list[float], carpeta: Path) -> Path:
+    """Uso por app: aperturas y minutos por participante y día, en dos paneles con el mismo orden."""
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(ANCHO, max(3.4, 0.36 * len(apps) + 1.2)),
+                                 sharey=True, gridspec_kw={"wspace": 0.08})
+    y = np.arange(len(apps))[::-1]
+    for ax, v, color, titulo, dec in ((a1, aperturas, S[0], "Aperturas por día", 1),
+                                      (a2, minutos, S[2], "Minutos de uso por día", 0)):
+        ax.barh(y, v, color=color, height=0.62, zorder=3)
+        tope = max(v) if v else 1
+        for yi, x in zip(y, v):
+            ax.text(x + tope * 0.02, yi, f"{x:.{dec}f}".replace(".", ","), va="center", fontsize=10)
+        ax.set_xlim(0, tope * 1.22)
+        ax.set_title(titulo, fontsize=11.5)
+        ax.set_xlabel("Promedio por participante")
+        _grid_x(ax)
+    a1.set_yticks(y, apps)
+    a2.tick_params(axis="y", length=0)
+    return _guardar(fig, carpeta, "uso_apps")
+
+
+def apps_hora(apps: list[str], m: np.ndarray, carpeta: Path | None = None, ax=None) -> Path | None:
+    """App × hora: en qué horas se abre cada app (cada fila suma 100 %)."""
+    propio = ax is None
+    if propio:
+        fig, ax = plt.subplots(figsize=(ANCHO, max(3.0, 0.34 * len(apps) + 1.4)))
+    vmax = float(np.nanmax(m)) if np.isfinite(m).any() else 1.0
+    im = _mapa(ax, m, vmax)
+    ax.set_xticks(range(0, 24, 2), [f"{h:02d}" for h in range(0, 24, 2)], fontsize=10)
+    ax.set_yticks(range(len(apps)), apps, fontsize=10)
+    ax.set_xlabel("Hora del día (Lima)")
+    if propio:
+        _barra_pct(fig, im, ax, "Parte de las aperturas\nde esa app")
+        return _guardar(fig, carpeta, "apps_hora")
+    return None
+
+
+def horas_participantes(codigos: list[str], m: np.ndarray, picos: list[int | None], carpeta: Path) -> Path:
+    """Participante × hora: a qué hora usa el celular cada uno (cada fila suma 100 %)."""
+    fig, ax = plt.subplots(figsize=(ANCHO, max(3.2, 0.34 * len(codigos) + 1.6)))
+    # Percentil 98: quien tiene un solo día concentra sus aperturas en pocas horas y apagaría al resto.
+    vmax = float(np.nanpercentile(m, 98)) if np.isfinite(m).any() else 1.0
+    im = _mapa(ax, m, vmax)
+    for i, h in enumerate(picos):
+        if h is not None:
+            ax.add_patch(plt.Rectangle((h - 0.5, i - 0.5), 1, 1, fill=False, edgecolor=S[1],
+                                       linewidth=1.8, zorder=4))
+    ax.set_xticks(range(0, 24, 2), [f"{h:02d}:00" for h in range(0, 24, 2)], fontsize=10)
+    ax.set_yticks(range(len(codigos)), codigos)
+    ax.set_xlabel("Hora del día (Lima)")
+    _barra_pct(fig, im, ax, "Parte de sus aperturas", extender=True)
+    ax.legend(handles=[Patch(facecolor="none", edgecolor=S[1], linewidth=1.8, label="Hora pico del participante")],
+              loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=1)
+    return _guardar(fig, carpeta, "horas_participantes")
+
+
+def categorias_participantes(codigos: list[str], nombres: list[str], m: np.ndarray, carpeta: Path) -> Path:
+    """Barras 100 % por participante: reparto de sus aperturas por categoría (colores en orden fijo)."""
+    fig, ax = plt.subplots(figsize=(ANCHO, max(3.4, 0.36 * len(codigos) + 1.9)))
+    y = np.arange(len(codigos))[::-1]
+    izq = np.zeros(len(codigos))
+    colores = S[:len(nombres) - 1] + [GRIS]
+    for j, (nom, col) in enumerate(zip(nombres, colores)):
+        v = np.nan_to_num(m[:, j]) * 100
+        ax.barh(y, v, left=izq, color=col, height=0.62, label=nom, zorder=3, edgecolor="white", linewidth=1)
+        for yi, x0, w in zip(y, izq, v):
+            if w >= 9:
+                ax.text(x0 + w / 2, yi, f"{w:.0f}", ha="center", va="center", fontsize=9,
+                        color=TINTA if col == S[3] else "white")
+        izq += v
+    ax.set_yticks(y, codigos)
+    ax.set_xlim(0, 100)
+    ax.set_xlabel("Parte de sus aperturas (%)")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=4, fontsize=10)
+    return _guardar(fig, carpeta, "categorias_participantes")
+
+
+def ficha(codigo: str, dias: list[dt.date], aperturas: list[int], criticas: list[int], dia1: dt.date,
+          hora: np.ndarray, hora_crit: np.ndarray, apps: list[tuple[str, float, float]],
+          apps_h: tuple[list[str], np.ndarray], carpeta: Path) -> Path:
+    """Ficha de un participante: aperturas por día, uso por hora, uso por app y app × hora."""
+    fig = plt.figure(figsize=(ANCHO, 8.4))
+    gs = fig.add_gridspec(3, 2, height_ratios=[1, 1.15, 1.05], hspace=0.62, wspace=0.42)
+    # a) aperturas por día: siempre los 30 días, para que se vea cuánto le falta.
+    a = fig.add_subplot(gs[0, :])
+    dias = [dia1 + dt.timedelta(days=i) for i in range(30)]
+    aperturas = (list(aperturas) + [0] * 30)[:30]
+    criticas = (list(criticas) + [0] * 30)[:30]
+    x = np.arange(30)
+    no_crit = np.array(aperturas) - np.array(criticas)
+    a.axvspan(22.5, 29.5, color=GRIS_CLARO, alpha=0.6, zorder=1, linewidth=0)
+    a.bar(x, no_crit, color=S[0], width=0.75, zorder=3, label="App no crítica")
+    a.bar(x, criticas, bottom=no_crit, color=S[1], width=0.75, zorder=3, label="App crítica")
+    a.text(26, 0.96, "simulacros", ha="center", va="top", fontsize=9, color=TINTA_2,
+           transform=a.get_xaxis_transform())
+    a.set_xticks(x[::3], [f"{fecha_corta(d)}\nd{i + 1}" for i, d in zip(x[::3], dias[::3])], fontsize=9)
+    a.set_xlim(-0.6, 29.6)
+    a.set_ylabel("Aperturas")
+    a.set_title("a) Aperturas por día (naranja: apps críticas; hoy va incompleto)", fontsize=11, loc="left")
+    _grid_y(a)
+    # b) uso por hora
+    b = fig.add_subplot(gs[1, 0])
+    hs = np.arange(24)
+    b.bar(hs, hora - hora_crit, color=S[0], width=0.8, zorder=3)
+    b.bar(hs, hora_crit, bottom=hora - hora_crit, color=S[1], width=0.8, zorder=3)
+    b.set_xticks(range(0, 24, 4), [f"{h:02d}" for h in range(0, 24, 4)], fontsize=10)
+    b.set_xlabel("Hora del día (Lima)")
+    b.set_ylabel("Aperturas por día")
+    b.set_title("b) Uso por hora", fontsize=11, loc="left")
+    _grid_y(b)
+    # c) uso por app
+    c = fig.add_subplot(gs[1, 1])
+    nombres = [n for n, _, _ in apps][::-1]
+    v = [k for _, k, _ in apps][::-1]
+    mins = [m for _, _, m in apps][::-1]
+    yy = np.arange(len(nombres))
+    c.barh(yy, v, color=[GRIS if n == "Fuera del catálogo" else S[2] for n in nombres], height=0.62, zorder=3)
+    tope = max(v) if v else 1
+    for yi, k, m in zip(yy, v, mins):
+        c.text(k + tope * 0.03, yi, f"{m:.0f} min", va="center", fontsize=9)
+    c.set_yticks(yy, nombres, fontsize=9.5)
+    c.set_xlim(0, tope * 1.5)
+    c.set_xlabel("Aperturas por día")
+    c.set_title("c) Uso por app (y minutos por día)", fontsize=11, loc="left")
+    _grid_x(c)
+    # d) app × hora
+    dd = fig.add_subplot(gs[2, :])
+    nom_h, m_h = apps_h
+    if len(nom_h):
+        apps_hora(nom_h, m_h, ax=dd)
+    else:
+        dd.set_axis_off()
+        dd.text(0.5, 0.5, "Sin aperturas de apps del catálogo todavía", ha="center", va="center")
+    dd.set_title("d) A qué hora abre cada app (cada fila suma 100 %)", fontsize=11, loc="left")
+    return _guardar(fig, carpeta, f"ficha_{codigo}")
