@@ -1,0 +1,82 @@
+{
+  "hooks": {
+    "SubagentStart": [
+      {
+        "matcher": "^probador$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "timeout": 60,
+            "args": [
+              "run",
+              "--no-project",
+              "-q",
+              "python",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/probador.py",
+              "inicio"
+            ]
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "^probador$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "timeout": 60,
+            "args": [
+              "run",
+              "--no-project",
+              "-q",
+              "python",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/probador.py",
+              "fin"
+            ]
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|PowerShell)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "timeout": 60,
+            "args": [
+              "run",
+              "--no-project",
+              "-q",
+              "python",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/probador.py",
+              "exigir"
+            ]
+          }
+        ]
+      },
+      {
+        "matcher": "^SubagentHandback$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "timeout": 60,
+            "args": [
+              "run",
+              "--no-project",
+              "-q",
+              "python",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/probador.py",
+              "entrega"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
