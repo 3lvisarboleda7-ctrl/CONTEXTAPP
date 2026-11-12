@@ -255,7 +255,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [ ] Script de congelamiento, ensayado sobre una copia (adelantado de S8 a S7).
 - [x] Borradores editables del informe técnico ([INFORME_TECNICO.md](INFORME_TECNICO.md), adelantado de S11) y del artículo ([paper/articulo.md](../paper/articulo.md), con introducción, trabajos relacionados y métodos), 08/11.
 - [ ] Completar las secciones **[PENDIENTE]** del artículo y del informe a medida que haya datos: métodos en S7, resultados en S8–S10.
-- [x] Agente `probador` (11/11, [.claude/agents/probador.md](../.claude/agents/probador.md)): rompe a propósito el código que cubre un cambio, corre la suite de esa carpeta, restaura desde sus copias y entrega la tabla de mutaciones detectadas y no detectadas. No commitea, no toca `infra/.env` ni datos de participantes.
+- [x] Agente `probador` (11/11, [.claude/agents/probador.md](../.claude/agents/probador.md)), revisor independiente: rompe a propósito el código del cambio, busca fallos con entradas difíciles, restaura desde sus copias y entrega la tabla con el veredicto. Es **automático**: los hooks de `.claude/settings.json` ([.claude/hooks/probador.py](../.claude/hooks/probador.py), 80 pruebas): si Claude va a commitear, hacer push, abrir o fusionar un PR con código sin un veredicto limpio para esa versión exacta, **le preguntan a la persona** (permiso «ask», con el motivo), así que Claude commitea solo con un veredicto limpio o con la aprobación del equipo. También preguntan si lo que se publica no es lo probado: un `git add` distinto del árbol, un push con código sin commitear o de otra rama. No commitea, no toca `infra/.env` ni datos de participantes.
 
 ## Decisiones
 
