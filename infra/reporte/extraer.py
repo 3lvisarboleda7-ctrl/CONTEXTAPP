@@ -14,9 +14,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import psycopg
-
 import participantes as pa
+import psycopg
 
 
 def leer_env(ruta: Path) -> dict[str, str]:
@@ -279,15 +278,9 @@ def main() -> None:
                     continue
                 print(f"pc {k}: {len(datos[k])}")
 
-    # Cambia el UUID por el código Pxx antes de escribir nada a disco.
-    codigos = {p["id"]: p["codigo"] for p in datos["participantes"]}
-    for k, v in datos.items():
-        if isinstance(v, list):
-            for fila in v:
-                if "id" in fila and k != "participantes":
-                    fila["codigo"] = codigos.get(fila.pop("id"), "?")
-    for p in datos["participantes"]:
-        p.pop("id")
+    # Cambia el UUID por el código Pxx antes de escribir nada a disco, y falla
+    # si queda un UUID, una coordenada o el hash de una app (participantes.py).
+    pa.anonimizar(datos)
 
     salida.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
     print("ok", salida)

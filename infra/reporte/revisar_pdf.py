@@ -1,0 +1,47 @@
+"""Comprueba el texto de los PDF sintéticos que arma el CI (reporte.yml).
+
+    python revisar_pdf.py <carpeta con sint_<escenario>.pdf>
+
+Cada escenario tiene frases que deben estar y frases que no: así un cambio que
+deja el PDF armado pero con un texto falso (por ejemplo, «sin enviar» para
+quien ya terminó) también hace fallar el CI.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ESPERADO = {
+    "normal": (["P01", "P02", "WhatsApp es la primera en"],
+               ["ya terminó", "Todavía nadie", "Todavía no hay un día completo"]),
+    "dia1": (["Todavía nadie tiene un día de uso cerrado"], ["En ninguno", "ya terminó"]),
+    "termino": (["P04 ya terminó su recolección"], ["P04 lleva"]),
+    "nadie": (["Todavía nadie tiene fijado su día 1"], ["ya terminó", "se reparten así: ."]),
+    "tope": (["P01 y P02 ya terminaron su recolección", "terminaron entre el 05/12 y el 15/12", "26 de 26"],
+             ["Todos los que siguen recolectando", "Ningún participante llega aún"]),
+}
+
+
+def texto(pdf: Path) -> str:
+    from pypdf import (
+        PdfReader,  # aquí y no arriba: las pruebas de este archivo no necesitan pypdf
+    )
+
+    return " ".join(" ".join((p.extract_text() or "").split()) for p in PdfReader(pdf).pages)
+
+
+def main() -> None:
+    carpeta = Path(sys.argv[1])
+    errores = []
+    for escenario, (si, no) in ESPERADO.items():
+        t = texto(carpeta / f"sint_{escenario}.pdf")
+        errores += [f"{escenario}: falta «{f}»" for f in si if f not in t]
+        errores += [f"{escenario}: no debería decir «{f}»" for f in no if f in t]
+    if errores:
+        raise SystemExit("\n".join(errores))
+    print("ok", len(ESPERADO), "escenarios")
+
+
+if __name__ == "__main__":
+    main()
