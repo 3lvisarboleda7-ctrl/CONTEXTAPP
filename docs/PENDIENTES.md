@@ -255,6 +255,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [ ] Script de congelamiento, ensayado sobre una copia (adelantado de S8 a S7).
 - [x] Borradores editables del informe técnico ([INFORME_TECNICO.md](INFORME_TECNICO.md), adelantado de S11) y del artículo ([paper/articulo.md](../paper/articulo.md), con introducción, trabajos relacionados y métodos), 08/11.
 - [ ] Completar las secciones **[PENDIENTE]** del artículo y del informe a medida que haya datos: métodos en S7, resultados en S8–S10.
+- [x] Agente `probador` (11/11, [.claude/agents/probador.md](../.claude/agents/probador.md)): rompe a propósito el código que cubre un cambio, corre la suite de esa carpeta, restaura desde sus copias y entrega la tabla de mutaciones detectadas y no detectadas. No commitea, no toca `infra/.env` ni datos de participantes.
 
 ## Decisiones
 

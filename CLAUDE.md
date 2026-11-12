@@ -109,7 +109,7 @@ CI (`.github/workflows/`): `backend.yml`, `ml.yml`, `contratos.yml`, `permisos.y
 - **Los logs de Docker están en UTC:** restar 5 h, y comparar con la hora del último reinicio antes de creer que un error es de ahora.
 - **El `delivery-limit: 5` no frena los reintentos:** en RabbitMQ 4 un `nack` con `requeue` no cuenta. Los fallos pasajeros se quedan en la cola reintentando cada 5 s; a la DLQ solo llega lo rechazado sin reencolar.
 - **Antes de informar el estado o de tocar un archivo, `git fetch` y mirar `origin/main`.** El 02/11 un PDF se regeneró en paralelo por dos personas, y el estado de ML se informó mal por leer un `main` local atrasado.
-- **Toda prueba nueva se comprueba rompiendo el código:** tiene que fallar. El 03/11 una prueba de pausa pasaba también sin la pausa.
+- **Toda prueba nueva se comprueba rompiendo el código:** tiene que fallar. El 03/11 una prueba de pausa pasaba también sin la pausa. Para eso está el agente `probador` (`.claude/agents/probador.md`): se le pasa el cambio y devuelve la tabla de mutaciones, con el árbol restaurado.
 - **Una cuenta, un celular.** Iniciar sesión con la misma cuenta en dos celulares mezcla dos aparatos en un solo "dueño" (pasó con P05 en dev). En dev, una cuenta por celular de prueba.
 - **La APK dev envía `origen: prueba`, y el corte de 30 días solo actúa sobre `real`.** En dev no se fija el día 1 ni llega el rechazo. Cómo probarlo: `docs/HALLAZGOS.md` → «Cómo repetirlo».
 - **Los documentos se actualizan con cada cambio,** en el mismo PR: `docs/PENDIENTES.md`, `docs/HALLAZGOS.md` y el README de lo que se tocó. El 07/11 quedaron fechas viejas de simulacros en el plan y en `ml/README.md`, y se repitieron como si valieran.
