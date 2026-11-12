@@ -11,6 +11,9 @@ name: Reporte y cuadernos
 # 3. El cuaderno participantes.ipynb se ejecuta de punta a punta con esos datos
 #    sintéticos, para que no se rompa sin que nadie lo note hasta el día del
 #    reporte.
+# 4. reporte.py arma el PDF completo en cinco escenarios (normal, todos en su
+#    día 1, alguien que terminó, nadie con día 1 y después del tope del 15/12),
+#    y revisar_pdf.py comprueba frases que deben estar y que no.
 #
 # No usa secretos ni lee ninguna base: los datos son inventados.
 
@@ -57,15 +60,38 @@ jobs:
 
       # Mismas versiones que generar.sh. Sin Times New Roman en Linux,
       # matplotlib usa otra fuente y solo avisa: no cambia ninguna cifra.
+      # Con el escenario «termino» (alguien ya cumplió sus 30 días).
       - name: Ejecutar el cuaderno con datos sintéticos
         working-directory: infra/reporte
         run: |
           mkdir -p salida
           uv run --no-project --python 3.12 --with "numpy==2.5.4" --with pytest \
-            python test_participantes.py escribir salida/datos_sinteticos.json
+            python test_participantes.py escribir salida/datos_sinteticos.json termino
           DATOS="$PWD/salida/datos_sinteticos.json" uv run --no-project --python 3.12 \
             --with "matplotlib==3.11.2" --with "numpy==2.5.4" --with "pandas==3.1.1" \
             --with "nbconvert==7.17.2" --with "ipykernel==7.4.0" \
             jupyter nbconvert --to notebook --execute participantes.ipynb \
             --output-dir salida --output ejecutado --ExecutePreprocessor.timeout=300
           test -s salida/ejecutado.ipynb
+
+      # El PDF completo, que antes no corría en ningún lado: el 11/11 se caía con
+      # todos en su día 1 y con listas vacías. Liberation Serif tiene las mismas
+      # medidas que Times New Roman, que solo está en la PC (Windows).
+      - name: Fuente para el PDF
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation
+
+      # normal; dia1: todos en su día 1; termino: alguien cumplió sus 30 días;
+      # nadie: ninguno con día 1; tope: el 17/12, con el corte del 15/12.
+      - name: Armar el PDF en cinco escenarios y revisar su texto
+        working-directory: infra/reporte
+        run: |
+          mkdir -p salida
+          for e in normal dia1 termino nadie tope; do
+            uv run --no-project --python 3.12 --with "numpy==2.5.4" --with pytest \
+              python test_participantes.py escribir "salida/sint_$e.json" "$e"
+            uv run --no-project --python 3.12 --with "matplotlib==3.11.2" --with "numpy==2.5.4" \
+              --with "reportlab==5.1.0" --with "pillow==13.0.0" \
+              python -X utf8 reporte.py "salida/sint_$e.json" ../.. "salida/sint_$e.pdf"
+            test -s "salida/sint_$e.pdf"
+          done
+          uv run --no-project --python 3.12 --with "pypdf==6.1.3" python -X utf8 revisar_pdf.py salida

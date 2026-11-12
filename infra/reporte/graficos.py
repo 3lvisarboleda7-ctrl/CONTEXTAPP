@@ -15,6 +15,7 @@ matplotlib.use("Agg")
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
+import participantes as pa
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Patch
 
@@ -106,14 +107,14 @@ def gantt(participantes: list[dict], hoy: dt.date, hitos: list[tuple[dt.date, st
     fig, ax = plt.subplots(figsize=(ANCHO, alto))
     for i, p in enumerate(ps):
         ini = p["inicio"]
-        fin = ini + dt.timedelta(days=29)
-        ax.barh(i, 30, left=mdates.date2num(ini), color=GRIS_CLARO, height=0.62, zorder=2)
-        hecho = min(30, (hoy - ini).days + 1)
-        ax.barh(i, hecho, left=mdates.date2num(ini), color=S[0], height=0.62, zorder=3)
-        # Días 24 a 30: ventana de simulacros.
-        ax.barh(i, 7, left=mdates.date2num(ini + dt.timedelta(days=23)), height=0.62,
-                facecolor="none", edgecolor=S[1], hatch="////", linewidth=0, zorder=4)
-        ax.text(mdates.date2num(fin) + 1.2, i, f"día {hecho} de 30", va="center", fontsize=11)
+        b = pa.barra_gantt(ini, hoy)  # el día 30, o el 15/12 si llega antes
+        ax.barh(i, b["total"], left=mdates.date2num(ini), color=GRIS_CLARO, height=0.62, zorder=2)
+        ax.barh(i, b["hecho"], left=mdates.date2num(ini), color=S[0], height=0.62, zorder=3)
+        # Días 24 a 30: ventana de simulacros (recortada por el tope).
+        if b["simulacro"]:
+            ax.barh(i, b["simulacro"], left=mdates.date2num(ini + dt.timedelta(days=23)), height=0.62,
+                    facecolor="none", edgecolor=S[1], hatch="////", linewidth=0, zorder=4)
+        ax.text(mdates.date2num(b["fin"]) + 1.2, i, b["etiqueta"], va="center", fontsize=11)
     for fecha, nombre in hitos:
         x = mdates.date2num(fecha)
         ax.plot([x, x], [-0.6, len(ps) - 0.4], color=TINTA_2, linewidth=0.8, zorder=1)
@@ -123,8 +124,8 @@ def gantt(participantes: list[dict], hoy: dt.date, hitos: list[tuple[dt.date, st
     ax.plot([xh, xh], [-0.6, len(ps) - 0.4], color=S[7], linewidth=1.6, zorder=5)
     ax.set_yticks(range(len(ps)), [p["codigo"] for p in ps])
     ax.set_ylim(-0.7, len(ps) + 1.4)
-    x0 = min(p["inicio"] for p in ps) - dt.timedelta(days=2)
-    x1 = max(max(p["inicio"] for p in ps) + dt.timedelta(days=29), hitos[-1][0]) + dt.timedelta(days=9)
+    x0 = min([p["inicio"] for p in ps] + [hoy]) - dt.timedelta(days=2)
+    x1 = max([pa.fin_de(p["inicio"]) for p in ps] + [hitos[-1][0], hoy]) + dt.timedelta(days=9)
     ax.set_xlim(mdates.date2num(x0), mdates.date2num(x1))
     ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=mdates.MO))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
@@ -283,8 +284,8 @@ def sesiones(duraciones_min: np.ndarray, apps: np.ndarray, carpeta: Path) -> Pat
     a2.set_xlabel("Apps abiertas en la sesión")
     a2.set_ylabel("Sesiones (%)")
     _grid_y(a2)
-    m = int(np.median(apps))
-    a2.set_title(f"Mediana: {m} app{'s' if m != 1 else ''}", fontsize=11)
+    m = int(np.median(apps)) if len(apps) else 0
+    a2.set_title(f"Mediana: {m} app{'s' if m != 1 else ''}" if len(apps) else "Sin sesiones todavía", fontsize=11)
     return _guardar(fig, carpeta, "sesiones")
 
 

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import collections
 import datetime as dt
+import math
+import re
 from collections.abc import Mapping
 from zoneinfo import ZoneInfo
 
@@ -36,6 +38,95 @@ PARAMETROS: dict[str, tuple[str, object]] = {
 
 FUERA = "Fuera del catálogo"
 
+# El corte de la migración 0019 (fn_fin_recoleccion): el último día es el 30
+# (día 1 = el de inicio en hora de Lima), con tope el 15/12 para todos. Después,
+# el servidor rechaza lo que llega: esos días no son «vacíos» ni falta de envío.
+# Es la misma fecha que fn_tope_recoleccion(); no va en el .env porque tiene que
+# coincidir con la base.
+DIAS_RECOLECCION = 30
+TOPE = dt.date(2026, 12, 15)
+
+# ---- Privacidad de datos.json (ver anonimizar()) -----------------------------
+# Lista blanca: datos.json solo puede llevar estas tablas y estas columnas, con
+# valores sueltos (texto, número, booleano o nulo). Cualquier otra cosa detiene
+# la extracción. Una lista negra (buscar UUID, coordenadas o correos en todas
+# sus formas) siempre deja pasar una forma nueva: lo probó el probador el 12/11
+# con el orden GeoJSON, tuplas, «POINT(…)» o claves {"x", "y"}. Agregar una
+# consulta a extraer.py exige agregar aquí sus columnas: es a propósito.
+ESQUEMA: dict[str, set[str]] = {
+    "participantes": {"codigo", "consentimiento", "creado", "flavor", "inicio", "modelo_celular", "retirado",
+                      "tiene_perfil", "version_android"},
+    "perfil_edad": {"n", "valor"}, "perfil_civil": {"n", "valor"},
+    "perfil_ingresos": {"n", "valor"}, "perfil_ocupacion": {"n", "valor"},
+    "ubicaciones_dia": {"codigo", "dia", "n"},
+    "simulacros": {"escenario", "n"}, "simulacros_part": {"codigo", "escenario", "minutos", "n"},
+    "catalogo": {"categoria", "es_critica", "nombre", "paquete"},
+    "outbox": {"pendientes", "total"}, "supabase_tamano": {"bytes"}, "tamano": {"base", "bytes"},
+    "eventos_tipo_dia": {"codigo", "dia", "n", "tipo"},
+    "eventos_origen": {"n", "origen", "primero", "ultimo_guardado"},
+    "cobertura": {"codigo", "dia", "eventos", "ventanas"}, "alertas": {"codigo", "n"},
+    "usos_hora": {"criticas", "dow", "hora", "n"}, "usos_categoria": {"categoria", "es_critica", "n", "segundos"},
+    "usos_participante": {"aperturas", "codigo", "con_gps", "criticas", "dias"},
+    "gps_en_aperturas": {"aperturas", "codigo", "con_gps", "es_critica"},
+    "usos_posicion": {"es_critica", "n", "posicion"},
+    "sesiones": {"apps_abiertas", "apps_criticas_abiertas", "codigo", "dia", "duracion_s"},
+    "movimiento": {"actividad", "n"}, "movimiento_todo": {"actividad", "n", "transicion"},
+    "celular": {"ahorro", "bateria", "cargando", "codigo", "dia", "muestras"}, "red": {"n", "red"},
+    "lugares": {"codigo", "n", "tipo"}, "paradas_dia": {"codigo", "dia", "paradas", "segundos"},
+    "usos_hora_part": {"codigo", "criticas", "dow", "hora", "n"},
+    "usos_dia_part": {"codigo", "criticas", "dia", "n", "segundos"},
+    "apps_part": {"codigo", "criticas", "desde_catalogo", "n", "paquete", "segundos"},
+    "apps_hora_part": {"codigo", "hora", "n", "paquete", "segundos"},
+    "apps_distintas": {"apps", "codigo"}, "categoria_part": {"categoria", "codigo", "criticas", "n"},
+    "movimiento_part": {"actividad", "codigo", "n"}, "ultimo_envio": {"codigo", "ocurrido", "recibido"},
+}
+# Tablas con el nombre de la app: solo puede ir si está en el catálogo.
+# Del modelo del celular solo sale la marca, y solo si es una conocida: el
+# participante puede editar ese texto (migración 0001) y un cliente modificado
+# podría escribir ahí un nombre, un teléfono o una coordenada. El reporte usa
+# solo la marca.
+MARCAS = {"samsung", "xiaomi", "redmi", "poco", "motorola", "moto", "huawei", "honor", "oppo", "vivo", "realme",
+          "zte", "nokia", "google", "oneplus", "apple", "lg", "sony", "tecno", "infinix", "itel", "alcatel", "tcl",
+          "lenovo", "asus", "nothing", "blu", "hmd", "lge"}
+
+TABLAS_CON_PAQUETE = {"apps_part", "apps_hora_part"}
+# Lo que no es una tabla: la hora de la extracción y los umbrales.
+SUELTOS = {"extraido_en": str, "catalogo_desde": str, "parametros": dict}
+
+# Cada columna de texto tiene una forma cerrada: un texto que no la cumple, o una
+# columna de texto sin formato aquí, detiene la extracción. Así un texto libre
+# (un nombre, un DNI, una coordenada) no puede viajar en ninguna columna, en la
+# forma que sea: la segunda capa de abajo ya no hace falta para eso.
+_FECHA = r"\d{4}-\d{2}-\d{2}"
+_INSTANTE = _FECHA + r"T\d{2}:\d{2}:\d{2}(\.\d{1,6})?([+-]\d{2}:\d{2}|Z)"
+_ENUM = r"[a-z_]{1,30}"
+FORMATOS: dict[str, re.Pattern] = {k: re.compile(v) for k, v in {
+    "codigo": r"P\d{2,4}|\?",  # el check de la 0001 admite P01…P9999
+    "dia": _FECHA, "creado": _FECHA, "inicio": _FECHA, "catalogo_desde": _FECHA,
+    "extraido_en": _INSTANTE, "ocurrido": _INSTANTE, "recibido": _INSTANTE, "primero": _INSTANTE,
+    "ultimo_guardado": _INSTANTE,
+    "modelo_celular": r"[A-Z][a-z]{1,15}",  # la marca, ya reducida por marca()
+    "flavor": _ENUM, "actividad": _ENUM, "transicion": _ENUM, "red": _ENUM, "origen": _ENUM + r"|\?",
+    "categoria": _ENUM, "escenario": r"[A-Z]",
+    "valor": r"[a-z0-9_+\-]{1,30}",  # perfil: 18-24, 1026_2500, prefiero_no_responder
+    "tipo": r"pe\.uni\.contextapp(\.[a-z_]+)+(\.v\d{1,2})?|" + _ENUM,  # tipo de evento, o de lugar (casa, otro…)
+    "paquete": r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+",  # com.UCMobile.intl; y además en el catálogo
+    "nombre": r"[\w .&'+\-()]{1,60}",  # app del catálogo, p. ej. «X (Twitter)»: lo fija una migración
+    "base": r"\d+(\.\d+)? (bytes|kB|MB|GB|TB|PB)",
+}.items()}
+# Donde una columna significa otra cosa: en alertas, «codigo» es el tipo de alerta.
+FORMATOS_POR_TABLA: dict[tuple[str, str], re.Pattern] = {("alertas", "codigo"): re.compile(_ENUM)}
+
+# Segunda capa, sobre el texto de cada valor permitido.
+# Con guiones, guiones bajos, espacios o dos puntos entre los bloques.
+UUID = re.compile(r"[0-9a-f]{8}[-_ :]?[0-9a-f]{4}[-_ :]?[0-9a-f]{4}[-_ :]?[0-9a-f]{4}[-_ :]?[0-9a-f]{12}", re.IGNORECASE)
+# 32 o más hexadecimales seguidos, aunque vayan pegados a otras letras: un UUID
+# sin guiones o el hash (sha256) de una app.
+HEX_LARGO = re.compile(r"[0-9a-f]{32,}", re.IGNORECASE)
+CORREO = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+# Una coordenada del Perú escrita como texto, con cualquier separador.
+COORD_TEXTO = re.compile(r"[-−]\d{1,2}[.,]\d{3,}\D{1,5}[-−]\d{2,3}[.,]\d{3,}")
+
 CATEGORIAS = {"redes": "Redes sociales", "mensajeria": "Mensajería", "otro": "Otras",
               "productividad": "Productividad", "navegador": "Navegador",
               "entretenimiento": "Entretenimiento", "correo": "Correo",
@@ -48,6 +139,126 @@ ACTIVIDADES = {"quieto": "Quieto", "a_pie": "A pie", "en_vehiculo": "En vehícul
 
 def d(s: str) -> dt.date:
     return dt.date.fromisoformat(s[:10])
+
+
+def fin_de(inicio: dt.date) -> dt.date:
+    """Último día de recolección: el día 30, o el tope si llega antes."""
+    return min(inicio + dt.timedelta(days=DIAS_RECOLECCION - 1), TOPE)
+
+
+def en_lima(ahora: dt.datetime) -> dt.datetime:
+    """Los días se cuentan en hora de Lima: en UTC, el día de un limeño se corta a las 19:00."""
+    if ahora.tzinfo is None:
+        raise ValueError("ahora tiene que llevar zona horaria")
+    return ahora.astimezone(LIMA)
+
+
+def estado_envio(horas: float | None, P: dict, terminado: bool) -> str:
+    """«terminó» manda: después de su día 30 el celular deja de enviar a propósito."""
+    if terminado:
+        return "terminó"
+    if horas is None:
+        return "sin datos"
+    if horas < P["horas_atencion"]:
+        return "al día"
+    return "atención" if horas < P["horas_sin_envio"] else "sin enviar"
+
+
+def marca(modelo) -> str:
+    """La marca del celular si es una conocida (MARCAS), o «Otra»."""
+    primera = str(modelo).split()[0].lower() if str(modelo).split() else ""
+    return primera.capitalize() if primera in MARCAS else "Otra"
+
+
+def anonimizar(datos: dict) -> dict:
+    """Cambia el UUID por el código Pxx y comprueba que no quede nada identificable.
+
+    Se aplica en extraer.py antes de escribir datos.json. Si queda una tabla o
+    una columna fuera de ESQUEMA, o un texto con forma de UUID, hash, correo o
+    coordenada, falla: es preferible no tener reporte a subir un archivo con
+    datos personales.
+
+    Un paquete que no está en el catálogo pasa a nulo (en el reporte cuenta como
+    «Fuera del catálogo»): el servidor no exige que esté, porque el celular
+    decide con su copia del catálogo, y el celular nunca es autoridad sobre la
+    privacidad. Así no sale el nombre de una app de salud, religión o citas.
+    """
+    codigos = {p["id"]: p["codigo"] for p in datos["participantes"] if "id" in p}
+    catalogo = {r.get("paquete") for r in datos.get("catalogo") or [] if isinstance(r, dict)}
+    for k, v in datos.items():
+        if isinstance(v, list):
+            for fila in v:
+                if not isinstance(fila, dict):
+                    continue
+                if "id" in fila:
+                    i = fila.pop("id")
+                    if k != "participantes":
+                        fila["codigo"] = codigos.get(i, "?")
+                if k in TABLAS_CON_PAQUETE and fila.get("paquete") not in catalogo:
+                    fila["paquete"] = None
+                if k == "participantes" and fila.get("modelo_celular") is not None:
+                    fila["modelo_celular"] = marca(fila["modelo_celular"])
+                # La versión la escribe el participante por RPC (texto libre de 40, que
+                # puede llevar dígitos de un DNI o una coordenada): el reporte solo
+                # necesita saber si hay un consentimiento vigente.
+                if k == "participantes" and "consentimiento" in fila:
+                    fila["consentimiento"] = bool(fila["consentimiento"])
+    revisar_privacidad(datos)
+    return datos
+
+
+def barra_gantt(inicio: dt.date, hoy: dt.date) -> dict:
+    """La barra de cada participante en el Gantt: días totales (30 o hasta el tope), hechos y de simulacro."""
+    fin = fin_de(inicio)
+    total = (fin - inicio).days + 1
+    hecho = max(0, min(total, (hoy - inicio).days + 1))
+    return {"fin": fin, "total": total, "hecho": hecho, "simulacro": max(0, total - 23),
+            "etiqueta": f"día {hecho} de {total}"}
+
+
+def revisar_privacidad(datos: dict) -> None:
+    """Lista blanca de tablas y columnas (ESQUEMA), valores sueltos, y nada con forma de UUID, hash, correo o coordenada."""
+    def texto(v, ruta, columna, tabla=None):
+        if not isinstance(v, str):
+            return
+        formato = FORMATOS_POR_TABLA.get((tabla, columna)) or FORMATOS.get(columna)
+        if formato is None or not formato.fullmatch(v):
+            raise ValueError(f"{ruta}: el texto no tiene la forma permitida para «{columna}» (FORMATOS)")
+        if UUID.search(v) or HEX_LARGO.search(v):
+            raise ValueError(f"datos.json no puede llevar un UUID ni un hash ({ruta})")
+        if CORREO.search(v):
+            raise ValueError(f"datos.json no puede llevar un correo ({ruta})")
+        if COORD_TEXTO.search(v):
+            raise ValueError(f"datos.json no puede llevar coordenadas ({ruta})")
+
+    if not isinstance(datos, dict):
+        raise ValueError("datos.json tiene que ser un objeto")
+    for tabla, filas in datos.items():
+        if tabla in SUELTOS:
+            if not isinstance(filas, SUELTOS[tabla]):
+                raise ValueError(f"datos.{tabla} no tiene el tipo esperado")
+            if tabla == "parametros":
+                if set(filas) - set(PARAMETROS) or any(type(v) not in (str, int, float) for v in filas.values()):
+                    raise ValueError("datos.parametros solo puede llevar los umbrales de PARAMETROS")
+                for k, v in filas.items():
+                    texto(v, f"datos.parametros.{k}", k)
+            else:
+                texto(filas, f"datos.{tabla}", tabla)
+            continue
+        if tabla not in ESQUEMA:
+            raise ValueError(f"datos.json no puede llevar la tabla «{tabla}»: agregarla a ESQUEMA si es a propósito")
+        if not isinstance(filas, list):
+            raise ValueError(f"datos.{tabla} tiene que ser una lista de filas")
+        for i, fila in enumerate(filas):
+            if not isinstance(fila, dict):
+                raise ValueError(f"datos.{tabla}[{i}] tiene que ser una fila (objeto)")
+            for k, v in fila.items():
+                ruta = f"datos.{tabla}[{i}].{k}"
+                if k not in ESQUEMA[tabla]:
+                    raise ValueError(f"{ruta}: la columna «{k}» no está en ESQUEMA")
+                if v is not None and type(v) not in (str, int, float, bool):
+                    raise ValueError(f"{ruta}: solo se permiten valores sueltos, no {type(v).__name__}")
+                texto(v, ruta, k, tabla)
 
 
 def parametros(env: Mapping[str, str]) -> dict:
@@ -66,20 +277,36 @@ def parametros(env: Mapping[str, str]) -> dict:
                 out[clave] = dt.date.fromisoformat(texto).isoformat()
             else:
                 out[clave] = float(texto)
+                if not math.isfinite(out[clave]):
+                    raise ValueError
         except ValueError:
             raise ValueError(f"{var}={texto!r} no es válido en infra/.env") from None
-    if not 0 < out["horas_atencion"] < out["horas_sin_envio"]:
-        raise ValueError("En infra/.env debe cumplirse 0 < REPORTE_HORAS_ATENCION < REPORTE_HORAS_SIN_ENVIO "
-                         f"(hay {out['horas_atencion']:g} y {out['horas_sin_envio']:g})")
+    validar(out, "infra/.env")
     return out
+
+
+def validar(P: dict, origen: str) -> None:
+    a, s = P.get("horas_atencion"), P.get("horas_sin_envio")
+    if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in (a, s)):
+        raise ValueError(f"En {origen}, horas_atencion y horas_sin_envio tienen que ser números (hay {a!r} y {s!r})")
+    if not 0 < a < s:
+        raise ValueError(f"En {origen} debe cumplirse 0 < REPORTE_HORAS_ATENCION < REPORTE_HORAS_SIN_ENVIO "
+                         f"(hay {a:g} y {s:g})")
+    try:
+        desde = dt.date.fromisoformat(str(P.get("catalogo_desde")))
+    except ValueError:
+        raise ValueError(f"En {origen}, catalogo_desde={P.get('catalogo_desde')!r} no es una fecha AAAA-MM-DD") from None
+    if desde > dt.datetime.now(LIMA).date():
+        raise ValueError(f"En {origen}, REPORTE_CATALOGO_DESDE={desde} es una fecha futura")
 
 
 def parametros_de(D: dict) -> dict:
     """Los umbrales con que se extrajo D (un datos.json anterior al 11/11 no los trae)."""
     P = parametros({})
-    if "catalogo_desde" in D:
+    if D.get("catalogo_desde"):
         P["catalogo_desde"] = D["catalogo_desde"]
-    P.update(D.get("parametros") or {})
+    P.update({k: v for k, v in (D.get("parametros") or {}).items() if v is not None})
+    validar(P, "datos.json")
     return P
 
 
@@ -102,35 +329,38 @@ def cobertura(D: dict, codigos: list[str], inicio: dict[str, dt.date], ahora: dt
     día, y sin hoy ni ayer, porque los eventos llegan en tandas y esos días
     todavía se están llenando.
     """
+    ahora = en_lima(ahora)
     hoy = ahora.date()
     ventanas_hoy = max(1, (ahora.hour * 60 + ahora.minute) // 15)
     cob: dict[str, dict] = collections.defaultdict(dict)
     for r in D["cobertura"]:
         cob[r["codigo"]][d(r["dia"])] = r
-    dia0 = min(min(inicio.values()), min((d(r["dia"]) for r in D["cobertura"]), default=hoy))
+    dia0 = min([*inicio.values(), *(d(r["dia"]) for r in D["cobertura"])], default=hoy)
     dias = [dia0 + dt.timedelta(days=i) for i in range((hoy - dia0).days + 1)]
     matriz = np.full((len(codigos), len(dias)), np.nan)
     ultimo_completo = hoy - dt.timedelta(days=2)
     resumen = {}
     for i, c in enumerate(codigos):
+        fin = fin_de(inicio[c])
         esperadas = vistas = dias_con = vacios = 0
         for j, dia in enumerate(dias):
             r = cob[c].get(dia)
             esp = ventanas_hoy if dia == hoy else 96
+            dentro = inicio[c] <= dia <= fin
             if r and r["ventanas"] > 0:
                 matriz[i, j] = min(1.0, r["ventanas"] / esp)
-            elif dia >= inicio[c]:
+            elif dentro:
                 matriz[i, j] = 0.0
-            if dia >= inicio[c]:
+            if dentro:
                 tiene = bool(r and r["ventanas"] > 0)
                 dias_con += tiene
                 vacios += (not tiene) and dia < hoy
-            if inicio[c] < dia <= ultimo_completo:
+            if inicio[c] < dia <= min(ultimo_completo, fin):
                 esperadas += 96
-                vistas += r["ventanas"] if r else 0
+                vistas += min(96, r["ventanas"]) if r else 0
         resumen[c] = {"cobertura": vistas / esperadas if esperadas else None,
                       "completos": esperadas // 96, "dias_con": dias_con, "dias_vacios": vacios,
-                      "dia": min(30, (hoy - inicio[c]).days + 1)}
+                      "dia": (min(hoy, fin) - inicio[c]).days + 1, "fin": fin, "terminado": hoy > fin}
     return {"cob": cob, "dia0": dia0, "dias": dias, "matriz": matriz, "resumen": resumen,
             "ultimo_completo": ultimo_completo}
 
@@ -146,6 +376,7 @@ def nombres_catalogo(D: dict) -> dict[str, str]:
 
 def calcular(D: dict, ahora: dt.datetime) -> dict:
     """Todo lo que se dibuja o se tabula por participante."""
+    ahora = en_lima(ahora)
     hoy = ahora.date()
     act = activos(D)
     codigos = [p["codigo"] for p in act]
@@ -155,9 +386,11 @@ def calcular(D: dict, ahora: dt.datetime) -> dict:
     P = parametros_de(D)
     desde = d(P["catalogo_desde"])
 
+    fin = {c: fin_de(inicio[c]) for c in codigos}
+
     def completo(c: str, dia: dt.date) -> bool:
-        # Días completos para promedios diarios: sin el día 1 ni hoy.
-        return inicio[c] < dia < hoy
+        # Días completos para promedios diarios: sin el día 1, ni hoy, ni después del día 30.
+        return inicio[c] < dia < hoy and dia <= fin[c]
 
     # ---- uso por día y por hora
     dia_uso: dict[str, dict[dt.date, list[int]]] = collections.defaultdict(dict)
@@ -255,13 +488,14 @@ def calcular(D: dict, ahora: dt.datetime) -> dict:
         n_app = sum(apps[c].values())
         top = [k for k, _ in apps[c].most_common() if k != FUERA][:2]
         horas = (ahora - ultimo[c]).total_seconds() / 3600 if c in ultimo else None
-        estado = ("sin datos" if horas is None else "al día" if horas < P["horas_atencion"]
-                  else "atención" if horas < P["horas_sin_envio"] else "sin enviar")
+        estado = estado_envio(horas, P, R["terminado"])
         mov_c = mov[c]
         filas[c] = {
             "codigo": c,
             "inicio": inicio[c],
-            "fin": inicio[c] + dt.timedelta(days=29),
+            "fin": fin[c],
+            "dias_total": (fin[c] - inicio[c]).days + 1,  # 30, o menos si el tope del 15/12 corta antes
+            "terminado": R["terminado"],
             "dia": R["dia"],
             "dias_con": R["dias_con"],
             "dias_vacios": R["dias_vacios"],
@@ -309,10 +543,10 @@ def calcular(D: dict, ahora: dt.datetime) -> dict:
         for dia, r in C["cob"][c].items():
             if r["eventos"] > 0 and dia < hoy:
                 dias_semana[c][dia.isoweekday() - 1] += 1
-        dias_con_uso[c] = len([x for x in dia_uso[c] if x < hoy])
+        dias_con_uso[c] = len([x for x in dia_uso[c] if x < hoy and x <= fin[c]])
 
     return {
-        "ahora": ahora, "hoy": hoy, "codigos": codigos, "inicio": inicio, "cobertura": C,
+        "ahora": ahora, "hoy": hoy, "codigos": codigos, "inicio": inicio, "fin": fin, "cobertura": C,
         "filas": filas, "dia_uso": dia_uso, "hora": hora, "hora_crit": hora_crit, "dow_hora": dow_hora,
         "dias_con_uso": dias_con_uso, "dias_semana": dias_semana,
         "apps": apps, "apps_seg": apps_seg, "apps_crit": apps_crit, "apps_hora": apps_hora,
@@ -379,7 +613,7 @@ def uso_apps_global(M: dict, apps: list[str]) -> tuple[list[float], list[float]]
 def datos_ficha(M: dict, c: str, n_apps: int = 8, n_horas: int = 6) -> dict:
     """Argumentos de graficos.ficha() para un participante."""
     hoy, ini = M["hoy"], M["inicio"][c]
-    dias = [ini + dt.timedelta(days=i) for i in range((hoy - ini).days + 1)]
+    dias = [ini + dt.timedelta(days=i) for i in range((min(hoy, M["fin"][c]) - ini).days + 1)]
     du = M["dia_uso"][c]
     n_dias = max(1, M["dias_con_uso"][c])
     dc = M["dias_catalogo"][c]
