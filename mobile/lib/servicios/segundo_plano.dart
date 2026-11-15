@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../app/arranque.dart';
 import '../core/config.dart';
 import '../core/entorno.dart';
 import '../datos/local/base_local.dart';
@@ -34,17 +35,12 @@ Future<void> sincronizarEnSegundoPlano() async {
   var detalle = '';
   try {
     if (!Config.tieneSupabase) return;
-    await Supabase.initialize(
-      url: Config.supabaseUrl,
-      publishableKey: Config.supabasePublishableKey,
-      // Sin pantalla no hay enlaces que abrir ni ciclo de vida que seguir, y
-      // la sesión la renueva SesionCompartida (ver ahí por qué).
-      authOptions: FlutterAuthClientOptions(
-        detectSessionInUri: false,
-        autoRefreshToken: false,
-        localStorage: AlmacenSesion.paraUrl(Config.supabaseUrl),
-      ),
-    );
+    final captura = CapturaNativa();
+    final entorno = await captura.entorno();
+    // Solo dev: cada renovación de la sesión queda en el registro de Android.
+    // Sin pantalla no hay enlaces que abrir ni ciclo de vida que seguir, y la
+    // sesión la renueva SesionCompartida (ver ahí por qué).
+    await Arranque.segundoPlano(entorno).iniciarSupabase();
     try {
       await SesionCompartida().alDia();
     } catch (e) {
@@ -55,8 +51,6 @@ Future<void> sincronizarEnSegundoPlano() async {
       return;
     }
 
-    final captura = CapturaNativa();
-    final entorno = await captura.entorno();
     final base = BaseLocal();
     try {
       final resultado = await Sincronizador(

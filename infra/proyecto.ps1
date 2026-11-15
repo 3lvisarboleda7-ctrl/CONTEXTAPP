@@ -121,6 +121,47 @@ function Invoke-SqlSupabase([string]$sql) {
     } finally { Pop-Location }
 }
 
+# Participantes en recolección cuya sesión revocó Supabase entera: el celular
+# sigue capturando, pero no envía nada hasta que la persona vuelve a entrar
+# (docs/HALLAZGOS.md → sesiones revocadas). Al 14/11 nadie se enteraba: P02
+# estuvo 40 h sin enviar. Se mira solo la sesión más reciente de cada uno: una
+# sesión vieja abandonada (de un ingreso anterior, o de antes de borrar datos)
+# puede conservar tokens sin revocar y ocultaba a quien quedó sin la actual.
+# Siempre devuelve una fila, aunque no haya nadie, porque PowerShell convierte
+# una lista vacía en $null y eso se leería como "no pude leer Supabase".
+# La prueba es infra/test_sesiones_caidas.sh.
+$sqlSesionesCaidas = @"
+with ultima as (
+  select distinct on (s.user_id) s.user_id, s.id
+  from auth.sessions s
+  order by s.user_id, s.created_at desc, s.id
+),
+caidas as (
+  select p.codigo, max(r.updated_at) as desde
+  from public.participantes p
+  join ultima u on u.user_id = p.id
+  join auth.refresh_tokens r on r.session_id = u.id
+  where p.retirado_en is null
+    and (p.inicio_recoleccion is null or now() < public.fn_fin_recoleccion(p.inicio_recoleccion))
+  group by p.id, p.codigo
+  having bool_and(r.revoked)
+)
+select count(*) as n,
+       coalesce(string_agg(codigo || ' desde ' || to_char(desde at time zone 'America/Lima', 'DD/MM HH24:MI'),
+                           ', ' order by codigo), '') as lista
+from caidas
+"@
+
+function Test-SesionesCaidas {
+    Paso 'Sesiones de los participantes en recolección'
+    $f = Invoke-SqlSupabase $sqlSesionesCaidas
+    if ($null -eq $f) { Aviso 'no pude leer Supabase tras 3 intentos (¿internet?). Vuelve a correr estado en un rato.'; return }
+    $n = [int]$f[0].n
+    if ($n -eq 0) { Bien 'todos los que tuvieron sesión la tienen activa'; return }
+    Aviso ("{0} sin sesión: {1}" -f $n, $f[0].lista)
+    Info 'Su celular captura pero no envía. Pídeles que abran ContextApp y vuelvan a iniciar sesión con su misma cuenta.'
+}
+
 function Get-PendienteSupabase {
     $f = Invoke-SqlSupabase 'select count(*) as n from public.eventos_entrada where publicado_en is null'
     if ($null -eq $f) { return $null }
@@ -246,6 +287,7 @@ switch ($Accion) {
         $ok = Wait-Vaciado $MinutosVaciado
         Compare-Conteo
         Test-DLQ
+        Test-SesionesCaidas
         Backup-SiHaceFalta
         Paso 'Listo'
         if ($ok) { Info 'Grafana: http://127.0.0.1:3000   RabbitMQ: http://127.0.0.1:15672' }
@@ -282,6 +324,7 @@ switch ($Accion) {
         else { Info "sin publicar en Supabase: $pend" }
         Info "último guardado en la PC: $(Invoke-SqlPC "select to_char(max(guardado_en) at time zone 'America/Lima', 'DD/MM HH24:MI:SS') from ingesta.eventos")"
         Compare-Conteo
+        Test-SesionesCaidas
         Paso 'Respaldo'
         $u = Get-UltimoRespaldo
         if ($u) { Info ("último: {0} (hace {1:N1} h)" -f $u.Name, ((Get-Date) - $u.LastWriteTime).TotalHours) } else { Aviso 'no hay respaldos' }
