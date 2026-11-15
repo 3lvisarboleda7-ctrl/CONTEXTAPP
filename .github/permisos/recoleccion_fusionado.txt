@@ -1,0 +1,20 @@
+# Permisos de la APK que reciben los participantes: el manifiesto FUSIONADO de
+# la variante recoleccionRelease, que suma los de cada biblioteca y plugin.
+# Congelado el 15/11/2026 con lo que ya llevaban las APK publicadas.
+#
+# Los 6 de principal.txt, que firmaron los participantes:
+android.permission.ACCESS_BACKGROUND_LOCATION
+android.permission.ACCESS_FINE_LOCATION
+android.permission.ACTIVITY_RECOGNITION
+android.permission.INTERNET
+android.permission.PACKAGE_USAGE_STATS
+android.permission.RECEIVE_BOOT_COMPLETED
+# Los agrega WorkManager (androidx.work), que corre la captura cada 15 min.
+# Son permisos normales: Android los concede sin preguntar y no dan acceso a
+# ningún dato de la persona.
+android.permission.ACCESS_NETWORK_STATE
+android.permission.FOREGROUND_SERVICE
+android.permission.WAKE_LOCK
+# Lo declara AndroidX (androidx.core) para sus propios receptores: de firma,
+# solo lo puede usar esta misma app.
+pe.uni.contextapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
