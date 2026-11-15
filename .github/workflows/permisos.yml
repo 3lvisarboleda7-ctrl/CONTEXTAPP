@@ -9,9 +9,19 @@ name: Permisos congelados
 # nuevo, es un problema legal (Ley 29733), no un descuido técnico. Este
 # workflow existe para que eso no pueda pasar sin que alguien lo decida.
 #
-# Si un permiso nuevo es realmente inevitable, el procedimiento es cambiar
-# `esperados` aquí Y el texto del consentimiento con una versión nueva, en el
-# MISMO pull request, para que la app vuelva a pedirlo.
+# Si un permiso nuevo es realmente inevitable, el procedimiento es cambiar la
+# lista de .github/permisos/ Y el texto del consentimiento con una versión
+# nueva, en el MISMO pull request, para que la app vuelva a pedirlo.
+#
+# Dos comparaciones, con el mismo script (.github/permisos/comparar.py, que lee
+# el XML con un lector de XML: grep no veía un permiso con sus atributos en
+# varias líneas, como los escribe Gradle, y contaba los comentados):
+#   - el manifiesto de src/main, contra principal.txt: rápido, sin compilar;
+#   - el manifiesto FUSIONADO de la APK de recolección, contra
+#     recoleccion_fusionado.txt. Un plugin trae permisos en su propio
+#     manifiesto y Gradle los suma al compilar: ota_update, por ejemplo, trae
+#     cinco, y la primera comparación no los vería (15/11/2026). Por eso este
+#     workflow también corre cuando cambian pubspec.yaml o pubspec.lock.
 #
 # PLAN §11.2.
 
@@ -20,10 +30,16 @@ on:
     branches: [main, recoleccion]
     paths:
       - "mobile/android/**"
+      - "mobile/pubspec.yaml"
+      - "mobile/pubspec.lock"
+      - ".github/permisos/**"
       - ".github/workflows/permisos.yml"
   pull_request:
     paths:
       - "mobile/android/**"
+      - "mobile/pubspec.yaml"
+      - "mobile/pubspec.lock"
+      - ".github/permisos/**"
       - ".github/workflows/permisos.yml"
   workflow_dispatch:
 
@@ -40,77 +56,63 @@ jobs:
       - name: Descargar el repositorio
         uses: actions/checkout@v6
 
+      - name: Probar el comparador
+        run: python3 .github/permisos/test_comparar.py
+
       - name: Comparar
+        run: python3 .github/permisos/comparar.py mobile/android/app/src/main/AndroidManifest.xml .github/permisos/principal.txt
+
+  fusionado:
+    name: Permisos de la APK de recolección (manifiesto fusionado)
+    # Fijo, igual que apk.yml: el alias ubuntu-latest cambia de versión solo.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Gradle necesita el SDK de Flutter: `flutter pub get` escribe
+      # android/local.properties con su ruta. Misma versión que apk.yml.
+      - name: Configurar Flutter 3.47.3
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.3
+          channel: stable
+          cache: true
+
+      # gradlew no está en git (lo genera Flutter); se instala la versión de
+      # Gradle que dice gradle-wrapper.properties, como en kotlin.yml.
+      - name: Leer la versión de Gradle del wrapper
+        id: gradle
+        working-directory: mobile
         run: |
-          set -uo pipefail
-          MANIFIESTO=mobile/android/app/src/main/AndroidManifest.xml
-          # Para poder correr este mismo script a mano, fuera de Actions,
-          # donde GITHUB_STEP_SUMMARY no existe y set -u lo rechazaria.
-          : "${GITHUB_STEP_SUMMARY:=/dev/null}"
+          version=$(sed -n 's/^distributionUrl=.*gradle-\([0-9.]*\)-.*$/\1/p' android/gradle/wrapper/gradle-wrapper.properties)
+          test -n "$version" || { echo "no encontré la versión en gradle-wrapper.properties"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
-          # Congelada el 13/10/2026 (PLAN §11.2). Cambiarla exige cambiar
-          # también docs/CONSENTIMIENTO.md con una versión nueva.
-          esperados=$(cat <<'FIN'
-          android.permission.ACCESS_BACKGROUND_LOCATION
-          android.permission.ACCESS_FINE_LOCATION
-          android.permission.ACTIVITY_RECOGNITION
-          android.permission.INTERNET
-          android.permission.PACKAGE_USAGE_STATS
-          android.permission.RECEIVE_BOOT_COMPLETED
-          FIN
-          )
+      - name: Configurar Gradle ${{ steps.gradle.outputs.version }}
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ steps.gradle.outputs.version }}
 
-          # Se leen del manifiesto tanto uses-permission como
-          # uses-permission-sdk-23, que concede igual en Android 10+.
-          actuales=$(grep -oE '<uses-permission(-sdk-23)?[^>]*android:name="[^"]+"' "$MANIFIESTO" \
-                      | grep -oE 'android:name="[^"]+"' \
-                      | cut -d'"' -f2 | sort -u)
+      - name: Descargar dependencias
+        working-directory: mobile
+        run: flutter pub get
 
-          esperados=$(printf '%s\n' "$esperados" | sed 's/^[[:space:]]*//' | grep . | sort -u)
+      # Solo fusiona el manifiesto: no compila ni firma la APK.
+      - name: Fusionar el manifiesto de recolección (release)
+        working-directory: mobile/android
+        run: gradle --no-daemon :app:processRecoleccionReleaseMainManifest -Ptarget=lib/main.dart
 
-          echo "## Permisos del manifiesto" >> "$GITHUB_STEP_SUMMARY"
-
-          nuevos=$(comm -13 <(printf '%s\n' "$esperados") <(printf '%s\n' "$actuales"))
-          quitados=$(comm -23 <(printf '%s\n' "$esperados") <(printf '%s\n' "$actuales"))
-
-          estado=0
-          if [ -n "$nuevos" ]; then
-            estado=1
-            echo "### Permisos NUEVOS (no consentidos)" >> "$GITHUB_STEP_SUMMARY"
-            while read -r p; do
-              [ -z "$p" ] && continue
-              echo "::error file=$MANIFIESTO::Permiso nuevo sin consentimiento: $p. Si es inevitable, actualizar la lista de permisos.yml Y docs/CONSENTIMIENTO.md con una versión nueva, en este mismo PR."
-              echo "- \`$p\`" >> "$GITHUB_STEP_SUMMARY"
-            done <<< "$nuevos"
-          fi
-
-          # Quitar un permiso no invalida el consentimiento, pero sí rompe la
-          # captura en silencio: el worker deja de recibir ese dato y el hueco
-          # recién se ve en el panel de cobertura, días después.
-          if [ -n "$quitados" ]; then
-            estado=1
-            echo "### Permisos QUITADOS (romperían la captura)" >> "$GITHUB_STEP_SUMMARY"
-            while read -r p; do
-              [ -z "$p" ] && continue
-              echo "::error file=$MANIFIESTO::Falta un permiso congelado: $p. Sin él se pierde ese tipo de dato y el hueco recién aparece en el panel de cobertura."
-              echo "- \`$p\`" >> "$GITHUB_STEP_SUMMARY"
-            done <<< "$quitados"
-          fi
-
-          if [ "$estado" -eq 0 ]; then
-            echo "Coinciden con la lista congelada:" >> "$GITHUB_STEP_SUMMARY"
-            printf '%s\n' "$actuales" | sed 's/^/- `/; s/$/`/' >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-          # QUERY_ALL_PACKAGES nunca: Google lo trata como permiso sensible y
-          # no hace falta, porque se usa <queries> con el intent LAUNCHER
-          # (PLAN §11.2). Se busca en la lista de permisos DECLARADOS y no con
-          # un grep del archivo: el manifiesto nombra el permiso en un
-          # comentario para explicar por qué no se usa, y un grep a secas lo
-          # tomaría por una declaración.
-          if printf '%s\n' "$actuales" | grep -qx "android.permission.QUERY_ALL_PACKAGES"; then
-            echo "::error file=$MANIFIESTO::QUERY_ALL_PACKAGES no se usa en este proyecto: va <queries> con el intent LAUNCHER."
-            estado=1
-          fi
-
-          exit "$estado"
+      - name: Comparar
+        run: >-
+          python3 .github/permisos/comparar.py
+          mobile/build/app/intermediates/merged_manifest/recoleccionRelease/processRecoleccionReleaseMainManifest/AndroidManifest.xml
+          .github/permisos/recoleccion_fusionado.txt

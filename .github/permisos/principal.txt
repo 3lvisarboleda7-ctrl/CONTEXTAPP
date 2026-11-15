@@ -1,0 +1,10 @@
+# Permisos de mobile/android/app/src/main/AndroidManifest.xml.
+# Congelados el 13/10/2026 (PLAN §11.2): son los que firmaron los
+# participantes. Cambiar uno exige cambiar también docs/CONSENTIMIENTO.md con
+# una versión nueva, en el mismo PR, para que la app lo vuelva a pedir.
+android.permission.ACCESS_BACKGROUND_LOCATION
+android.permission.ACCESS_FINE_LOCATION
+android.permission.ACTIVITY_RECOGNITION
+android.permission.INTERNET
+android.permission.PACKAGE_USAGE_STATS
+android.permission.RECEIVE_BOOT_COMPLETED
