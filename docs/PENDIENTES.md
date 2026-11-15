@@ -2,7 +2,7 @@
 
 La lista viva del proyecto, por integrante. Se marca `[x]` al terminar, y lo terminado se queda para ver el avance. El detalle de cada hallazgo (`S1`, `M2`…) está en [HALLAZGOS.md](HALLAZGOS.md).
 
-Marcar una casilla cambia este archivo, así que entra con el siguiente PR o directo en la rama de trabajo. Última revisión: 08/11/2026.
+Marcar una casilla cambia este archivo, así que entra con el siguiente PR o directo en la rama de trabajo. Última revisión: 15/11/2026.
 
 ## Fechas que no se mueven
 
@@ -138,10 +138,11 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [x] Publicar la APK con el consentimiento `2026-11` y el corte (07/11, `f86d429`). Es la cuarta de noviembre: no debe salir otra este mes, salvo emergencia.
 - [x] Comprobar la APK publicada en un celular real: P02 aceptó `2026-11`, envía eventos y Estado muestra su último día.
 - [x] Avisar al grupo de la actualización (08/11), y a P01, P21 y P22 por privado.
-- [ ] Seguir quién actualiza: en `consentimientos`, quien no tenga `version_texto = '2026-11'` vigente. Quien no actualice sigue capturando en su celular después de su último día. **Al 08/11, 08:20, faltan P01, P07 y P22**; P21 ya actualizó.
-- [ ] Repartir las cuentas, hasta el 16/11. **Es el mayor riesgo:** 8 de 24 cuentas tienen datos (08/11), y el plan pide de 15 a 20 o más. Comprobar la contraseña de cada una antes de entregarla.
-- [ ] **Escribirle a P11:** con la cobertura ya bien medida, tiene 34 % por día completo (el resto, de 64 % a 86 %). Le faltan datos de verdad: casi seguro es el ahorro de batería de su marca. P01 (64 %) y P22 (65 %) están cerca del 70 %, y además no actualizaron la APK.
-- [ ] Escribirle a P07: aceptó el consentimiento el 06/11 a las 18:53 y **nunca envió un dato** (0 en Supabase y en la PC). Lo más probable es que le falte un permiso o el autoencendido; que abra la app y deje la pantalla de estado en verde.
+- [ ] Seguir quién actualiza: en `consentimientos`, quien no tenga `version_texto = '2026-11'` vigente. Quien no actualice sigue capturando en su celular después de su último día. **Al 15/11, 02:15, faltan P01 y P22** (los dos envían con `2026-10`); P07 tampoco, pero nunca envió.
+- [ ] Repartir las cuentas, hasta el 16/11. **Es el mayor riesgo:** 11 de 24 cuentas tienen datos (15/11: P01, P02, P04, P09, P11, P15, P16, P19, P20, P21 y P22), y el plan pide de 15 a 20 o más. Sin estrenar: P03, P06, P08, P10, P12, P13, P14, P17, P23 y P24 (P05 es la de prueba de Elvis en dev). P18 entró el 09/11 pero no aceptó el consentimiento. Comprobar la contraseña de cada una antes de entregarla.
+- [ ] **Escribirle a P11:** sigue bajo el 15/11 (7 muestras del celular en 24 h, contra 42 a 82 del resto). Con la cobertura ya bien medida, tenía 34 % por día completo (el resto, de 64 % a 86 %). Le faltan datos de verdad: casi seguro es el ahorro de batería de su marca. P01 (64 %) y P22 (65 %) están cerca del 70 %, y además no actualizaron la APK.
+- [ ] **Escribirle a P20** (15/11): no envía desde el 13/11 a las 17:02. No es la sesión (sigue viva) ni la batería (82 %, wifi, sin ahorro): se cortó de golpe. Que abra ContextApp y deje la pantalla de estado en verde; si dice que la desinstaló o apagó el celular, que la vuelva a abrir.
+- [ ] Escribirle a P07: aceptó el consentimiento el 06/11 a las 18:53 y **nunca envió un dato** (0 en Supabase y en la PC; sigue igual el 15/11). Lo más probable es que le falte un permiso o el autoencendido; que abra la app y deje la pantalla de estado en verde.
 - [ ] Hablar con el profesor: temor por el uso de los datos, carta, recolección extendida y simulacros. Llevar impresas la [carta](entrega/CARTA_PRESENTACION.pdf) para que la firme y la [hoja informativa](entrega/HOJA_INFORMATIVA.pdf). Pedirle también que valide el protocolo de simulacros.
 
 ### Antes del 26/11, cuando empiezan los simulacros
@@ -186,8 +187,8 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 
 - [x] Volver a entrar como P02 en la APK de recolección (14/11, 14:43): salieron los 922 eventos que esperaban desde el 12/11.
 - [x] Poner el intervalo de reutilización de tokens en el proyecto dev (14/11): panel de Supabase → **Authentication → Sessions → Refresh token reuse interval** = `300`, el máximo que acepta (se había planeado 86400), con la detección de tokens robados activada. Habría evitado 2 de las 8 caídas medidas.
-- [ ] Cuando se fusione el PR, actualizar la app dev desde el aviso (ya descarga dentro de la app) y dejar la depuración USB activada. Si la sesión dev de P05 muere, conectar el celular y leer `adb logcat -v time -s flutter | grep ContextApp.Sesion` (ver [HALLAZGOS → Cómo repetirlo](HALLAZGOS.md#cómo-repetirlo)).
-- [ ] Con dev comprobado, poner el mismo valor en **real**. Es un cambio de configuración, sin APK.
+- [x] Actualizar la app dev desde el aviso (15/11: la de #143 por el navegador, la de #144 y las siguientes desde la app). Queda: dejar la depuración USB activada; si la sesión dev de P05 muere, conectar el celular y leer `adb logcat -v time -s flutter | grep ContextApp.Sesion`.
+- [x] Poner el mismo valor (300 s) en **real** (15/11, sin esperar a dev: allí una caída puede tardar semanas, y el costo son 5 min más para un token viejo copiado). Cambio de configuración, sin APK.
 - [ ] Correr `proyecto.ps1 estado` a diario: avisa quién quedó sin sesión. A esa persona, pedirle que abra ContextApp y vuelva a entrar con su misma cuenta.
 - [ ] Decidir si la actualización dentro de la app llega a recolección. Pide REQUEST_INSTALL_PACKAGES, así que va con una versión nueva del consentimiento (la app la vuelve a pedir sola al abrirse) y gasta la APK del mes.
 
