@@ -9,8 +9,13 @@ con NaN siempre es falsa: el launcher dejaría pasar sin pedir PIN. Quien lea el
 puntaje en el celular tiene que tratar un NaN como riesgo alto, no como bajo.
 """
 
+import json
+import math
+import re
+from datetime import date, datetime
 from hashlib import sha256
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import onnx
@@ -258,3 +263,101 @@ def exportar(modelo, ruta, vectores, grupo="LTM"):
         "salida": "puntaje", "tipo_entrada": "float32", "tipo_salida": "float64", "dimension": len(features.nombres(grupo)),
         "tamano_bytes": len(contenido), "sha256": sha256(contenido).hexdigest(), **control,
     }
+
+
+# --- La carpeta que recibe registro_svc.publicar (decisión H) ---------------
+# Contrato: contracts/archivos/manifiesto_modelo.v1.json. Lo que sigue repite
+# sus reglas para fallar aquí, antes de escribir nada, y no en el registro.
+ARCHIVO_MODELO = "modelo.onnx"
+ARCHIVO_MANIFIESTO = "manifiesto.json"
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+_VERSION = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
+_COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
+LIMA = ZoneInfo("America/Lima")
+
+
+def _json_limpio(valor):
+    """Las métricas, con tipos de JSON: numpy a Python y NaN o infinito a null.
+
+    Una métrica que no se pudo calcular (p. ej. el AUC con una sola clase) es
+    NaN, y NaN no es JSON válido: el registro no podría leer el manifiesto.
+    """
+    if isinstance(valor, dict):
+        # Claves de texto: con str(k), 1 y "1" se pisaban y se perdía una métrica.
+        if not all(isinstance(k, str) for k in valor):
+            raise TypeError("Las claves de las métricas deben ser texto")
+        return {k: _json_limpio(v) for k, v in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return [_json_limpio(v) for v in valor]
+    if isinstance(valor, np.generic):
+        valor = valor.item()
+    if isinstance(valor, bool) or valor is None or isinstance(valor, (int, str)):
+        return valor
+    if isinstance(valor, float):
+        return valor if math.isfinite(valor) else None
+    raise TypeError(f"Métrica que no se puede guardar en JSON: {type(valor).__name__}")
+
+
+def _umbral(nombre, valor):
+    valor = float(valor)
+    if not math.isfinite(valor) or valor < 0:
+        raise ValueError(f"{nombre} debe ser un número finito y no negativo")
+    return valor
+
+
+def exportar_carpeta(modelo, carpeta, vectores, *, participante_id, version, grupo,
+                     umbral_medio, umbral_alto, metricas, corte, commit):
+    """Deja en [carpeta] `modelo.onnx` y `manifiesto.json`, listos para el registro.
+
+    Valida todo antes de escribir: con un dato inválido no queda ningún archivo
+    nuevo. El manifiesto se escribe al final, así que una carpeta sin él
+    (exportación interrumpida) el registro tampoco la publica.
+    """
+    participante_id = str(participante_id)
+    if not _UUID.fullmatch(participante_id):
+        raise ValueError("participante_id debe ser un uuid en minúsculas")
+    if not _VERSION.fullmatch(version) or ".." in version:
+        raise ValueError("version: 1 a 40 letras, números, punto, guion o guion bajo, sin '..'")
+    medio = _umbral("umbral_medio", umbral_medio)
+    alto = _umbral("umbral_alto", umbral_alto)
+    if alto < medio:
+        raise ValueError("El umbral alto no puede estar por debajo del medio")
+    if not _COMMIT.fullmatch(commit):
+        raise ValueError("commit: de 7 a 40 caracteres hexadecimales en minúsculas")
+    if isinstance(corte, datetime):
+        # Un datetime también es date, y su isoformat lleva la hora. El día del
+        # corte es el de Lima: a las 02:00 UTC del 04/12 en Lima todavía es el 03/12.
+        if corte.tzinfo is None:
+            raise ValueError("Un corte con hora debe llevar zona horaria")
+        corte = corte.astimezone(LIMA).date()
+    corte = (date.fromisoformat(corte) if isinstance(corte, str) else corte).isoformat()
+    metricas = _json_limpio(metricas)
+    if not isinstance(metricas, dict):
+        raise TypeError("Las métricas deben ser un diccionario")
+
+    carpeta = Path(carpeta)
+    resultado = exportar(modelo, carpeta / ARCHIVO_MODELO, vectores, grupo)
+    manifiesto = {
+        "participanteId": participante_id,
+        "version": version,
+        "familia": resultado["familia"],
+        "grupoVariables": grupo,
+        "archivo": ARCHIVO_MODELO,
+        "sha256": resultado["sha256"],
+        "tamanoBytes": resultado["tamano_bytes"],
+        "umbralMedio": medio,
+        "umbralAlto": alto,
+        "metricas": metricas,
+        "paridad": {
+            "vectores": resultado["vectores"],
+            "errorMaximoAbsoluto": resultado["error_maximo_absoluto"],
+        },
+        "trazabilidad": {"corte": corte, "commit": commit},
+    }
+    ruta = carpeta / ARCHIVO_MANIFIESTO
+    temporal = ruta.with_name(ruta.name + ".tmp")
+    temporal.write_text(
+        json.dumps(manifiesto, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8"
+    )
+    temporal.replace(ruta)
+    return manifiesto
