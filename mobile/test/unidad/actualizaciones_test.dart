@@ -10,7 +10,9 @@ import 'package:http/testing.dart';
 import 'package:contextapp/datos/nativo/instalador.dart';
 import 'package:contextapp/datos/remoto/actualizaciones.dart';
 import 'package:contextapp/servicios/actualizacion_en_app.dart';
+import 'package:contextapp/ui/comun/banner_actualizacion.dart';
 import 'package:contextapp/ui/comun/con_aviso_actualizacion.dart';
+import 'package:contextapp/ui/comun/dialogo_actualizacion.dart';
 
 void main() {
   // Los mismos casos que en Sistema-Inteligente-Ventas, de donde viene el servicio.
@@ -73,7 +75,7 @@ void main() {
       final p = pedidos.single;
       expect(p.method, 'GET');
       expect(p.url.toString(), startsWith('https://ref.supabase.co/rest/v1/app_config?'));
-      expect(p.url.queryParameters, {'select': 'build_sha,apk_url', 'rama': 'eq.main'});
+      expect(p.url.queryParameters, {'select': 'build_sha,apk_url,actualizado_en', 'rama': 'eq.main'});
       expect(p.headers['apikey'], 'sb_publishable_x');
       // Sin el token de nadie: así no puede renovar ni gastar una sesión.
       expect(p.headers.containsKey('Authorization'), isFalse);
@@ -171,7 +173,10 @@ void main() {
   });
 
   group('dentro de la app (dev)', () {
-    late StreamController<double?> descarga;
+    late StreamController<Avance> descarga;
+
+    /// Una fracción de una APK de 50 MB.
+    Avance av(double f) => Avance((f * 50000000).round(), 50000000);
     late List<String> descargadas;
     late List<String> abiertas;
     late int instalaciones;
@@ -194,7 +199,7 @@ void main() {
       final enApp = ActualizacionEnApp(
         descargar: (url) {
           descargadas.add(url);
-          descarga = StreamController<double?>();
+          descarga = StreamController<Avance>();
           return descarga.stream;
         },
         instalar: () async {
@@ -209,7 +214,10 @@ void main() {
           builder: (context, child) => ConAvisoActualizacion(
             comprobar: () async {
               comprobaciones++;
-              return const ActualizacionDisponible(apkUrl: 'https://x/app.apk');
+              return ActualizacionDisponible(
+                apkUrl: 'https://x/app.apk',
+                publicadaEn: DateTime(2026, 11, 15, 0, 25),
+              );
             },
             abrir: (url) async => abiertas.add(url),
             enApp: enApp,
@@ -228,12 +236,15 @@ void main() {
     testWidgets('ofrece la versión una sola vez; «Más tarde» deja solo el banner', (tester) async {
       await montar(tester);
       expect(ofrecer, findsOneWidget);
-      expect(find.text('Se descarga aquí mismo. Al terminar, Android te pide confirmar.'), findsOneWidget);
+      expect(find.text('Publicada el 15/11 a las 00:25'), findsOneWidget);
+      expect(find.byType(BannerActualizacion), findsNothing, reason: 'con la hoja abierta no se repite arriba');
 
       await tester.tap(find.text('Más tarde'));
       await tester.pumpAndSettle();
       expect(ofrecer, findsNothing);
       expect(descargadas, isEmpty);
+      expect(find.byType(BannerActualizacion), findsOneWidget, reason: 'queda como recordatorio');
+      expect(find.text('Se descarga aquí mismo. Al terminar, Android te pide confirmar.'), findsOneWidget);
 
       // Al volver al frente se vuelve a comprobar, pero no se vuelve a ofrecer.
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -248,21 +259,27 @@ void main() {
       await montar(tester);
       await tester.tap(find.text('Actualizar ahora'));
       await tester.pump();
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500)); // la hoja termina de subir
 
       expect(dialogoDescarga, findsOneWidget);
       expect(descargadas, ['https://x/app.apk']);
       expect(abiertas, isEmpty, reason: 'no va al navegador');
 
-      descarga.add(0.0);
-      await tester.pump();
-      expect(find.text('Descargando: 0 %'), findsOneWidget);
+      expect(find.text('Preparando la descarga…'), findsOneWidget);
+      expect(find.byType(BannerActualizacion), findsNothing, reason: 'tampoco durante la descarga');
 
-      descarga.add(0.45);
+      descarga.add(av(0.0));
       await tester.pump();
-      expect(find.text('Descargando: 45 %'), findsOneWidget);
+      expect(find.text('0 %'), findsOneWidget);
+      expect(find.text('0,0 MB de 50,0 MB'), findsOneWidget);
+
+      descarga.add(av(0.45));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300)); // la barra avanza suave
+      expect(find.text('45 %'), findsOneWidget);
+      expect(find.text('22,5 MB de 50,0 MB'), findsOneWidget);
       final barra = tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
-      expect(barra.value, 0.45);
+      expect(barra.value, closeTo(0.45, 1e-9));
 
       await descarga.close();
       await tester.pumpAndSettle();
@@ -275,8 +292,8 @@ void main() {
       await montar(tester);
       await tester.tap(find.text('Actualizar ahora'));
       await tester.pump();
-      await tester.pump();
-      descarga.add(1.0);
+      await tester.pump(const Duration(milliseconds: 500)); // la hoja termina de subir
+      descarga.add(av(1.0));
       await descarga.close();
       await tester.pumpAndSettle();
 
@@ -285,7 +302,7 @@ void main() {
       await tester.tap(find.text('Reintentar'));
       await tester.pump();
       expect(descargadas, hasLength(2));
-      descarga.add(1.0);
+      descarga.add(av(1.0));
       await descarga.close();
       await tester.pumpAndSettle();
       expect(instalaciones, 2);
@@ -296,8 +313,8 @@ void main() {
       await montar(tester);
       await tester.tap(find.text('Actualizar ahora'));
       await tester.pump();
-      await tester.pump();
-      descarga.add(0.3);
+      await tester.pump(const Duration(milliseconds: 500)); // la hoja termina de subir
+      descarga.add(av(0.3));
       descarga.addError(const HttpExceptionFalsa());
       await tester.pumpAndSettle();
 
@@ -310,8 +327,8 @@ void main() {
       await montar(tester);
       await tester.tap(find.text('Actualizar ahora'));
       await tester.pump();
-      await tester.pump();
-      descarga.add(0.1);
+      await tester.pump(const Duration(milliseconds: 500)); // la hoja termina de subir
+      descarga.add(av(0.1));
       await tester.pump();
       expect(descarga.hasListener, isTrue);
 
@@ -325,17 +342,16 @@ void main() {
     testWidgets('con la oferta abierta, el banner no responde (no hay doble descarga)', (tester) async {
       await montar(tester);
       expect(ofrecer, findsOneWidget);
-      // El banner está encima del Navigator: la barrera del diálogo no lo tapa.
-      await tester.tap(find.text('Actualizar'), warnIfMissed: false);
-      await tester.pump();
-      await tester.pump();
+      // El banner vive encima del Navigator, donde la barrera de la hoja no
+      // llega: con la hoja abierta no está, así que no se puede tocar.
+      expect(find.byType(BannerActualizacion), findsNothing);
       expect(dialogoDescarga, findsNothing);
       expect(descargadas, isEmpty);
 
       await tester.tap(find.text('Actualizar ahora'));
       await tester.pump();
-      await tester.pump();
-      descarga.add(1.0);
+      await tester.pump(const Duration(milliseconds: 500)); // la hoja termina de subir
+      descarga.add(av(1.0));
       await descarga.close();
       await tester.pumpAndSettle();
       expect(descargadas, hasLength(1));
@@ -347,14 +363,14 @@ void main() {
       await montar(tester);
       await tester.tap(find.text('Actualizar ahora'));
       await tester.pump();
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500)); // la hoja termina de subir
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
       expect(dialogoDescarga, findsNothing);
 
       await tester.tap(find.text('Actualizar'));
       await tester.pump();
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(descargadas, hasLength(2));
       expect(dialogoDescarga, findsOneWidget);
       await tester.tap(find.text('Cancelar'));
@@ -365,13 +381,11 @@ void main() {
       await montar(tester);
       await tester.tap(find.text('Actualizar ahora'));
       await tester.pump();
-      await tester.pump();
-      descarga.add(0.2);
+      await tester.pump(const Duration(milliseconds: 500)); // la hoja termina de subir
+      descarga.add(av(0.2));
       await tester.pump();
 
-      await tester.tap(find.text('Actualizar'), warnIfMissed: false);
-      await tester.pump();
-      await tester.pump();
+      expect(find.byType(BannerActualizacion), findsNothing, reason: 'no hay banner que abra otra');
       expect(descargadas, hasLength(1));
       expect(dialogoDescarga, findsOneWidget);
       await tester.tap(find.text('Cancelar'));
@@ -380,7 +394,7 @@ void main() {
 
     testWidgets('tocar fuera de la oferta la cierra sin descargar', (tester) async {
       await montar(tester);
-      await tester.tapAt(const Offset(5, 590));
+      await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
       expect(ofrecer, findsNothing);
       expect(descargadas, isEmpty);
@@ -390,11 +404,11 @@ void main() {
       await montar(tester);
       await tester.tap(find.text('Actualizar ahora'));
       await tester.pump();
-      await tester.pump();
-      descarga.add(0.4);
+      await tester.pump(const Duration(milliseconds: 500)); // la hoja termina de subir
+      descarga.add(av(0.4));
       await tester.pump();
 
-      await tester.tapAt(const Offset(5, 590));
+      await tester.tapAt(const Offset(5, 5));
       await tester.pump();
       await tester.pump();
       expect(dialogoDescarga, findsOneWidget);
@@ -408,12 +422,13 @@ void main() {
       await montar(tester, instalar: () => instalador.future);
       await tester.tap(find.text('Actualizar ahora'));
       await tester.pump();
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500)); // la hoja termina de subir
       await descarga.close(); // sin ningún porcentaje antes
       await tester.pump();
       await tester.pump();
 
       expect(find.text('Abriendo el instalador…'), findsOneWidget);
+      expect(find.text('Lista'), findsOneWidget);
       final barra = tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
       expect(barra.value, 1);
 
@@ -426,13 +441,27 @@ void main() {
       await montar(tester, instalar: () async => throw PlatformException(code: 'x'));
       await tester.tap(find.text('Actualizar ahora'));
       await tester.pump();
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500)); // la hoja termina de subir
       await descarga.close();
       await tester.pumpAndSettle();
 
       expect(dialogoDescarga, findsOneWidget);
       expect(find.text('No se pudo abrir el instalador. Vuelve a intentarlo.'), findsOneWidget);
       expect(find.text('Reintentar'), findsOneWidget);
+    });
+
+    testWidgets('sin tamaño: muestra los MB que lleva', (tester) async {
+      await montar(tester);
+      await tester.tap(find.text('Actualizar ahora'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500)); // la hoja termina de subir
+      descarga.add(const Avance(3200000, null));
+      await tester.pump();
+      expect(find.text('3,2 MB'), findsOneWidget);
+      expect(find.text('Descargando la versión nueva'), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BannerActualizacion), findsOneWidget, reason: 'al cerrar vuelve el banner');
     });
 
     testWidgets('el banner también descarga dentro de la app', (tester) async {
@@ -442,15 +471,102 @@ void main() {
 
       await tester.tap(find.text('Actualizar'));
       await tester.pump();
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(dialogoDescarga, findsOneWidget);
       expect(abiertas, isEmpty);
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
     });
   });
+
+  group('formatos', () {
+    test('fecha corta en la hora del celular', () {
+      expect(fechaCorta(DateTime(2026, 11, 5, 7, 3)), '05/11 a las 07:03');
+      final utc = DateTime.utc(2026, 11, 15, 5, 25);
+      final local = utc.toLocal();
+      expect(fechaCorta(utc), fechaCorta(local));
+    });
+
+    test('megas con un decimal y coma', () {
+      expect(megas(48851323), '48,9 MB');
+      expect(megas(0), '0,0 MB');
+      expect(megas(960000), '1,0 MB');
+    });
+
+    test('la fecha de publicación viene de app_config', () {
+      final d = Actualizaciones.evaluar(
+        {'build_sha': 'nuevo', 'apk_url': 'https://x/app.apk', 'actualizado_en': '2026-11-15T05:25:00+00:00'},
+        'viejo',
+      );
+      expect(d?.publicadaEn, DateTime.utc(2026, 11, 15, 5, 25).toLocal());
+      expect(d?.publicadaEn?.isUtc, isFalse, reason: 'en la hora del celular');
+      expect(Actualizaciones.evaluar({'build_sha': 'n', 'apk_url': 'https://x', 'actualizado_en': 'x'}, 'v')?.publicadaEn, isNull);
+      expect(Actualizaciones.evaluar({'build_sha': 'n', 'apk_url': 'https://x'}, 'v')?.publicadaEn, isNull);
+    });
+
+    test('la consulta pide también actualizado_en', () async {
+      http.Request? pedido;
+      await Actualizaciones(
+        cliente: MockClient((p) async {
+          pedido = p;
+          return http.Response('[]', 200);
+        }),
+        url: 'https://ref.supabase.co',
+        clave: 'k',
+        shaActual: 'a',
+        rama: 'main',
+      ).comprobar();
+      expect(pedido!.url.queryParameters['select'], 'build_sha,apk_url,actualizado_en');
+    });
+  });
+
+  testWidgets('el contenido de la app conserva su estado cuando aparece o se oculta el banner', (tester) async {
+    final navegador = GlobalKey<NavigatorState>();
+    final llegada = Completer<ActualizacionDisponible?>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navegador,
+        builder: (context, child) => ConAvisoActualizacion(
+          comprobar: () => llegada.future,
+          abrir: (_) async {},
+          enApp: ActualizacionEnApp(
+            descargar: (_) => const Stream<Avance>.empty(),
+            instalar: () async => ResultadoInstalacion.abierto,
+          ),
+          navegador: navegador,
+          child: child!,
+        ),
+        home: const _Contador(),
+      ),
+    );
+    await tester.tap(find.text('0'));
+    await tester.pump();
+    expect(find.text('1'), findsOneWidget);
+
+    llegada.complete(const ActualizacionDisponible(apkUrl: 'https://x/app.apk'));
+    await tester.pumpAndSettle(); // aparece la oferta (sin banner)
+    await tester.tap(find.text('Más tarde'));
+    await tester.pumpAndSettle(); // aparece el banner
+    expect(find.byType(BannerActualizacion), findsOneWidget);
+    expect(find.text('1'), findsOneWidget, reason: 'la pantalla no se volvió a crear');
+  });
 }
 
 class HttpExceptionFalsa implements Exception {
   const HttpExceptionFalsa();
+}
+
+class _Contador extends StatefulWidget {
+  const _Contador();
+
+  @override
+  State<_Contador> createState() => _ContadorState();
+}
+
+class _ContadorState extends State<_Contador> {
+  var _n = 0;
+
+  @override
+  Widget build(BuildContext context) =>
+      Scaffold(body: Center(child: TextButton(onPressed: () => setState(() => _n++), child: Text('$_n'))));
 }

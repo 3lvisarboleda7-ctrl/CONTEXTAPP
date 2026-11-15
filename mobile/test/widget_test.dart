@@ -30,7 +30,7 @@ void main() {
     Future<ActualizacionDisponible?> hayVersion() async =>
         const ActualizacionDisponible(apkUrl: 'https://x/app.apk');
     final enApp = ActualizacionEnApp(
-      descargar: (_) => const Stream<double?>.empty(),
+      descargar: (_) => const Stream<Avance>.empty(),
       instalar: () async => ResultadoInstalacion.abierto,
     );
 
@@ -44,10 +44,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(ofrecer, findsOneWidget, reason: 'el diálogo encuentra el Navigator de la app');
+      expect(ofrecer, findsOneWidget, reason: 'la hoja encuentra el Navigator de la app');
+      expect(find.text('Se descarga aquí mismo'), findsOneWidget);
       expect(
         find.text('Se descarga aquí mismo. Al terminar, Android te pide confirmar.'),
-        findsOneWidget,
+        findsNothing,
+        reason: 'con la hoja abierta, el banner no se repite arriba',
       );
     });
 

@@ -43,12 +43,24 @@ class _ConAvisoActualizacionState extends State<ConAvisoActualizacion> with Widg
   /// Una sola oferta por cada vez que se abre la app; el banner queda igual.
   bool _ofrecida = false;
 
-  /// El banner vive encima del Navigator, así que la barrera de un diálogo no
-  /// lo tapa: mientras hay uno abierto, tocar «Actualizar» no hace nada. Si
-  /// no, con la oferta abierta se podía descargar desde el banner y la oferta
-  /// seguía ahí después de instalar, lista para descargar otra vez.
+  /// El banner vive encima del Navigator, así que la barrera de una hoja no lo
+  /// tapa: mientras hay una abierta, el banner no se muestra (se vería
+  /// duplicado) y tocarlo no hace nada. Si no, con la oferta abierta se podía
+  /// descargar desde el banner y la oferta seguía ahí después de instalar.
   bool _ofreciendo = false;
   bool _descargando = false;
+
+  /// El contenido de la app (su Navigator) conserva su estado aunque el
+  /// banner aparezca o desaparezca encima.
+  final _contenido = GlobalKey(debugLabel: 'contenido-de-la-app');
+
+  void _marcar({bool? ofreciendo, bool? descargando}) {
+    if (!mounted) return;
+    setState(() {
+      _ofreciendo = ofreciendo ?? _ofreciendo;
+      _descargando = descargando ?? _descargando;
+    });
+  }
 
   @override
   void initState() {
@@ -76,12 +88,12 @@ class _ConAvisoActualizacionState extends State<ConAvisoActualizacion> with Widg
       _ofrecida = true;
       final contexto = widget.navegador?.currentContext;
       if (contexto == null || !contexto.mounted || _descargando) return;
-      _ofreciendo = true;
+      _marcar(ofreciendo: true);
       final bool aceptada;
       try {
-        aceptada = await ofrecerActualizacion(contexto);
+        aceptada = await ofrecerActualizacion(contexto, disponible);
       } finally {
-        _ofreciendo = false;
+        _marcar(ofreciendo: false);
       }
       if (aceptada) await _actualizar(disponible);
     }
@@ -95,27 +107,32 @@ class _ConAvisoActualizacionState extends State<ConAvisoActualizacion> with Widg
       return;
     }
     if (_descargando || _ofreciendo) return;
-    _descargando = true;
+    _marcar(descargando: true);
     try {
       await mostrarDescarga(contexto, enApp, disponible.apkUrl);
     } finally {
-      _descargando = false;
+      _marcar(descargando: false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final disponible = _disponible;
-    if (disponible == null) return widget.child;
+    final conBanner = disponible != null && !_ofreciendo && !_descargando;
     return Column(
       children: [
-        BannerActualizacion(
-          enApp: widget.enApp != null,
-          alActualizar: () => _actualizar(disponible),
-        ),
+        if (conBanner)
+          BannerActualizacion(
+            enApp: widget.enApp != null,
+            alActualizar: () => _actualizar(disponible),
+          ),
         // El banner ya ocupa la barra de estado: lo de abajo no la reserva otra vez.
         Expanded(
-          child: MediaQuery.removePadding(context: context, removeTop: true, child: widget.child),
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: conBanner,
+            child: KeyedSubtree(key: _contenido, child: widget.child),
+          ),
         ),
       ],
     );

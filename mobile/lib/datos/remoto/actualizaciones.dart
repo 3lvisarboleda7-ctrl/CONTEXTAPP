@@ -7,11 +7,14 @@ import '../../core/config.dart';
 
 /// Una versión más nueva que la instalada.
 class ActualizacionDisponible {
-  const ActualizacionDisponible({required this.apkUrl});
+  const ActualizacionDisponible({required this.apkUrl, this.publicadaEn});
 
   /// La que publica `apk.yml` para esta rama, en una ruta por commit que nunca
   /// se sobrescribe (así la caché del CDN no puede servir una APK vieja).
   final String apkUrl;
+
+  /// Cuándo se publicó (`app_config.actualizado_en`); nulo si no vino.
+  final DateTime? publicadaEn;
 }
 
 /// Compara este build con `app_config`, que `apk.yml` actualiza justo después
@@ -54,7 +57,7 @@ class Actualizaciones {
     if (_shaActual.isEmpty || _rama.isEmpty || _url.isEmpty || _clave.isEmpty) return null;
     try {
       final uri = Uri.parse('$_url/rest/v1/app_config').replace(
-        queryParameters: {'select': 'build_sha,apk_url', 'rama': 'eq.$_rama'},
+        queryParameters: {'select': 'build_sha,apk_url,actualizado_en', 'rama': 'eq.$_rama'},
       );
       final respuesta = await _cliente
           .get(uri, headers: {'apikey': _clave, 'Accept': 'application/json'})
@@ -75,6 +78,10 @@ class Actualizaciones {
     final shaServidor = fila['build_sha'];
     final apkUrl = fila['apk_url'];
     if (shaServidor is! String || apkUrl is! String || shaServidor == shaActual) return null;
-    return ActualizacionDisponible(apkUrl: apkUrl);
+    final fecha = fila['actualizado_en'];
+    return ActualizacionDisponible(
+      apkUrl: apkUrl,
+      publicadaEn: fecha is String ? DateTime.tryParse(fecha)?.toLocal() : null,
+    );
   }
 }
