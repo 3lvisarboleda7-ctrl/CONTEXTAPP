@@ -223,7 +223,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [x] Revisar `ml/` de #97: reparto 16/7/7, recorte al inicio y `extraccion.py`. Lo corrigió en #103: los conjuntos y el perfil cuentan desde `inicio_recoleccion`.
 - [x] Preparar los vectores sintéticos de datos crudos a variables (#95): [100 casos y 128 vectores](../ml/paridad/FEATURES.md). Steven implementó `Features.kt` y su paridad en #107.
 - [x] Decidir con Elvis el rango del puntaje (#96): la opción 2, que él propuso.
-- [ ] En `asignar_escenario`, contar un simulacro solo si empezó en los días 24 a 30 de su dueño y duró menos de 60 min (#42, S13). Saca de la evaluación los 4 abiertos antes de tiempo.
+- [x] En `asignar_escenario`, contar un simulacro solo si empezó en los días 24 a 30 de su dueño y duró hasta 60 min, el tope de la app (#42, S13). Saca de la evaluación los 4 abiertos antes de tiempo. (15/11, Claude: `simulacros_validos` en `conjuntos.py`, con el día contado en hora de Lima desde el inicio oficial; 13 pruebas nuevas en `test_conjuntos.py`).
 - [ ] **Pipeline final, adelantado a S6**: extracción → variables → 7 algoritmos × T, LT y LTM → mejor modelo por participante → ONNX → manifiesto. Primera corrida con los datos reales a la fecha, para el hito de S6 (resultados preliminares, como control).
 - [ ] **Adelantado a S7**: interpretabilidad, figuras, ablación H1 y H2, probadas sobre esa corrida, para que el 03 y el 07/12 solo haya que ejecutarlas.
 - [ ] **Consultas del docente (10/11)**, con su sustento en [SUSTENTO_DECISIONES.pdf](entrega/SUSTENTO_DECISIONES.pdf):
