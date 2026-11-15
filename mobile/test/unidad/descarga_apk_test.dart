@@ -38,7 +38,9 @@ void main() {
       final trozos = [List.filled(250, 1), List.filled(250, 2), List.filled(500, 3)];
       final avance = await descargarApk(_servidor(trozos, tamano: 1000), url, destino).toList();
 
-      expect(avance, [0.0, 0.25, 0.5, 1.0]);
+      expect(avance.map((a) => a.fraccion), [0.0, 0.25, 0.5, 1.0]);
+      expect(avance.map((a) => a.recibidos), [0, 250, 500, 1000]);
+      expect(avance.map((a) => a.total).toSet(), {1000});
       final bytes = await destino.readAsBytes();
       expect(bytes, hasLength(1000));
       expect(bytes.first, 1);
@@ -47,15 +49,24 @@ void main() {
 
     test('emite a lo más un valor por punto porcentual', () async {
       final trozos = List.generate(1000, (_) => [7]);
-      final avance = await descargarApk(_servidor(trozos, tamano: 1000), url, destino).toList();
+      final avance = (await descargarApk(_servidor(trozos, tamano: 1000), url, destino).toList()).map((a) => a.fraccion).toList();
       expect(avance.first, 0.0);
       expect(avance.length, 101);
       expect(avance.last, 1.0);
     });
 
+    test('sin tamaño: avisa cada MB descargado, sin fracción', () async {
+      final mega = 1 << 20;
+      final trozos = [for (var i = 0; i < 5; i++) List.filled(mega ~/ 2, 1)]; // 2,5 MB
+      final avance = await descargarApk(_servidor(trozos), url, destino).toList();
+      expect(avance.map((a) => a.recibidos), [0, mega, 2 * mega]);
+      expect(avance.every((a) => a.total == null && a.fraccion == null), isTrue);
+      expect(await destino.length(), 5 * (mega ~/ 2));
+    });
+
     test('sin tamaño: solo avisa que no lo sabe, pero descarga igual', () async {
       final avance = await descargarApk(_servidor([List.filled(300, 9)]), url, destino).toList();
-      expect(avance, [null]);
+      expect(avance.map((a) => a.fraccion), [null]);
       expect(await destino.length(), 300);
     });
 
@@ -172,7 +183,7 @@ void main() {
     test('Content-Length 0 cuenta como tamaño desconocido', () async {
       final avance = <double?>[];
       await expectLater(
-        descargarApk(_servidor([], tamano: 0), url, destino).forEach(avance.add),
+        descargarApk(_servidor([], tamano: 0), url, destino).forEach((a) => avance.add(a.fraccion)),
         throwsA(isA<HttpException>()),
         reason: 'y vacía, falla',
       );
@@ -227,6 +238,14 @@ void main() {
     }
   });
 
+  group('Avance', () {
+    test('fracción solo con un tamaño positivo', () {
+      expect(const Avance(250, 1000).fraccion, 0.25);
+      expect(const Avance(250, null).fraccion, isNull);
+      expect(const Avance(0, 0).fraccion, isNull);
+    });
+  });
+
   group('Instalador', () {
     TestWidgetsFlutterBinding.ensureInitialized();
     const canal = MethodChannel('pe.uni.contextapp/instalador');
@@ -279,7 +298,7 @@ void main() {
         cliente: _servidor([List.filled(100, 5)], tamano: 100),
       );
       final avance = await enApp.descargar('https://x/app.apk').toList();
-      expect(avance.last, 1.0);
+      expect(avance.last.fraccion, 1.0);
       expect(await destino.length(), 100);
       expect(await enApp.instalar(), ResultadoInstalacion.abierto);
       expect(llamadas, ['ruta', 'instalar']);

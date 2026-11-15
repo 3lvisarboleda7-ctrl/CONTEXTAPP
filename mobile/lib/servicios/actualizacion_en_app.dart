@@ -12,9 +12,9 @@ import '../datos/nativo/instalador.dart';
 class ActualizacionEnApp {
   const ActualizacionEnApp({required this.descargar, required this.instalar});
 
-  /// Baja [apkUrl] y emite cuánto lleva, de 0 a 1; nulo mientras el servidor
-  /// no dijo el tamaño. Termina cuando el archivo está completo y falla si no.
-  final Stream<double?> Function(String apkUrl) descargar;
+  /// Baja [apkUrl] y emite cuánto lleva. Termina cuando el archivo está
+  /// completo y falla si no.
+  final Stream<Avance> Function(String apkUrl) descargar;
 
   final Future<ResultadoInstalacion> Function() instalar;
 
@@ -31,11 +31,31 @@ class ActualizacionEnApp {
   }
 }
 
+/// Cuánto lleva una descarga.
+class Avance {
+  const Avance(this.recibidos, this.total);
+
+  final int recibidos;
+
+  /// Nulo si el servidor no dijo el tamaño.
+  final int? total;
+
+  /// De 0 a 1; nulo sin tamaño (la barra se mueve sola).
+  double? get fraccion {
+    final t = total;
+    return t == null || t <= 0 ? null : recibidos / t;
+  }
+}
+
 /// Si pasan [silencio] segundos sin recibir nada, la descarga se da por caída.
 const silencioMaximo = Duration(seconds: 30);
 
-/// Descarga [url] en [destino] y emite el avance. Emite un valor por cada
-/// punto porcentual (no por trozo, para no redibujar la barra miles de veces).
+/// Sin tamaño conocido, se avisa cada tanto de cuánto lleva.
+const _avisoSinTamano = 1 << 20;
+
+/// Descarga [url] en [destino] y emite el avance. Emite uno por cada punto
+/// porcentual, o por cada MB si no se sabe el tamaño (no por trozo, para no
+/// redibujar la barra miles de veces).
 /// Falla con [HttpException] si el servidor no responde 200 o si la descarga
 /// queda incompleta, y con [TimeoutException] si se queda callado.
 ///
@@ -43,13 +63,13 @@ const silencioMaximo = Duration(seconds: 30);
 /// servidor no dice el tamaño. Por eso no es un `async*`: un `async*` solo se
 /// entera de la cancelación en su próximo `yield`, y sin tamaño no hay
 /// ninguno, así que la descarga seguía entera escribiendo en el archivo.
-Stream<double?> descargarApk(
+Stream<Avance> descargarApk(
   http.Client cliente,
   Uri url,
   File destino, {
   Duration silencio = silencioMaximo,
 }) {
-  late final StreamController<double?> avance;
+  late final StreamController<Avance> avance;
   StreamSubscription<List<int>>? lectura;
   IOSink? archivo;
   final fin = Completer<void>();
@@ -74,11 +94,12 @@ Stream<double?> descargarApk(
       }
       final total = respuesta.contentLength;
       final conTamano = total != null && total > 0;
-      avance.add(conTamano ? 0.0 : null);
+      avance.add(Avance(0, conTamano ? total : null));
 
       archivo = destino.openWrite();
       var recibidos = 0;
       var ultimo = 0;
+      var ultimoSinTamano = 0;
       lectura = respuesta.stream
           .timeout(silencio)
           .listen(
@@ -89,8 +110,11 @@ Stream<double?> descargarApk(
                 final porcentaje = recibidos * 100 ~/ total;
                 if (porcentaje > ultimo) {
                   ultimo = porcentaje;
-                  avance.add(recibidos / total);
+                  avance.add(Avance(recibidos, total));
                 }
+              } else if (recibidos - ultimoSinTamano >= _avisoSinTamano) {
+                ultimoSinTamano = recibidos;
+                avance.add(Avance(recibidos, null));
               }
             },
             onError: (Object e, StackTrace pila) {
@@ -119,7 +143,7 @@ Stream<double?> descargarApk(
     }
   }
 
-  avance = StreamController<double?>(
+  avance = StreamController<Avance>(
     onListen: descargar,
     onCancel: () async {
       cancelada = true;
