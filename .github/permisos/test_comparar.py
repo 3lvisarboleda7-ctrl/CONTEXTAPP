@@ -8,6 +8,7 @@ Cada caso escribe un manifiesto y una lista en una carpeta temporal.
 import contextlib
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -139,6 +140,64 @@ class Comparar(unittest.TestCase):
                 self.assertEqual(
                     comparar(os.path.join(raiz, manifiesto),
                              os.path.join(raiz, ".github/permisos", lista)), 0)
+
+
+
+class ComoProceso(unittest.TestCase):
+    """Lo que frena el CI es el código de salida del proceso, no el valor de comparar()."""
+
+    SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "comparar.py")
+
+    def setUp(self):
+        self.carpeta = tempfile.TemporaryDirectory()
+        self.addCleanup(self.carpeta.cleanup)
+        self.lista = os.path.join(self.carpeta.name, "lista.txt")
+        self.resumen = os.path.join(self.carpeta.name, "resumen.md")
+        with open(self.lista, "w", encoding="utf-8", newline="") as f:
+            f.write("android.permission.INTERNET\n")
+
+    def correr(self, *permisos, argumentos=None, extra=(), con_resumen=True):
+        manifiesto = os.path.join(self.carpeta.name, "AndroidManifest.xml")
+        with open(manifiesto, "w", encoding="utf-8", newline="") as f:
+            f.write(CABECERA + "".join(
+                f'    <uses-permission android:name="{p}" />\n' for p in permisos) + PIE)
+        # En Windows el hijo escribe en cp1252 si no se le dice otra cosa.
+        entorno = {k: v for k, v in os.environ.items() if k != "GITHUB_STEP_SUMMARY"}
+        entorno["PYTHONIOENCODING"] = "utf-8"
+        if con_resumen:
+            entorno["GITHUB_STEP_SUMMARY"] = self.resumen
+        if argumentos is None:
+            argumentos = [manifiesto, self.lista, *extra]
+        return subprocess.run(
+            [sys.executable, self.SCRIPT, *argumentos],
+            capture_output=True, text=True, encoding="utf-8", env=entorno, check=False)
+
+    def test_coinciden_sale_con_0(self):
+        self.assertEqual(self.correr("android.permission.INTERNET").returncode, 0)
+
+    def test_un_permiso_nuevo_sale_con_1_y_lo_anota_en_el_resumen(self):
+        proceso = self.correr("android.permission.INTERNET", "android.permission.CAMERA")
+        self.assertEqual(proceso.returncode, 1)
+        self.assertIn("android.permission.CAMERA", proceso.stdout)
+        with open(self.resumen, encoding="utf-8") as f:
+            self.assertIn("android.permission.CAMERA", f.read())
+
+    def test_sin_los_dos_argumentos_sale_con_2(self):
+        proceso = self.correr(argumentos=[])
+        self.assertEqual(proceso.returncode, 2)
+        self.assertIn("Uso:", proceso.stderr)
+
+    def test_con_un_argumento_de_mas_sale_con_2(self):
+        proceso = self.correr("android.permission.INTERNET", extra=["sobra"])
+        self.assertEqual(proceso.returncode, 2)
+        self.assertIn("Uso:", proceso.stderr)
+
+    def test_a_mano_sin_resumen_del_ci_tambien_falla_con_1(self):
+        proceso = self.correr("android.permission.INTERNET", "android.permission.CAMERA",
+                              con_resumen=False)
+        self.assertEqual(proceso.returncode, 1)
+        self.assertNotIn("Traceback", proceso.stderr)
+        self.assertFalse(os.path.exists(self.resumen))
 
 
 if __name__ == "__main__":
