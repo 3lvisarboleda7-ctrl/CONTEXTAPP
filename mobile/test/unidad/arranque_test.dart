@@ -1,0 +1,116 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:contextapp/app/arranque.dart';
+import 'package:contextapp/core/entorno.dart';
+import 'package:contextapp/datos/remoto/registro_sesion.dart';
+import 'package:contextapp/datos/remoto/sesion_compartida.dart';
+
+/// Lo que recibió `Supabase.initialize`.
+class _Inicio {
+  String? url;
+  String? clave;
+  http.Client? httpClient;
+  FlutterAuthClientOptions? opciones;
+  var veces = 0;
+
+  Future<void> call({
+    required String url,
+    required String clave,
+    required http.Client? httpClient,
+    required FlutterAuthClientOptions opciones,
+  }) async {
+    veces++;
+    this.url = url;
+    this.clave = clave;
+    this.httpClient = httpClient;
+    this.opciones = opciones;
+  }
+}
+
+void main() {
+  late List<String?> impresas;
+  late DebugPrintCallback original;
+
+  // RegistroSesion escribe con debugPrint, que en la APK de release llega al
+  // registro de Android: se captura para ver qué motor quedó anotado.
+  setUp(() {
+    impresas = [];
+    original = debugPrint;
+    debugPrint = (mensaje, {wrapWidth}) => impresas.add(mensaje);
+  });
+
+  tearDown(() {
+    debugPrint = original;
+    RegistroSesion.desactivar();
+  });
+
+  Future<_Inicio> iniciar(Arranque a) async {
+    final inicio = _Inicio();
+    await a.iniciarSupabase(url: 'https://ref.supabase.co', clave: 'sb_publishable_x', inicializar: inicio.call);
+    return inicio;
+  }
+
+  group('recolección (la APK de los participantes)', () {
+    for (final (nombre, crear) in [
+      ('pantalla', Arranque.pantalla),
+      ('segundo plano', Arranque.segundoPlano),
+    ]) {
+      test('no activa nada ($nombre)', () async {
+        final a = crear(Entorno.recoleccion);
+        expect(a.httpClient, isNull, reason: 'el cliente HTTP de siempre');
+        expect(a.actualizarEnApp, isNull, reason: 'Actualizar abre el navegador');
+        expect(RegistroSesion.activo, isFalse, reason: 'sin registro de la sesión');
+        RegistroSesion.anotar('no debe salir');
+        expect(impresas, isEmpty);
+
+        final inicio = await iniciar(a);
+        expect(inicio.veces, 1);
+        expect(inicio.httpClient, isNull);
+      });
+    }
+  });
+
+  group('dev', () {
+    test('la pantalla anota la sesión con su nombre y actualiza dentro de la app', () async {
+      final a = Arranque.pantalla(Entorno.dev);
+      expect(a.httpClient, isA<ClienteConRegistro>());
+      expect(a.actualizarEnApp, isNotNull);
+      RegistroSesion.anotar('hola');
+      expect(impresas, ['ContextApp.Sesion [pantalla] hola'], reason: 'sale por debugPrint');
+
+      final inicio = await iniciar(a);
+      expect(inicio.httpClient, same(a.httpClient), reason: 'Supabase recibe el cliente que anota');
+    });
+
+    test('el segundo plano anota la sesión con su nombre y no actualiza', () async {
+      final a = Arranque.segundoPlano(Entorno.dev);
+      expect(a.httpClient, isA<ClienteConRegistro>());
+      expect(a.actualizarEnApp, isNull, reason: 'sin pantalla no hay qué mostrar');
+      RegistroSesion.anotar('hola');
+      expect(impresas, ['ContextApp.Sesion [segundo plano] hola']);
+
+      final inicio = await iniciar(a);
+      expect(inicio.httpClient, same(a.httpClient));
+    });
+  });
+
+  group('opciones de Supabase, iguales en los dos flavors', () {
+    for (final entorno in Entorno.values) {
+      test('$entorno: sin renovación automática y con la sesión en AlmacenSesion', () async {
+        for (final a in [Arranque.pantalla(entorno), Arranque.segundoPlano(entorno)]) {
+          final inicio = await iniciar(a);
+          expect(inicio.url, 'https://ref.supabase.co');
+          expect(inicio.clave, 'sb_publishable_x');
+          final o = inicio.opciones!;
+          expect(o.autoRefreshToken, isFalse, reason: 'la renueva SesionCompartida');
+          expect(o.localStorage, isA<AlmacenSesion>());
+          expect((o.localStorage! as AlmacenSesion).clave, 'sb-ref-auth-token');
+          expect(o.detectSessionInUri, a.conPantalla, reason: 'sin pantalla no hay enlaces');
+        }
+      });
+    }
+  });
+}
