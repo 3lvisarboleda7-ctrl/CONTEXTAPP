@@ -9,13 +9,19 @@
 #
 #     bash infra/test_sesiones_caidas.sh
 #
-# Necesita Docker y PowerShell (en Windows). No toca Supabase ni la base de la PC.
+# Necesita Docker y PowerShell (powershell.exe en Windows, pwsh en el CI). No toca
+# Supabase ni la base de la PC. Corre en el CI: .github/workflows/infra.yml.
 
 set -euo pipefail
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 script="$raiz/infra/proyecto.ps1"
-consulta=$(awk '/^\$sqlSesionesCaidas = @"/{f=1;next} /^"@/{f=0} f' "$script")
+# .gitattributes deja los .ps1 con CRLF también en Linux. El awk de Git Bash
+# quita el \r, pero el de Ubuntu (CI) no: un patrón con `$` nunca coincidía.
+# Todo se lee de esta copia sin \r.
+fuente=$(tr -d '\r' < "$script")
+leer() { printf '%s\n' "$fuente" | awk "$@"; }
+consulta=$(leer '/^\$sqlSesionesCaidas = @"/{f=1;next} /^"@/{f=0} f')
 if [ -z "$consulta" ]; then
   echo "No encontré \$sqlSesionesCaidas en infra/proyecto.ps1" >&2
   exit 1
@@ -103,8 +109,18 @@ comprobar "la consulta sin nadie caído: una fila con 0" "$vacio" "0|"
 
 # --- 2. El mensaje ----------------------------------------------------------
 # La función se toma del script y se corre con Invoke-SqlSupabase simulado.
+# En Windows, con powershell.exe (5.1, el que usa proyecto.ps1); en el CI
+# (Ubuntu), con pwsh (7). En el CI es obligatorio: sin él la prueba no prueba.
 if command -v powershell.exe >/dev/null 2>&1; then
-  funcion=$(awk '/^function Test-SesionesCaidas/{f=1} f{print} f&&/^}/{exit}' "$script")
+  ps_correr() { powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$1")"; }
+elif command -v pwsh >/dev/null 2>&1; then
+  ps_correr() { pwsh -NoProfile -NonInteractive -File "$1"; }
+elif [ -n "${CI:-}" ]; then
+  echo "FALLA en el CI no hay powershell.exe ni pwsh: no se prueba el mensaje" >&2
+  exit 1
+fi
+if declare -F ps_correr >/dev/null; then
+  funcion=$(leer '/^function Test-SesionesCaidas/{f=1} f{print} f&&/^}/{exit}')
   temporal=$(mktemp -d)
   trap 'docker rm -f "$contenedor" >/dev/null 2>&1 || true; rm -rf "$temporal"' EXIT
   mensaje() {
@@ -125,7 +141,7 @@ $funcion
 Test-SesionesCaidas
 FIN
     } > "$ps1"
-    powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$ps1")" 2>&1 | tr -d '\r'
+    ps_correr "$ps1" 2>&1 | tr -d '\r'
   }
   m0=$(mensaje "@([pscustomobject]@{ n = 0; lista = '' })")
   comprobar "mensaje con 0" "$(printf '%s' "$m0" | tail -1)" "BIEN todos los que tuvieron sesión la tienen activa"
@@ -136,11 +152,11 @@ INFO Su celular captura pero no envía. Pídeles que abran ContextApp y vuelvan 
   comprobar "mensaje sin respuesta de Supabase, y nada más" "$(printf '%s' "$m2" | grep -v '^PASO')" \
     "AVISO no pude leer Supabase tras 3 intentos (¿internet?). Vuelve a correr estado en un rato."
 else
-  echo "aviso: sin powershell.exe no se prueba el mensaje (solo en Windows)"
+  echo "aviso: sin powershell.exe ni pwsh no se prueba el mensaje"
 fi
 
 # --- 3. Quién lo llama ------------------------------------------------------
-llamadas=$(awk "/^    'prender' \{/{r=\"prender\"} /^    'apagar' \{/{r=\"apagar\"} /^    'estado' \{/{r=\"estado\"} /^        Test-SesionesCaidas\$/{print r}" "$script" | tr '\n' ' ')
+llamadas=$(leer "/^    'prender' \{/{r=\"prender\"} /^    'apagar' \{/{r=\"apagar\"} /^    'estado' \{/{r=\"estado\"} /^        Test-SesionesCaidas\$/{print r}" | tr '\n' ' ')
 comprobar "lo llaman prender y estado" "$llamadas" "prender estado "
 
 [ "$fallos" -eq 0 ] && echo "Todo bien" || { echo "$fallos comprobación(es) fallaron"; exit 1; }
