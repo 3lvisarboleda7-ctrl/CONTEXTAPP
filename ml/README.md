@@ -245,6 +245,11 @@ Soporta las siete variantes de `modelos.py`, incluyendo kNN y autoencoder.
 La entrada es float32; el puntaje de salida usa float64 para preservar la
 precisión de kNN en casos con pocos ejemplos y distancias grandes.
 
+Antes, cada corte se congela con `contextapp_ml.congelar` (`--corte` y
+`--codigos` del grupo): extracción en `datos/corte_<fecha>/`, huellas `sha256` y
+registro, y `--verificar` para comprobar que nadie la tocó. Detalle en el
+[protocolo de congelamiento](../docs/PROTOCOLO_CONGELAMIENTO_JUAN.md#extracción-y-trazabilidad).
+
 Para publicarlo, `exportar_carpeta` deja en una carpeta `modelo.onnx` y
 `manifiesto.json` según [`manifiesto_modelo.v1`](../contracts/archivos/manifiesto_modelo.v1.json)
 (decisión H), que es lo que lee `registro_svc.publicar`:
