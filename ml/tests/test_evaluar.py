@@ -114,6 +114,7 @@ def dataset(dias: int = 30, semilla: int = 1) -> dict[str, pd.DataFrame]:
                 "participante_id": [PARTICIPANTES[0][0]],
                 "escenario": ["A"],
                 "iniciado_en": [inicio],
+                # 60 min justos: el tope con que la app cierra un simulacro olvidado.
                 "terminado_en": [inicio + timedelta(hours=1)],
             }
         ),
