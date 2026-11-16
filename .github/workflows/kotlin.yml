@@ -1,7 +1,8 @@
 name: Pruebas Kotlin
 
 # Las pruebas JVM de la app (src/test y src/testDev): captura, política del
-# launcher y paridad de Features.kt con features.py (M7). apk.yml solo corre
+# launcher (también contra los casos del motor de política en Python) y paridad
+# de Features.kt con features.py (M7). apk.yml solo corre
 # `flutter test`, y paridad-android.yml prueba los modelos ONNX en un emulador,
 # no las variables.
 #
@@ -18,6 +19,7 @@ on:
       - "mobile/pubspec.yaml"
       - "mobile/pubspec.lock"
       - "ml/paridad/features_demo.json"
+      - "backend/adaptacion/politica_vectores.json"
       - ".github/workflows/kotlin.yml"
   push:
     branches: [main, recoleccion]
@@ -26,6 +28,7 @@ on:
       - "mobile/pubspec.yaml"
       - "mobile/pubspec.lock"
       - "ml/paridad/features_demo.json"
+      - "backend/adaptacion/politica_vectores.json"
       - ".github/workflows/kotlin.yml"
   workflow_dispatch:
 

@@ -29,6 +29,13 @@ class PoliticaProteccionTest {
     }
 
     @Test
+    fun elPrimerNumeroSobreCadaUmbralYaSube() {
+        // Sin holgura: el siguiente double sobre el umbral ya cambia de nivel.
+        assertEquals(NivelProteccion.PIN, nivel(Math.nextUp(0.6)))
+        assertEquals(NivelProteccion.OCULTA, nivel(Math.nextUp(0.9)))
+    }
+
+    @Test
     fun unPuntajeQueNoEsNumeroEsRiesgoAlto() {
         assertEquals(NivelProteccion.OCULTA, nivel(Double.NaN))
         assertEquals(NivelProteccion.OCULTA, nivel(Double.POSITIVE_INFINITY))
