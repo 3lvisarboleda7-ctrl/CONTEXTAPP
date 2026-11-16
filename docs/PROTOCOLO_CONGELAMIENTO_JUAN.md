@@ -44,18 +44,46 @@ grupo congelado aunque ya alcance el mínimo de 28 días y 70 %.
 
 Usar una carpeta nueva dentro de `ml/datos/` para cada corte, que permanezca
 fuera de Git. No mezclar el grupo preliminar con el definitivo ni reemplazar
-una extracción anterior sin dejar registro. Ejemplo para el primer corte,
-desde `ml/` (PowerShell):
+una extracción anterior sin dejar registro. Lo hace `contextapp_ml.congelar`
+(15/11), desde `ml/` y con el árbol commiteado:
 
 ```powershell
-uv run --locked --env-file ../infra/.env python -m contextapp_ml.extraccion --destino datos/corte_2026-12-03
-Get-ChildItem -LiteralPath datos/corte_2026-12-03 -Filter *.parquet -Recurse |
-    Sort-Object FullName | Get-FileHash -Algorithm SHA256 |
-    Export-Csv -LiteralPath datos/corte_2026-12-03/huellas_sha256.csv -NoTypeInformation
+uv run --locked --env-file ../infra/.env python -m contextapp_ml.congelar --corte 2026-12-03 --codigos P02 P04 P11
+uv run --locked python -m contextapp_ml.congelar --verificar datos/corte_2026-12-03
 ```
 
-Registrar en la misma carpeta: commit del código, versiones de dependencias,
-fecha de extracción, fecha de corte, lista autorizada del grupo y exclusiones.
+- **Antes de escribir nada** comprueba el grupo: cada código existe, no se
+  retiró, tiene día 1 y su último día (día 1 + 29 o el tope del 15/12, en hora
+  de Lima, como `fn_fin_recoleccion`) es anterior al corte. Si alguien sigue en
+  recolección, no congela nada y dice quién y hasta cuándo. Tampoco congela un
+  corte que todavía no llegó en Lima.
+- **Nunca pisa** `datos/corte_<fecha>/`. Escribe en `corte_<fecha>.parcial` y
+  solo al final le da el nombre definitivo; si falla a medias, no queda nada.
+- **Se niega con cambios sin commitear**, porque el commit del registro no
+  reproduciría el corte (`--permitir-cambios` solo para ensayos).
+- Deja `huellas_sha256.csv` (cada parquet) y `registro.json`: corte, hora de
+  extracción, grupo con el último día de cada uno, participantes en los datos,
+  retirados excluidos, filas por tabla, commit, si el árbol estaba limpio,
+  versiones, huella de `uv.lock` y la del CSV de huellas.
+- Excluye y cuenta en el registro las filas **sin participante** (una cuenta
+  borrada en Supabase deja sus filas en la PC): no se congelan en `sin_codigo/`.
+- `--verificar` recalcula todo y dice qué falta, qué sobra y qué cambió. Correrlo
+  antes de cada evaluación sobre ese corte.
+- Al terminar imprime la **huella de `registro.json`**. El registro no puede
+  guardar la suya: anotarla en el acta del corte, fuera de la carpeta, para
+  detectar si alguien edita el grupo o la fecha.
+- **La gracia de 3 días de la `0019`:** el servidor acepta eventos con hora
+  anterior al fin hasta 3 días después (un celular sin internet puede subir
+  tarde sus días 29 y 30). El script deja congelar desde el día siguiente al
+  último día; si se congela antes de que pase la gracia, esos eventos tardíos
+  no entran. Con las fechas del plan, la tanda 1 (último día hasta el 02/12)
+  todavía está en gracia el 03/12. **Pendiente de decidir** (ver PENDIENTES):
+  esperar la gracia, o congelar en la fecha del plan y declarar el límite.
+  Antes de congelar, comprobar al menos que el outbox llegó a la PC.
+- El corte **no recorta** los datos por fecha: trae todo lo que había al
+  extraer (`extraido_en`). Lo que cuenta de cada dueño lo acota después su
+  propio día 1 y día 30.
+
 Las huellas, rutas y listas individuales se quedan privadas con el dataset.
 Si hay cambios por un retiro, dejar constancia de qué versión se invalidó y
 regenerar los derivados afectados según el plan.
