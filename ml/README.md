@@ -245,6 +245,23 @@ Soporta las siete variantes de `modelos.py`, incluyendo kNN y autoencoder.
 La entrada es float32; el puntaje de salida usa float64 para preservar la
 precisión de kNN en casos con pocos ejemplos y distancias grandes.
 
+Para publicarlo, `exportar_carpeta` deja en una carpeta `modelo.onnx` y
+`manifiesto.json` según [`manifiesto_modelo.v1`](../contracts/archivos/manifiesto_modelo.v1.json)
+(decisión H), que es lo que lee `registro_svc.publicar`:
+
+```python
+exportar_carpeta(modelo, "ml/datos/modelos/P02", vectores,
+                 participante_id=uuid, version="2026-12-03-ltm", grupo="LTM",
+                 umbral_medio=p95, umbral_alto=p99, metricas=metricas,
+                 corte="2026-12-03", commit="<commit del código>")
+```
+
+Valida todo antes de escribir (uuid, versión, umbrales finitos con el alto ≥
+el medio, corte como fecha, commit), así que con un dato inválido no queda
+ningún archivo nuevo; escribe el manifiesto al final. Una métrica que no se
+pudo calcular (NaN) queda como `null`, porque NaN no es JSON. La carpeta va
+dentro de `ml/datos/`: no entra a git.
+
 En [paridad/README.md](paridad/README.md) están el contrato, 200 vectores
 sintéticos y siete modelos de demostración. La comprobación Python–ONNX forma
 parte de las pruebas de ML. Kotlin/Android CPU pasó en un emulador; latencia y batería en celulares físicos siguen pendientes.
