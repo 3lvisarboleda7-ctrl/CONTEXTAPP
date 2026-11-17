@@ -38,6 +38,11 @@ GitHub Actions ejecuta `ruff` y estas pruebas en cada PR que cambie `ml/` ([work
 
 Las pruebas usan solo datos inventados (`tests/conftest.py`). `python -m pytest` usa el pytest del entorno y sirve si Windows no resuelve el ejecutable de `uv run pytest`.
 
+`exportar_carpeta` acepta umbrales en cero y convierte los umbrales de NumPy a
+`float`. Las métricas admiten `None` y tuplas (listas en JSON). Una fecha de
+corte de tipo incorrecto, como `None`, da un `TypeError` descriptivo antes de
+crear archivos; las fechas de texto mal formadas dan `ValueError`.
+
 Implementados: `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `modelos`, `evaluar`, `exportar_onnx` y la referencia sintética `paridad`. También están implementados `ablacion_h1` y `analisis_h2` ([uso y límites](../docs/HIPOTESIS_JUAN.md)); sus resultados del estudio y la comprobación en celulares físicos siguen pendientes.
 
 ### Muestra válida (M3)

@@ -133,6 +133,7 @@ Cada renovación dice el motor (`pantalla` o `segundo plano`), la huella del tok
 
 | Fecha | Qué se hizo |
 |---|---|
+| 17/11/2026 (Juan) | `exportar_carpeta(corte=None)` producía `AttributeError`. Ahora rechaza tipos de corte inválidos con `TypeError` descriptivo, sin escribir archivos. Se cubrieron también cero en los umbrales, umbrales NumPy, métricas `None` y tuplas: 51 pruebas de manifiesto pasan y 5 de 5 mutaciones de estas reglas fallan en copias con datos sintéticos. Es comprobación del autor, no un dictamen independiente del probador. #121 se verificó cerrado sin fusionar; no queda trabajo de ese PR. |
 | 04/11/2026 | Escaneo de seguridad, permisos, retiro, copia, simulacros y modelos. PR #75, #76 y #77. Se restringieron los permisos de `.env` y de los respaldos |
 | 06/11/2026 | Ingesta trabada por un consumidor cancelado (O1). Comparación de repartos con 6 semillas (M11). Mutaciones del corte: servidor, app y `ml/`. Prueba conjunta de todos los PR |
 | 07/11/2026 | Despliegue de `backend` y `relay`. Corte probado en un celular real con dev. `0016`–`0019` ensayadas y aplicadas en real. APK `f86d429` publicada, inspeccionada y comprobada con P02. Respaldo comparado con la base |
