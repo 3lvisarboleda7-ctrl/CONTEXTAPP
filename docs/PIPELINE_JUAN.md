@@ -1,0 +1,151 @@
+# Pipeline de Juan: entrenamiento y análisis reproducibles
+
+Preparado el 17/11/2026. Implementación comprobada con datos sintéticos.
+La primera corrida con el histórico actual y las evaluaciones oficiales siguen
+pendientes. No contiene resultados de participantes.
+
+## Qué queda conectado
+
+`extraccion` o `congelar` → limpieza → conjuntos/perfil solo de entrenamiento →
+7 algoritmos × T/LT/LTM por dueño → selección con validación → métricas de
+prueba por escenario → paridad → `modelo.onnx` + `manifiesto.json`.
+
+El comando nuevo **no extrae ni publica**: trabaja sobre un dataset local.
+Para extraer hacen falta Supabase **y** el Postgres con el histórico de la PC.
+No transforma eventos `prueba` en `real` ni mezcla cuentas de desarrolladores
+con resultados oficiales. Reutiliza `preparar_dueno`, compartido con `evaluar`.
+
+## Criterio de selección, explícito antes de la prueba
+
+Por persona, mayor AUC-ROC en validación; si empatan, menor EER, FAR medio y
+FRR medio de validación, en ese orden. Empate restante: orden fijo T, LT, LTM
+y orden de `ALGORITMOS`. La accuracy se reporta y no elige. Este criterio
+operativo nuevo debe revisarse en el PR antes del primer corte.
+
+Los percentiles 95/99 se fijan únicamente con los puntajes del **dueño** en
+validación. El escalado y el perfil de lugares/historial solo usan entrenamiento.
+La prueba no reajusta el modelo, sus umbrales ni la selección.
+
+Se verifican la paridad en las filas de validación, sin guardarlas, y los 200
+vectores sintéticos de referencia. Un fallo de tamaño o paridad deja una
+incidencia y no exporta al ganador; no elige otro tras mirar la prueba.
+Las versiones incluyen fecha, grupo y commit para distinguir cambios de código.
+
+## Ensayo de S6, en la máquina con los datos
+
+Desde `ml/`, con código commiteado y una extracción actualizada:
+
+```powershell
+uv sync --locked --extra interpretabilidad
+uv run --locked --env-file ../infra/.env python -m contextapp_ml.extraccion --destino datos/control_2026-11-17
+uv run --locked --extra interpretabilidad python -m contextapp_ml.pipeline --datos datos/control_2026-11-17 --salida datos/corridas/control_2026-11-17 --corte 2026-11-17 --exploratorio --analisis --shap
+```
+
+La fecha excluye desde las 00:00 de ese día en Lima; para un ensayo posterior,
+cambiar fecha y carpetas. La salida no debe existir: no se pisa una corrida.
+Si nadie llegó a los días de validación, se conservan informes vacíos e
+incidencias, sin inventar modelos o métricas. Un ensayo puede tener menos de
+28 días/70 %; queda marcado `exploratorio` y su versión comienza por `ensayo-`.
+Estos modelos sirven para control en dev, no para presentarlos como resultado
+oficial ni publicarlos a participantes reales.
+
+## Corte oficial
+
+Primero resolver con Elvis la gracia de eventos atrasados de la `0019`: el
+calendario 03/12 y 07/12 no garantiza recibir las tandas que llegan hasta tres
+días tarde. Este cambio no decide esa política ni modifica `congelar`.
+
+```powershell
+uv run --locked --env-file ../infra/.env python -m contextapp_ml.congelar --corte 2026-12-03 --codigos P02 P04 P11
+uv run --locked --extra interpretabilidad python -m contextapp_ml.pipeline --datos datos/corte_2026-12-03 --salida datos/corridas/tanda1 --corte 2026-12-03 --analisis --shap
+```
+
+Sin `--exploratorio`, comprueba las huellas del corte, su fecha y su grupo;
+aplica M3 (28 días y 70 %), excluye retirados también como impostores y exige
+el árbol Git limpio. El resto de participantes se conserva como impostores.
+`--codigos` puede elegir un subconjunto de dueños del grupo congelado.
+
+Las salidas deben ir a `ml/datos/`, `ml/modelos/` o fuera del repositorio.
+Se generan `validez.csv`, `metricas.csv`, `resumen.csv` (media y desviación
+entre personas), `seleccion.csv`, `incidencias.csv`, `corrida.json`,
+`procedencia.json` y las carpetas privadas `modelos/Pxx/`.
+La procedencia registra la huella de cada parquet leído; si cambian mientras
+se cargan, aborta antes de entrenar.
+El manifiesto necesita el UUID para el registro; los CSV usan Pxx y agregados.
+El comando termina con error si no exportó modelos o dejó incidencias.
+
+## Interpretabilidad, H1/H2, M14 y M15
+
+`--analisis` genera:
+
+- `importancias.csv`: caída de AUC al permutar cada variable y, por separado,
+  los bloques T/L/M conjuntamente. Usa validación y no reajusta el modelo.
+- `segmentos.csv`: conteos y métricas por escenario, críticas/no segmentadas,
+  con/sin GPS. Reporta PIN y ocultamiento **sugeridos**, no observados en campo.
+  El umbral exacto sigue siendo aceptado como dueño. Sin dos clases, AUC/EER
+  quedan ausentes; no se confunde falta de evidencia con rendimiento cero.
+- `analisis/h1.csv`: bootstrap pareado entre personas, separado por algoritmo
+  y escenario, sin incluir validación. Con menos de cinco pares no emite IC.
+- Figuras PNG/SVG de AUC, EER y FRR, con media y desviación entre personas.
+
+`--shap` añade `shap.csv`: árbol y bosque explican la probabilidad de impostor
+con TreeSHAP; Isolation Forest usa SHAP por permutación sobre su **puntaje
+real**, porque la salida interna de sus árboles está en otra escala. El fondo
+sale solo del entrenamiento. Se comprueba la reconstrucción del puntaje y solo
+se guardan importancias medias absolutas, no explicaciones individuales.
+
+Para H2, agregar `--perfiles ruta/privada/perfiles.csv`, con consentimiento y
+columnas `codigo`, `rango_edad`, `estado_civil`, `rango_ingresos`. Se omiten
+celdas de menos de cinco personas y respuestas omitidas. Sin ese archivo H2
+queda explícitamente pendiente; no se inventan perfiles ni conclusiones.
+
+La permutación mide dependencia predictiva del modelo, no causalidad; las
+variables correlacionadas y la codificación por categorías limitan su lectura.
+Las métricas conservan la unidad actual de `evaluar.py` (apertura); no afirman
+una evaluación agregada por sesión. El bootstrap de H1 se hace entre personas.
+Referencias de implementación: [permutación de scikit-learn](https://scikit-learn.org/stable/modules/permutation_importance.html)
+y [TreeExplainer de SHAP](https://shap.readthedocs.io/en/stable/generated/shap.TreeExplainer.html).
+
+## M13: comparar antes de cambiar la actividad
+
+```powershell
+uv run --locked python -m contextapp_ml.experimento_movimiento --datos datos/control_2026-11-17 --corte 2026-11-17 --salida datos/experimentos/m13_control.csv --exploratorio
+```
+
+Compara las dos reglas con entrenamiento y calibración separados: ventana de
+30 min frente a última entrada sin salida. Cambia solo los indicadores de
+actividad en las matrices del experimento; conserva velocidad, T, GPS,
+separación temporal, generador de cada uso y ausencia de información futura.
+No modifica `features.py`, `Features.kt`, los vectores compartidos ni publica
+modelos. La decisión se toma después con datos reales y AUC/EER por escenario.
+Necesita validación con dueño e impostores; antes de llegar a ese periodo no
+se adelanta la división ni se inventan métricas para poder hacer la comparación.
+
+## Notebooks
+
+Hay un cuaderno por cada uno de los siete algoritmos. Importan
+`contextapp_ml.cuadernos.evaluar_algoritmo`, corren T/LT/LTM y solo muestran
+métricas agregadas por Pxx/escenario. Se probaron desde un kernel nuevo con
+datos inventados. Están versionados sin salidas ni contadores de ejecución.
+
+Configurar `CONTEXTAPP_DATOS` con el dataset privado. M3 está activo por
+defecto; `CONTEXTAPP_EXPLORATORIO=1` declara un ensayo. Después de ejecutarlos,
+borrar las salidas antes de hacer commit.
+
+## Lo que todavía requiere al equipo o datos
+
+- Corrida preliminar en la PC y cortes oficiales; análisis de resultados,
+  categoría anterior (M6), calibración (M2) y comparación del bosque (M8).
+- Revisar el criterio de selección y decidir XGBoost con Elvis: siguen siete
+  algoritmos y no se cambia unilateralmente el contrato ni el registro.
+- Completar H2 con perfiles autorizados y las secciones de resultados del artículo.
+- Revisar de forma independiente los cambios antes de fusionarlos.
+- Ensayo conjunto del registro, bucket, launcher y eventos de riesgo en dev.
+  Acordar también cómo recibe `Features.kt` el perfil de lugares/historial
+  del entrenamiento: el ONNX y el manifiesto actuales no transportan ese perfil.
+- Decidir M13 con evidencia y, si cambia, actualizar Python/Kotlin/paridad juntos;
+  medir en sombra las tasas reales de PIN de M14. Los segmentos M15 quedan listos.
+
+La publicación al registro es otra operación, primero sin `--aplicar`, y con
+Elvis/Steven comprobando que el modelo llegue al celular. Este comando nunca
+aplica migraciones, sube archivos a Storage ni modifica `recoleccion`.

@@ -1,0 +1,284 @@
+"""Entrenamiento por persona, selección en validación y entrega privada de ONNX.
+
+No consulta bases ni publica modelos. La extracción se hace antes con
+extraccion/congelar; el registro se ejecuta después, por separado.
+"""
+
+import argparse
+import json
+import re
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from contextapp_ml import features
+from contextapp_ml.congelar import REGISTRO, sha256_de, trazabilidad, verificar
+from contextapp_ml.evaluar import CONJUNTOS_PRUEBA, metricas, preparar_dueno, resumen, umbrales
+from contextapp_ml.exportar_onnx import _json_limpio, comprobar, convertir, exportar_carpeta
+from contextapp_ml.extraccion import DATOS, leer
+from contextapp_ml.limpieza import COLUMNA_TIEMPO, limpiar
+from contextapp_ml.modelos import ALGORITMOS, crear
+from contextapp_ml.paridad import vectores_demo
+from contextapp_ml.validez import participantes, seleccionar
+
+CRITERIO = "auc_validacion_desc_eer_asc_far_asc_frr_asc_desempate_fijo"
+CLAVES = ["codigo", "grupo", "algoritmo", "familia", "conjunto"]
+
+
+def elegir(candidatos):
+    """Nunca recibe métricas de prueba. Desempate fijo: grupo y algoritmo."""
+    elegibles = [c for c in candidatos if all(np.isfinite(c["validacion"][k])
+                  for k in ("auc_roc", "eer", "far_medio", "frr_medio"))]
+    if not elegibles:
+        raise ValueError("sin candidatos con dueño e impostores en validación")
+    return min(elegibles, key=lambda c: (
+        -c["validacion"]["auc_roc"], c["validacion"]["eer"],
+        c["validacion"]["far_medio"], c["validacion"]["frr_medio"],
+        tuple(features.GRUPOS).index(c["grupo"]), ALGORITMOS.index(c["algoritmo"]),
+    ))
+
+
+def _puntajes(modelo, x):
+    s = np.asarray(modelo.puntaje(x), dtype=float)
+    if s.shape != (len(x),) or not np.isfinite(s).all() or (s < 0).any():
+        raise ValueError("puntajes no finitos, negativos o de dimensión incorrecta")
+    return s
+
+
+def datos_vigentes(tablas):
+    """Excluye retirados también como impostores; exige metadatos del servidor."""
+    meta = tablas.get("participantes")
+    if meta is None or not {"participante_id", "codigo", "inicio_recoleccion",
+                            "retirado_en"}.issubset(meta.columns):
+        raise ValueError("Faltan metadatos oficiales de participantes y retiros")
+    vigentes = set(meta.loc[meta["retirado_en"].isna(), "participante_id"].astype(str))
+    return {nombre: tabla[tabla["participante_id"].astype(str).isin(vigentes)].copy()
+            if "participante_id" in tabla else tabla.copy() for nombre, tabla in tablas.items()}
+
+
+def _datos_al_corte(tablas, corte):
+    limite = pd.Timestamp(corte, tz="America/Lima")
+    salida = {}
+    for nombre, t in datos_vigentes(tablas).items():
+        tiempo = COLUMNA_TIEMPO.get(nombre)
+        if tiempo and tiempo in t:
+            t = t[t[tiempo] < limite]
+        if nombre == "cobertura":
+            t = t[pd.to_datetime(t["dia"]).dt.date < corte]
+        salida[nombre] = t
+    return limpiar(salida)
+
+
+def entrenar_candidato(grupo, algoritmo, preparados):
+    conjuntos, matrices = preparados
+    # El celular entrega float32. Entrenamiento, calibración y medida usan esa
+    # misma representación; el escalado sigue dentro del modelo entrenado.
+    matrices = {n: (np.asarray(x, dtype=np.float32), y) for n, (x, y) in matrices.items()}
+    x_ent, y_ent = matrices["entrenamiento"]
+    x_val, y_val = matrices["validacion"]
+    if not len(x_val) or set(np.unique(y_val)) != {0, 1}:
+        raise ValueError("validación necesita usos del dueño y de impostores")
+    modelo = crear(algoritmo).ajustar(x_ent, y_ent)
+    puntajes = _puntajes(modelo, x_val)
+    medio, alto = umbrales(puntajes[y_val == 0])
+    return {"grupo": grupo, "algoritmo": algoritmo, "familia": modelo.familia,
+            "modelo": modelo, "matrices": matrices, "conjuntos": conjuntos,
+            "medio": medio, "alto": alto,
+            "validacion": metricas(y_val, puntajes, medio, alto)}
+
+
+def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
+             algoritmos=ALGORITMOS, grupos=tuple(features.GRUPOS), analizar=False,
+             con_shap=False, perfiles=None, repeticiones_importancia=5):
+    """Corre 7 × 3 por dueño válido; un ensayo corto requiere exploratorio=True.
+
+    La salida contiene solo agregados por Pxx, salvo el manifiesto privado que
+    necesita el UUID para el registro. Nunca se escriben filas ni coordenadas.
+    No sobrescribe una corrida anterior. Un fallo de exportación queda visible;
+    no se cambia de ganador tras mirar prueba ni se relaja la paridad.
+    """
+    corte = date.fromisoformat(str(corte))
+    if not re.fullmatch(r"[0-9a-f]{7,40}", commit):
+        raise ValueError("commit debe identificar el código con hexadecimal en minúsculas")
+    if not algoritmos or len(set(algoritmos)) != len(algoritmos) or set(algoritmos) - set(ALGORITMOS):
+        raise ValueError("Algoritmos vacíos, duplicados o desconocidos")
+    if not grupos or len(set(grupos)) != len(grupos) or set(grupos) - set(features.GRUPOS):
+        raise ValueError("Grupos vacíos, duplicados o desconocidos")
+    if con_shap and not analizar:
+        raise ValueError("SHAP requiere activar el análisis")
+    tablas = _datos_al_corte(tablas, corte)
+    informe = seleccionar(participantes(tablas), codigos)
+    if informe["codigo"].isna().any() or informe["codigo"].duplicated().any() or not all(
+        re.fullmatch(r"P[0-9]{2,}", str(c)) for c in informe["codigo"]
+    ):
+        raise ValueError("Se necesitan códigos Pxx únicos para los reportes")
+    salida = Path(salida)
+    salida.mkdir(parents=True, exist_ok=False)
+    estado = "exploratorio" if exploratorio else "validez_plan"
+    informe.drop(columns="participante_id").to_csv(salida / "validez.csv", index=False)
+    filas, selecciones, errores = [], [], []
+    importancias, explicaciones, diagnosticos = [], [], []
+    permitidos = informe if exploratorio else informe[informe["valido"]]
+    for persona in permitidos.itertuples():
+        candidatos = []
+        for grupo in grupos:
+            preparados = preparar_dueno(tablas, persona.participante_id, grupo)
+            for algoritmo in algoritmos:
+                try:
+                    c = entrenar_candidato(grupo, algoritmo, preparados)
+                except ValueError:
+                    # No se vuelca el mensaje de una biblioteca: puede contener
+                    # datos de entrada. La etapa y el candidato permiten reproducir.
+                    errores.append({"codigo": persona.codigo, "grupo": grupo,
+                                    "algoritmo": algoritmo, "etapa": "ajuste_validacion"})
+                    continue
+                candidatos.append(c)
+                filas.append({"codigo": persona.codigo, "grupo": grupo, "algoritmo": algoritmo,
+                              "familia": c["familia"], "conjunto": "validacion",
+                              "umbral_medio": c["medio"], "umbral_alto": c["alto"],
+                              **c["validacion"]})
+        if not candidatos:
+            errores.append({"codigo": persona.codigo, "etapa": "sin_candidatos"})
+            continue
+        ganador = elegir(candidatos)
+        if analizar:
+            from contextapp_ml.analisis_s7 import segmentos
+            from contextapp_ml.interpretabilidad import permutacion, shap_arboles
+
+            for c in candidatos:
+                claves = {"codigo": persona.codigo, "grupo": c["grupo"],
+                          "algoritmo": c["algoritmo"], "estado_muestra": estado}
+                x_val, y_val = c["matrices"]["validacion"]
+                importancias.append(permutacion(c["modelo"], x_val, y_val, c["grupo"],
+                    repeticiones=repeticiones_importancia).assign(**claves, conjunto="validacion"))
+                diagnosticos.append(segmentos(c).assign(**claves))
+                if con_shap and c["algoritmo"] in ("arbol", "bosque", "isolation_forest"):
+                    explicaciones.append(shap_arboles(c["modelo"], c["matrices"]["entrenamiento"][0],
+                        x_val, c["grupo"]).assign(**claves, conjunto="validacion"))
+        # La elección ya está cerrada ANTES de puntuar los tres escenarios.
+        pruebas_ganador = {}
+        for c in candidatos:
+            for nombre in CONJUNTOS_PRUEBA:
+                x, y = c["matrices"][nombre]
+                if not len(x) or not (y == 1).any():
+                    continue
+                m = metricas(y, _puntajes(c["modelo"], x), c["medio"], c["alto"])
+                filas.append({"codigo": persona.codigo, "grupo": c["grupo"],
+                              "algoritmo": c["algoritmo"], "familia": c["familia"],
+                              "conjunto": nombre, "umbral_medio": c["medio"],
+                              "umbral_alto": c["alto"], **m})
+                if c is ganador:
+                    pruebas_ganador[nombre] = m
+        version = f"{'ensayo-' if exploratorio else ''}{corte}-{ganador['grupo'].lower()}-{commit[:7]}"
+        seleccion = {"codigo": persona.codigo, "grupo": ganador["grupo"],
+                     "algoritmo": ganador["algoritmo"], "criterio": CRITERIO,
+                     "auc_validacion": ganador["validacion"]["auc_roc"],
+                     "version": version, "exportado": False}
+        try:
+            d = len(features.nombres(ganador["grupo"]))
+            control_validacion = comprobar(ganador["modelo"],
+                convertir(ganador["modelo"], ganador["grupo"]),
+                ganador["matrices"]["validacion"][0])
+            exportar_carpeta(
+                ganador["modelo"], salida / "modelos" / persona.codigo, vectores_demo()[:, :d],
+                participante_id=persona.participante_id, version=version,
+                grupo=ganador["grupo"], umbral_medio=ganador["medio"],
+                umbral_alto=ganador["alto"],
+                metricas={"validacion": ganador["validacion"], **pruebas_ganador,
+                          "paridad_validacion": control_validacion},
+                corte=corte, commit=commit,
+            )
+            seleccion["exportado"] = True
+        except ValueError:
+            errores.append({"codigo": persona.codigo, "grupo": ganador["grupo"],
+                            "algoritmo": ganador["algoritmo"], "etapa": "exportacion"})
+        selecciones.append(seleccion)
+    resultados = pd.DataFrame(filas, columns=[*CLAVES, "umbral_medio", "umbral_alto",
+                           *metricas(np.array([0, 1]), np.array([0., 1.]), .5, .9)])
+    resultados["estado_muestra"] = estado
+    resultados.to_csv(salida / "metricas.csv", index=False)
+    resumen(resultados).to_csv(salida / "resumen.csv")
+    if analizar:
+        from contextapp_ml.analisis_s7 import generar
+
+        for nombre, partes in [("importancias", importancias), ("shap", explicaciones),
+                                ("segmentos", diagnosticos)]:
+            if partes:
+                pd.concat(partes, ignore_index=True).to_csv(salida / f"{nombre}.csv", index=False)
+        generar(resultados, salida / "analisis", perfiles=perfiles)
+    seleccionados = pd.DataFrame(selecciones, columns=["codigo", "grupo", "algoritmo",
+                 "criterio", "auc_validacion", "version", "exportado"])
+    seleccionados.to_csv(salida / "seleccion.csv", index=False)
+    pd.DataFrame(errores, columns=["codigo", "grupo", "algoritmo", "etapa"]).to_csv(
+        salida / "incidencias.csv", index=False)
+    registro = {"corte": corte.isoformat(), "commit": commit, "estado_muestra": estado,
+                "criterio": CRITERIO, "algoritmos": list(algoritmos), "grupos": list(grupos),
+                "duenos_candidatos": len(informe), "duenos_evaluados": len(permitidos),
+                "modelos_exportados": sum(s["exportado"] for s in selecciones),
+                "incidencias": len(errores), "publicado": False,
+                "analisis": analizar, "shap": con_shap,
+                "h2": "calculado" if analizar and perfiles is not None
+                else "pendiente_perfiles_autorizados"}
+    (salida / "corrida.json").write_text(
+        json.dumps(_json_limpio(registro), indent=2, allow_nan=False), encoding="utf-8")
+    return resultados, seleccionados, registro
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--datos", type=Path, required=True)
+    parser.add_argument("--salida", type=Path, required=True)
+    parser.add_argument("--corte", type=date.fromisoformat, required=True)
+    parser.add_argument("--codigos", nargs="+")
+    parser.add_argument("--exploratorio", action="store_true")
+    parser.add_argument("--analisis", action="store_true",
+                        help="Permutación sobre AUC, M14/M15, H1 y figuras")
+    parser.add_argument("--shap", action="store_true", help="Requiere --analisis y extra interpretabilidad")
+    parser.add_argument("--perfiles", type=Path, help="CSV privado autorizado para H2")
+    args = parser.parse_args(argv)
+    if args.shap and not args.analisis:
+        parser.error("--shap necesita --analisis")
+    raiz = DATOS.parent.parent.resolve()
+    destino = args.salida.resolve()
+    if destino.is_relative_to(raiz) and not any(destino.is_relative_to(p.resolve()) for p in
+                                               (DATOS, DATOS.parent / "modelos")):
+        parser.error("La salida debe ser privada: ml/datos/, ml/modelos/ o fuera del repositorio")
+    procedencia = trazabilidad()
+    if not procedencia["arbol_limpio"]:
+        parser.error("Commitea el código antes de la corrida para registrar su versión exacta")
+    if not args.exploratorio:
+        problemas = verificar(args.datos)
+        if problemas:
+            parser.error("El corte no está verificado: " + "; ".join(problemas))
+        registro = json.loads((args.datos / REGISTRO).read_text(encoding="utf-8"))
+        if registro["corte"] != args.corte.isoformat():
+            parser.error("La fecha no coincide con el corte congelado")
+        permitidos = set(registro["grupo"])
+        if args.codigos and set(args.codigos) - permitidos:
+            parser.error("Se solicitaron dueños fuera del grupo congelado")
+        args.codigos = args.codigos or sorted(permitidos)
+    def huellas():
+        return {p.relative_to(args.datos).as_posix(): sha256_de(p)
+                for p in sorted(args.datos.glob("*/*.parquet"))}
+
+    antes = huellas()
+    tablas = leer(args.datos)
+    if huellas() != antes:
+        parser.error("El dataset cambió mientras se leía; repetir con una copia estable")
+    procedencia["datos_sha256"] = antes
+    _, _, r = ejecutar(tablas, args.salida, corte=args.corte,
+                       commit=procedencia["commit"], codigos=args.codigos,
+                       exploratorio=args.exploratorio, analizar=args.analisis,
+                       con_shap=args.shap,
+                       perfiles=pd.read_csv(args.perfiles) if args.perfiles else None)
+    (args.salida / "procedencia.json").write_text(
+        json.dumps(procedencia, indent=2), encoding="utf-8")
+    print(f"{r['estado_muestra']}: {r['modelos_exportados']} modelos; "
+          f"{r['incidencias']} incidencias. No se publicó nada.")
+    return 1 if r["incidencias"] or not r["modelos_exportados"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -104,12 +104,12 @@ def perfil_del_dueno(
     return features.construir_perfil(paradas, puntos)
 
 
-def evaluar_dueno(
+def preparar_dueno(
     tablas: dict[str, pd.DataFrame],
     dueno_id: str,
     grupo: str = "LTM",
-    algoritmos: tuple[str, ...] = ALGORITMOS,
-) -> pd.DataFrame:
+):
+    """Conjuntos y matrices compartidos por la evaluación y el pipeline final."""
     ubicaciones = tablas.get("ubicaciones", _ubicaciones_vacias())
     usos = features.asociar_ubicaciones(tablas["usos"], ubicaciones)
     movimiento = tablas.get("movimiento", _movimiento_vacio())
@@ -124,9 +124,19 @@ def evaluar_dueno(
             return np.empty((0, len(features.nombres(grupo)))), np.empty(0, dtype=int)
         return features.matriz(c, movimiento, perfil, grupo), c["etiqueta"].to_numpy()
 
-    X_ent, y_ent = xy("entrenamiento")
-    X_val, y_val = xy("validacion")
-    pruebas = {n: xy(n) for n in CONJUNTOS_PRUEBA}
+    return conjuntos, {nombre: xy(nombre) for nombre in conjuntos}
+
+
+def evaluar_dueno(
+    tablas: dict[str, pd.DataFrame],
+    dueno_id: str,
+    grupo: str = "LTM",
+    algoritmos: tuple[str, ...] = ALGORITMOS,
+) -> pd.DataFrame:
+    _, matrices = preparar_dueno(tablas, dueno_id, grupo)
+    X_ent, y_ent = matrices["entrenamiento"]
+    X_val, y_val = matrices["validacion"]
+    pruebas = {n: matrices[n] for n in CONJUNTOS_PRUEBA}
 
     filas = []
     for nombre in algoritmos:
@@ -154,7 +164,7 @@ def evaluar_dueno(
     resultado = pd.DataFrame(filas)
     resultado.insert(0, "grupo", grupo)
     # Los reportes se versionan: el participante va por su código, nunca por su UUID.
-    propios = usos[usos["participante_id"].astype(str) == str(dueno_id)]
+    propios = tablas["usos"][tablas["usos"]["participante_id"].astype(str) == str(dueno_id)]
     codigo = propios["codigo"].iloc[0] if "codigo" in propios and not propios.empty else None
     resultado.insert(0, "codigo", codigo)
     return resultado

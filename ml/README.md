@@ -2,6 +2,15 @@
 
 **Dueño:** Juan. Detalle en [PLAN §9](../docs/PLAN.md#9-modelo-predictivo-y-evaluación).
 
+Pipeline S6 y preparación S7 (17/11): [comandos, criterio de selección y pendientes](../docs/PIPELINE_JUAN.md).
+`contextapp_ml.pipeline` conecta entrenamiento, validación, medida y entrega
+ONNX/manifiesto por persona; `interpretabilidad` y `analisis_s7` generan
+permutación, SHAP opcional, H1/H2, figuras y diagnósticos M14/M15.
+`experimento_movimiento` compara M13 sin cambiar las variables del launcher.
+Los siete cuadernos de `notebooks/` importan `cuadernos.evaluar_algoritmo` y
+se versionan sin salidas. Todo está probado con datos sintéticos; falta la
+corrida con el histórico real y el ensayo completo con Elvis y Steven.
+
 ```
 ml/
 ├── contextapp_ml/
