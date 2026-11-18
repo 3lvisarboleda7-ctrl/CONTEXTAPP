@@ -13,13 +13,24 @@ import sys
 from pathlib import Path
 
 ESPERADO = {
-    "normal": (["P01", "P02", "WhatsApp es la primera en"],
+    "normal": (["P01", "P02", "WhatsApp es la primera en", "P02 no tiene ninguno todavía",
+                "la distancia recorrida es de 6,0 km (P01)", "el 80 % ocurre en un lugar habitual",
+                "Dónde está cada participante según la hora del día", "Dónde abre las apps cada participante"],
                ["ya terminó", "Todavía nadie", "Todavía no hay un día completo"]),
-    "dia1": (["Todavía nadie tiene un día de uso cerrado"], ["En ninguno", "ya terminó"]),
-    "termino": (["P04 ya terminó su recolección"], ["P04 lleva"]),
-    "nadie": (["Todavía nadie tiene fijado su día 1"], ["ya terminó", "se reparten así: ."]),
+    "dia1": (["Todavía nadie tiene un día de uso cerrado", "Todavía nadie tiene un día con GPS suficiente"],
+             ["En ninguno", "ya terminó", "la distancia recorrida"]),
+    "termino": (["P04 ya terminó su recolección", "P02 y P04 no tienen ninguno todavía", "pocas (4)"],
+                ["P04 lleva"]),
+    "nadie": (["Todavía nadie tiene fijado su día 1", "Todavía nadie tiene un día con GPS suficiente"],
+              ["ya terminó", "se reparten así: ."]),
     "tope": (["P01 y P02 ya terminaron su recolección", "terminaron entre el 05/12 y el 15/12", "26 de 26"],
              ["Todos los que siguen recolectando", "Ningún participante llega aún"]),
+    "varios": (["va de 6,0 km (P01) a 30,0 km (P02)", "del 0 % (P02) al 67 % (P01)",
+                "entre el 0 % (P02) y el 80 % (P01)", "Esa diferencia, como la del uso"],
+               ["es de 6,0 km"]),
+    "empate": (["es de 6,0 km (P01 y P02)", "el tiempo en casa es del 67 % (P01)",
+                "el 80 % ocurre en un lugar habitual del dueño (P01 y P02)"],
+               ["Esa diferencia, como la del uso", "a 6,0 km", "al 67 %", "y el 80 %"]),
 }
 
 

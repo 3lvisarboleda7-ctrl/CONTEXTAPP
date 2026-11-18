@@ -2,7 +2,7 @@
 
     uv run --no-project --with numpy --with pytest pytest infra/reporte
     uv run --no-project --with numpy --with pytest python infra/reporte/test_participantes.py \
-        escribir <datos.json> [normal|dia1|termino|nadie|tope]   # para el cuaderno y reporte.py en el CI
+        escribir <datos.json> [normal|dia1|termino|nadie|tope|varios|empate]   # para el cuaderno y reporte.py en el CI
 
 Nada de esto lee datos reales: datos_sinteticos() arma un datos.json con
 participantes inventados, con la misma forma que el de extraer.py, y
@@ -109,6 +109,42 @@ def datos_sinteticos() -> dict:
                      {"codigo": "P01", "duracion_s": 60, "apps_abiertas": 1, "apps_criticas_abiertas": 0,
                       "dia": _dia(2)}],
         "simulacros_part": [{"codigo": "P01", "escenario": "A", "n": 1, "minutos": 20.0}],
+        # Movilidad de P01. Cuentan los días completos (hace 4 a 1 días) con GPS en 12 horas o más:
+        # hace 4, 3 (justo 12) y 1. Hace 2 tiene 11 horas; hace 5 es su día 1 y hoy está incompleto.
+        "movilidad_dia": [
+            {"codigo": "P01", "dia": _dia(5), "puntos": 90, "horas_gps": 24, "km": 50.0, "radio_m": 9000.0,
+             "lugares": 4, "entropia": 2.0},
+            {"codigo": "P01", "dia": _dia(4), "puntos": 80, "horas_gps": 20, "km": 10.0, "radio_m": 2000.0,
+             "lugares": 2, "entropia": 0.9},
+            {"codigo": "P01", "dia": _dia(3), "puntos": 50, "horas_gps": 12, "km": 4.0, "radio_m": 1000.0,
+             "lugares": 1, "entropia": 0.0},
+            {"codigo": "P01", "dia": _dia(2), "puntos": 40, "horas_gps": 11, "km": 99.0, "radio_m": 9000.0,
+             "lugares": 3, "entropia": 1.5},
+            {"codigo": "P01", "dia": _dia(1), "puntos": 70, "horas_gps": 18, "km": 6.0, "radio_m": 3000.0,
+             "lugares": 2, "entropia": None},
+            {"codigo": "P01", "dia": _dia(0), "puntos": 60, "horas_gps": 15, "km": 70.0, "radio_m": 9000.0,
+             "lugares": 5, "entropia": 2.2},
+        ],
+        "estado_hora": [
+            {"codigo": "P01", "dia": _dia(4), "hora": 3, "estado": "casa", "n": 4},
+            {"codigo": "P01", "dia": _dia(4), "hora": 8, "estado": "transito", "n": 2},
+            {"codigo": "P01", "dia": _dia(4), "hora": 8, "estado": "trabajo", "n": 2},
+            {"codigo": "P01", "dia": _dia(2), "hora": 3, "estado": "transito", "n": 100},  # día sin GPS suficiente
+            {"codigo": "P01", "dia": _dia(1), "hora": 3, "estado": "casa", "n": 4},
+            {"codigo": "P01", "dia": _dia(0), "hora": 9, "estado": "parada", "n": 50},  # hoy, incompleto
+        ],
+        "aperturas_lugar": [
+            {"codigo": "P01", "dia": _dia(2), "es_critica": True, "estado": "casa", "n": 12},
+            {"codigo": "P01", "dia": _dia(2), "es_critica": True, "estado": "otro_lugar", "n": 4},
+            {"codigo": "P01", "dia": _dia(2), "es_critica": True, "estado": "parada", "n": 2},
+            {"codigo": "P01", "dia": _dia(2), "es_critica": True, "estado": "transito", "n": 2},
+            {"codigo": "P01", "dia": _dia(2), "es_critica": True, "estado": "sin_ubicacion", "n": 5},
+            {"codigo": "P01", "dia": _dia(2), "es_critica": False, "estado": "casa", "n": 20},
+            {"codigo": "P01", "dia": _dia(2), "es_critica": False, "estado": "trabajo", "n": 10},
+            {"codigo": "P01", "dia": _dia(2), "es_critica": False, "estado": "transito", "n": 10},
+            {"codigo": "P01", "dia": _dia(2), "es_critica": False, "estado": "sin_ubicacion", "n": 60},
+            {"codigo": "P02", "dia": _dia(1), "es_critica": False, "estado": "sin_ubicacion", "n": 30},
+        ],
         "ultimo_envio": [
             {"codigo": "P01", "recibido": (AHORA - dt.timedelta(hours=2)).isoformat(),
              "ocurrido": (AHORA - dt.timedelta(hours=2)).isoformat()},
@@ -144,13 +180,17 @@ def para_reporte(D: dict) -> dict:
 
 
 def escenario(nombre: str = "normal") -> dict:
-    """normal: datos_sinteticos(). dia1: todos empezaron hoy. termino: se suma P04, que ya cumplió sus 30 días."""
+    """normal: datos_sinteticos(). dia1: todos empezaron hoy. termino: se suma P04, que ya cumplió sus 30 días.
+
+    varios y empate: P02 también tiene movilidad, con cifras distintas de P01 o iguales.
+    """
     D = datos_sinteticos()
     if nombre == "dia1":
         for q in D["participantes"]:
             if q["inicio"]:
                 q["inicio"] = _dia(0)
-        for k in ("cobertura", "usos_dia_part", "ubicaciones_dia", "celular", "paradas_dia"):
+        for k in ("cobertura", "usos_dia_part", "ubicaciones_dia", "celular", "paradas_dia", "movilidad_dia",
+                  "estado_hora", "aperturas_lugar"):
             D[k] = [r for r in D[k] if r["dia"] == _dia(0)]
         D["cobertura"] = [{"codigo": c, "dia": _dia(0), "ventanas": 30, "eventos": 90} for c in ("P01", "P02")]
         D["usos_dia_part"] = [{"codigo": c, "dia": _dia(0), "n": 20, "criticas": 1, "segundos": 600}
@@ -167,11 +207,30 @@ def escenario(nombre: str = "normal") -> dict:
             D["usos_dia_part"].append({"codigo": "P04", "dia": _dia(n), "n": 80, "criticas": 4, "segundos": 4800})
         D["ultimo_envio"].append({"codigo": "P04", "recibido": (AHORA - dt.timedelta(days=10)).isoformat(),
                                   "ocurrido": (AHORA - dt.timedelta(days=11)).isoformat()})
+        # Pocas aperturas críticas con ubicación: la tabla de movilidad dice «pocas (4)».
+        D["aperturas_lugar"].append({"codigo": "P04", "dia": _dia(20), "es_critica": True, "estado": "casa", "n": 4})
+    elif nombre in ("varios", "empate"):
+        # P02 también con movilidad. varios: cifras distintas (rangos entre participantes).
+        # empate: los mismos km y críticas que P01, y sin «% en casa» (no debe armar un rango).
+        for q in D["participantes"]:
+            if q["codigo"] == "P02":
+                q["inicio"] = _dia(5)
+        km = 30.0 if nombre == "varios" else 6.04  # 6,04 se muestra como 6,0: empate al redondear
+        D["movilidad_dia"] += [{"codigo": "P02", "dia": _dia(n), "puntos": 80, "horas_gps": 20, "km": km,
+                                "radio_m": 5000.0, "lugares": 1, "entropia": 0.0} for n in range(1, 5)]
+        if nombre == "varios":
+            D["estado_hora"] += [{"codigo": "P02", "dia": _dia(n), "hora": 10, "estado": "transito", "n": 4}
+                                 for n in range(1, 5)]
+            D["aperturas_lugar"].append({"codigo": "P02", "dia": _dia(2), "es_critica": True, "estado": "transito", "n": 20})
+        else:
+            D["aperturas_lugar"] += [{"codigo": "P02", "dia": _dia(2), "es_critica": True, "estado": "casa", "n": 16},
+                                     {"codigo": "P02", "dia": _dia(2), "es_critica": True, "estado": "transito", "n": 4}]
     elif nombre == "nadie":  # cuentas creadas, nadie con día 1
         for q in D["participantes"]:
             q["inicio"] = None
         for k in ("cobertura", "usos_dia_part", "usos_hora_part", "apps_part", "apps_hora_part", "sesiones",
-                  "ubicaciones_dia", "celular", "paradas_dia", "ultimo_envio", "gps_en_aperturas"):
+                  "ubicaciones_dia", "celular", "paradas_dia", "ultimo_envio", "gps_en_aperturas",
+                  "movilidad_dia", "estado_hora", "aperturas_lugar"):
             D[k] = []
     elif nombre == "tope":  # el 17/12: P01 terminó su día 30 y P02, que empezó el 20/11, se cortó el 15/12
         D["extraido_en"] = dt.datetime(2026, 12, 17, 19, 0, tzinfo=pa.LIMA).isoformat()
@@ -275,8 +334,7 @@ def test_extraer_no_saca_hash_ni_uuid_de_las_apps():
     assert usos, "extraer.py ya no menciona paquete_hash: revisar esta prueba"
     for i in usos:
         assert "count(distinct coalesce(paquete, paquete_hash))" in texto[i - 40:i + 20]
-    for clave in ("latitud", "longitud"):
-        assert f"select {clave}" not in texto and f", {clave}" not in texto
+    # Las coordenadas: test_coordenadas_solo_para_contar y test_movilidad_no_saca_coordenadas.
 
 
 def test_cuadernos_sin_resultados():
@@ -421,9 +479,31 @@ def test_extraer_anonimiza_antes_de_escribir():
     assert texto.index("pa.anonimizar(datos)") < texto.index("salida.write_text(")
 
 
+def extraer_sin_base():
+    """extraer.py importado con un psycopg falso: solo para leer sus consultas, ya armadas."""
+    import importlib
+    import types
+
+    falso = types.ModuleType("psycopg")
+    falso.Error = Exception
+    previo = sys.modules.get("psycopg")
+    sys.modules["psycopg"] = falso
+    sys.modules.pop("extraer", None)
+    try:
+        return importlib.import_module("extraer")
+    finally:
+        sys.modules.pop("extraer", None)
+        if previo is None:
+            sys.modules.pop("psycopg", None)
+        else:
+            sys.modules["psycopg"] = previo
+
+
 def consultas() -> dict[str, str]:
-    texto = (AQUI / "extraer.py").read_text(encoding="utf-8")
-    return dict(re.findall(r'"(\w+)":\s*"""(.*?)"""', texto, re.DOTALL))
+    """Las consultas tal como se ejecutan (las de movilidad se arman con _GEO y _metros())."""
+    ex = extraer_sin_base()
+    assert not set(ex.SUPABASE) & set(ex.PC), "una consulta con el mismo nombre en las dos bases"
+    return {**ex.SUPABASE, **ex.PC}
 
 
 def test_consultas_del_historico_solo_con_datos_reales():
@@ -449,9 +529,132 @@ def test_fechas_y_horas_en_lima():
 
 
 def test_coordenadas_solo_para_contar():
+    """Fuera de las consultas de movilidad, una coordenada solo se usa para ver si está."""
+    geo = set(extraer_sin_base().GEOMETRICAS)
+    assert geo, "extraer.py ya no tiene consultas de movilidad: revisar esta prueba"
     for n, sql in consultas().items():
+        if n in geo:
+            continue
         for m in re.finditer(r"\b(latitud|longitud)\b", sql):
             assert re.match(r"\s+is\s+(not\s+)?null", sql[m.end():]), (n, sql[m.start() - 30:m.end() + 30])
+
+
+# Columnas con coordenadas en las CTE de movilidad (y las de las tablas).
+COORDENADA = re.compile(r"\b(?:\w+\.)?(latitud|longitud|la|lo|\w+_la|\w+_lo|la_\w+|lo_\w+)\b")
+INICIO_DISTANCIA = "(2 * 6371000.0 * asin("
+
+
+def sin_distancias(texto: str) -> str:
+    """Quita cada distancia armada por extraer._metros(): ahí las coordenadas entran y sale un número de metros."""
+    while (i := texto.find(INICIO_DISTANCIA)) >= 0:
+        prof = 0
+        for j in range(i, len(texto)):
+            prof += {"(": 1, ")": -1}.get(texto[j], 0)
+            if prof == 0:
+                break
+        texto = texto[:i] + "0" + texto[j + 1:]
+    return texto
+
+
+def select_principal(sql: str) -> str:
+    """Lo que va del select principal (fuera de toda CTE) a su from."""
+    s = re.sub(r"--[^\n]*", "", sql)
+    prof = 0
+    for j, c in enumerate(s):
+        prof += {"(": 1, ")": -1}.get(c, 0)
+        if prof == 0 and re.match(r"select\b", s[j:], re.IGNORECASE) and not (j and (s[j - 1].isalnum() or s[j - 1] == "_")):
+            return s[j:]
+    raise AssertionError("consulta sin select principal")
+
+
+def test_movilidad_no_saca_coordenadas():
+    """En las consultas de movilidad, el select principal solo puede usar coordenadas dentro de una distancia."""
+    ex = extraer_sin_base()
+    for n, sql in ex.GEOMETRICAS.items():
+        principal = select_principal(sql)
+        cabeza = principal[:re.search(r"\n\s*from\b", principal).start()]
+        quedan = COORDENADA.findall(sin_distancias(cabeza))
+        assert quedan == [], (n, quedan)
+    # Cada tabla de movilidad tiene además el control de números de revisar_privacidad().
+    assert set(ex.GEOMETRICAS) == pa.SIN_NEGATIVOS
+
+
+def columnas_de_cada_select(sql: str) -> list[tuple[str, str]]:
+    """(expresión, nombre) de cada columna de cada select de la consulta, también los de las CTE."""
+    s = re.sub(r"--[^\n]*", "", sql)
+    out = []
+    for m in re.finditer(r"(?<![\w.])select\b", s, re.IGNORECASE):
+        prof, ini, partes = 0, m.end(), []
+        for j in range(m.end(), len(s)):
+            c = s[j]
+            if c == "(":
+                prof += 1
+            elif c == ")":
+                prof -= 1
+                if prof < 0:  # se cerró la subconsulta sin from
+                    partes.append(s[ini:j])
+                    break
+            elif prof == 0 and c == ",":
+                partes.append(s[ini:j])
+                ini = j + 1
+            elif prof == 0 and re.match(r"from\b", s[j:], re.IGNORECASE) and not (s[j - 1].isalnum() or s[j - 1] == "_"):
+                partes.append(s[ini:j])
+                break
+        for p in partes:
+            p = re.sub(r"^\s*distinct\s+on\s*\([^)]*\)", "", p.strip(), flags=re.IGNORECASE)
+            alias = re.search(r"\bas\s+(\w+)\s*$", p, re.IGNORECASE)
+            nombre = alias.group(1) if alias else re.findall(r"\w+", p)[-1]
+            out.append((p[:alias.start()] if alias else p, nombre))
+    return out
+
+
+def columnas_que_esconden_coordenadas(sql: str) -> list[str]:
+    """Columnas calculadas con una coordenada (fuera de una distancia o de «is null») con un nombre que no lo dice.
+
+    Así una coordenada no puede cambiar de nombre en una CTE (avg(la) as cy) y salir
+    por el select principal sin que test_movilidad_no_saca_coordenadas la vea.
+    """
+    malas = []
+    for expr, nombre in columnas_de_cada_select(sql):
+        limpia = re.sub(r"\b[\w.]+\s+is\s+(not\s+)?null\b", "", sin_distancias(expr), flags=re.IGNORECASE)
+        if COORDENADA.search(limpia) and not COORDENADA.fullmatch(nombre):
+            malas.append(nombre)
+    return malas
+
+
+def test_una_coordenada_no_cambia_de_nombre():
+    ex = extraer_sin_base()
+    for n, sql in ex.GEOMETRICAS.items():
+        assert columnas_de_cada_select(sql), n
+        assert columnas_que_esconden_coordenadas(sql) == [], n
+
+
+@pytest.mark.parametrize("cte, columna", [
+    ("avg(la) as cy", "abs(max(c.cy))::float as radio_m"),
+    ("max(lo) + 0 as dist", "max(c.dist)::float as radio_m"),
+    ("(la * 1)::float8 as y", "abs(max(c.y))::float as radio_m"),
+])
+def test_la_revision_detecta_una_coordenada_renombrada(cte, columna):
+    """Lo que encontró el probador el 12/11: renombrar la coordenada en una CTE la escondía."""
+    sql = extraer_sin_base().GEOMETRICAS["movilidad_dia"]
+    roto = sql.replace("avg(la) as c_la", cte, 1)
+    roto = re.sub(r"round\(sqrt\(avg\(power.*?as radio_m", columna, roto, count=1, flags=re.DOTALL)
+    assert roto.count(cte) == 1 and roto.count(columna) == 1
+    assert columnas_que_esconden_coordenadas(roto)
+
+
+@pytest.mark.parametrize("cambio", [
+    "max(s.la) as km", "avg(c.c_lo)::float as km", "min(s.t_la) as km", "max(latitud) as km",
+    "round(avg(p.latitud)::numeric, 4) as km",
+])
+def test_la_revision_de_movilidad_detecta_una_coordenada(cambio):
+    """La prueba de arriba tiene que fallar si el select saca una coordenada en cualquier forma."""
+    sql = extraer_sin_base().GEOMETRICAS["movilidad_dia"]
+    roto = re.sub(r"round\(\(coalesce\(sum.*?as km", cambio, sql, count=1, flags=re.DOTALL)
+    assert roto != sql
+    principal = select_principal(roto)
+    cabeza = principal[:re.search(r"\n\s*from\b", principal).start()]
+    assert COORDENADA.findall(sin_distancias(cabeza))
 
 
 # ------------------------------------------------- segunda pasada del probador (12/11)
@@ -704,9 +907,21 @@ def test_parametros_con_forma_esperada(parametros):
         pa.revisar_privacidad({"participantes": [], "parametros": parametros})
 
 
-@pytest.mark.parametrize("nombre", ["normal", "dia1", "termino", "nadie", "tope"])
+ESCENARIOS = ["normal", "dia1", "termino", "nadie", "tope", "varios", "empate"]
+
+
+@pytest.mark.parametrize("nombre", ESCENARIOS)
 def test_los_escenarios_pasan_la_revision(nombre):
     pa.anonimizar(escenario(nombre))  # el camino de extraer.py: anonimizar reduce el modelo a la marca
+
+
+def test_cada_escenario_se_arma_y_se_revisa_en_el_ci():
+    """Un escenario nuevo tiene que ir en revisar_pdf.ESPERADO y en el bucle de reporte.yml."""
+    import revisar_pdf
+
+    assert list(revisar_pdf.ESPERADO) == ESCENARIOS
+    yml = (AQUI.parent.parent / ".github" / "workflows" / "reporte.yml").read_text(encoding="utf-8")
+    assert f"for e in {' '.join(ESCENARIOS)}; do" in yml
 
 
 def test_el_esquema_cubre_cada_consulta():
@@ -762,8 +977,9 @@ def test_valores_sueltos_del_nivel_superior(suelto, valor):
 
 def columnas_del_select(sql: str) -> set[str]:
     """Las columnas del select principal de una consulta (alias o último nombre), con id como codigo."""
-    s = re.sub(r"--[^\n]*", "", sql)
-    i = re.search(r"\bselect\b", s, re.IGNORECASE).end()
+    # El select principal, no el de una CTE (las de movilidad empiezan con «with»).
+    s = select_principal(sql)
+    i = len("select")
     prof, ini, partes = 0, i, []
     for j in range(i, len(s)):
         c = s[j]
@@ -1055,6 +1271,147 @@ def test_coordenada_con_tres_decimales():
 def test_anonimizar_con_filas_que_no_son_objeto(datos):
     with pytest.raises(ValueError):
         pa.anonimizar(datos)
+
+
+# ------------------------------------------------- movilidad (12/11)
+
+def test_movilidad_solo_en_dias_completos_con_gps_suficiente():
+    F = pa.calcular(datos_sinteticos(), AHORA)["filas"]
+    r = F["P01"]
+    # Cuentan hace 4, 3 (justo 12 horas) y 1: km 10, 4 y 6; ni el día 1, ni hoy, ni el de 11 horas.
+    assert r["dias_movilidad"] == 3
+    assert r["km_dia"] == 6.0
+    assert r["radio_km"] == 2.0
+    assert r["lugares_dia"] == 2
+    assert r["entropia"] == pytest.approx(0.45)  # mediana de 0,9 y 0,0; el día sin lugares (nulo) no cuenta
+
+
+def test_en_casa_y_en_transito_con_los_mismos_dias():
+    M = pa.calcular(datos_sinteticos(), AHORA)
+    r = M["filas"]["P01"]
+    # 8 puntos en casa, 2 en tránsito y 2 en el trabajo; los 100 del día de 11 horas y los de hoy no cuentan.
+    assert r["pct_casa"] == pytest.approx(8 / 12)
+    assert r["pct_transito"] == pytest.approx(2 / 12)
+    m = pa.matriz_estados(M, "P01")
+    assert m.shape == (24, len(pa.ESTADOS))
+    assert m[3, pa.ESTADOS.index("casa")] == 1.0
+    assert m[8, pa.ESTADOS.index("trabajo")] == m[8, pa.ESTADOS.index("transito")] == 0.5
+    assert np.isnan(m[9]).all() and np.isnan(m[0]).all()
+    np.testing.assert_allclose(np.nansum(m, axis=1)[[3, 8]], 1.0)
+
+
+def test_aperturas_en_lugar_habitual():
+    M = pa.calcular(datos_sinteticos(), AHORA)
+    r = M["filas"]["P01"]
+    # Críticas con ubicación: 12 casa + 4 otro lugar + 2 parada + 2 tránsito → 16 de 20 (justo el mínimo).
+    assert r["pct_habitual_criticas"] == pytest.approx(0.8)
+    assert r["criticas_ubicadas"] == 20
+    # Todas: (12 + 4 + 20 + 10) de (20 + 40) con ubicación.
+    assert r["pct_habitual"] == pytest.approx(46 / 60)
+    assert M["filas"]["P02"]["pct_habitual"] is None  # solo aperturas sin ubicación
+    assert M["filas"]["P02"]["pct_habitual_criticas"] is None
+    crit = pa.reparto_aperturas(M, True)
+    todas = pa.reparto_aperturas(M, False)
+    np.testing.assert_allclose(crit[0], [12 / 25, 4 / 25, 4 / 25, 5 / 25])
+    np.testing.assert_allclose(todas[0], [32 / 125, 14 / 125, 14 / 125, 65 / 125])
+    np.testing.assert_allclose(todas[1], [0, 0, 0, 1])
+    assert np.isnan(crit[1]).all()  # P02 no tiene aperturas críticas
+
+
+def test_con_pocas_aperturas_ubicadas_no_hay_porcentaje():
+    D = datos_sinteticos()
+    for r in D["aperturas_lugar"]:
+        if r["codigo"] == "P01" and r["es_critica"] and r["estado"] == "transito":
+            r["n"] = 1  # 19 críticas con ubicación
+    r = pa.calcular(D, AHORA)["filas"]["P01"]
+    assert r["criticas_ubicadas"] == 19
+    assert r["pct_habitual_criticas"] is None
+    assert r["pct_habitual"] == pytest.approx(46 / 59)  # todas: 59 con ubicación, sí alcanza
+
+
+def test_aperturas_solo_del_dia_1_al_30():
+    """La app guarda lo de antes del primer envío y el servidor lo acepta: eso no es del estudio."""
+    D = escenario("termino")
+    D["aperturas_lugar"] += [
+        {"codigo": "P01", "dia": _dia(6), "es_critica": True, "estado": "transito", "n": 1000},  # antes del día 1
+        {"codigo": "P01", "dia": _dia(5), "es_critica": True, "estado": "casa", "n": 4},  # el día 1 cuenta
+        {"codigo": "P01", "dia": _dia(0), "es_critica": True, "estado": "casa", "n": 4},  # hoy cuenta
+        {"codigo": "P04", "dia": _dia(40), "es_critica": True, "estado": "casa", "n": 10},  # su día 1
+        {"codigo": "P04", "dia": _dia(11), "es_critica": True, "estado": "casa", "n": 10},  # su día 30
+        {"codigo": "P04", "dia": _dia(10), "es_critica": True, "estado": "transito", "n": 1000},  # ya terminó
+    ]
+    F = pa.calcular(D, AHORA)["filas"]
+    assert F["P01"]["criticas_ubicadas"] == 28
+    assert F["P01"]["pct_habitual_criticas"] == pytest.approx(24 / 28)
+    assert F["P04"]["criticas_ubicadas"] == 24
+    assert F["P04"]["pct_habitual_criticas"] == 1.0
+
+
+def test_sin_movilidad_todo_queda_vacio():
+    F = pa.calcular(datos_sinteticos(), AHORA)["filas"]["P02"]
+    assert F["dias_movilidad"] == 0
+    assert all(F[k] is None for k in ("km_dia", "radio_km", "lugares_dia", "entropia", "pct_casa", "pct_transito"))
+
+
+def test_movilidad_de_quien_no_cuenta_se_ignora():
+    D = datos_sinteticos()
+    D["movilidad_dia"].append({"codigo": "P03", "dia": _dia(2), "puntos": 90, "horas_gps": 24, "km": 1.0,
+                               "radio_m": 10.0, "lugares": 1, "entropia": 0.0})
+    D["estado_hora"].append({"codigo": "P03", "dia": _dia(2), "hora": 1, "estado": "casa", "n": 3})
+    D["aperturas_lugar"].append({"codigo": "P03", "dia": _dia(2), "es_critica": True, "estado": "casa", "n": 3})
+    D["estado_hora"].append({"codigo": "P01", "dia": _dia(4), "hora": 5, "estado": "desconocido", "n": 9})
+    M = pa.calcular(D, AHORA)  # P03 no tiene día 1; un estado desconocido no suma
+    assert "P03" not in M["filas"]
+    assert M["filas"]["P01"]["pct_casa"] == pytest.approx(8 / 12)
+
+
+def test_movilidad_corta_en_el_dia_30():
+    D = escenario("termino")
+    D["movilidad_dia"] += [{"codigo": "P04", "dia": _dia(n), "puntos": 90, "horas_gps": 24, "km": float(n),
+                            "radio_m": 100.0, "lugares": 1, "entropia": 0.0} for n in (39, 12, 11, 5)]
+    F = pa.calcular(D, AHORA)["filas"]["P04"]
+    # Su día 1 fue hace 40 días y el 30, hace 11: cuentan hace 39, 12 y 11; hace 5 ya terminó.
+    assert F["dias_movilidad"] == 3
+    assert F["km_dia"] == 12.0
+
+
+@pytest.mark.parametrize("tabla, fila", [
+    ("movilidad_dia", {"codigo": "P01", "dia": "2026-11-10", "km": -12.0464}),
+    ("movilidad_dia", {"codigo": "P01", "dia": "2026-11-10", "radio_m": -77.0428}),
+    ("movilidad_dia", {"codigo": "P01", "dia": "2026-11-10", "entropia": float("nan")}),
+    ("movilidad_dia", {"codigo": "P01", "dia": "2026-11-10", "km": float("-inf")}),
+    ("movilidad_dia", {"codigo": "P01", "dia": "2026-11-10", "km": float("inf")}),
+    ("estado_hora", {"codigo": "P01", "dia": "2026-11-10", "hora": 3, "estado": "casa", "n": -1}),
+    ("aperturas_lugar", {"codigo": "P01", "dia": _dia(2), "es_critica": True, "estado": "casa", "n": -3}),
+    ("aperturas_lugar", {"codigo": "P01", "dia": _dia(2), "es_critica": True, "estado": "-12.0464 -77.0428", "n": 3}),
+    ("estado_hora", {"codigo": "P01", "dia": "2026-11-10", "hora": 3, "estado": "Casa de Ana", "n": 1}),
+    ("movilidad_dia", {"codigo": "P01", "dia": "2026-11-10", "latitud": 12.0464}),
+])
+def test_movilidad_no_deja_pasar_coordenadas(tabla, fila):
+    with pytest.raises(ValueError):
+        pa.anonimizar(con_fila(tabla, **fila))
+
+
+@pytest.mark.parametrize("tabla, fila", [
+    ("movilidad_dia", {"codigo": "P01", "dia": "2026-11-10", "puntos": 80, "horas_gps": 20, "km": 0.0,
+                       "radio_m": 10.0, "lugares": 0, "entropia": None}),
+    ("estado_hora", {"codigo": "P01", "dia": "2026-11-10", "hora": 0, "estado": "transito", "n": 1}),
+    ("aperturas_lugar", {"codigo": "P01", "dia": _dia(2), "es_critica": False, "estado": "sin_ubicacion", "n": 0}),
+])
+def test_movilidad_legitima_pasa(tabla, fila):
+    pa.anonimizar(con_fila(tabla, **fila))
+
+
+def test_los_negativos_solo_se_frenan_en_las_tablas_de_movilidad():
+    pa.anonimizar(con_fila("usos_categoria", categoria="otro", es_critica=False, n=-1, segundos=None))
+
+
+def test_nombres_de_cada_estado():
+    """Los estados que saca extraer.py, los que acepta la privacidad y los que nombra el reporte son los mismos."""
+    assert set(pa.NOMBRE_ESTADO) == set(pa.ESTADOS) | {"sin_ubicacion"} == set(pa._GRUPO_APERTURA)
+    assert pa.FORMATOS["estado"].pattern.split("|") == pa.ESTADOS + ["sin_ubicacion"]
+    sql = "".join(extraer_sin_base().GEOMETRICAS.values())
+    assert set(re.findall(r"'([a-z_]+)'", sql)) - {"real"} == set(pa.NOMBRE_ESTADO)
 
 
 if __name__ == "__main__" and len(sys.argv) in (3, 4) and sys.argv[1] == "escribir":

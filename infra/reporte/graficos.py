@@ -586,6 +586,98 @@ def categorias_participantes(codigos: list[str], nombres: list[str], m: np.ndarr
     return _guardar(fig, carpeta, "categorias_participantes")
 
 
+# --------------------------------------------------------------- movilidad
+# Un color por estado, en el orden de pa.ESTADOS; en las aperturas, el gris es «sin ubicación».
+COLOR_ESTADO = [S[0], S[2], S[6], S[3], S[1]]
+COLOR_APERTURA = [S[0], S[2], S[1], GRIS]
+
+
+# Margen inferior fijo, en pulgadas, para las marcas y el rótulo del eje x: la
+# leyenda va debajo de la figura y no los tapa, tenga la figura una fila o varias
+# (con una fila, el margen proporcional de matplotlib no alcanzaba, 12/11).
+MARGEN_INFERIOR = 0.7
+
+
+def estados_hora(codigos: list[str], matrices: list[np.ndarray], carpeta: Path) -> Path:
+    """Un panel por participante: en cada hora, la parte de sus puntos de GPS en cada estado."""
+    return _guardar(estados_hora_fig(codigos, matrices), carpeta, "estados_hora")
+
+
+def estados_hora_fig(codigos: list[str], matrices: list[np.ndarray]):
+    n = len(codigos)
+    if n == 0:
+        fig, ax = plt.subplots(figsize=(ANCHO, 1.6))
+        ax.set_axis_off()
+        ax.text(0.5, 0.5, "Todavía nadie tiene un día con GPS suficiente", ha="center", va="center")
+        return fig
+    cols = min(3, n)
+    filas = -(-n // cols)
+    alto = 1.5 * filas + 0.9
+    fig, ejes = plt.subplots(filas, cols, figsize=(ANCHO, alto), sharex=True, sharey=True,
+                             squeeze=False, gridspec_kw={"hspace": 0.55, "wspace": 0.12})
+    fig.subplots_adjust(bottom=MARGEN_INFERIOR / alto, top=1 - 0.35 / alto)
+    hs = np.arange(24)
+    for k, ax in enumerate(ejes.flat):
+        if k >= n:
+            ax.set_axis_off()
+            continue
+        m = np.nan_to_num(matrices[k]) * 100
+        abajo = np.zeros(24)
+        for j, color in enumerate(COLOR_ESTADO):
+            ax.bar(hs, m[:, j], bottom=abajo, color=color, width=0.9, zorder=3, linewidth=0)
+            abajo += m[:, j]
+        if not abajo.any():
+            ax.text(11.5, 50, "sin días con\nGPS suficiente", ha="center", va="center", fontsize=9, color=TINTA_2)
+        ax.set_title(codigos[k], fontsize=10.5, loc="left")
+        ax.set_xlim(-0.6, 23.6)
+        ax.set_ylim(0, 100)
+        ax.set_xticks([0, 6, 12, 18], ["00", "06", "12", "18"], fontsize=9)
+        ax.set_yticks([0, 50, 100], ["0", "50", "100"], fontsize=9)
+    for ax in ejes[:, 0]:
+        ax.set_ylabel("%", fontsize=10)
+    # La hora va en el último panel de cada columna, aunque la última fila no esté completa.
+    for k in range(max(0, n - cols), n):
+        ax = ejes.flat[k]
+        ax.tick_params(labelbottom=True)
+        ax.set_xlabel("Hora (Lima)", fontsize=10)
+    fig.legend(handles=[Patch(facecolor=col, label=pa.NOMBRE_ESTADO[e]) for e, col in zip(pa.ESTADOS, COLOR_ESTADO)],
+               loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=3, fontsize=10)
+    return fig
+
+
+def aperturas_lugar(codigos: list[str], todas: np.ndarray, criticas: np.ndarray, carpeta: Path) -> Path:
+    """Barras 100 % por participante: dónde abre las apps (todas y solo las críticas)."""
+    return _guardar(aperturas_lugar_fig(codigos, todas, criticas), carpeta, "aperturas_lugar")
+
+
+def aperturas_lugar_fig(codigos: list[str], todas: np.ndarray, criticas: np.ndarray):
+    alto = max(3.2, 0.36 * len(codigos) + 1.9)
+    fig, ejes = plt.subplots(1, 2, figsize=(ANCHO, alto), sharey=True, gridspec_kw={"wspace": 0.08})
+    fig.subplots_adjust(bottom=MARGEN_INFERIOR / alto)
+    y = np.arange(len(codigos))[::-1]
+    for ax, m, titulo in ((ejes[0], todas, "Todas las aperturas"), (ejes[1], criticas, "Aperturas críticas")):
+        izq = np.zeros(len(codigos))
+        for j, color in enumerate(COLOR_APERTURA):
+            v = np.nan_to_num(m[:, j]) * 100 if len(codigos) else np.zeros(0)
+            ax.barh(y, v, left=izq, color=color, height=0.62, zorder=3, edgecolor="white", linewidth=1)
+            for yi, x0, w in zip(y, izq, v):
+                if w >= 12:
+                    ax.text(x0 + w / 2, yi, f"{w:.0f}", ha="center", va="center", fontsize=9,
+                            color=TINTA if color in (S[3], GRIS) else "white")
+            izq += v
+        for yi, fila in zip(y, m):
+            if not np.isfinite(fila).any():
+                ax.text(2, yi, "sin aperturas", va="center", fontsize=9, color=TINTA_2)
+        ax.set_xlim(0, 100)
+        ax.set_title(titulo, fontsize=11.5)
+        ax.set_xlabel("Parte de las aperturas (%)")
+    ejes[0].set_yticks(y, codigos)
+    ejes[1].tick_params(axis="y", length=0)
+    fig.legend(handles=[Patch(facecolor=col, label=nom) for nom, col in zip(pa.LUGAR_APERTURA, COLOR_APERTURA)],
+               loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=2, fontsize=10)
+    return fig
+
+
 def ficha(codigo: str, dias: list[dt.date], aperturas: list[int], criticas: list[int], dia1: dt.date,
           hora: np.ndarray, hora_crit: np.ndarray, apps: list[tuple[str, float, float]],
           apps_h: tuple[list[str], np.ndarray], carpeta: Path) -> Path:
