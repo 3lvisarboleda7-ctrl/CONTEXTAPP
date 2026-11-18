@@ -1,0 +1,197 @@
+"""La carpeta que `ml/` le deja a `registro_svc.publicar` (decisión H)."""
+
+import json
+import uuid
+from datetime import UTC, date, datetime, timedelta, timezone
+from hashlib import sha256
+from pathlib import Path
+
+import numpy as np
+import pytest
+from jsonschema import Draft202012Validator, FormatChecker
+
+from contextapp_ml import features
+from contextapp_ml.exportar_onnx import exportar_carpeta
+from contextapp_ml.modelos import ALGORITMOS
+from contextapp_ml.paridad import modelo_demo, vectores_demo
+
+ESQUEMA = json.loads(
+    (Path(__file__).parents[2] / "contracts/archivos/manifiesto_modelo.v1.json").read_text(
+        encoding="utf-8"
+    )
+)
+DUENO = "11111111-1111-1111-1111-111111111111"
+
+
+def validar(manifiesto):
+    errores = list(Draft202012Validator(ESQUEMA, format_checker=FormatChecker())
+                   .iter_errors(manifiesto))
+    assert not errores, [e.message for e in errores]
+
+
+def knn():
+    x = vectores_demo()
+    return modelo_demo("knn", x[:120], np.arange(120) % 2), x
+
+
+def datos(**cambios):
+    base = {"participante_id": DUENO, "version": "2026-12-03-ltm", "grupo": "LTM",
+            "umbral_medio": 2.5, "umbral_alto": 5.0,
+            "metricas": {"cruzados": {"auc_roc": 0.8, "far": 0.1}},
+            "corte": "2026-12-03", "commit": "fd4afc3"}
+    return {**base, **cambios}
+
+
+@pytest.mark.parametrize("nombre", ALGORITMOS)
+def test_cada_algoritmo_deja_un_manifiesto_que_cumple_el_contrato(tmp_path, nombre):
+    x = vectores_demo()
+    modelo = modelo_demo(nombre, x[:120], np.arange(120) % 2)
+    manifiesto = exportar_carpeta(modelo, tmp_path, x, **datos())
+    validar(manifiesto)
+    assert json.loads((tmp_path / "manifiesto.json").read_text(encoding="utf-8")) == manifiesto
+
+
+def test_el_manifiesto_describe_el_onnx_que_queda_al_lado(tmp_path):
+    modelo, x = knn()
+    m = exportar_carpeta(modelo, tmp_path, x, **datos())
+    contenido = (tmp_path / "modelo.onnx").read_bytes()
+    assert m["archivo"] == "modelo.onnx"
+    assert m["sha256"] == sha256(contenido).hexdigest()
+    assert m["tamanoBytes"] == len(contenido)
+    assert m["paridad"]["vectores"] == 200
+    assert 0 <= m["paridad"]["errorMaximoAbsoluto"] < 1e-4
+    assert (m["familia"], m["grupoVariables"]) == ("knn", "LTM")
+    assert (m["umbralMedio"], m["umbralAlto"]) == (2.5, 5.0)
+    assert m["trazabilidad"] == {"corte": "2026-12-03", "commit": "fd4afc3"}
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["manifiesto.json", "modelo.onnx"]
+
+
+def test_el_bosque_se_llama_random_forest_en_el_contrato(tmp_path):
+    x = vectores_demo()
+    modelo = modelo_demo("bosque", x[:120], np.arange(120) % 2)
+    assert exportar_carpeta(modelo, tmp_path, x, **datos())["familia"] == "random_forest"
+
+
+def test_una_metrica_sin_calcular_queda_en_null_y_numpy_pasa_a_json(tmp_path):
+    modelo, x = knn()
+    metricas = {"A": {"auc_roc": float("nan"), "far": np.float64(0.25), "n": np.int64(6),
+                      "infinito": np.inf, "lista": [np.float32(0.5)]}}
+    m = exportar_carpeta(modelo, tmp_path, x, **datos(metricas=metricas))
+    validar(m)
+    assert m["metricas"] == {"A": {"auc_roc": None, "far": 0.25, "n": 6,
+                                   "infinito": None, "lista": [0.5]}}
+
+
+LIMA = timezone(timedelta(hours=-5))
+
+
+@pytest.mark.parametrize("corte", [
+    date(2026, 12, 3),
+    datetime(2026, 12, 3, 18, 30, tzinfo=LIMA),
+    # 02:00 UTC del 04/12 son las 21:00 del 03/12 en Lima.
+    datetime(2026, 12, 4, 2, 0, tzinfo=UTC),
+])
+def test_el_corte_es_siempre_una_fecha_sin_hora(tmp_path, corte):
+    modelo, x = knn()
+    m = exportar_carpeta(modelo, tmp_path, x, **datos(corte=corte))
+    assert m["trazabilidad"]["corte"] == "2026-12-03"
+    validar(m)
+
+
+def test_umbrales_iguales_valen(tmp_path):
+    modelo, x = knn()
+    validar(exportar_carpeta(modelo, tmp_path, x, **datos(umbral_medio=3.0, umbral_alto=3.0)))
+
+
+@pytest.mark.parametrize("cambio", [
+    {"participante_id": "11111111-1111-1111-1111-11111111111G"},
+    {"participante_id": "11111111-1111-1111-1111-11111111111A"},  # mayúscula
+    {"participante_id": "A1111111-1111-1111-1111-111111111111"},
+    {"version": "a/b"},
+    {"version": "v..1"},
+    {"version": ""},
+    {"version": "x" * 41},
+    {"umbral_medio": 5.0, "umbral_alto": 2.5},
+    {"umbral_medio": -0.1},
+    {"umbral_alto": float("nan")},
+    {"umbral_alto": float("inf")},
+    {"commit": "FD4AFC3"},
+    {"commit": "fd4af"},
+    {"commit": "fd4afc"},
+    {"commit": "a" * 41},
+    {"corte": datetime(2026, 12, 3, 18, 30)},  # noqa: DTZ001 - sin zona: se rechaza
+    {"corte": "2026-12-03T10:00"},
+    {"corte": "03/12/2026"},
+])
+def test_un_dato_invalido_no_deja_ningun_archivo(tmp_path, cambio):
+    modelo, x = knn()
+    with pytest.raises(ValueError):
+        exportar_carpeta(modelo, tmp_path, x, **datos(**cambio))
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("metricas", [{"A": object()}, [0.8], {1: 0.1, "1": 0.9}, {"A": {2: 0.5}}])
+def test_metricas_que_no_son_un_diccionario_json_no_dejan_ningun_archivo(tmp_path, metricas):
+    modelo, x = knn()
+    with pytest.raises(TypeError):
+        exportar_carpeta(modelo, tmp_path, x, **datos(metricas=metricas))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_si_falla_la_paridad_no_queda_ni_onnx_ni_manifiesto(tmp_path):
+    """El grafo de otro modelo no da sus puntajes: no se publica nada."""
+    from contextapp_ml import exportar_onnx
+
+    modelo, x = knn()
+    otro = modelo_demo("knn", x[100:200], np.arange(100) % 2)
+    convertir = exportar_onnx.convertir
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(exportar_onnx, "convertir", lambda m, g="LTM": convertir(otro, g))
+        with pytest.raises(ValueError, match="Paridad fallida"):
+            exportar_carpeta(modelo, tmp_path, x, **datos())
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_vectores_de_otro_grupo_no_dejan_ningun_archivo(tmp_path):
+    modelo, x = knn()
+    with pytest.raises(ValueError, match="matriz"):
+        exportar_carpeta(modelo, tmp_path, x[:, :3], **datos())
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_una_segunda_exportacion_reemplaza_la_pareja(tmp_path):
+    modelo, x = knn()
+    exportar_carpeta(modelo, tmp_path, x, **datos(version="v1"))
+    otro = modelo_demo("regresion_logistica", x[:120], np.arange(120) % 2)
+    m = exportar_carpeta(otro, tmp_path, x, **datos(version="v2"))
+    assert m["sha256"] == sha256((tmp_path / "modelo.onnx").read_bytes()).hexdigest()
+    guardado = json.loads((tmp_path / "manifiesto.json").read_text(encoding="utf-8"))
+    assert (guardado["version"], guardado["familia"]) == ("v2", "regresion_logistica")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["manifiesto.json", "modelo.onnx"]
+
+
+def test_bordes_del_commit_y_uuid_como_objeto(tmp_path):
+    modelo, x = knn()
+    m = exportar_carpeta(modelo, tmp_path / "a", x, **datos(commit="a" * 40))
+    assert m["trazabilidad"]["commit"] == "a" * 40
+    m = exportar_carpeta(modelo, tmp_path / "b", x,
+                         **datos(commit="fd4afc3", participante_id=uuid.UUID(DUENO)))
+    assert m["participanteId"] == DUENO
+    validar(m)
+
+
+def test_los_enteros_y_booleanos_de_numpy_conservan_su_tipo(tmp_path):
+    modelo, x = knn()
+    exportar_carpeta(modelo, tmp_path, x,
+                     **datos(metricas={"n": np.int64(6), "b": np.bool_(True)}))
+    guardado = json.loads((tmp_path / "manifiesto.json").read_text(encoding="utf-8"))
+    assert type(guardado["metricas"]["n"]) is int
+    assert guardado["metricas"]["b"] is True
+
+
+def test_el_grupo_del_manifiesto_es_el_del_modelo(tmp_path):
+    x = vectores_demo()[:, :len(features.nombres("T"))].copy()
+    modelo = modelo_demo("knn", x[:120], np.arange(120) % 2)
+    m = exportar_carpeta(modelo, tmp_path, x, **datos(grupo="T"))
+    assert m["grupoVariables"] == "T"
+    validar(m)

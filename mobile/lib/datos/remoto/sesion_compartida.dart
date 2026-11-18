@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'registro_sesion.dart';
+
 /// La sesión de Supabase la usan dos motores de Flutter en el mismo proceso:
 /// el de la app y el del worker (`servicios/segundo_plano.dart`).
 ///
@@ -26,8 +28,11 @@ class SesionCompartida {
   static Future<void>? _enCurso;
 
   /// Toma la sesión más reciente del disco y la renueva solo si venció. Si dos
-  /// motores renuevan casi a la vez, usan el mismo token vigente, y Supabase
-  /// acepta eso dentro de su intervalo de reutilización (10 s).
+  /// motores renuevan casi a la vez con el mismo token, Supabase lo acepta: el
+  /// token inmediatamente anterior al vigente se acepta siempre (comprobado
+  /// en GoTrue v2.197.0). Uno de dos o más renovaciones atrás solo dentro del
+  /// intervalo de reutilización (300 s en dev desde el 14/11; antes 10 s), y
+  /// pasado ese plazo revoca la sesión entera (S16 en docs/HALLAZGOS.md).
   Future<void> alDia() => _enCurso ??= _alDia().whenComplete(() => _enCurso = null);
 
   Future<void> _alDia() async {
@@ -38,6 +43,10 @@ class SesionCompartida {
       // signOut borra primero la sesión local y después avisa al servidor; si
       // ese aviso falla (sin red), lo local ya quedó cerrado, que es lo que importa.
       if (auth.currentSession != null) {
+        RegistroSesion.anotar(
+          'alDia: disco vacío, memoria '
+          '${RegistroSesion.huella(auth.currentSession?.refreshToken)} -> cierra la local',
+        );
         try {
           await auth.signOut(scope: SignOutScope.local);
         } on AuthException catch (_) {}
@@ -48,7 +57,10 @@ class SesionCompartida {
     final actual = auth.currentSession;
     final token = enDisco?.refreshToken;
     if (enDisco == null || token == null) return;
+    final huellas =
+        'disco ${RegistroSesion.huella(token)}, memoria ${RegistroSesion.huella(actual?.refreshToken)}';
     if (enDisco.isExpired) {
+      RegistroSesion.anotar('alDia: $huellas; el disco venció -> la renueva con el del disco');
       // Vencida: se renueva con el refresh token del disco, el más reciente.
       // No con recoverSession: con autoRefreshToken apagado, recoverSession
       // no renueva una sesión vencida, la CIERRA y la borra del disco (gotrue
@@ -57,6 +69,7 @@ class SesionCompartida {
       await auth.setSession(token);
     } else if (actual == null || actual.refreshToken != token) {
       // Vigente pero distinta de la de memoria (la renovó el otro motor): se adopta.
+      RegistroSesion.anotar('alDia: $huellas; el disco está vigente -> adopta la del disco');
       await auth.recoverSession(guardada);
     }
   }
@@ -108,9 +121,36 @@ class AlmacenSesion extends LocalStorage {
   Future<String?> accessToken() async => null;
 
   @override
-  Future<void> removePersistedSession() async => (await _preferencias()).remove(clave);
+  Future<void> removePersistedSession() async {
+    final p = await _preferencias();
+    if (RegistroSesion.activo) {
+      RegistroSesion.anotar('disco: borra la sesión (tenía ${RegistroSesion.huella(_refresh(p.getString(clave)))})');
+    }
+    await p.remove(clave);
+  }
 
   @override
-  Future<void> persistSession(String persistSessionString) async =>
-      (await _preferencias()).setString(clave, persistSessionString);
+  Future<void> persistSession(String persistSessionString) async {
+    final p = await _preferencias();
+    if (RegistroSesion.activo) {
+      final antes = _refresh(p.getString(clave));
+      final ahora = _refresh(persistSessionString);
+      if (antes != ahora) {
+        RegistroSesion.anotar(
+          'disco: guarda ${RegistroSesion.huella(ahora)} (tenía ${RegistroSesion.huella(antes)})',
+        );
+      }
+    }
+    await p.setString(clave, persistSessionString);
+  }
+
+  /// El refresh token de una sesión guardada, para la huella del registro.
+  static String? _refresh(String? sesion) {
+    if (sesion == null) return null;
+    try {
+      return (jsonDecode(sesion) as Map<String, dynamic>)['refresh_token'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
 }

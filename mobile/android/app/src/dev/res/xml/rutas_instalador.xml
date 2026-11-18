@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo único que el FileProvider de dev puede entregar: la APK descargada por
+     la actualización dentro de la app (canal/InstaladorChannel.kt). -->
+<paths>
+    <cache-path name="actualizacion" path="actualizacion/" />
+</paths>

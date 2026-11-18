@@ -3,8 +3,26 @@
          APK de la recolección (PLAN §11). Este archivo se fusiona con el de
          main al compilar el flavor dev; la APK de `recoleccion` no trae la
          actividad ni el filtro HOME, así que ni siquiera puede elegirse como
-         pantalla de inicio. No pide permisos: usa el <queries> de main. -->
+         pantalla de inicio. El launcher usa el <queries> de main. -->
+
+    <!-- Solo en dev: actualizar la app desde la propia app, con barra de
+         progreso (canal/InstaladorChannel.kt de src/dev). La APK de los
+         participantes no lo trae: su lista de permisos sigue congelada
+         (permisos.yml, que lee el manifiesto de main). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <application>
+        <!-- Le pasa la APK descargada al instalador del sistema con un
+             content:// de solo lectura, limitado a la carpeta de la caché. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.instalador"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rutas_instalador" />
+        </provider>
         <activity
             android:name=".launcher.LauncherActivity"
             android:exported="true"

@@ -5,10 +5,14 @@ on:
     branches: [main, recoleccion]
     paths:
       - "ml/**"
+      # test_manifiesto.py valida contra el contrato del manifiesto.
+      - "contracts/archivos/**"
       - ".github/workflows/ml.yml"
   pull_request:
     paths:
       - "ml/**"
+      # test_manifiesto.py valida contra el contrato del manifiesto.
+      - "contracts/archivos/**"
       - ".github/workflows/ml.yml"
   workflow_dispatch:
 

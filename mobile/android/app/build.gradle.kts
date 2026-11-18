@@ -140,7 +140,17 @@ tasks.matching { it.name.startsWith("mergeDev") && it.name.endsWith("Assets") }.
     dependsOn(modelosDemo)
 }
 
-// FeaturesTest compara Features.kt con los vectores de Juan, leídos donde están.
+// FeaturesTest compara Features.kt con los vectores de Juan, y
+// PoliticaVectoresTest a PoliticaProteccion.kt con los casos del motor de
+// política en Python; los dos se leen donde están. Además de la ruta, el
+// CONTENIDO de cada archivo es entrada de la tarea: si no, al regenerar los
+// casos en Python Gradle daba la tarea por al día (UP-TO-DATE) y salía verde
+// aunque Kotlin ya no coincidiera (15/11/2026).
 tasks.withType<Test>().configureEach {
-    systemProperty("paridad.features", rootProject.file("../../ml/paridad/features_demo.json").absolutePath)
+    val features = rootProject.file("../../ml/paridad/features_demo.json")
+    val politica = rootProject.file("../../backend/adaptacion/politica_vectores.json")
+    inputs.file(features).withPropertyName("paridadFeatures").withPathSensitivity(PathSensitivity.NONE)
+    inputs.file(politica).withPropertyName("politicaVectores").withPathSensitivity(PathSensitivity.NONE)
+    systemProperty("paridad.features", features.absolutePath)
+    systemProperty("politica.vectores", politica.absolutePath)
 }

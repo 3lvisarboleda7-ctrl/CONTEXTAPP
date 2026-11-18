@@ -172,7 +172,17 @@ jwt_expiry = 3600
 enable_refresh_token_rotation = true
 # Allows refresh tokens to be reused after expiry, up to the specified interval in seconds.
 # Requires enable_refresh_token_rotation = true.
-refresh_token_reuse_interval = 10
+# ContextApp: 300 s (el máximo que acepta Supabase) y no 10 s. Si una parte de
+# la app presenta un token de dos o más renovaciones atrás, pasado el intervalo
+# Supabase revoca la sesión entera y el celular deja de enviar hasta que la
+# persona vuelve a entrar (S16 en docs/HALLAZGOS.md). Dentro del intervalo, ese
+# token recibe uno válido. Habría evitado 2 de las 8 caídas medidas (P02 a los
+# 49 s y P11 a los 0 s); las 6 de P04 (de 466 a 3541 s) no: esas se arreglan en
+# la app. Costo: un token viejo copiado del celular sirve 5 min más. En dev
+# desde el 14/11/2026; en real, cuando se compruebe en dev. No se empuja con
+# `supabase config push`: se pone en el panel (Authentication → Sessions →
+# Refresh token reuse interval).
+refresh_token_reuse_interval = 300
 # Allow/disallow new user signups to your project.
 enable_signup = true
 # Allow/disallow anonymous sign-ins to your project.

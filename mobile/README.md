@@ -41,6 +41,21 @@ Las dos apps conviven en el mismo celular. El entorno llega a Dart como `Entorno
 
 **Esto es más crítico en la v2 que en la v1.** Con 20+ participantes que no están en el proyecto, una APK que no se puede instalar encima de la anterior significa desinstalar, perder lo que el buffer no sincronizó y volver a pedir el consentimiento. La clave de firma y su contraseña van a un gestor de contraseñas, con copia aparte.
 
+**Cómo se avisa y se instala** (desde el 14/11). `lib/datos/remoto/actualizaciones.dart` lee `app_config` por REST con la clave publicable y **sin sesión**, con `http` y no con el cliente de Supabase: el de Supabase renueva la sesión de memoria antes de cada consulta (S16 en [HALLAZGOS](../docs/HALLAZGOS.md)), y esta corre cada vez que la app vuelve al frente. Si el commit publicado es otro, aparece la franja «Hay una versión nueva». Después depende del flavor:
+
+| Flavor | Qué pasa al tocar «Actualizar» | Por qué |
+|---|---|---|
+| `recoleccion` | Abre la APK en el navegador, que la descarga y ofrece instalarla | Instalar desde la app pide `REQUEST_INSTALL_PACKAGES`, que no está en la lista congelada. `src/recoleccion/…/InstaladorChannel.kt` existe solo para que compile y no responde a nada |
+| `dev` | Al detectar la versión se ofrece en una hoja que sube desde abajo (panel azul noche con la fecha de publicación), una vez por apertura; mientras hay una hoja abierta la franja no se muestra; la descarga va dentro de la app con barra de progreso, y al terminar se abre el instalador de Android, que la pone encima y conserva la sesión | El permiso y el `FileProvider` están solo en `src/dev/AndroidManifest.xml`, y el código que instala en `src/dev/…/InstaladorChannel.kt` |
+
+No se usa el plugin `ota_update`: su manifiesto declara `REQUEST_INSTALL_PACKAGES`, `INSTALL_PACKAGES`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` y `WRITE_EXTERNAL_STORAGE`, que se fusionarían también en la APK de recolección. Hasta el 15/11, `permisos.yml` no lo habría visto, porque solo leía `src/main/AndroidManifest.xml`; desde entonces compara también el manifiesto fusionado de la APK de recolección. **Antes de agregar un plugin, mirar su `android/src/main/AndroidManifest.xml`.** La primera vez, Android pide permitir «Instalar apps desconocidas» para ContextApp Dev; el diálogo lleva a ese ajuste y después basta con tocar Reintentar. La versión que trajo esto (`ccc381d`, 14/11) todavía se instala por el navegador, porque la anterior no sabía descargar sola; desde la siguiente, la app dev se actualiza dentro de ella.
+
+**Para probar una actualización en un celular** basta con fusionar en `main` cualquier cambio dentro de `mobile/`, aunque sea un `.md`: `apk.yml` publica otra APK dev, `app_config` cambia de commit y, al volver a abrir ContextApp Dev, aparece la oferta. Una versión nueva se ve con el diseño de la que está **instalada**: el diseño de las hojas de #145 se ve recién al actualizar desde una versión que ya lo trae.
+
+**Registro de la sesión (solo dev).** `lib/datos/remoto/registro_sesion.dart` anota en el registro de Android cada renovación de la sesión: qué motor la hizo, la huella del token usado (8 caracteres de su SHA-256, nunca el token), la respuesta y desde qué código salió. `SesionCompartida` anota si leyó el disco o la memoria, y `AlmacenSesion` cada escritura y borrado del disco. Se lee con `adb logcat -v time -s flutter | grep ContextApp.Sesion` (ver [HALLAZGOS → Cómo repetirlo](../docs/HALLAZGOS.md#cómo-repetirlo)).
+
+**Qué activa cada flavor** está en un solo lugar, `lib/app/arranque.dart` (`Arranque.pantalla` en `app.dart`, `Arranque.segundoPlano` en `segundo_plano.dart`), que además inicia Supabase con las mismas opciones en los dos motores (`iniciarSupabase`); `arranque_test.dart` comprueba que recolección no active ni el registro ni la actualización dentro de la app, y que Supabase reciba el cliente que anota. En Kotlin, la decisión de instalar (`decidirInstalacion`, en el `InstaladorChannel.kt` de dev) y la respuesta que recibe Dart (`respuestaParaDart`) se prueban en la JVM con `DecisionInstalacionTest.kt`: no instala una APK de otra app y pide el permiso antes de abrir el instalador.
+
 ## Uso
 
 ```powershell

@@ -3,7 +3,12 @@ from datetime import timedelta
 import pandas as pd
 from conftest import DUENO, LUNES, OTRO, uso
 
-from contextapp_ml.conjuntos import armar_conjuntos, asignar_division
+from contextapp_ml.conjuntos import (
+    armar_conjuntos,
+    asignar_division,
+    asignar_escenario,
+    simulacros_validos,
+)
 
 
 def usos_de(filas):
@@ -69,8 +74,9 @@ def test_impostores_sin_las_categorias_que_el_dueno_no_usa():
 
 
 def test_simulacros_solo_en_su_escenario_y_nunca_en_entrenamiento():
-    inicio_a = LUNES + timedelta(days=30, hours=15)
-    inicio_b = LUNES + timedelta(days=31, hours=15)
+    # Días 26 y 27 del dueño: dentro de la ventana de simulacros (24 a 30).
+    inicio_a = LUNES + timedelta(days=25, hours=15)
+    inicio_b = LUNES + timedelta(days=26, hours=15)
     simulados = [
         uso(DUENO, inicio_a + timedelta(minutes=5), "banca", origen="simulacro"),
         uso(DUENO, inicio_b + timedelta(minutes=5), "banca", origen="simulacro"),
@@ -148,3 +154,128 @@ def test_las_categorias_del_dueno_salen_solo_de_su_entrenamiento():
     ajenos = [uso(OTRO, LUNES + timedelta(days=30, hours=16), "compras")]
     conjuntos = armar_conjuntos(usos_de(del_dueno + ajenos), SIN_SIMULACROS, DUENO)
     assert (conjuntos["prueba_cruzados"]["etiqueta"] == 1).sum() == 0
+
+
+# --- Ventana de simulacros (#42, S13): días 24 a 30 del dueño y hasta 60 min.
+
+
+def _simulacro(participante, dia, minutos=30, hora=15, escenario="A", cerrado=True):
+    """Un simulacro que empieza el día `dia` del participante (el día 1 es LUNES)."""
+    inicio = LUNES + timedelta(days=dia - 1, hours=hora)
+    return {
+        "participante_id": participante,
+        "escenario": escenario,
+        "iniciado_en": pd.Timestamp(inicio),
+        "terminado_en": pd.Timestamp(inicio + timedelta(minutes=minutos)) if cerrado else pd.NaT,
+    }
+
+
+def _validos(*simulacros, inicios=None):
+    if inicios is None:
+        inicios = pd.Series({DUENO: pd.Timestamp(LUNES)})
+    return simulacros_validos(pd.DataFrame(list(simulacros)), inicios)
+
+
+def test_solo_cuentan_los_simulacros_de_los_dias_24_a_30():
+    dias = [1, 2, 23, 24, 27, 30, 31]
+    validos = _validos(*[_simulacro(DUENO, d) for d in dias])
+    empezados = (pd.to_datetime(validos["iniciado_en"]).dt.tz_convert("America/Lima") - pd.Timestamp(LUNES)).dt.days + 1
+    assert sorted(empezados) == [24, 27, 30]
+
+
+def test_el_dia_se_cuenta_en_hora_de_lima():
+    # 23:30 en Lima del día 23 es el día 24 en UTC: no cuenta.
+    tarde = _simulacro(DUENO, 23, hora=23, minutos=20)
+    tarde["iniciado_en"] += pd.Timedelta(minutes=30)
+    tarde["terminado_en"] += pd.Timedelta(minutes=30)
+    assert _validos(tarde).empty
+    # 00:10 en Lima del día 24 todavía es el día 24 en Lima: cuenta.
+    temprano = _simulacro(DUENO, 24, hora=0, minutos=20)
+    temprano["iniciado_en"] += pd.Timedelta(minutes=10)
+    temprano["terminado_en"] += pd.Timedelta(minutes=10)
+    assert len(_validos(temprano)) == 1
+
+
+def test_cuentan_los_de_hasta_60_minutos_el_tope_de_la_app():
+    # Uno olvidado lo cierra la app a los 60 min justos: es válido.
+    validos = _validos(
+        _simulacro(DUENO, 25, minutos=59),
+        _simulacro(DUENO, 26, minutos=60),
+        _simulacro(DUENO, 27, minutos=61),
+        _simulacro(DUENO, 28, minutos=90),
+    )
+    duraciones = list(validos["terminado_en"] - validos["iniciado_en"])
+    assert duraciones == [pd.Timedelta(minutes=59), pd.Timedelta(minutes=60)]
+
+
+def test_un_simulacro_abierto_o_con_las_horas_al_reves_no_cuenta():
+    al_reves = _simulacro(DUENO, 25)
+    al_reves["terminado_en"] = al_reves["iniciado_en"] - pd.Timedelta(minutes=5)
+    assert _validos(_simulacro(DUENO, 25, cerrado=False), al_reves).empty
+
+
+def test_sin_dia_1_del_dueno_el_simulacro_no_cuenta():
+    assert _validos(_simulacro(OTRO, 25)).empty
+
+
+def test_cada_simulacro_cuenta_desde_su_propio_dueno():
+    inicios = pd.Series({DUENO: pd.Timestamp(LUNES), OTRO: pd.Timestamp(LUNES + timedelta(days=10))})
+    # Día 25 del calendario de DUENO es el día 15 de OTRO: el de OTRO no cuenta.
+    validos = _validos(_simulacro(DUENO, 25), _simulacro(OTRO, 25), inicios=inicios)
+    assert list(validos["participante_id"]) == [DUENO]
+
+
+def test_sin_simulacros_no_falla():
+    vacio = pd.DataFrame(columns=["participante_id", "escenario", "iniciado_en", "terminado_en"])
+    assert simulacros_validos(vacio, pd.Series(dtype="object")).empty
+
+
+def test_un_simulacro_del_dia_2_no_entra_a_la_prueba():
+    """El caso de S13: P15, P21 y P22 abrieron simulacros en su día 1 o 2."""
+    temprano = LUNES + timedelta(days=1, hours=15)
+    usos = usos_de(un_mes(DUENO) + [uso(DUENO, temprano + timedelta(minutes=5), "banca", origen="simulacro")])
+    sims = pd.DataFrame([_simulacro(DUENO, 2)])
+    assert asignar_escenario(usos, sims).isna().all()
+    c = armar_conjuntos(usos, sims, DUENO)
+    assert (c["prueba_A"]["etiqueta"] == 1).sum() == 0
+
+
+def test_la_ventana_usa_el_inicio_oficial_del_participante():
+    # Inicio oficial 5 días después del primer uso: el día 26 por calendario es su día 21.
+    usos = usos_de(un_mes(DUENO))
+    sims = pd.DataFrame([_simulacro(DUENO, 26)])
+    participantes = pd.DataFrame(
+        {"participante_id": [DUENO], "inicio_recoleccion": [pd.Timestamp(LUNES + timedelta(days=5))]}
+    )
+    sim_uso = usos_de([uso(DUENO, LUNES + timedelta(days=25, hours=15, minutes=5), "banca", origen="simulacro")])
+    todos = pd.concat([usos, sim_uso], ignore_index=True)
+    assert asignar_escenario(todos, sims).notna().sum() == 1, "sin metadatos: día 26, cuenta"
+    assert asignar_escenario(todos, sims, participantes).notna().sum() == 0, "con inicio oficial: día 21, no cuenta"
+
+
+def test_sin_ningun_dia_1_no_falla_y_no_cuenta_nada():
+    sin_inicios = pd.Series(dtype="datetime64[ns, America/Lima]")
+    assert simulacros_validos(pd.DataFrame([_simulacro(DUENO, 26)]), sin_inicios).empty
+    abiertos = pd.DataFrame([_simulacro(DUENO, 26, cerrado=False)])
+    assert simulacros_validos(abiertos, sin_inicios).empty
+    # Solo eventos de simulacro, sin uso real ni metadatos: nadie tiene día 1.
+    solo_simulacro = usos_de([uso(DUENO, LUNES + timedelta(days=25, hours=15, minutes=5), "banca", origen="simulacro")])
+    assert asignar_escenario(solo_simulacro, pd.DataFrame([_simulacro(DUENO, 26)])).isna().all()
+
+
+def test_sin_usos_no_falla():
+    vacios = usos_de(un_mes(DUENO)).iloc[0:0]
+    assert asignar_escenario(vacios, pd.DataFrame([_simulacro(DUENO, 26)])).empty
+
+
+def test_armar_conjuntos_usa_el_inicio_oficial_para_los_simulacros():
+    usos = usos_de(un_mes(DUENO))
+    sim_uso = usos_de([uso(DUENO, LUNES + timedelta(days=25, hours=15, minutes=5), "banca", origen="simulacro")])
+    todos = pd.concat([usos, sim_uso], ignore_index=True)
+    sims = pd.DataFrame([_simulacro(DUENO, 26)])
+    participantes = pd.DataFrame(
+        {"participante_id": [DUENO], "inicio_recoleccion": [pd.Timestamp(LUNES + timedelta(days=5))]}
+    )
+    assert (armar_conjuntos(todos, sims, DUENO)["prueba_A"]["etiqueta"] == 1).sum() == 1
+    con_oficial = armar_conjuntos(todos, sims, DUENO, participantes)
+    assert (con_oficial["prueba_A"]["etiqueta"] == 1).sum() == 0, "con inicio oficial es su día 21"

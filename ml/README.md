@@ -99,7 +99,7 @@ Estado y limitaciones locales: [ENTREGA_JUAN.md](../docs/apoyo/ENTREGA_JUAN.md#e
 - **Los datos reales nunca entran a git.** Van en `ml/datos/`. Con 20+ participantes y coordenadas, un parquet subido por error es una brecha de datos personales (Ley 29733), no un descuido.
 - **Ninguna variable usa la identidad de la app** (paquete ni *hash*). Si se usara, un impostor cruzado se delataría solo por tener apps distintas y el modelo aprendería a reconocer *otro celular*, no *otra persona* ([PLAN §9.2](../docs/PLAN.md#92-variables)).
 - **División temporal, nunca aleatoria:** de 30 días, 16 entrenar, 7 validar y fijar umbrales, 7 probar. Lo anterior al día 1 de cada participante se quita al limpiar (`recortar_al_inicio`). La escala de variables y el remuestreo se ajustan **solo** con los datos de entrenamiento.
-- Los eventos con `origen: prueba` se excluyen. Los de `origen: simulacro` **no**: son los conjuntos de prueba A y B.
+- Los eventos con `origen: prueba` se excluyen. Los de `origen: simulacro` **no**: son los conjuntos de prueba A y B, pero solo los de un simulacro válido (`simulacros_validos` en `conjuntos.py`): cerrado, de hasta 60 min (el tope de la app) y empezado entre el día 24 y el 30 de su dueño, la ventana que exige la `0021`. No es idéntica: la `0021` mira la hora del servidor y `ml/` la de `iniciado_en`, que es la del celular (el servidor le tolera hasta 1 h de diferencia). Un reloj atrasado cerca de la medianoche puede dejar fuera un simulacro bueno, nunca meter uno inválido. Los que se abrieron antes, probando la app (S13), quedan fuera.
 - Todo resultado se reporta **por participante y por escenario**, con media ± desviación entre participantes. Nunca solo el promedio.
 - La *accuracy* se reporta porque la pide el profesor, pero **no elige el modelo** ([PLAN §9.6](../docs/PLAN.md#96-métricas)).
 
@@ -244,6 +244,28 @@ su escalado y comprueba sus puntajes contra ONNX Runtime CPU antes de escribirlo
 Soporta las siete variantes de `modelos.py`, incluyendo kNN y autoencoder.
 La entrada es float32; el puntaje de salida usa float64 para preservar la
 precisión de kNN en casos con pocos ejemplos y distancias grandes.
+
+Antes, cada corte se congela con `contextapp_ml.congelar` (`--corte` y
+`--codigos` del grupo): extracción en `datos/corte_<fecha>/`, huellas `sha256` y
+registro, y `--verificar` para comprobar que nadie la tocó. Detalle en el
+[protocolo de congelamiento](../docs/PROTOCOLO_CONGELAMIENTO_JUAN.md#extracción-y-trazabilidad).
+
+Para publicarlo, `exportar_carpeta` deja en una carpeta `modelo.onnx` y
+`manifiesto.json` según [`manifiesto_modelo.v1`](../contracts/archivos/manifiesto_modelo.v1.json)
+(decisión H), que es lo que lee `registro_svc.publicar`:
+
+```python
+exportar_carpeta(modelo, "ml/datos/modelos/P02", vectores,
+                 participante_id=uuid, version="2026-12-03-ltm", grupo="LTM",
+                 umbral_medio=p95, umbral_alto=p99, metricas=metricas,
+                 corte="2026-12-03", commit="<commit del código>")
+```
+
+Valida todo antes de escribir (uuid, versión, umbrales finitos con el alto ≥
+el medio, corte como fecha, commit), así que con un dato inválido no queda
+ningún archivo nuevo; escribe el manifiesto al final. Una métrica que no se
+pudo calcular (NaN) queda como `null`, porque NaN no es JSON. La carpeta va
+dentro de `ml/datos/`: no entra a git.
 
 En [paridad/README.md](paridad/README.md) están el contrato, 200 vectores
 sintéticos y siete modelos de demostración. La comprobación Python–ONNX forma

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config.dart';
 import '../core/entorno.dart';
@@ -11,8 +10,10 @@ import '../datos/remoto/participantes.dart';
 import '../datos/remoto/publicador_eventos.dart';
 import '../datos/remoto/sesion_compartida.dart';
 import '../datos/remoto/simulacros_remoto.dart';
+import '../servicios/actualizacion_en_app.dart';
 import '../servicios/onboarding.dart';
 import '../servicios/privacidad.dart';
+import 'arranque.dart';
 import '../servicios/simulacros.dart';
 import '../servicios/sincronizador.dart';
 import '../ui/comun/con_aviso_actualizacion.dart';
@@ -26,24 +27,17 @@ export '../servicios/segundo_plano.dart' show sincronizarEnSegundoPlano;
 
 Future<void> arrancar(Entorno entorno) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Solo dev: registro de la sesión y actualizar dentro de la app.
+  final arranque = Arranque.pantalla(entorno);
   // Sin configuración la app arranca igual y lo dice en pantalla, en vez de
   // cerrarse: un `flutter run` sin env.json es el error más probable en local.
-  if (Config.tieneSupabase) {
-    await Supabase.initialize(
-      url: Config.supabaseUrl,
-      publishableKey: Config.supabasePublishableKey,
-      // La sesión la renueva SesionCompartida, no un temporizador por motor.
-      authOptions: FlutterAuthClientOptions(
-        autoRefreshToken: false,
-        localStorage: AlmacenSesion.paraUrl(Config.supabaseUrl),
-      ),
-    );
-  }
+  if (Config.tieneSupabase) await arranque.iniciarSupabase();
   runApp(
     ContextApp(
       entorno: entorno,
       inicio: Config.tieneSupabase ? _flujo(entorno) : null,
       comprobarActualizacion: Config.tieneSupabase ? Actualizaciones().comprobar : null,
+      actualizarEnApp: arranque.actualizarEnApp,
     ),
   );
 }
@@ -73,8 +67,18 @@ Widget _flujo(Entorno entorno) {
   );
 }
 
+/// Una sola para toda la vida de la app: los diálogos de actualización se
+/// abren desde encima del Navigator (`builder`) y lo necesitan.
+final _navegador = GlobalKey<NavigatorState>();
+
 class ContextApp extends StatelessWidget {
-  const ContextApp({super.key, required this.entorno, this.inicio, this.comprobarActualizacion});
+  const ContextApp({
+    super.key,
+    required this.entorno,
+    this.inicio,
+    this.comprobarActualizacion,
+    this.actualizarEnApp,
+  });
 
   final Entorno entorno;
 
@@ -84,10 +88,15 @@ class ContextApp extends StatelessWidget {
   /// Nulo sin Supabase: no hay `app_config` que consultar.
   final Future<ActualizacionDisponible?> Function()? comprobarActualizacion;
 
+  /// Solo dev: descargar e instalar sin salir de la app. Nulo en recolección,
+  /// que abre la APK en el navegador.
+  final ActualizacionEnApp? actualizarEnApp;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'ContextApp',
+      navigatorKey: _navegador,
       // La cinta "DEBUG" ocuparía la misma esquina que la cinta DEV.
       debugShowCheckedModeBanner: false,
       theme: temaContextApp(),
@@ -99,6 +108,8 @@ class ContextApp extends StatelessWidget {
             : ConAvisoActualizacion(
                 comprobar: comprobar,
                 abrir: CapturaNativa().abrirEnlace,
+                enApp: actualizarEnApp,
+                navegador: _navegador,
                 child: child!,
               );
         return entorno == Entorno.dev

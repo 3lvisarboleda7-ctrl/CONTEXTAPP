@@ -1,0 +1,35 @@
+name: Infra
+
+# Pruebas de los scripts de la PC que no necesitan la Fase 1 prendida.
+# test_sesiones_caidas.sh levanta un Postgres desechable con Docker y prueba el
+# aviso de sesiones caídas de proyecto.ps1 (S16): la consulta, el mensaje (con
+# pwsh, que viene en el runner) y que lo llamen `prender` y `estado`.
+# No usa secretos ni toca Supabase.
+
+on:
+  push:
+    branches: [main, recoleccion]
+    paths:
+      - "infra/proyecto.ps1"
+      - "infra/test_sesiones_caidas.sh"
+      - ".github/workflows/infra.yml"
+  pull_request:
+    paths:
+      - "infra/proyecto.ps1"
+      - "infra/test_sesiones_caidas.sh"
+      - ".github/workflows/infra.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sesiones-caidas:
+    name: Aviso de sesiones caídas
+    # Fijo, no ubuntu-latest: ese alias pasa a Ubuntu 26 el 2026-10-19, en plena recolección.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Prueba de infra/test_sesiones_caidas.sh
+        run: bash infra/test_sesiones_caidas.sh

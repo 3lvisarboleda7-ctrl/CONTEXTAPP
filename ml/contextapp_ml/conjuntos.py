@@ -62,14 +62,57 @@ def asignar_division(
     return division
 
 
-def asignar_escenario(usos: pd.DataFrame, simulacros: pd.DataFrame) -> pd.Series:
+VENTANA_SIMULACRO = (24, 30)
+# El tope de la app (`topeSimulacro` en mobile/lib/dominio/modelos/simulacro.dart):
+# si el dueño se olvida de terminarlo, la app lo cierra a los 60 min justos, y
+# ese simulacro es válido.
+DURACION_MAXIMA_SIMULACRO = pd.Timedelta(minutes=60)
+
+
+def simulacros_validos(simulacros: pd.DataFrame, inicios: pd.Series) -> pd.DataFrame:
+    """Los simulacros que cuentan para la evaluación (#42, hallazgo S13).
+
+    Cerrados, de hasta 60 min (el tope de la app) y empezados entre el día 24
+    y el 30 de su dueño, contando desde su inicio oficial ([inicios], por
+    participante): la misma ventana de días que exige la `0021` en el servidor.
+    Sin ella, los que se abrieron probando la app en el día 1 o 2 entraban a
+    `prueba_A` y `prueba_B` como si fueran de un impostor. Un simulacro cuyo
+    dueño no tiene día 1 no se puede ubicar y no cuenta.
+    """
+    cerrados = simulacros[simulacros["terminado_en"].notna()]
+    if cerrados.empty:
+        return cerrados
+    # Con un diccionario y no con la Series: mapear con una Series de fechas
+    # vacía (nadie tiene día 1) lanza TypeError en pandas.
+    por_participante = {str(k): v for k, v in inicios.items()}
+    inicio = pd.to_datetime(cerrados["participante_id"].astype(str).map(por_participante), utc=True)
+    iniciado = pd.to_datetime(cerrados["iniciado_en"], utc=True)
+    terminado = pd.to_datetime(cerrados["terminado_en"], utc=True)
+    dia = (dia_lima(iniciado) - inicio).dt.days + 1
+    duracion = terminado - iniciado
+    validos = (
+        inicio.notna()
+        & dia.between(*VENTANA_SIMULACRO)
+        & (duracion >= pd.Timedelta(0))
+        & (duracion <= DURACION_MAXIMA_SIMULACRO)
+    )
+    return cerrados[validos.fillna(False).astype(bool)]
+
+
+def asignar_escenario(
+    usos: pd.DataFrame, simulacros: pd.DataFrame, participantes: pd.DataFrame | None = None
+) -> pd.Series:
     """El escenario del simulacro en el que cayó cada evento de simulacro; nulo si ninguno.
 
-    Un simulacro sin cerrar no delimita nada y sus eventos quedan sin escenario.
+    Solo delimitan los simulacros válidos ([simulacros_validos]): uno sin
+    cerrar, demasiado largo o fuera de los días 24 a 30 deja sus eventos sin
+    escenario, y así no entran a ningún conjunto de prueba.
     """
     escenario = pd.Series(None, index=usos.index, dtype="object")
     es_sim = usos["origen"] == "simulacro"
-    cerrados = simulacros[simulacros["terminado_en"].notna()]
+    if usos.empty:
+        return escenario
+    cerrados = simulacros_validos(simulacros, inicios_recoleccion(usos, participantes))
     for s in cerrados.itertuples():
         dentro = (
             es_sim
@@ -92,7 +135,7 @@ def armar_conjuntos(
     usos = usos.assign(
         participante_id=usos["participante_id"].astype(str),
         division=asignar_division(usos, participantes),
-        escenario=asignar_escenario(usos, simulacros),
+        escenario=asignar_escenario(usos, simulacros, participantes),
         dia=dia_lima(usos["abierta_en"]),
     )
     dueno_id = str(dueno_id)
