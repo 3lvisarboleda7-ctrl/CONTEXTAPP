@@ -160,8 +160,12 @@ async def _evaluacion(
                 s.participante,
             ),
         )
-    except psycopg.errors.IntegrityError as e:
-        # Una regla de la tabla: reintentar no lo arregla. A la DLQ, para mirarlo.
+    except (psycopg.errors.IntegrityError, psycopg.errors.DataError) as e:
+        # Una regla de la tabla, o un valor que la columna no puede guardar (un
+        # puntaje de 400 cifras cumple el contrato, que no le pone máximo):
+        # reintentar no lo arregla. A la DLQ, para mirarlo, y no a la cola, donde
+        # se reintentaría cada 5 s para siempre (el delivery-limit no frena un nack
+        # con requeue).
         raise Permanente(f"eventos_riesgo rechazó {s}: {e.diag.message_primary}") from e
     if cur.rowcount == 1:
         EVALUACIONES.labels(s.campo("modo"), s.campo("accion"), s.origen).inc()

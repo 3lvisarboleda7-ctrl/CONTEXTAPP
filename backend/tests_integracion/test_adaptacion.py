@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from adaptacion_svc import consumidor
@@ -125,6 +125,47 @@ async def test_lo_que_la_tabla_rechaza_va_a_la_dlq_sin_marcar(base, datos, alta)
             await cur.execute("alter table public.eventos_riesgo drop constraint prueba_rechaza")
     assert await filas_riesgo(datos, alta) == []
     assert not await marcado(base, crudo)
+
+
+async def test_un_puntaje_que_la_columna_no_puede_guardar_va_a_la_dlq(base, datos, alta):
+    # El contrato pide number >= 0 sin máximo, y en Supabase un 1e400 del celular
+    # pasa por jsonb como un entero de 401 cifras: no es pasajero, no se reintenta.
+    crudo = evaluado(alta, puntaje=10**400)
+    with pytest.raises(Permanente, match="eventos_riesgo rechazó"):
+        await atender(base, datos, crudo)
+    assert await filas_riesgo(datos, alta) == []
+    assert not await marcado(base, crudo)
+
+
+async def test_el_origen_se_guarda_tal_cual_en_eventos_riesgo(base, datos, alta):
+    # De ahí sale el FRR de campo: un simulacro guardado como real lo contaminaría.
+    for origen in ("real", "simulacro", "prueba"):
+        await atender(base, datos, evaluado(alta, origen=origen))
+    assert sorted(f[6] for f in await filas_riesgo(datos, alta)) == ["prueba", "real", "simulacro"]
+
+
+async def test_la_hora_es_la_del_celular_y_no_la_de_llegada(base, datos, alta):
+    crudo = evaluado(alta)
+    llegada = (LUNES + timedelta(hours=10)).astimezone(UTC)
+    crudo["recibidoen"] = llegada.isoformat().replace("+00:00", "Z")
+    await atender(base, datos, crudo)
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "select ocurrido_en from public.eventos_riesgo where participante_id = %s", (alta,)
+        )
+        assert await cur.fetchall() == [(LUNES,)]
+
+
+async def test_en_sombra_y_en_pausa_cuenta_lo_que_habria_pedido_el_pin(base, datos, alta):
+    # El launcher dejó pasar, pero el nivel medio habría pedido el PIN: la tasa
+    # mide al modelo, no lo que hizo el launcher en ese modo.
+    for modo in ("sombra", "pausado"):
+        await atender(base, datos, evaluado(alta, modo=modo, nivel="medio", accion="permitio"))
+    async with base.cursor() as cur:
+        await cur.execute(
+            "select con_pin from adaptacion.evaluaciones where participante = %s", (alta,)
+        )
+        assert await cur.fetchall() == [(True,), (True,)]
 
 
 async def test_fui_yo_responde_la_evaluacion_y_la_primera_respuesta_manda(base, datos, alta):
