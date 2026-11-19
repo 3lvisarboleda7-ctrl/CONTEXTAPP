@@ -48,13 +48,13 @@ jobs:
           cache-dependency-glob: "ml/uv.lock"
 
       - name: Sincronizar las dependencias fijadas
-        run: uv sync --locked
+        run: uv sync --locked --extra interpretabilidad
 
       - name: Revisar el código
         run: uv run --locked ruff check .
 
       - name: Probar ML y paridad Python-ONNX con datos sinteticos
-        run: uv run --locked python -m pytest tests -q
+        run: uv run --locked --extra interpretabilidad python -m pytest tests -q
 
       - name: Comprobar los comandos de ML
         run: |
@@ -62,3 +62,5 @@ jobs:
           uv run --locked python -m contextapp_ml.paridad --help
           uv run --locked python -m contextapp_ml.ablacion_h1 --help
           uv run --locked python -m contextapp_ml.analisis_h2 --help
+          uv run --locked python -m contextapp_ml.pipeline --help
+          uv run --locked python -m contextapp_ml.experimento_movimiento --help

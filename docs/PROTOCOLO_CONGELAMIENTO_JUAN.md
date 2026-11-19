@@ -3,6 +3,12 @@
 Preparado el 07/11/2026. **Procedimiento pendiente de ejecutar con el dataset
 real congelado**. No contiene resultados ni afirma que las hipótesis se cumplan.
 
+Desde el 17/11, [el pipeline de Juan](PIPELINE_JUAN.md) conecta esos pasos,
+selecciona solo con validación y prepara los análisis. Exige un corte verificado
+para la corrida oficial; el modo exploratorio queda separado y explícito.
+Sigue pendiente acordar con Elvis la gracia de tres días de eventos atrasados
+antes de confirmar las fechas de los cortes.
+
 ## Cortes del plan 2.3
 
 | Corte | Grupo | Uso |

@@ -1,0 +1,86 @@
+import json
+import sys
+from pathlib import Path
+
+import nbformat
+import pandas as pd
+import pytest
+from nbclient import NotebookClient
+from test_pipeline import PARTICIPANTES, tablas
+
+from contextapp_ml import cuadernos
+from contextapp_ml.modelos import ALGORITMOS
+
+ML = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(scope="module")
+def datos_cuadernos(tmp_path_factory):
+    destino = tmp_path_factory.mktemp("datos_cuadernos")
+    codigos = {pid: codigo for pid, codigo, _ in PARTICIPANTES}
+    for nombre, tabla in tablas().items():
+        tabla = tabla.assign(codigo=tabla["participante_id"].map(codigos))
+        for codigo, parte in tabla.groupby("codigo"):
+            carpeta = destino / codigo
+            carpeta.mkdir(exist_ok=True)
+            parte.to_parquet(carpeta / f"{nombre}.parquet", index=False)
+    return destino
+
+
+def test_siete_cuadernos_versionados_sin_salidas():
+    assert {p.stem for p in (ML / "notebooks").glob("*.ipynb")} == set(ALGORITMOS)
+    for p in (ML / "notebooks").glob("*.ipynb"):
+        nb = nbformat.read(p, as_version=4)
+        nbformat.validate(nb)
+        for celda in nb.cells:
+            if celda.cell_type == "code":
+                assert celda.outputs == [] and celda.execution_count is None
+
+
+@pytest.mark.parametrize("algoritmo", ALGORITMOS)
+def test_cada_cuaderno_corre_de_cero_con_datos_sinteticos(
+    algoritmo, datos_cuadernos, tmp_path, monkeypatch
+):
+    kernel = tmp_path / "jupyter/kernels/contextapp-prueba"
+    kernel.mkdir(parents=True)
+    (kernel / "kernel.json").write_text(json.dumps({
+        "argv": [sys.executable, "-m", "ipykernel_launcher", "-f", "{connection_file}"],
+        "display_name": "ContextApp prueba", "language": "python",
+    }), encoding="utf8")
+    monkeypatch.setenv("JUPYTER_PATH", str(tmp_path / "jupyter"))
+    monkeypatch.setenv("JUPYTER_RUNTIME_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setenv("IPYTHONDIR", str(tmp_path / "ipython"))
+    monkeypatch.setenv("CONTEXTAPP_DATOS", str(datos_cuadernos))
+    monkeypatch.setenv("CONTEXTAPP_EXPLORATORIO", "1")
+    nb = nbformat.read(ML / "notebooks" / f"{algoritmo}.ipynb", as_version=4)
+    ejecutado = NotebookClient(nb, kernel_name="contextapp-prueba", timeout=180,
+                              resources={"metadata": {"path": str(ML)}}).execute()
+    codigos = [c for c in ejecutado.cells if c.cell_type == "code"]
+    assert all(c.execution_count is not None for c in codigos)
+    assert codigos[-1].outputs  # El display contiene métricas; no se guarda el cuaderno ejecutado.
+
+
+def test_cuadernos_aplican_m3_y_modo_exploratorio(datos_cuadernos, monkeypatch):
+    r = cuadernos.evaluar_algoritmo("knn", datos=datos_cuadernos, exploratorio=False)
+    assert set(r["estado_muestra"]) == {"validez_plan"}
+    assert set(r["algoritmo"]) == {"knn"}
+    assert "participante_id" not in r.columns
+    monkeypatch.setenv("CONTEXTAPP_EXPLORATORIO", "1")
+    r = cuadernos.evaluar_algoritmo("knn", datos=datos_cuadernos)
+    assert set(r["estado_muestra"]) == {"exploratorio"}
+    assert set(r["grupo"]) == {"T", "LT", "LTM"}
+
+
+def test_cuadernos_rechazan_datos_ausentes_y_algoritmos_ajenos(tmp_path):
+    with pytest.raises(ValueError, match="dataset"):
+        cuadernos.evaluar_algoritmo("knn", datos=tmp_path)
+    with pytest.raises(ValueError, match="desconocido"):
+        cuadernos.evaluar_algoritmo("xgboost", datos=tmp_path)
+
+
+def test_cuadernos_no_miden_retirados_ni_los_usan_como_impostores(monkeypatch):
+    t = tablas()
+    t["participantes"]["retirado_en"] = pd.Timestamp("2026-12-02", tz="America/Lima")
+    monkeypatch.setattr(cuadernos, "leer", lambda p: t)
+    r = cuadernos.evaluar_algoritmo("knn", datos="inventados", exploratorio=True)
+    assert r.empty
