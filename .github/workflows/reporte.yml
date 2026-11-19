@@ -68,6 +68,12 @@ jobs:
         with:
           enable-cache: true
 
+      # Antes de pytest: test_reporte.py importa reporte.py, que al importarse exige
+      # Times New Roman o Liberation Serif (mismas medidas; la primera solo está en
+      # la PC, con Windows) y sin ninguna corta pytest entero.
+      - name: Fuente para el PDF
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation
+
       # Incluye la prueba de que ningún .ipynb del repo tiene resultados, las
       # consultas de movilidad contra el Postgres de arriba (sin la URL se saltarían)
       # y las figuras de movilidad (sin matplotlib se saltarían).
@@ -98,11 +104,7 @@ jobs:
           test -s salida/ejecutado.ipynb
 
       # El PDF completo, que antes no corría en ningún lado: el 11/11 se caía con
-      # todos en su día 1 y con listas vacías. Liberation Serif tiene las mismas
-      # medidas que Times New Roman, que solo está en la PC (Windows).
-      - name: Fuente para el PDF
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation
-
+      # todos en su día 1 y con listas vacías.
       # normal; dia1: todos en su día 1; termino: alguien cumplió sus 30 días;
       # nadie: ninguno con día 1; tope: el 17/12, con el corte del 15/12.
       - name: Armar el PDF en siete escenarios y revisar su texto

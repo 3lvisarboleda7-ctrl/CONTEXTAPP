@@ -22,6 +22,10 @@ def test_rango_con_cifras_distintas():
     assert rp.rango({"P01": 6.0, "P02": 30.0}, km) == ("6,0 km (P01)", "30,0 km (P02)", None)
 
 
+def test_rango_ordena_por_la_cifra_y_no_por_el_codigo():
+    assert rp.rango({"P01": 30.0, "P02": 6.0}, km) == ("6,0 km (P02)", "30,0 km (P01)", None)
+
+
 def test_rango_con_un_empate_al_redondear_no_arma_un_rango():
     # 6,0 y 6,04 se ven iguales en el PDF: no hay una diferencia que contar.
     assert rp.rango({"P01": 6.0, "P02": 6.04}, km) == ("6,0 km", None, "P01 y P02")
