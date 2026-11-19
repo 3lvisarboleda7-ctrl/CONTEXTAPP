@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -131,6 +132,38 @@ async def test_un_puntaje_que_la_columna_no_puede_guardar_va_a_la_dlq(base, dato
     # El contrato pide number >= 0 sin máximo, y en Supabase un 1e400 del celular
     # pasa por jsonb como un entero de 401 cifras: no es pasajero, no se reintenta.
     crudo = evaluado(alta, puntaje=10**400)
+    with pytest.raises(Permanente, match="puntaje no finito"):
+        await atender(base, datos, crudo)
+    assert await filas_riesgo(datos, alta) == []
+    assert not await marcado(base, crudo)
+
+
+async def test_un_puntaje_decimal_que_se_vuelve_infinito_va_a_la_dlq(base, datos, alta):
+    # jsonb guarda el decimal exacto; al pasar a float sale inf, que la columna
+    # sí aceptaría. Debe correr la misma suerte que el entero de 401 cifras.
+    crudo = evaluado(alta)
+    texto = json.dumps(crudo).replace('"puntaje": 0.73', '"puntaje": 1' + "0" * 400 + ".5")
+    assert texto != json.dumps(crudo)
+    with pytest.raises(Permanente, match="puntaje no finito"):
+        await consumidor.procesar(base, datos, sb.leer(texto), LOG)
+    assert await filas_riesgo(datos, alta) == []
+    assert not await marcado(base, crudo)
+
+
+@pytest.mark.parametrize("hora", ["0001-01-01T00:00:00Z", "9999-12-31T23:59:59-10:00"])
+async def test_una_hora_sin_dia_en_lima_va_a_la_dlq_sin_tocar_supabase(base, datos, alta, hora):
+    # Si Supabase la guardara y la PC no pudiera contarla, se reintentaría para siempre.
+    crudo = evaluado(alta)
+    crudo["time"] = hora
+    with pytest.raises(Permanente, match="no tiene día"):
+        await atender(base, datos, crudo)
+    assert await filas_riesgo(datos, alta) == []
+    assert not await marcado(base, crudo)
+
+
+async def test_un_texto_que_la_base_no_guarda_va_a_la_dlq(base, datos, alta):
+    # El contrato acepta un NUL en modeloVersion; Postgres no lo guarda en un texto.
+    crudo = evaluado(alta, modeloVersion="v\x00")
     with pytest.raises(Permanente, match="eventos_riesgo rechazó"):
         await atender(base, datos, crudo)
     assert await filas_riesgo(datos, alta) == []

@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import math
 import os
 import signal
 from datetime import datetime
@@ -134,9 +135,45 @@ async def _activo(cur: AsyncCursor, participante: str) -> bool:
     return (await cur.fetchone())[0]
 
 
+def _puntaje(s: Sobre) -> float | None:
+    """El puntaje como lo guarda la columna, o Permanente si no es un número finito.
+
+    El contrato pide number >= 0 sin máximo, y jsonb guarda el decimal exacto: un
+    1e400 llega como un entero de 401 cifras (que la columna no guarda) y un
+    `1000…0.5` llega como `inf` al pasar a float (que la columna sí guardaría).
+    Los dos son imposibles, así que van a la DLQ por igual. Nulo sigue siendo nulo.
+    """
+    valor = s.campo("puntaje")
+    if valor is None:
+        return None
+    try:
+        puntaje = float(valor)
+    except OverflowError:
+        puntaje = math.inf
+    if not math.isfinite(puntaje):
+        raise Permanente(f"eventos_riesgo rechazó {s}: puntaje no finito")
+    return puntaje
+
+
+def _dia(s: Sobre):
+    """El día del evento en Lima, o Permanente si la hora no tiene día posible.
+
+    `fn_publicar_evento` acepta cualquier hora RFC 3339 que Postgres convierta, y
+    el año 1 o el 9999 con zona se salen del rango de Python al pasarlos a Lima.
+    """
+    try:
+        return s.ocurrido_en.astimezone(LIMA).date()
+    except OverflowError as e:
+        raise Permanente(f"{s}: la hora {s.ocurrido_en} no tiene día en Lima") from e
+
+
 async def _evaluacion(
     cur: AsyncCursor, s: Sobre, log: logging.Logger, pendiente: tuple | None
 ) -> str:
+    # Antes de escribir en Supabase: si la PC no puede contarla después, el
+    # mensaje se reintentaría para siempre con la fila ya guardada.
+    puntaje = _puntaje(s)
+    _dia(s)
     # Solo si el participante sigue activo: una evaluación atrasada que llega
     # después del retiro no debe revivir lo que la ingesta ya borró.
     try:
@@ -151,7 +188,7 @@ async def _evaluacion(
                 s.campo("eventoRiesgoId"),
                 s.ocurrido_en,
                 s.campo("modeloVersion"),
-                s.campo("puntaje"),
+                puntaje,
                 s.campo("nivel"),
                 s.campo("accion"),
                 s.campo("modo"),
@@ -161,11 +198,10 @@ async def _evaluacion(
             ),
         )
     except (psycopg.errors.IntegrityError, psycopg.errors.DataError) as e:
-        # Una regla de la tabla, o un valor que la columna no puede guardar (un
-        # puntaje de 400 cifras cumple el contrato, que no le pone máximo):
-        # reintentar no lo arregla. A la DLQ, para mirarlo, y no a la cola, donde
-        # se reintentaría cada 5 s para siempre (el delivery-limit no frena un nack
-        # con requeue).
+        # Una regla de la tabla, o un valor que la columna no puede guardar (p. ej.
+        # un NUL en un texto, que el contrato no prohíbe): reintentar no lo arregla.
+        # A la DLQ, para mirarlo, y no a la cola, donde se reintentaría cada 5 s
+        # para siempre (el delivery-limit no frena un nack con requeue).
         raise Permanente(f"eventos_riesgo rechazó {s}: {e.diag.message_primary}") from e
     if cur.rowcount == 1:
         EVALUACIONES.labels(s.campo("modo"), s.campo("accion"), s.origen).inc()
@@ -286,7 +322,7 @@ async def _contar(cur: AsyncCursor, s: Sobre) -> None:
         (
             s.campo("eventoRiesgoId"),
             s.participante,
-            s.ocurrido_en.astimezone(LIMA).date(),
+            _dia(s),
             s.campo("nivel") in (MEDIO, ALTO),
         ),
     )
