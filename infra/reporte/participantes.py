@@ -46,6 +46,26 @@ FUERA = "Fuera del catálogo"
 DIAS_RECOLECCION = 30
 TOPE = dt.date(2026, 12, 15)
 
+# ---- Movilidad (pedido del 12/11) ---------------------------------------------
+# Un día entra en las métricas de movilidad si es completo y tiene GPS en al
+# menos 12 horas distintas. Con menos, los kilómetros y el radio de giro miden
+# los huecos del muestreo y no a la persona. El 12/11 los días se repartían en
+# dos grupos sin nada en medio: de 13 a 24 horas con GPS, o de 1 a 8 (ahorro de
+# batería). 12, la mitad del día, cae en ese hueco. No va en el .env: es una
+# regla del método, no un umbral de aviso.
+MIN_HORAS_GPS = 12
+# Estados de un punto (extraer._GEO), en el orden de las figuras.
+ESTADOS = ["casa", "trabajo", "otro_lugar", "parada", "transito"]
+NOMBRE_ESTADO = {"casa": "Casa", "trabajo": "Trabajo o estudio", "otro_lugar": "Otro lugar habitual",
+                 "parada": "Otra parada", "transito": "En tránsito", "sin_ubicacion": "Sin ubicación"}
+HABITUALES = ("casa", "trabajo", "otro_lugar")
+# Dónde se abre una app: casa, otro lugar habitual, fuera de ellos o sin ubicación.
+LUGAR_APERTURA = ["En casa", "Trabajo u otro lugar habitual", "Fuera de lugares habituales", "Sin ubicación"]
+_GRUPO_APERTURA = {"casa": 0, "trabajo": 1, "otro_lugar": 1, "parada": 2, "transito": 2, "sin_ubicacion": 3}
+# La parte de aperturas en un lugar habitual se da con 20 aperturas con ubicación o más: con
+# menos, una sola mueve la cifra 5 puntos o más (el 12/11, P11 tenía 4 críticas y salía «100 %»).
+MIN_APERTURAS_UBICADAS = 20
+
 # ---- Privacidad de datos.json (ver anonimizar()) -----------------------------
 # Lista blanca: datos.json solo puede llevar estas tablas y estas columnas, con
 # valores sueltos (texto, número, booleano o nulo). Cualquier otra cosa detiene
@@ -79,7 +99,15 @@ ESQUEMA: dict[str, set[str]] = {
     "apps_hora_part": {"codigo", "hora", "n", "paquete", "segundos"},
     "apps_distintas": {"apps", "codigo"}, "categoria_part": {"categoria", "codigo", "criticas", "n"},
     "movimiento_part": {"actividad", "codigo", "n"}, "ultimo_envio": {"codigo", "ocurrido", "recibido"},
+    "movilidad_dia": {"codigo", "dia", "entropia", "horas_gps", "km", "lugares", "puntos", "radio_m"},
+    "estado_hora": {"codigo", "dia", "estado", "hora", "n"},
+    "aperturas_lugar": {"codigo", "dia", "es_critica", "estado", "n"},
 }
+# Tablas que se calculan con coordenadas dentro de la base (extraer.GEOMETRICAS).
+# Todos sus números son distancias, conteos o bits: nunca negativos. En el Perú
+# toda coordenada es negativa (sur y oeste), así que una consulta que por error
+# devolviera una latitud o una longitud como número se detiene aquí.
+SIN_NEGATIVOS = {"movilidad_dia", "estado_hora", "aperturas_lugar"}
 # Tablas con el nombre de la app: solo puede ir si está en el catálogo.
 # Del modelo del celular solo sale la marca, y solo si es una conocida: el
 # participante puede editar ese texto (migración 0001) y un cliente modificado
@@ -113,6 +141,7 @@ FORMATOS: dict[str, re.Pattern] = {k: re.compile(v) for k, v in {
     "paquete": r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+",  # com.UCMobile.intl; y además en el catálogo
     "nombre": r"[\w .&'+\-()]{1,60}",  # app del catálogo, p. ej. «X (Twitter)»: lo fija una migración
     "base": r"\d+(\.\d+)? (bytes|kB|MB|GB|TB|PB)",
+    "estado": r"casa|trabajo|otro_lugar|parada|transito|sin_ubicacion",
 }.items()}
 # Donde una columna significa otra cosa: en alertas, «codigo» es el tipo de alerta.
 FORMATOS_POR_TABLA: dict[tuple[str, str], re.Pattern] = {("alertas", "codigo"): re.compile(_ENUM)}
@@ -258,6 +287,9 @@ def revisar_privacidad(datos: dict) -> None:
                     raise ValueError(f"{ruta}: la columna «{k}» no está en ESQUEMA")
                 if v is not None and type(v) not in (str, int, float, bool):
                     raise ValueError(f"{ruta}: solo se permiten valores sueltos, no {type(v).__name__}")
+                if tabla in SIN_NEGATIVOS and type(v) in (int, float) and not (math.isfinite(v) and v >= 0):
+                    raise ValueError(f"{ruta}: en una tabla calculada con coordenadas, un número negativo o no "
+                                     "finito puede ser una coordenada (SIN_NEGATIVOS)")
                 texto(v, ruta, k, tabla)
 
 
@@ -470,6 +502,35 @@ def calcular(D: dict, ahora: dt.datetime) -> dict:
     distintas = {r["codigo"]: r["apps"] for r in D.get("apps_distintas", [])}
     ultimo = {r["codigo"]: dt.datetime.fromisoformat(r["recibido"]) for r in D.get("ultimo_envio", [])}
 
+    # ---- movilidad: solo días completos con GPS en MIN_HORAS_GPS horas o más.
+    # El estado por hora usa esos mismos días, para que «% en casa» y los
+    # kilómetros hablen de los mismos días.
+    mov_dias: dict[str, list[dict]] = collections.defaultdict(list)
+    for r in D.get("movilidad_dia", []):
+        c = r["codigo"]
+        if c in inicio and completo(c, d(r["dia"])) and r["horas_gps"] >= MIN_HORAS_GPS:
+            mov_dias[c].append(r)
+    validos = {c: {d(r["dia"]) for r in mov_dias[c]} for c in codigos}
+    estado_hora = {c: np.zeros((24, len(ESTADOS))) for c in codigos}
+    for r in D.get("estado_hora", []):
+        c = r["codigo"]
+        if c in estado_hora and d(r["dia"]) in validos[c] and r["estado"] in ESTADOS:
+            estado_hora[c][r["hora"], ESTADOS.index(r["estado"])] += r["n"]
+    # Las aperturas, del día 1 al último (hoy incluido): el lugar de cada una no
+    # depende de que el día tenga GPS todo el día, sino de un punto en sus 15 min
+    # previos. Las de antes del día 1 (la app guarda lo de antes del primer envío)
+    # o después del día 30 no cuentan.
+    ap_lugar = {c: {True: np.zeros(len(LUGAR_APERTURA)), False: np.zeros(len(LUGAR_APERTURA))} for c in codigos}
+    for r in D.get("aperturas_lugar", []):
+        c = r["codigo"]
+        if c in ap_lugar and inicio[c] <= d(r["dia"]) <= fin[c] and r["estado"] in _GRUPO_APERTURA:
+            ap_lugar[c][bool(r["es_critica"])][_GRUPO_APERTURA[r["estado"]]] += r["n"]
+
+    def en_habitual(v: np.ndarray) -> float | None:
+        """De las aperturas con ubicación, la parte en un lugar habitual (casa u otro); None si son pocas."""
+        con_ubicacion = v[:3].sum()
+        return float(v[:2].sum() / con_ubicacion) if con_ubicacion >= MIN_APERTURAS_UBICADAS else None
+
     filas = {}
     for c in codigos:
         R = C["resumen"][c]
@@ -490,6 +551,8 @@ def calcular(D: dict, ahora: dt.datetime) -> dict:
         horas = (ahora - ultimo[c]).total_seconds() / 3600 if c in ultimo else None
         estado = estado_envio(horas, P, R["terminado"])
         mov_c = mov[c]
+        md = mov_dias[c]
+        eh = estado_hora[c].sum(axis=0)
         filas[c] = {
             "codigo": c,
             "inicio": inicio[c],
@@ -534,6 +597,17 @@ def calcular(D: dict, ahora: dt.datetime) -> dict:
             "cambios_actividad": sum(mov_c.values()),
             "simulacros_a": simul[c].get("A", 0),
             "simulacros_b": simul[c].get("B", 0),
+            # Movilidad: medianas por día con GPS suficiente.
+            "dias_movilidad": len(md),
+            "km_dia": _mediana([r["km"] for r in md]),
+            "radio_km": _mediana([r["radio_m"] / 1000 for r in md]),
+            "lugares_dia": _mediana([r["lugares"] for r in md]),
+            "entropia": _mediana([r["entropia"] for r in md if r["entropia"] is not None]),
+            "pct_casa": float(eh[ESTADOS.index("casa")] / eh.sum()) if eh.sum() else None,
+            "pct_transito": float(eh[ESTADOS.index("transito")] / eh.sum()) if eh.sum() else None,
+            "pct_habitual": en_habitual(ap_lugar[c][True] + ap_lugar[c][False]),
+            "pct_habitual_criticas": en_habitual(ap_lugar[c][True]),
+            "criticas_ubicadas": int(ap_lugar[c][True][:3].sum()),
         }
 
     # Días completos con datos de cada día de la semana, para promediar por hora.
@@ -551,7 +625,7 @@ def calcular(D: dict, ahora: dt.datetime) -> dict:
         "dias_con_uso": dias_con_uso, "dias_semana": dias_semana,
         "apps": apps, "apps_seg": apps_seg, "apps_crit": apps_crit, "apps_hora": apps_hora,
         "dias_catalogo": dias_catalogo, "categorias": categorias, "catalogo_desde": desde,
-        "parametros": P,
+        "parametros": P, "estado_hora": estado_hora, "aperturas_lugar": ap_lugar,
         "sin_inicio": sorted(p["codigo"] for p in D["participantes"]
                              if p["consentimiento"] and not p["inicio"] and not p["retirado"]),
     }
@@ -608,6 +682,23 @@ def uso_apps_global(M: dict, apps: list[str]) -> tuple[list[float], list[float]]
         mi.append(float(np.mean([M["apps_seg"][c].get(a, 0) / 60 / M["dias_catalogo"][c]
                                  for c in M["codigos"]])))
     return ap, mi
+
+
+def matriz_estados(M: dict, c: str) -> np.ndarray:
+    """Hora × ESTADOS de un participante: parte de sus puntos en cada estado (cada hora con datos suma 1)."""
+    m = M["estado_hora"][c]
+    tot = m.sum(axis=1, keepdims=True)
+    return np.divide(m, tot, out=np.full_like(m, np.nan), where=tot > 0)
+
+
+def reparto_aperturas(M: dict, solo_criticas: bool) -> np.ndarray:
+    """Participante × LUGAR_APERTURA: parte de sus aperturas (o solo las críticas) en cada lugar."""
+    m = np.full((len(M["codigos"]), len(LUGAR_APERTURA)), np.nan)
+    for i, c in enumerate(M["codigos"]):
+        v = M["aperturas_lugar"][c][True] + (0 if solo_criticas else M["aperturas_lugar"][c][False])
+        if v.sum():
+            m[i] = v / v.sum()
+    return m
 
 
 def datos_ficha(M: dict, c: str, n_apps: int = 8, n_horas: int = 6) -> dict:
