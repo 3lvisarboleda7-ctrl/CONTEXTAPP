@@ -50,7 +50,7 @@ pytestmark = pytest.mark.skipif(not URL, reason="sin REPORTE_PRUEBA_DB_URL (la c
 
 LIMA = ZoneInfo("America/Lima")
 R = 6_371_000.0
-A, B, C, D, E, F = (str(uuid.UUID(int=i)) for i in (1, 2, 3, 4, 5, 6))
+A, B, C, D, E, F, G = (str(uuid.UUID(int=i)) for i in (1, 2, 3, 4, 5, 6, 7))
 D1, D2, D3 = dt.date(2026, 11, 10), dt.date(2026, 11, 11), dt.date(2026, 11, 12)
 KM = 0.009  # grados de latitud: 1000,75 m
 
@@ -123,6 +123,10 @@ def recorrido():
     # F: su primer punto va seguido de un salto que no vuelve (un viaje de verdad). Se conservan
     # los dos, como en ml/: al primero no se llega desde ningún lado.
     p += [(F, t(D1, 20), pos(0), "transito"), (F, t(D1, 20, 1), Y, "transito"), (F, t(D1, 20, 15), Y, "transito")]
+    # G: al revés que F, su último punto llega con un salto y no hay otro después. También se
+    # conserva, como en ml/: de él no se sale hacia ningún lado.
+    p += [(G, t(D1, 8), pos(0), "transito"), (G, t(D1, 8, 15), pos(0), "transito"),
+          (G, t(D1, 8, 16), LEJOS, "transito")]
     # Picos: se llega y se sale a más de 55 m/s. El de C es el primer punto de su día.
     saltos = [(A, t(D1, 8, 7), LEJOS), (C, t(D2, 0, 0), pos(0.1, 0.9))]
     paradas = [(t(D1, 0), t(D1, 7, 45), CASA), (t(D1, 9), t(D1, 11, 45), TRABAJO),
@@ -185,6 +189,8 @@ def test_los_datos_de_prueba_son_los_que_dicen():
     assert all(45 < metros(a, b) / 60 < 55 for a, b in zip(autopista, autopista[1:]))
     viaje = [q for p, _, q, _ in recorrido()[0] if p == F]
     assert metros(viaje[0], viaje[1]) / 60 > 55 and metros(viaje[1], viaje[2]) == 0
+    llegada = [q for p, _, q, _ in recorrido()[0] if p == G]
+    assert metros(llegada[0], llegada[1]) == 0 and metros(llegada[1], llegada[2]) / 60 > 55
     for pid, x, lugar in recorrido()[1]:
         antes = max((q for q in recorrido()[0] if q[0] == pid and q[1] < x), key=lambda q: q[1])
         despues = min((q for q in recorrido()[0] if q[0] == pid and q[1] > x), key=lambda q: q[1])
@@ -251,7 +257,7 @@ def test_kilometros_sin_saltos_ni_ruido(resultados):
     assert dias[(C, "2026-11-10")]["km"] == pytest.approx(round(metros(CASA, Y) / 1000, 1))
     assert dias[(C, "2026-11-11")]["km"] == 0.0
     assert dias[(C, "2026-11-12")]["km"] == 0.0
-    for pid in (E, F):
+    for pid in (E, F, G):
         pts = posiciones(pid, D1)
         assert dias[(pid, "2026-11-10")]["km"] == pytest.approx(round(sum(metros(a, b) for a, b in zip(pts, pts[1:])) / 1000, 1))
 
@@ -267,6 +273,7 @@ def test_puntos_horas_lugares_y_entropia(resultados):
         (C, "2026-11-12"): (1, 1, 0),  # un solo punto: el día no desaparece
         (E, "2026-11-10"): (3, 1, 0),  # a 50 m/s no es un salto
         (F, "2026-11-10"): (3, 1, 0),  # el primer punto se conserva
+        (G, "2026-11-10"): (3, 1, 0),  # el último punto también
     }
     assert {k: (r["puntos"], r["horas_gps"], r["lugares"]) for k, r in dias.items()} == esperado
     assert dias[(A, "2026-11-10")]["entropia"] == pytest.approx(round(_entropia([55, 30]), 2))
@@ -303,7 +310,7 @@ def test_ninguna_columna_lleva_una_coordenada(resultados):
     import participantes as pa
 
     # Una copia: anonimizar() cambia las filas y el fixture es de todo el módulo.
-    datos = {"participantes": [{"id": x, "codigo": f"P0{i}"} for i, x in enumerate((A, B, C, D, E, F), 1)],
+    datos = {"participantes": [{"id": x, "codigo": f"P0{i}"} for i, x in enumerate((A, B, C, D, E, F, G), 1)],
              **copy.deepcopy(resultados)}
     pa.anonimizar(datos)
     for tabla in resultados:

@@ -77,7 +77,8 @@ jobs:
         run: |
           set -o pipefail
           uv run --no-project --python 3.12 --with "numpy==2.5.4" --with "matplotlib==3.11.2" --with pytest \
-            --with "psycopg[binary]==3.3.6" pytest -q -rs infra/reporte | tee salida_pytest.txt
+            --with "psycopg[binary]==3.3.6" --with "reportlab==5.1.0" --with "pillow==13.0.0" \
+            pytest -q -rs infra/reporte | tee salida_pytest.txt
           if grep -q "SKIPPED" salida_pytest.txt; then echo "una prueba se saltó en el CI"; exit 1; fi
 
       # Mismas versiones que generar.sh. Sin Times New Roman en Linux,

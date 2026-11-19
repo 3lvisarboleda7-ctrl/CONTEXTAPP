@@ -128,6 +128,13 @@ def rango(valores: dict[str, float], fmt) -> tuple[str, str | None, str | None]:
     return f"{bajo} ({quienes(bajo)})", f"{alto} ({quienes(alto)})", None
 
 
+def sin_movilidad(codigos: list[str]) -> str:
+    """Cola de la frase de movilidad para quienes aún no tienen un día con GPS suficiente."""
+    if not codigos:
+        return ""
+    return f"; {lista(codigos)} no tiene{'n' if len(codigos) > 1 else ''} ninguno todavía"
+
+
 def fecha(d: dt.date) -> str:
     return f"{d.day:02d}/{d.month:02d}"
 
@@ -974,8 +981,7 @@ def main() -> None:
                  "cálculos con coordenadas se hacen dentro de la base de datos, y de ella salen solo distancias, "
                  f"conteos y categorías. Se usan los días completos con GPS en al menos {pa.MIN_HORAS_GPS} horas "
                  "distintas, porque con menos los kilómetros miden los huecos del muestreo y no a la persona"
-                 + (f"; {lista(sin_mov)} no tiene{'n' if len(sin_mov) > 1 else ''} ninguno todavía" if sin_mov
-                    else "") + ". ")
+                 + sin_movilidad(sin_mov) + ". ")
     if con_mov:
         bajo, alto, quienes = rango({c: Fp[c]["km_dia"] for c in con_mov}, lambda v: f"{num(v)} km")
         texto_mov += ("En un día típico, la distancia recorrida "
