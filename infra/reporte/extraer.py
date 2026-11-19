@@ -3,6 +3,12 @@
 Lee Supabase real (identidad, consentimientos, perfil, ubicaciones,
 simulacros) y el Postgres de la PC (histórico). Todo en solo lectura.
 Guarda un JSON con tablas pequeñas en la carpeta de salida.
+
+Las consultas de movilidad (GEOMETRICAS) usan las coordenadas, pero solo
+dentro de la base: Postgres calcula distancias y estados, y de ahí salen
+kilómetros, metros y categorías, nunca un punto. Lo vigilan
+test_participantes.py (ninguna coordenada en el select principal) y
+participantes.revisar_privacidad() (ningún número negativo en esas tablas).
 """
 
 from __future__ import annotations
@@ -45,6 +51,160 @@ def filas(cur, sql, params=None):
 
 
 LIMA = "America/Lima"
+
+# ---- Movilidad (pedido del 12/11) -------------------------------------------
+# Las mismas reglas que el resto del sistema, escritas en SQL para que las
+# coordenadas no salgan de la base:
+# - VELOCIDAD_MAX_MS: paradas_svc.deteccion.quitar_saltos() (~200 km/h).
+# - RADIO_LUGAR_M: ml/contextapp_ml/features.py (en_lugar_habitual), que es
+#   también el radio de las paradas.
+# - La ubicación de una apertura es el último punto de los 15 min previos
+#   (regla M15, decisión K), como en el entrenamiento.
+VELOCIDAD_MAX_MS = 55.0
+RADIO_LUGAR_M = 65.0
+
+
+def _metros(la1: str, lo1: str, la2: str, lo2: str) -> str:
+    """Haversine en metros, en SQL: la fórmula de paradas_svc.deteccion.distancia_m().
+
+    El tope en 1 del asin va como (1 + s − |1 − s|) / 2 y no con least(): en
+    Postgres least(1, NULL) es 1, así que el primer punto del día (sin anterior)
+    sumaba media vuelta al mundo (20 015 km) en vez de nada (12/11).
+    """
+    s = (f"sqrt(power(sin(radians({la2} - {la1}) / 2), 2)"
+         f" + cos(radians({la1})) * cos(radians({la2})) * power(sin(radians({lo2} - {lo1}) / 2), 2))")
+    return f"(2 * 6371000.0 * asin((1.0 + {s} - abs(1.0 - {s})) / 2))"
+
+
+# Puntos limpios y clasificados, compartidos por las tres consultas de movilidad:
+# 1. una muestra por instante, como paradas_svc.almacen.recalcular();
+# 2. sin los saltos del GPS: fuera el punto al que se llega y del que se sale a
+#    más de VELOCIDAD_MAX_MS, por participante y sin cortar en la medianoche,
+#    como ml/contextapp_ml/limpieza.quitar_saltos(): la ubicación de una
+#    apertura tiene que ser la misma con que se entrena el modelo. (paradas_svc
+#    limpia día por día; solo difiere con un salto justo al cambiar de día.) Se
+#    conservan el primer y el último punto de cada participante;
+# 3. estado de cada punto: el lugar habitual más cercano a RADIO_LUGAR_M o menos
+#    (casa, trabajo u otro_lugar); si no, «parada» si cae dentro de una parada
+#    de ese día; si no, «transito».
+_GEO = f"""
+    with crudos as (
+        select distinct on (participante_id, capturado_en)
+               participante_id, dia, capturado_en,
+               latitud::float8 as la, longitud::float8 as lo
+          from paradas.puntos
+         order by participante_id, capturado_en, evento_id),
+    vecinos as (
+        select c.*,
+               lag(la) over w as la_a, lag(lo) over w as lo_a, lag(capturado_en) over w as t_a,
+               lead(la) over w as la_d, lead(lo) over w as lo_d, lead(capturado_en) over w as t_d
+          from crudos c
+        window w as (partition by participante_id order by capturado_en)),
+    limpios as (
+        select participante_id, dia, capturado_en, la, lo
+          from vecinos
+         where t_a is null or t_d is null
+            or {_metros("la_a", "lo_a", "la", "lo")}
+               / extract(epoch from capturado_en - t_a)::float8 <= {VELOCIDAD_MAX_MS}
+            or {_metros("la", "lo", "la_d", "lo_d")}
+               / extract(epoch from t_d - capturado_en)::float8 <= {VELOCIDAD_MAX_MS}),
+    puntos as (
+        select l.*, g.lugar_id, p.p_la, p.p_lo,
+               case when g.tipo in ('casa', 'trabajo') then g.tipo
+                    when g.tipo is not null then 'otro_lugar'
+                    when p.p_la is not null then 'parada'
+                    else 'transito' end as estado
+          from limpios l
+          left join lateral (
+              select x.lugar_id, x.tipo
+                from paradas.lugares x
+               where x.participante_id = l.participante_id
+                 and {_metros("l.la", "l.lo", "x.latitud::float8", "x.longitud::float8")} <= {RADIO_LUGAR_M}
+               order by {_metros("l.la", "l.lo", "x.latitud::float8", "x.longitud::float8")}, x.lugar_id
+               limit 1) g on true
+          left join lateral (
+              select y.latitud::float8 as p_la, y.longitud::float8 as p_lo
+                from paradas.paradas y
+               where y.participante_id = l.participante_id and y.dia = l.dia
+                 and l.capturado_en between y.inicio and y.fin
+               order by y.inicio
+               limit 1) p on true)"""
+
+GEOMETRICAS = {
+    # Por participante y día. km: dentro de una parada el punto pasa al centro de
+    # la parada, para que el ruido del GPS de quien está quieto no sume; entre
+    # dos puntos con un hueco cuenta la línea recta (es un mínimo). radio_m:
+    # radio de giro del día (González et al., 2008). lugares: lugares habituales
+    # visitados. entropia: en bits, sobre los puntos en lugares habituales
+    # (Saeb et al., 2015); nula si no visitó ninguno.
+    "movilidad_dia": _GEO + f""",
+    trayecto as (
+        select participante_id, dia, capturado_en, la, lo, lugar_id,
+               coalesce(p_la, la) as t_la, coalesce(p_lo, lo) as t_lo
+          from puntos),
+    pasos as (
+        select t.*, lag(t_la) over w as a_la, lag(t_lo) over w as a_lo
+          from trayecto t
+        window w as (partition by participante_id, dia order by capturado_en)),
+    centro as (
+        select participante_id, dia, avg(la) as c_la, avg(lo) as c_lo
+          from limpios group by 1, 2),
+    reparto as (
+        select participante_id, dia, lugar_id, count(*)::float8 as n
+          from puntos where lugar_id is not null group by 1, 2, 3),
+    entropia as (
+        select participante_id, dia, greatest(0.0, -sum(n / tot * ln(n / tot)) / ln(2)) as bits
+          from (select r.*, sum(n) over (partition by participante_id, dia) as tot from reparto r) q
+         group by 1, 2)
+    select s.participante_id::text as id, s.dia,
+           count(*)::int as puntos,
+           count(distinct extract(hour from s.capturado_en at time zone 'America/Lima'))::int as horas_gps,
+           round((coalesce(sum({_metros("s.a_la", "s.a_lo", "s.t_la", "s.t_lo")}), 0) / 1000)::numeric, 1)::float
+               as km,
+           round(sqrt(avg(power({_metros("s.la", "s.lo", "c.c_la", "c.c_lo")}, 2)))::numeric, -1)::float as radio_m,
+           count(distinct s.lugar_id)::int as lugares,
+           round(max(e.bits)::numeric, 2)::float as entropia
+      from pasos s
+      join centro c on c.participante_id = s.participante_id and c.dia = s.dia
+      left join entropia e on e.participante_id = s.participante_id and e.dia = s.dia
+     group by 1, 2""",
+    # Dónde está cada participante a cada hora: puntos por estado.
+    "estado_hora": _GEO + """
+    select participante_id::text as id, dia,
+           extract(hour from capturado_en at time zone 'America/Lima')::int as hora,
+           estado, count(*)::int as n
+      from puntos
+     group by 1, 2, 3, 4""",
+    # Dónde se abre cada app: el estado del último punto de los 15 min previos.
+    # Con el día (en Lima), para que participantes.py cuente solo del día 1 al 30:
+    # la app guarda lo de antes del primer envío y el servidor lo acepta.
+    # Puntos y aperturas en una sola línea de tiempo por participante: cada
+    # punto abre un tramo, y cada apertura toma el punto que abrió el suyo. Un
+    # punto a la misma hora que la apertura va antes (cuenta, como en M15).
+    "aperturas_lugar": _GEO + """,
+    linea as (
+        select participante_id, capturado_en as t, 0 as orden, estado, null::boolean as es_critica
+          from puntos
+        union all
+        select participante_id, abierta_en, 1, null, es_critica
+          from ingesta.usos where origen = 'real'),
+    tramos as (
+        select l.*, count(*) filter (where orden = 0)
+                        over (partition by participante_id order by t, orden) as tramo
+          from linea l),
+    ultimo as (
+        select participante_id, t, orden, es_critica,
+               first_value(t) over v as t_punto, first_value(estado) over v as estado_punto
+          from tramos
+        window v as (partition by participante_id, tramo order by t, orden))
+    select participante_id::text as id, (t at time zone 'America/Lima')::date as dia, es_critica,
+           case when estado_punto is null or t - t_punto > interval '15 minutes' then 'sin_ubicacion'
+                else estado_punto end as estado,
+           count(*)::int as n
+      from ultimo
+     where orden = 1
+     group by 1, 2, 3, 4""",
+}
 
 SUPABASE = {
     "participantes": """
@@ -239,6 +399,7 @@ PC = {
     "tamano": """
         select pg_size_pretty(pg_database_size(current_database())) as base,
                pg_database_size(current_database())::bigint as bytes""",
+    **GEOMETRICAS,
 }
 
 

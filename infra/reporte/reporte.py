@@ -110,6 +110,31 @@ def lista(xs) -> str:
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " y " + xs[-1]
 
 
+def rango(valores: dict[str, float], fmt) -> tuple[str, str | None, str | None]:
+    """(bajo, alto, quienes) de una cifra por participante, para el texto del PDF.
+
+    bajo y alto van como «cifra (códigos)», con todos los que muestran esa cifra.
+    Si todos muestran la misma (uno solo, o un empate al redondear), alto es None
+    y quienes los nombra: así el texto no dice «de 6,0 km (P01) a 6,0 km (P01)»
+    ni habla de una diferencia que no hay. Se compara la cifra ya redondeada.
+    """
+    cifras = {c: fmt(v) for c, v in valores.items()}
+    orden = sorted(valores, key=lambda c: (valores[c], c))
+    bajo, alto = cifras[orden[0]], cifras[orden[-1]]
+    if bajo == alto:
+        return bajo, None, lista(sorted(valores))
+    def quienes(cifra):
+        return lista(sorted(c for c in valores if cifras[c] == cifra))
+    return f"{bajo} ({quienes(bajo)})", f"{alto} ({quienes(alto)})", None
+
+
+def sin_movilidad(codigos: list[str]) -> str:
+    """Cola de la frase de movilidad para quienes aún no tienen un día con GPS suficiente."""
+    if not codigos:
+        return ""
+    return f"; {lista(codigos)} no tiene{'n' if len(codigos) > 1 else ''} ninguno todavía"
+
+
 def fecha(d: dt.date) -> str:
     return f"{d.day:02d}/{d.month:02d}"
 
@@ -939,6 +964,82 @@ def main() -> None:
               "frecuentes además de la casa (trabajo, estudio u otros), sin coordenadas. La actividad es la entrada "
               "más frecuente según el reconocimiento de actividad de Google.")
 
+    # Movilidad (pedido del 12/11): sin coordenadas, ver extraer.GEOMETRICAS.
+    doc.h2("Movilidad")
+    con_mov = [c for c in codigos if Fp[c]["dias_movilidad"]]
+    sin_mov = [c for c in codigos if not Fp[c]["dias_movilidad"]]
+    filas_mov = [["Código", "Días con GPS sufi­ciente", "Km por día", "Radio de giro", "Lugares por día",
+                  "Entro­pía (bits)", "En casa", "En trán­sito", "Críticas en lugar habitual"]]
+    for c in codigos:
+        r = Fp[c]
+        filas_mov.append([c, str(r["dias_movilidad"]), o(r["km_dia"], num), o(r["radio_km"], lambda v: f"{num(v)} km"),
+                          o(r["lugares_dia"], num), o(r["entropia"], lambda v: num(v, 2)), o(r["pct_casa"], pct),
+                          o(r["pct_transito"], pct),
+                          o(r["pct_habitual_criticas"], pct,
+                            f"pocas ({r['criticas_ubicadas']})" if r["criticas_ubicadas"] else "—")])
+    texto_mov = (f"La Tabla {doc.ntab + 1} describe cómo se mueve cada participante sin mostrar ningún lugar: los "
+                 "cálculos con coordenadas se hacen dentro de la base de datos, y de ella salen solo distancias, "
+                 f"conteos y categorías. Se usan los días completos con GPS en al menos {pa.MIN_HORAS_GPS} horas "
+                 "distintas, porque con menos los kilómetros miden los huecos del muestreo y no a la persona"
+                 + sin_movilidad(sin_mov) + ". ")
+    if con_mov:
+        bajo, alto, quienes = rango({c: Fp[c]["km_dia"] for c in con_mov}, lambda v: f"{num(v)} km")
+        texto_mov += ("En un día típico, la distancia recorrida "
+                      + (f"es de {bajo} ({quienes})" if alto is None else f"va de {bajo} a {alto}"))
+        casa = {c: Fp[c]["pct_casa"] for c in con_mov if Fp[c]["pct_casa"] is not None}
+        if casa:
+            c_bajo, c_alto, c_quienes = rango(casa, pct)
+            texto_mov += (f", y el tiempo en casa es del {c_bajo} ({c_quienes})" if c_alto is None
+                          else f", y el tiempo en casa, del {c_bajo} al {c_alto}")
+        texto_mov += (". Esa diferencia, como la del uso, es otra razón para entrenar un modelo por participante."
+                      if alto is not None else ".")
+    else:
+        texto_mov += "Todavía nadie tiene un día con GPS suficiente."
+    doc.p(texto_mov)
+    doc.tabla("Movilidad de cada participante, sin coordenadas", filas_mov,
+              [0.09, 0.11, 0.08, 0.11, 0.1, 0.1, 0.09, 0.1, 0.22],
+              "Medianas por día completo con GPS en al menos "
+              f"{pa.MIN_HORAS_GPS} horas. Los kilómetros son un mínimo: dentro de una parada el punto cuenta en el "
+              "centro de la parada (el ruido del GPS no suma) y un hueco sin GPS cuenta como línea recta. Radio de "
+              "giro: qué tan lejos de su centro del día se mueve la persona (González et al., 2008). Entropía: qué "
+              "tan repartido está el tiempo entre sus lugares habituales, 0 si es uno solo (Saeb et al., 2015). En "
+              "casa y en tránsito: parte de los puntos de GPS. Un punto está en un lugar habitual si queda a 65 m o "
+              "menos, la misma regla de la variable del modelo. «Críticas en lugar habitual»: de las aperturas "
+              "críticas con ubicación (un punto en los 15 minutos previos), la parte en casa, el trabajo u otro lugar "
+              f"habitual; con menos de {pa.MIN_APERTURAS_UBICADAS} de esas aperturas se indica «pocas» y cuántas son, "
+              "porque una sola movería la cifra 5 puntos o más.")
+    if con_mov:
+        f_estados = g.estados_hora(con_mov, [pa.matriz_estados(M, c) for c in con_mov], figs)
+        doc.p(f"La Figura {doc.nfig + 1} muestra dónde está cada participante a cada hora. Es la rutina que el modelo "
+              "aprende: abrir una app crítica en un lugar o a una hora que no son los de siempre es la señal del "
+              "escenario A.")
+        doc.figura(f_estados, "Dónde está cada participante según la hora del día",
+                   f"Parte de los puntos de GPS de cada hora en cada estado, en los días con GPS en al menos "
+                   f"{pa.MIN_HORAS_GPS} horas. «Otra parada»: cinco minutos o más en un sitio que no se repite. "
+                   "«En tránsito»: fuera de toda parada y de todo lugar habitual. No se muestra ninguna ubicación.")
+    con_ap_lugar = [c for c in codigos if M["aperturas_lugar"][c][True].sum() + M["aperturas_lugar"][c][False].sum()]
+    if con_ap_lugar:
+        f_ap_lugar = g.aperturas_lugar(codigos, pa.reparto_aperturas(M, False), pa.reparto_aperturas(M, True), figs)
+        hab = {c: Fp[c]["pct_habitual_criticas"] for c in codigos if Fp[c]["pct_habitual_criticas"] is not None}
+        if hab:
+            h_bajo, h_alto, h_quienes = rango(hab, pct)
+            parte_hab = (f": de las que tienen ubicación, el {h_bajo} ocurre en un lugar habitual del dueño ({h_quienes})"
+                         if h_alto is None else
+                         f": de las que tienen ubicación, entre el {h_bajo} y el {h_alto} ocurren en un lugar "
+                         "habitual del dueño")
+        else:
+            parte_hab = (f", aunque todavía nadie tiene {pa.MIN_APERTURAS_UBICADAS} aperturas críticas con ubicación "
+                         "para dar una cifra")
+        doc.p(f"Para H1 importa dónde se abren las apps críticas (Figura {doc.nfig + 1}){parte_hab}"
+              + ". Cuanto más alta es esa parte, más puede delatar la ubicación a otra persona que abra esas apps en "
+              "otro sitio. Las aperturas del dueño fuera de sus lugares habituales son las que más se parecen a un "
+              "uso ajeno, y son las que imita el escenario B, en su ruta habitual.")
+        doc.figura(f_ap_lugar, "Dónde abre las apps cada participante",
+                   "Lugar del último punto de GPS en los 15 minutos previos a cada apertura, la misma regla con que "
+                   "se entrena el modelo, con los puntos ya sin saltos; sin ese punto, «sin ubicación». Todas las "
+                   "aperturas del día 1 al 30 (o hasta hoy). Cada "
+                   "barra suma 100 %.")
+
     doc.h2("Uso por app")
     apps_top = pa.apps_globales(M, 12)
     if apps_top:
@@ -1144,6 +1245,8 @@ def main() -> None:
         "Fridman, L., Weber, S., Greenstadt, R., y Kam, M. (2017). Active authentication on mobile devices via "
         "stylometry, application usage, web browsing, and GPS location. <i>IEEE Systems Journal, 11</i>(2), "
         "513–521. https://doi.org/10.1109/JSYST.2015.2472579",
+        "González, M. C., Hidalgo, C. A., y Barabási, A.-L. (2008). Understanding individual human mobility "
+        "patterns. <i>Nature, 453</i>(7196), 779–782. https://doi.org/10.1038/nature06958",
         "Hu, G., He, Z., y Lee, R. B. (2021). <i>Smartphone impostor detection with behavioral data privacy and "
         "minimalist hardware support</i> [Preprint]. arXiv. https://arxiv.org/abs/2103.06453",
         "Ley N.° 29733. (2011). <i>Ley de Protección de Datos Personales</i>. Congreso de la República del Perú. "
@@ -1153,6 +1256,9 @@ def main() -> None:
         "https://arxiv.org/abs/1904.05572v3",
         "Pereira, F. M., y Sofia, R. C. (2022). An analysis of ML-based outlier detection from mobile phone "
         "trajectories. <i>Future Internet, 15</i>(1), 4. https://doi.org/10.3390/fi15010004",
+        "Saeb, S., Zhang, M., Karr, C. J., Schueller, S. M., Corden, M. E., Kording, K. P., y Mohr, D. C. (2015). "
+        "Mobile phone sensor correlates of depressive symptom severity in daily-life behavior: An exploratory "
+        "study. <i>Journal of Medical Internet Research, 17</i>(7), e175. https://doi.org/10.2196/jmir.4273",
         "Stragapede, G., Vera-Rodriguez, R., Tolosana, R., Morales, A., Fierrez, J., Ortega-Garcia, J., "
         "Rasnayaka, S., Seneviratne, S., Dissanayake, V., Liebers, J., Islam, A., Belhaouari, S. B., Ahmad, S., "
         "y Jabin, S. (2022). <i>IJCB 2022 Mobile Behavioral Biometrics Competition (MobileB2C)</i> [Preprint]. "

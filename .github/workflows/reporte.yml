@@ -11,8 +11,9 @@ name: Reporte y cuadernos
 # 3. El cuaderno participantes.ipynb se ejecuta de punta a punta con esos datos
 #    sintéticos, para que no se rompa sin que nadie lo note hasta el día del
 #    reporte.
-# 4. reporte.py arma el PDF completo en cinco escenarios (normal, todos en su
-#    día 1, alguien que terminó, nadie con día 1 y después del tope del 15/12),
+# 4. reporte.py arma el PDF completo en siete escenarios (normal, todos en su
+#    día 1, alguien que terminó, nadie con día 1, después del tope del 15/12, y
+#    movilidad con varios participantes o con un empate),
 #    y revisar_pdf.py comprueba frases que deben estar y que no.
 #
 # No usa secretos ni lee ninguna base: los datos son inventados.
@@ -45,6 +46,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
+    # Postgres desechable para test_movilidad_sql.py: las consultas de movilidad
+    # calculan con coordenadas dentro de la base, así que se prueban en una de
+    # verdad (la misma versión que la Fase 1), con un recorrido inventado.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+
     steps:
       - name: Descargar el repositorio
         uses: actions/checkout@v6
@@ -54,9 +68,24 @@ jobs:
         with:
           enable-cache: true
 
-      # Incluye la prueba de que ningún .ipynb del repo tiene resultados.
-      - name: Pruebas de las métricas y de los cuadernos
-        run: uv run --no-project --python 3.12 --with "numpy==2.5.4" --with pytest pytest -q infra/reporte
+      # Antes de pytest: test_reporte.py importa reporte.py, que al importarse exige
+      # Times New Roman o Liberation Serif (mismas medidas; la primera solo está en
+      # la PC, con Windows) y sin ninguna corta pytest entero.
+      - name: Fuente para el PDF
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation
+
+      # Incluye la prueba de que ningún .ipynb del repo tiene resultados, las
+      # consultas de movilidad contra el Postgres de arriba (sin la URL se saltarían)
+      # y las figuras de movilidad (sin matplotlib se saltarían).
+      - name: Pruebas de las métricas, de los cuadernos, del SQL y de las figuras de movilidad
+        env:
+          REPORTE_PRUEBA_DB_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+        run: |
+          set -o pipefail
+          uv run --no-project --python 3.12 --with "numpy==2.5.4" --with "matplotlib==3.11.2" --with pytest \
+            --with "psycopg[binary]==3.3.6" --with "reportlab==5.1.0" --with "pillow==13.0.0" \
+            pytest -q -rs infra/reporte | tee salida_pytest.txt
+          if grep -q "SKIPPED" salida_pytest.txt; then echo "una prueba se saltó en el CI"; exit 1; fi
 
       # Mismas versiones que generar.sh. Sin Times New Roman en Linux,
       # matplotlib usa otra fuente y solo avisa: no cambia ninguna cifra.
@@ -75,18 +104,14 @@ jobs:
           test -s salida/ejecutado.ipynb
 
       # El PDF completo, que antes no corría en ningún lado: el 11/11 se caía con
-      # todos en su día 1 y con listas vacías. Liberation Serif tiene las mismas
-      # medidas que Times New Roman, que solo está en la PC (Windows).
-      - name: Fuente para el PDF
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation
-
+      # todos en su día 1 y con listas vacías.
       # normal; dia1: todos en su día 1; termino: alguien cumplió sus 30 días;
       # nadie: ninguno con día 1; tope: el 17/12, con el corte del 15/12.
-      - name: Armar el PDF en cinco escenarios y revisar su texto
+      - name: Armar el PDF en siete escenarios y revisar su texto
         working-directory: infra/reporte
         run: |
           mkdir -p salida
-          for e in normal dia1 termino nadie tope; do
+          for e in normal dia1 termino nadie tope varios empate; do
             uv run --no-project --python 3.12 --with "numpy==2.5.4" --with pytest \
               python test_participantes.py escribir "salida/sint_$e.json" "$e"
             uv run --no-project --python 3.12 --with "matplotlib==3.11.2" --with "numpy==2.5.4" \
