@@ -330,6 +330,8 @@ def exportar_carpeta(modelo, carpeta, vectores, *, participante_id, version, gru
         if corte.tzinfo is None:
             raise ValueError("Un corte con hora debe llevar zona horaria")
         corte = corte.astimezone(LIMA).date()
+    if not isinstance(corte, (date, str)):
+        raise TypeError("corte debe ser una fecha ISO, date o datetime con zona horaria")
     corte = (date.fromisoformat(corte) if isinstance(corte, str) else corte).isoformat()
     metricas = _json_limpio(metricas)
     if not isinstance(metricas, dict):

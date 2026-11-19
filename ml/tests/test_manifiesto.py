@@ -103,6 +103,44 @@ def test_umbrales_iguales_valen(tmp_path):
     validar(exportar_carpeta(modelo, tmp_path, x, **datos(umbral_medio=3.0, umbral_alto=3.0)))
 
 
+@pytest.mark.parametrize("medio,alto", [(0.0, 0.0), (0.0, 2.5)])
+def test_el_cero_es_un_umbral_valido(tmp_path, medio, alto):
+    modelo, x = knn()
+    m = exportar_carpeta(modelo, tmp_path, x,
+                        **datos(umbral_medio=medio, umbral_alto=alto))
+    validar(m)
+    assert (m["umbralMedio"], m["umbralAlto"]) == (medio, alto)
+
+
+def test_umbrales_numpy_se_guardan_como_float(tmp_path):
+    modelo, x = knn()
+    m = exportar_carpeta(modelo, tmp_path, x,
+                        **datos(umbral_medio=np.float32(2.5), umbral_alto=np.float32(5)))
+    validar(m)
+    guardado = json.loads((tmp_path / "manifiesto.json").read_text(encoding="utf-8"))
+    assert type(m["umbralMedio"]) is type(m["umbralAlto"]) is float
+    assert (guardado["umbralMedio"], guardado["umbralAlto"]) == (2.5, 5.0)
+
+
+def test_none_y_tuplas_en_las_metricas_son_json(tmp_path):
+    modelo, x = knn()
+    m = exportar_carpeta(modelo, tmp_path, x,
+                        **datos(metricas={"auc_roc": None, "intervalo": (np.float32(0.5), None)}))
+    validar(m)
+    guardado = json.loads((tmp_path / "manifiesto.json").read_text(encoding="utf-8"))
+    assert m["metricas"] == guardado["metricas"] == {
+        "auc_roc": None, "intervalo": [0.5, None],
+    }
+
+
+@pytest.mark.parametrize("corte", [None, 20261203, True, [], object()])
+def test_un_corte_de_tipo_invalido_da_un_error_claro_sin_escribir(tmp_path, corte):
+    modelo, x = knn()
+    with pytest.raises(TypeError, match="corte debe ser una fecha"):
+        exportar_carpeta(modelo, tmp_path, x, **datos(corte=corte))
+    assert list(tmp_path.iterdir()) == []
+
+
 @pytest.mark.parametrize("cambio", [
     {"participante_id": "11111111-1111-1111-1111-11111111111G"},
     {"participante_id": "11111111-1111-1111-1111-11111111111A"},  # mayúscula
