@@ -31,7 +31,7 @@ Levanta RabbitMQ + Postgres (misma imagen que Supabase) en puertos aparte (5434/
 | `calidad/` | Cobertura por participante → `calidad.alerta.v1` | escrito |
 | `paradas/` | PROCESAMIENTO: paradas y lugares habituales. Vista para vigilar la recolección, no alimenta el modelo | escrito |
 | `registro_modelos/` | Publica ONNX + umbrales + métricas → `modelo.publicado.v1` | pendiente (S5) |
-| `adaptacion/` | ADAPTACIÓN: "fui yo", recalibración | pendiente (S6) |
+| `adaptacion/` | ADAPTACIÓN: "fui yo", recalibración | consumidor escrito (16/11); juicio diario del cambio de hábitos pendiente |
 
 **Ingesta escribe en dos bases (plan 2.2, §8.5).** `a_la_pc()` guarda la copia del sobre (`ingesta.eventos`) y `usos`/`sesiones`/`movimiento` en el Postgres de la PC, **en la misma transacción que la marca de idempotencia**; `a_supabase()` guarda `ubicaciones` y `simulacros`, antes y aparte. `barrido.py` borra del outbox lo publicado hace más de 3 días **solo si tiene copia en `ingesta.eventos`** (o si el participante se retiró): la marca sola no basta, porque lo ingerido antes de la 2.2 tiene marca y no copia hasta correr `python -m ingesta_svc.rellenar`.
 
