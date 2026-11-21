@@ -20,13 +20,22 @@ import signal
 import psycopg
 from contextapp_comun import Sobre, bucle, bus, idempotencia, salud
 from contextapp_comun import observabilidad as obs
+from prometheus_client import Histogram
 
 from . import almacen_local, barrido
-from .normalizador import ESQUEMA, a_la_pc, a_supabase, comprobar
+from .normalizador import A_SUPABASE, ESQUEMA, a_la_pc, a_supabase, comprobar
 
 SERVICIO = "ingesta"
 COLA = "ingesta.q"
 BARRIDO_CADA_S = 3600
+
+# Cuánto pesa cada base en el tiempo de un evento. La ingesta va de a uno, así
+# que su tope por minuto es 60 / (supabase + pc): con esto se ve cuál frena.
+PASO = Histogram(
+    "contextapp_ingesta_paso_segundos",
+    "Cuánto tarda cada parte de procesar un evento en la ingesta.",
+    ["paso"],
+)
 
 
 def url_servicios() -> str:
@@ -109,15 +118,20 @@ async def _procesar(
             obs.EVENTOS_REPETIDOS.labels(SERVICIO, s.routing_key).inc()
             return
 
-    async with con_datos.transaction(), con_datos.cursor() as cur:
-        await a_supabase(cur, s, log)
+    # Solo si el tipo escribe algo allá: una transacción vacía en Supabase
+    # cuesta ~200 ms y no cambia nada (ver A_SUPABASE).
+    if s.routing_key in A_SUPABASE:
+        with PASO.labels("supabase").time():
+            async with con_datos.transaction(), con_datos.cursor() as cur:
+                await a_supabase(cur, s, log)
 
-    async with con_local.transaction(), con_local.cursor() as cur:
-        await a_la_pc(cur, s, log)
-        if s.routing_key == "participante.retirado":
-            n = await idempotencia.olvidar_participante(cur, ESQUEMA, s.participante)
-            log.info("olvidadas %d marca(s) de idempotencia", n)
-        await idempotencia.marcar(cur, ESQUEMA, s.id, s.participante, s.tipo)
+    with PASO.labels("pc").time():
+        async with con_local.transaction(), con_local.cursor() as cur:
+            await a_la_pc(cur, s, log)
+            if s.routing_key == "participante.retirado":
+                n = await idempotencia.olvidar_participante(cur, ESQUEMA, s.participante)
+                log.info("olvidadas %d marca(s) de idempotencia", n)
+            await idempotencia.marcar(cur, ESQUEMA, s.id, s.participante, s.tipo)
 
 
 async def _barrer_cada_hora(parar: asyncio.Event, log: logging.Logger) -> None:

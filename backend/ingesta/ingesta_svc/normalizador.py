@@ -41,6 +41,20 @@ CONOCIDOS = frozenset(
     }
 )
 
+# Los únicos tipos que escriben en Supabase (ver a_supabase). Para el resto, que
+# son 9 de cada 10 eventos, la ingesta no abre la transacción allá: vacía igual
+# costaba ~200 ms por evento (BEGIN y COMMIT hasta São Paulo, medido el 20/11) y
+# topaba la ingesta en ~150 eventos por minuto. test_normalizador.py comprueba
+# que esta lista coincide con lo que a_supabase escribe de verdad.
+A_SUPABASE = frozenset(
+    {
+        "ubicacion.muestreada",
+        "simulacro.iniciado",
+        "simulacro.terminado",
+        "participante.retirado",
+    }
+)
+
 # Lo que se borra al retirarse, en cada base. En la PC, `usos` primero porque
 # es la tabla grande, y `eventos` al final, porque es la copia que permitiría
 # rehacer las demás si el borrado se cortara a la mitad.
