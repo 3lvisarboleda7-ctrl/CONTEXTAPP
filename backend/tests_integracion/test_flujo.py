@@ -356,6 +356,20 @@ async def test_rellenar_repone_lo_que_se_perdio_en_las_dos_bases(servicios, dato
 
 
 
+@contextlib.asynccontextmanager
+async def _sin_los_triggers_del_outbox(datos):
+    """Un cursor que inserta en el outbox sin pasar por sus triggers.
+
+    Para cargar filas como las que entraban antes de la 0023 (S18): el backend
+    tiene que seguir aguantándolas, porque pueden quedar en el outbox de un
+    proyecto donde la migración llegó después. `session_replication_role =
+    replica` apaga los triggers solo en esta transacción.
+    """
+    async with datos.transaction(), datos.cursor() as cur:
+        await cur.execute("set local session_replication_role = replica")
+        yield cur
+
+
 async def test_rellenar_salta_lo_que_no_se_lee_o_no_cabe_y_repone_lo_de_atras(
     servicios, datos, alta, capsys
 ):
@@ -387,7 +401,9 @@ async def test_rellenar_salta_lo_que_no_se_lee_o_no_cabe_y_repone_lo_de_atras(
     textos[hondo["id"]] = textos[hondo["id"]].replace(
         '"duracionS": 0', '"duracionS": ' + "[" * 3000 + "0" + "]" * 3000
     )
-    async with datos.cursor() as cur:
+    # Desde la 0023 Supabase ya no deja entrar enorme, hondo ni grande: son
+    # filas de antes, que el outbox de real puede tener todavía.
+    async with _sin_los_triggers_del_outbox(datos) as cur:
         for s in filas:
             await cur.execute(
                 "insert into public.eventos_entrada"
@@ -709,12 +725,13 @@ def _sin_lo_que_fija_supabase(crudo: dict) -> dict:
 
 
 async def test_un_numero_enorme_en_el_outbox_no_traba_el_relay(datos, alta):
-    """`fn_publicar_evento` deja entrar dos filas que Python no puede leer y
-    que caben en 16 KB: un `1e5000`, que jsonb guarda como un entero de 5001
-    cifras (Python no convierte más de 4300), y un JSON anidado 3000 niveles
-    (en Windows; en Linux lo rechaza el schema). Hasta el 21/11 cualquiera de
-    las dos hacía fallar la lectura del lote, en cada barrido, y ningún evento
-    de nadie salía del outbox."""
+    """Hasta la 0023, `fn_publicar_evento` dejaba entrar dos filas que Python
+    no puede leer y que caben en 16 KB: un `1e5000`, que jsonb guarda como un
+    entero de 5001 cifras (Python no convierte más de 4300), y un JSON anidado
+    3000 niveles (en Windows; en Linux lo rechaza el schema). Cualquiera de las
+    dos hacía fallar la lectura del lote, en cada barrido, y ningún evento de
+    nadie salía del outbox. Ahora la app ya no puede publicarlas, pero las que
+    entraron antes tienen que seguir sin trabar el relay."""
     p = alta
     async with datos.cursor() as cur:
         await cur.execute("delete from public.eventos_entrada where publicado_en is null")
@@ -723,13 +740,24 @@ async def test_un_numero_enorme_en_el_outbox_no_traba_el_relay(datos, alta):
     enorme = _sin_lo_que_fija_supabase(sobre("sesion.terminada.v1", data, p))
     texto = como_json(enorme).replace('"duracionS": 0', '"duracionS": 1e5000')
     assert "1e5000" in texto
-    await _publicar_como_la_app(datos, p, texto)
-    hondo = _sin_lo_que_fija_supabase(sobre("sesion.terminada.v1", data, p))
-    texto = como_json(hondo).replace(
-        '"duracionS": 0', '"duracionS": ' + "[" * 3000 + "0" + "]" * 3000
-    )
-    assert len(texto) < 16384
-    await _publicar_como_la_app(datos, p, texto)
+    texto_hondo = como_json(
+        hondo := _sin_lo_que_fija_supabase(sobre("sesion.terminada.v1", data, p))
+    ).replace('"duracionS": 0', '"duracionS": ' + "[" * 3000 + "0" + "]" * 3000)
+    assert len(texto_hondo) < 16384
+
+    for malo in (texto, texto_hondo):
+        with pytest.raises(psycopg.errors.RaiseException) as e:
+            await _publicar_como_la_app(datos, p, malo)
+        assert e.value.diag.message_hint == "sobre_invalido", "la 0023 no lo rechazó"
+
+    async with _sin_los_triggers_del_outbox(datos) as cur:
+        for fila, crudo in ((enorme, texto), (hondo, texto_hondo)):
+            await cur.execute(
+                "insert into public.eventos_entrada"
+                " (id, participante_id, tipo, sobre, recibido_en)"
+                " values (%s, %s, %s, %s, now())",
+                (fila["id"], p, fila["type"], crudo),
+            )
     bueno = sobre("sesion.iniciada.v1", {"sesionId": SESION}, p)
     await _publicar_como_la_app(datos, p, como_json(_sin_lo_que_fija_supabase(bueno)))
 
