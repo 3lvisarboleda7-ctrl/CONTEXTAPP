@@ -434,6 +434,122 @@ async def test_el_relay_publica_el_outbox_y_lo_marca(datos, alta):
         assert await ida.publicar_pendientes(datos, pub, LOG) == 0
 
 
+async def test_el_relay_publica_un_lote_en_orden(datos, alta):
+    """Con las confirmaciones en vuelo a la vez (20/11), el orden de `seq` tiene
+    que seguir llegando intacto a las colas: `sesion.iniciada` antes que los
+    `uso.registrado` que la citan. Lo garantiza el candado del canal de aiormq,
+    que es un detalle de la librería: esta prueba avisa si una versión nueva lo
+    cambia. Y con un lote de más de TAMANO_LOTE, también cruza de un lote al
+    siguiente."""
+    p = alta
+    n = outbox.TAMANO_LOTE + 50
+    crudos = [sobre("sesion.iniciada.v1", {"sesionId": SESION}, p) for _ in range(n)]
+
+    async with datos.cursor() as cur:
+        await cur.execute("delete from public.eventos_entrada where publicado_en is null")
+        # Uno por insert, así `seq` sigue el orden de la lista.
+        for c in crudos:
+            await cur.execute(
+                "insert into public.eventos_entrada"
+                " (id, participante_id, tipo, sobre, recibido_en)"
+                " values (%s, %s, %s, %s, now())",
+                (c["id"], p, c["type"], como_json(c)),
+            )
+        # Una fila ya publicada en medio no se vuelve a publicar ni a marcar.
+        ya = sobre("sesion.iniciada.v1", {"sesionId": SESION}, p)
+        await cur.execute(
+            "insert into public.eventos_entrada"
+            " (id, participante_id, tipo, sobre, recibido_en, publicado_en)"
+            " values (%s, %s, %s, %s, now(), '2026-11-01T00:00:00Z')",
+            (ya["id"], p, ya["type"], como_json(ya)),
+        )
+
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel(publisher_confirms=True)
+        pub = Publicador(canal)
+        await pub.preparar()
+        espia = await canal.declare_queue(
+            f"prueba.espia.{uuid.uuid4().hex[:8]}", exclusive=True, auto_delete=True
+        )
+        exchange = await canal.get_exchange(bus.EXCHANGE, ensure=True)
+        await espia.bind(exchange, routing_key="sesion.iniciada")
+
+        assert await ida.publicar_pendientes(datos, pub, LOG) == n
+
+        recibidos = []
+        for _ in range(n + 1):
+            m = await espia.get(timeout=10, fail=False)
+            if m is None:
+                break
+            recibidos.append(sb.leer(m.body).id)
+            await m.ack()
+
+    assert recibidos == [c["id"] for c in crudos], "el bus recibió el lote desordenado"
+
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "select count(*) from public.eventos_entrada"
+            " where id = any(%s::uuid[]) and publicado_en is null",
+            ([c["id"] for c in crudos],),
+        )
+        assert (await cur.fetchone())[0] == 0, "quedaron filas sin marcar"
+        await cur.execute(
+            "select publicado_en from public.eventos_entrada where id = %s", (ya["id"],)
+        )
+        assert (await cur.fetchone())[0].isoformat().startswith("2026-11-01"), (
+            "se volvió a marcar una fila que ya estaba publicada"
+        )
+
+
+async def test_pendientes_despues_de_excluye_el_seq_del_borde(datos, alta):
+    """`despues_de` es exclusivo: con `>=`, la última fila de un lote lleno
+    (por ejemplo un sobre inválido, que queda pendiente) se leería otra vez al
+    pedir el lote siguiente."""
+    p = alta
+    a, b = (sobre("sesion.iniciada.v1", {"sesionId": SESION}, p) for _ in range(2))
+    async with datos.cursor() as cur:
+        await cur.execute("delete from public.eventos_entrada where publicado_en is null")
+        for c in (a, b):
+            await cur.execute(
+                "insert into public.eventos_entrada"
+                " (id, participante_id, tipo, sobre, recibido_en)"
+                " values (%s, %s, %s, %s, now())",
+                (c["id"], p, c["type"], como_json(c)),
+            )
+
+    todas = await outbox.pendientes(datos)
+    assert [str(f["id"]) for f in todas] == [a["id"], b["id"]]
+
+    siguiente = await outbox.pendientes(datos, despues_de=todas[0]["seq"])
+    assert [str(f["id"]) for f in siguiente] == [b["id"]]
+    assert await outbox.pendientes(datos, despues_de=todas[1]["seq"]) == []
+
+
+async def test_marcar_publicados_marca_solo_las_que_le_pasan(datos, alta):
+    p = alta
+    a, b = (sobre("sesion.iniciada.v1", {"sesionId": SESION}, p) for _ in range(2))
+    async with datos.cursor() as cur:
+        for c in (a, b):
+            await cur.execute(
+                "insert into public.eventos_entrada"
+                " (id, participante_id, tipo, sobre, recibido_en)"
+                " values (%s, %s, %s, %s, now())",
+                (c["id"], p, c["type"], como_json(c)),
+            )
+
+    assert await outbox.marcar_publicados(datos, []) == 0
+    assert await outbox.marcar_publicados(datos, [a["id"]]) == 1
+    assert await outbox.marcar_publicados(datos, [a["id"]]) == 0, "ya estaba marcada"
+
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "select id::text, publicado_en is not null from public.eventos_entrada"
+            " where id = any(%s::uuid[])",
+            ([a["id"], b["id"]],),
+        )
+        assert dict(await cur.fetchall()) == {a["id"]: True, b["id"]: False}
+
+
 async def test_un_sobre_invalido_en_el_outbox_no_se_publica_ni_se_marca(datos, alta):
     """Queda pendiente a propósito: así aparece en la métrica de retraso y
     alguien lo mira. Marcarlo lo haría desaparecer en silencio."""

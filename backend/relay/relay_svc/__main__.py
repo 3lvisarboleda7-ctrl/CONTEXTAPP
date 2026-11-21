@@ -99,6 +99,13 @@ async def correr(parar: asyncio.Event | None = None) -> None:
         t.cancel()
     await asyncio.gather(*pendientes, return_exceptions=True)
     for t in hechas:
+        # Una tarea cancelada sin que nadie lo pidiera (aquí nadie cancela la
+        # ida ni la vuelta) es una caída: t.exception() relanzaría el
+        # CancelledError, el proceso moriría sin decir cuál y el log lo haría
+        # pasar por un apagado normal.
+        if t.cancelled():
+            log.error("%s murió: terminó cancelada sin que se pidiera parar", t.get_name())
+            raise RuntimeError(f"{t.get_name()} terminó cancelada")
         if (e := t.exception()) is not None:
             log.error("%s murió: %s: %s", t.get_name(), type(e).__name__, e)
             raise e

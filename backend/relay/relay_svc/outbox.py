@@ -34,9 +34,10 @@ from psycopg.rows import dict_row
 
 CANAL = "eventos_entrada"
 
-# Se publican de a lotes: con 500 filas pendientes tras un fin de semana con la
-# PC apagada, traerlas todas de una vez y mantenerlas en memoria mientras
-# RabbitMQ confirma una por una es peor que ir por tandas.
+# Se publican de a lotes: tras dos días con la PC apagada quedan más de 10 000
+# filas pendientes, y traerlas todas de una vez a la memoria es peor que ir por
+# tandas. Cada lote viaja entero al bus antes de esperar las confirmaciones
+# (ver ida.py), así que el lote también acota cuántos mensajes van en vuelo.
 TAMANO_LOTE = 200
 
 
@@ -55,34 +56,47 @@ async def conectar() -> psycopg.AsyncConnection:
 
 
 async def pendientes(
-    con: psycopg.AsyncConnection, limite: int = TAMANO_LOTE
+    con: psycopg.AsyncConnection, limite: int = TAMANO_LOTE, despues_de: int = 0
 ) -> list[dict[str, Any]]:
-    """Las filas sin publicar, en orden de `seq`."""
+    """Las filas sin publicar con `seq` mayor que `despues_de`, en orden de `seq`.
+
+    `despues_de` deja avanzar el barrido aunque un lote entero quede pendiente
+    (sobres inválidos, que no se marcan a propósito): sin él, el siguiente lote
+    traería las mismas filas y el barrido no terminaría nunca.
+    """
     # row_factory en el cursor y no en la conexion: asi estas funciones andan
     # con cualquier conexion y no dependen en silencio de como se abrio.
     async with con.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             "select id, seq, tipo, sobre from public.eventos_entrada"
-            " where publicado_en is null order by seq limit %s",
-            (limite,),
+            " where publicado_en is null and seq > %s order by seq limit %s",
+            (despues_de, limite),
         )
         return await cur.fetchall()
 
 
-async def marcar_publicado(con: psycopg.AsyncConnection, evento_id: str) -> None:
-    """Marca la fila. Se llama DESPUES de que RabbitMQ confirma.
+async def marcar_publicados(con: psycopg.AsyncConnection, ids: list[Any]) -> int:
+    """Marca las filas de un lote en un solo viaje. Devuelve cuántas marcó.
 
-    Si el proceso muere entre la confirmación y esta marca, la fila se vuelve a
-    publicar en el próximo barrido: el evento llega dos veces al bus y los
-    consumidores lo deduplican por su id. Al revés —marcar antes de publicar—
-    perdería el evento para siempre, y eso no se puede arreglar.
+    Se llama DESPUÉS de que RabbitMQ confirma cada una, y solo con las
+    confirmadas. Si el proceso muere entre las confirmaciones y esta marca, el
+    lote se vuelve a publicar en el próximo barrido: los eventos llegan dos
+    veces al bus y los consumidores los deduplican por su id. Al revés —marcar
+    antes de publicar— perdería eventos para siempre, y eso no se puede
+    arreglar.
+
+    Un solo `update` por lote y no uno por fila: Supabase está en São Paulo y
+    cada viaje cuesta unos 100 ms desde Lima.
     """
+    if not ids:
+        return 0
     async with con.cursor() as cur:
         await cur.execute(
             "update public.eventos_entrada set publicado_en = now()"
-            " where id = %s and publicado_en is null",
-            (evento_id,),
+            " where id = any(%s::uuid[]) and publicado_en is null",
+            ([str(i) for i in ids],),
         )
+        return cur.rowcount
 
 
 async def retraso(con: psycopg.AsyncConnection) -> tuple[int, float]:
