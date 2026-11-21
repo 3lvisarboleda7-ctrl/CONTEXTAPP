@@ -202,8 +202,11 @@ async def test_una_publicacion_cancelada_no_se_marca(ob):
     o = ob(filas)
     pub = PublicadorQueSeCancela(filas[1]["id"])
 
-    with pytest.raises(asyncio.CancelledError):
+    # Sale como un error común y no como CancelledError: nadie canceló la ida,
+    # y así correr() la registra como caída y no como un apagado pedido.
+    with pytest.raises(RuntimeError, match="canceló") as e:
         await ida.publicar_pendientes(None, pub, LOG)
+    assert isinstance(e.value.__cause__, asyncio.CancelledError)
 
     assert filas[1]["id"] not in o.marcadas
     assert o.marcas == [[filas[0]["id"], filas[2]["id"]]]

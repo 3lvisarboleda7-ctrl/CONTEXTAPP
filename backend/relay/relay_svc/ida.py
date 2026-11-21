@@ -113,6 +113,14 @@ async def publicar_pendientes(
                 len(validas) - len(confirmados),
                 len(validas),
             )
+            if isinstance(error, asyncio.CancelledError):
+                # Nadie canceló esta tarea: fue una publicación (aiormq la
+                # cancela al cerrarse el canal). Relanzar CancelledError haría
+                # pasar la caída por un apagado pedido, sin «murió» en el log.
+                raise RuntimeError(
+                    "una publicación se canceló sin confirmar; casi siempre es"
+                    " que se cerró el canal con RabbitMQ"
+                ) from error
             raise error
 
         # Si el lote vino lleno puede haber más; si no, ya está.
