@@ -53,6 +53,55 @@ async def _sin_autocommit():
 # --- Normalización -----------------------------------------------------------
 
 
+async def test_lo_que_no_escribe_en_supabase_no_abre_transaccion_alla(servicios, alta):
+    """20/11: una transacción vacía en Supabase costaba ~200 ms por evento y
+    topaba la ingesta en ~150 por minuto. Con la conexión a Supabase cerrada,
+    un uso tiene que guardarse igual en la PC; una ubicación, en cambio, sí la
+    necesita y tiene que fallar sin dejar la marca de procesado."""
+    p = alta
+    async with servicios.cursor() as cur:
+        await idempotencia.preparar(cur, ESQUEMA)
+        await almacen_local.preparar(cur)
+    cerrada = await _sin_autocommit()
+    await cerrada.close()
+
+    uso = sobre(
+        "uso.registrado.v1",
+        {
+            "sesionId": SESION,
+            "paquete": "com.bcp.innovacxion.yapeapp",
+            "categoria": "billetera",
+            "esCritica": True,
+            "abiertaEn": "2026-10-20T08:15:04-05:00",
+            "duracionS": 73,
+            "posicionEnSesion": 1,
+            "segundosDesdeDesbloqueo": 4,
+            "latitud": -12.0464,
+            "longitud": -77.0428,
+            "actividad": "quieto",
+        },
+        p,
+        sesion=SESION,
+    )
+    await _procesar(servicios, cerrada, sb.leer(uso), LOG)
+
+    ubicacion = sobre(
+        "ubicacion.muestreada.v1",
+        {"latitud": -12.0464, "longitud": -77.0428, "precisionM": 12.5, "fuente": "gps"},
+        p,
+    )
+    with pytest.raises(psycopg.OperationalError):
+        await _procesar(servicios, cerrada, sb.leer(ubicacion), LOG)
+
+    async with servicios.cursor() as cur:
+        await cur.execute("select count(*) from ingesta.eventos where id = %s", (uso["id"],))
+        assert (await cur.fetchone())[0] == 1, "el uso no llegó a la PC"
+        assert await idempotencia.ya_procesado(cur, ESQUEMA, uso["id"])
+        assert not await idempotencia.ya_procesado(cur, ESQUEMA, ubicacion["id"]), (
+            "una ubicación que no llegó a Supabase quedó marcada como procesada"
+        )
+
+
 async def test_una_sesion_y_sus_usos_llegan_a_las_tablas(servicios, datos, alta):
     p = alta
 
