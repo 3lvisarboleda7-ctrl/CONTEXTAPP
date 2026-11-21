@@ -11,7 +11,8 @@ powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 estado    # chequeo 
 docker compose -f infra/docker-compose.fase1.yml up -d        # primera vez, o tras cambiar infra/.env
 docker compose -f infra/docker-compose.fase1.yml start         # día a día: volver
 docker compose -f infra/docker-compose.fase1.yml stop          # día a día: dejar (conserva todo)
-docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --build   # relay/ingesta/calidad
+docker build -t contextapp-backend -f backend/Dockerfile .                    # relay/ingesta/calidad: imagen nueva
+docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d    # y recrearlos (no `--build`: Compose v5 falla con bake)
 docker compose -f infra/docker-compose.fase1.yml --profile servicios ps
 docker compose -f infra/docker-compose.fase1.yml logs -f relay
 bash infra/grafana/dashboards/verificar.sh      # paneles con SQL roto no fallan al provisionarse — esto los detecta
