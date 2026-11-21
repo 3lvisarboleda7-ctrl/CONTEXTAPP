@@ -148,9 +148,10 @@ Solo lee las bases. Rehúsa escribir dentro del repositorio o sobre otra copia, 
    ```powershell
    docker compose -f infra/docker-compose.fase1.yml up -d
    ```
-3. Los servicios propios (relay, ingesta, calidad):
+3. Los servicios propios (relay, ingesta, calidad), desde la raíz del repo:
    ```powershell
-   docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --build
+   docker build -t contextapp-backend -f backend/Dockerfile .
+   docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d
    ```
 4. Comprobar que están los seis arriba:
    ```powershell
@@ -252,10 +253,13 @@ bash infra/reporte/generar.sh --docente "Nombre del docente"          # con el d
 ## Los servicios en Docker
 
 ```powershell
-docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d --build
+docker build -t contextapp-backend -f backend/Dockerfile .
+docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d
 ```
 
-**Antes de desplegar:** `--build` usa la carpeta tal como está, así que hay que estar en `main` y al día. No basta con recrear `backend`: `relay` usa la misma imagen y se quedaría con el código viejo. Después, comprobar que los eventos llegan: los recibidos en Supabase deben coincidir con los guardados en la PC, con las colas en 0.
+**No usar `up -d --build`** (desde el 21/11): Docker Compose v5 construye siempre con *bake*, que pide `--allow=fs.read=backend\Dockerfile` y falla con `failed to execute bake: exit status 1`; `COMPOSE_BAKE=false` ya no lo evita. `docker build` arma la misma imagen (mismo Dockerfile, contexto y nombre) y `up -d` recrea los contenedores que usan la imagen nueva.
+
+**Antes de desplegar:** el build usa la carpeta tal como está, así que hay que estar en `main` y al día. No basta con recrear `backend`: `relay` usa la misma imagen y se quedaría con el código viejo. Después, comprobar que los eventos llegan: los recibidos en Supabase deben coincidir con los guardados en la PC, con las colas en 0.
 
 **Desde el 08/11, el lanzador también levanta el consumidor de `registro.q`**, que borra del bucket los modelos de quien se retira. Necesita `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` en el contenedor: el compose las toma de `infra/.env` y no arranca si faltan. El consumidor las pide recién con el primer retiro: si faltaran, ese retiro fallaría con el error en el log y se reintentaría, pero la ingesta y los demás seguirían (lo comprueba `tests_integracion/test_lanzador.py`). Al primer arranque procesa los 74 `consentimiento.cambiado` que se acumularon en `registro.q` sin hacer nada con ellos (revocar no borra, decisión E), y la cola queda en 0.
 
@@ -334,6 +338,7 @@ Cada fila es algo que ya pasó o que se vio venir. **Antes de tocar nada, mirar 
 | **Una cuenta en dos celulares** | Dos modelos de celular para el mismo código, o el modelo guardado no coincide con el que el participante dice tener | `participantes.modelo_celular` distinto del real | En dev, cerrar la sesión en el celular sobrante. En `recoleccion`, avisar al equipo: los datos de ese código mezclan dos aparatos | Una cuenta por celular. Propuesta en PLAN §16: el servidor acepta una sola instalación por cuenta |
 | **Colas sin consumidor que acumulan** | `registro.q` y `adaptacion.q` crecen (sus servicios aún no están escritos). Colas de la v1 (`historial.q`, `contexto.q`, `recomendaciones.q`, `prediccion.q`) siguen en el volumen de RabbitMQ y reciben copias | `list_queues`: colas que solo suben | Purgar `registro.q` y `adaptacion.q` mientras no exista su servicio. **`paradas.q` no se purga:** su servicio la vacía al desplegarse. Borrar las colas de la v1: importar `definitions.json` agrega, pero no borra lo viejo | Al cambiar la topología, borrar a mano lo que salió de `definitions.json` |
 | **`psql` no está en el PATH** | `command not found` al intentar consultar Supabase | — | Leer con `supabase db query --linked "..."` (dev) o `--linked --project-ref yjzbktkovfjwdsxdmhst` (real). Escribir en el real lo decide Elvis | — |
+| **El despliegue falla al construir la imagen** | `docker compose ... up -d --build` termina con `additional privileges requested: pass "--allow=fs.read=backend\\Dockerfile"` y `failed to execute bake: exit status 1`; los contenedores siguen con la imagen vieja | El mensaje al construir. `docker compose version` da v5 o más | Construir aparte: `docker build -t contextapp-backend -f backend/Dockerfile .` y después `docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d`. Comprobar con `proyecto.ps1 estado` | Compose v5 usa siempre *bake* y no deja pasar el permiso de lectura que pide; `COMPOSE_BAKE=false` ya no lo desactiva (visto al desplegar #161, 21/11) |
 | **Vaciar lo acumulado tarda (disco HDD)** | Al prender tras varios días apagada, el outbox se vacía en minutos pero `ingesta.q` baja de a ~200 por minuto; `prender` puede terminar su espera de 20 min con avisos aunque todo funcione | `estado`: `ingesta.q` baja de forma pareja y la DLQ sigue en 0. En Prometheus, `contextapp_ingesta_paso_segundos` (paso `pc` ~0,3 s) | Nada: es la velocidad del disco. Volver a mirar con `estado` hasta que Supabase = PC | El disco de datos de Docker Desktop (`D:\Docker\wsl\disk\docker_data.vhdx`) está en el HDD por espacio, decisión del 21/11 (S17 en [HALLAZGOS](../docs/HALLAZGOS.md)): cada escritura confirmada tarda ~100–140 ms. Moverlo al SSD sería Docker Desktop → Settings → Resources → Advanced → Disk image location, con la Fase 1 apagada y un respaldo antes |
 
 ### Chequeo diario (2 minutos)
