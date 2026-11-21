@@ -11,7 +11,9 @@ La distinción que importa está en `Permanente` y `Transitorio`:
 
 - **Permanente** (sobre inválido, schema desconocido, un `data` que no cumple
   su contrato): reintentar da exactamente el mismo resultado cinco veces y
-  retrasa todo lo que viene detrás. Va directo a la DLQ.
+  retrasa todo lo que viene detrás. Va directo a la DLQ. También cuentan como
+  permanentes los errores de Postgres que solo dependen del valor que se quiso
+  guardar (`DATO_QUE_NO_CABE`).
 - **Transitorio** (la base no responde, se cayó la red): se devuelve a la cola
   tras una pausa, y sigue ahí hasta que se pueda procesar. El `delivery-limit`
   de la política no lo manda a la DLQ: en RabbitMQ 4 un `nack` con `requeue` no
@@ -36,11 +38,33 @@ from typing import Any
 
 import aio_pika
 from aio_pika.abc import AbstractIncomingMessage, AbstractRobustConnection
+from psycopg import errors as pg
 
 from . import observabilidad as obs
 from .sobre import Sobre, SobreInvalido, leer
 
 EXCHANGE = "contextapp.eventos"
+
+# Errores de Postgres que dependen solo del valor que se quiso guardar: con el
+# mismo evento dan siempre lo mismo. La clase 22 (`DataError`: un número que no
+# cabe en su columna, un texto que no es fecha) y una restricción `check`. El
+# contrato no acota todo (`duracionS` no tiene máximo y la columna es
+# `integer`): el 21/11, un 3 000 000 000 se reintentaba para siempre, cada vez
+# con la pausa de abajo y la cola esperando detrás. No están las de unicidad ni
+# las de clave foránea: esas dependen de lo que ya hay en la base.
+DATO_QUE_NO_CABE: tuple[type[Exception], ...] = (pg.DataError, pg.CheckViolation)
+
+
+def motivo(e: BaseException) -> str:
+    """El error para el log, sin la fila que falló.
+
+    Postgres pone en `DETAIL` la fila entera que rechazó (`Failing row
+    contains (...)`): en `ubicaciones` son coordenadas y uids completos. Solo
+    va el mensaje principal, como en `adaptacion`.
+    """
+    if isinstance(e, pg.Error) and e.diag.message_primary:
+        return f"{type(e).__name__}: {e.diag.message_primary}"
+    return f"{type(e).__name__}: {e}"
 
 # Sin esta pausa, un transitorio vuelve al instante: el 03/11 fueron unos 10
 # reintentos por segundo durante un corte. Como los mensajes se atienden de a
@@ -133,7 +157,8 @@ async def consumir(
     evento (ver idempotencia.py). Si lanza Transitorio, el mensaje vuelve a la
     cola; cualquier otra excepción se trata como transitoria también, porque un
     error que no previmos es más probable que sea un fallo de entorno que un
-    dato imposible. Solo Permanente y SobreInvalido van directo a la DLQ.
+    dato imposible. Solo Permanente, SobreInvalido y DATO_QUE_NO_CABE van
+    directo a la DLQ.
 
     **Un mensaje a la vez, en el orden en que llegan.** aio_pika atiende cada
     mensaje en su propia tarea, hasta `prefetch` a la vez, y los manejadores
@@ -190,13 +215,13 @@ async def consumir(
             try:
                 with obs.DURACION.labels(servicio, tipo).time():
                     await manejador(sobre)
-            except Permanente as e:
+            except (Permanente, *DATO_QUE_NO_CABE) as e:
                 obs.EVENTOS_DESCARTADOS.labels(servicio, "permanente").inc()
-                log.error("descartado %s: %s", sobre, e)
+                log.error("descartado %s: %s", sobre, motivo(e))
                 await mensaje.reject(requeue=False)
             except Exception as e:
                 obs.EVENTOS_REINTENTADOS.labels(servicio).inc()
-                log.warning("se reintenta %s: %s: %s", sobre, type(e).__name__, e)
+                log.warning("se reintenta %s: %s", sobre, motivo(e))
                 await asyncio.sleep(ESPERA_TRANSITORIO_S)
                 await mensaje.nack(requeue=True)
             else:

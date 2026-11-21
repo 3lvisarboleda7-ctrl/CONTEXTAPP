@@ -32,6 +32,7 @@ import psycopg
 from contextapp_comun import SobreInvalido, bucle, idempotencia
 from contextapp_comun import observabilidad as obs
 from contextapp_comun import sobre as sb
+from contextapp_comun.bus import DATO_QUE_NO_CABE, motivo
 
 from . import almacen_local
 from .consumidor import url_servicios, url_supabase
@@ -56,7 +57,9 @@ async def rellenar() -> tuple[int, int]:
         while True:
             async with datos.cursor() as cur:
                 await cur.execute(
-                    "select e.seq, e.sobre from public.eventos_entrada e"
+                    # Como texto, para que sb.leer aparte una fila que Python
+                    # no puede leer (ver sb.leer) en vez de cortar el comando.
+                    "select e.seq, e.sobre::text from public.eventos_entrada e"
                     " join public.participantes p on p.id = e.participante_id"
                     " where e.publicado_en is not null and p.retirado_en is null"
                     "   and e.tipo <> 'pe.uni.contextapp.participante.retirado.v1'"
@@ -77,11 +80,19 @@ async def rellenar() -> tuple[int, int]:
                     continue
                 # Mismo orden que el consumidor: Supabase primero, después la
                 # PC con la marca en su transacción.
-                async with datos.transaction(), datos.cursor() as cur:
-                    await a_supabase(cur, s, log)
-                async with local.transaction(), local.cursor() as cur:
-                    await a_la_pc(cur, s, log)
-                    await idempotencia.marcar(cur, ESQUEMA, s.id, s.participante, s.tipo)
+                try:
+                    async with datos.transaction(), datos.cursor() as cur:
+                        await a_supabase(cur, s, log)
+                    async with local.transaction(), local.cursor() as cur:
+                        await a_la_pc(cur, s, log)
+                        await idempotencia.marcar(cur, ESQUEMA, s.id, s.participante, s.tipo)
+                except DATO_QUE_NO_CABE as e:
+                    # El consumidor lo mandó a la DLQ y el barrido no lo borra
+                    # (no tiene copia en la PC): sigue en el outbox y cortaría
+                    # cada corrida antes de reponer lo que viene detrás.
+                    invalidos += 1
+                    log.warning("%s no cabe en la base, se salta: %s", s, motivo(e))
+                    continue
                 copiados += 1
 
     log.info("normalizados de nuevo: %d evento(s); inválidos: %d", copiados, invalidos)

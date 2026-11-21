@@ -63,12 +63,17 @@ async def pendientes(
     `despues_de` deja avanzar el barrido aunque un lote entero quede pendiente
     (sobres inválidos, que no se marcan a propósito): sin él, el siguiente lote
     traería las mismas filas y el barrido no terminaría nunca.
+
+    El sobre viene como **texto** (`sobre::text`) y lo lee `sb.leer`, fila por
+    fila. Si psycopg lo convirtiera solo, una fila que Python no puede leer
+    (ver `sb.leer`) haría fallar el `fetchall` del lote entero, en cada barrido:
+    nada de nadie saldría del outbox.
     """
     # row_factory en el cursor y no en la conexion: asi estas funciones andan
     # con cualquier conexion y no dependen en silencio de como se abrio.
     async with con.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            "select id, seq, tipo, sobre from public.eventos_entrada"
+            "select id, seq, tipo, sobre::text as sobre from public.eventos_entrada"
             " where publicado_en is null and seq > %s order by seq limit %s",
             (despues_de, limite),
         )
