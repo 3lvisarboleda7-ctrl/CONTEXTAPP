@@ -185,21 +185,39 @@ def leer(crudo: dict[str, Any] | str | bytes) -> Sobre:
 
     Se validan las dos capas, igual que contracts/validar.py: el sobre y el
     contenido de `data` contra el schema que cita su propio `dataschema`.
+
+    Cualquier texto que no se pueda leer es un sobre inválido, no otro error:
+    quien llama (el relay, `bus._atender`) solo aparta lo que da SobreInvalido.
+    `fn_publicar_evento` deja entrar dos cosas que Python no lee y que caben en
+    sus 16 KB: un `1e5000`, que jsonb guarda como un entero de 5001 cifras
+    (`ValueError`: Python no convierte más de 4300), y, en Windows, un JSON
+    anidado unos 3000 niveles (`RecursionError`; en Linux, el de los
+    contenedores, el límite pasa los 16 KB). Antes del 21/11, una fila así
+    frenaba el relay para todos.
     """
     if isinstance(crudo, (str, bytes)):
         try:
             crudo = json.loads(crudo)
-        except json.JSONDecodeError as e:
+        except (ValueError, RecursionError) as e:  # JSONDecodeError es un ValueError
             raise SobreInvalido(f"no es JSON: {e}") from e
 
     if not isinstance(crudo, dict):
         raise SobreInvalido("el sobre debe ser un objeto JSON")
 
-    if problemas := _errores(_validador_sobre(), crudo):
-        raise SobreInvalido("sobre: " + "; ".join(problemas))
-
-    if problemas := _errores(_validador_data(crudo["dataschema"]), crudo["data"]):
-        raise SobreInvalido(f"data de {crudo['type']}: " + "; ".join(problemas))
+    # Lo mismo puede pasar con un dict ya leído: el mensaje de error de
+    # jsonschema lleva el `repr` del valor, y el `repr` de un entero de más de
+    # 4300 cifras o de una lista muy anidada también falla.
+    try:
+        if problemas := _errores(_validador_sobre(), crudo):
+            raise SobreInvalido("sobre: " + "; ".join(problemas))
+        if problemas := _errores(_validador_data(crudo["dataschema"]), crudo["data"]):
+            raise SobreInvalido(f"data de {crudo['type']}: " + "; ".join(problemas))
+    except SobreInvalido:
+        raise  # también es un ValueError: que no lo tape el de abajo
+    except RecursionError as e:
+        raise SobreInvalido("el sobre está anidado más de lo que se puede validar") from e
+    except ValueError as e:
+        raise SobreInvalido(f"el sobre tiene un valor que no se puede validar: {e}") from e
 
     return Sobre(crudo)
 

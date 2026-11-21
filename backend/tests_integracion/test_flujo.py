@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import os
+import re
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import psycopg
 import pytest
@@ -25,6 +27,7 @@ from contextapp_comun import sobre as sb
 from ingesta_svc import almacen_local, barrido, consumidor, rellenar
 from ingesta_svc.consumidor import _procesar
 from ingesta_svc.normalizador import ESQUEMA
+from psycopg import errors as pg
 from relay_svc import ida, outbox
 
 pytestmark = [pytest.mark.asyncio, SIN_ENTORNO]
@@ -352,6 +355,62 @@ async def test_rellenar_repone_lo_que_se_perdio_en_las_dos_bases(servicios, dato
         assert (await cur.fetchone())[0] == 1
 
 
+
+async def test_rellenar_salta_lo_que_no_se_lee_o_no_cabe_y_repone_lo_de_atras(
+    servicios, datos, alta, capsys
+):
+    """Lo que el consumidor manda a la DLQ sigue en el outbox (el barrido solo
+    borra lo que tiene copia en la PC): si rellenar se cortara ahí, ninguna
+    corrida repondría lo que viene detrás. Cada mala se cuenta una vez, como
+    inválida, y no como copiada."""
+    p = alta
+    async with servicios.cursor() as cur:
+        await idempotencia.preparar(cur, ESQUEMA)
+        await almacen_local.preparar(cur)
+    copiados_0, invalidos_0 = await rellenar.rellenar()  # lo que ya hay en la base
+
+    data = {"sesionId": SESION, "duracionS": 0, "appsAbiertas": 0, "appsCriticasAbiertas": 0}
+    enorme = sobre("sesion.terminada.v1", data, p)
+    hondo = sobre("sesion.terminada.v1", data, p)
+    grande = sobre("sesion.terminada.v1", {**data, "duracionS": 3_000_000_000}, p)
+    # Un check violado en Supabase: el simulacro termina antes de empezar.
+    sid = str(uuid.uuid4())
+    t = datetime(2026, 11, 21, 10, 0, 0, tzinfo=LIMA)
+    ini = sobre("simulacro.iniciado.v1", {"simulacroId": sid, "escenario": "A"}, p,
+                origen="simulacro", momento=t)
+    fin = sobre("simulacro.terminado.v1", {"simulacroId": sid}, p,
+                origen="simulacro", momento=t - timedelta(hours=1))
+    sano = sobre("sesion.iniciada.v1", {"sesionId": str(uuid.uuid4())}, p)
+    filas = (enorme, hondo, grande, ini, fin, sano)  # en este orden de seq
+    textos = {s["id"]: como_json(s) for s in filas}
+    textos[enorme["id"]] = textos[enorme["id"]].replace('"duracionS": 0', '"duracionS": 1e5000')
+    textos[hondo["id"]] = textos[hondo["id"]].replace(
+        '"duracionS": 0', '"duracionS": ' + "[" * 3000 + "0" + "]" * 3000
+    )
+    async with datos.cursor() as cur:
+        for s in filas:
+            await cur.execute(
+                "insert into public.eventos_entrada"
+                " (id, participante_id, tipo, sobre, recibido_en, publicado_en)"
+                " values (%s, %s, %s, %s, now(), now())",
+                (s["id"], p, s["type"], textos[s["id"]]),
+            )
+    capsys.readouterr()
+
+    copiados, invalidos = await rellenar.rellenar()
+
+    assert invalidos - invalidos_0 == 4, "enorme, hondo, grande y fin"
+    assert copiados - copiados_0 == 2, "ini y sano"
+    assert await _guardado_en_la_pc(servicios, sano["id"]), "lo de atrás no se repuso"
+    assert await _guardado_en_la_pc(servicios, ini["id"])
+    assert not await _guardado_en_la_pc(servicios, grande["id"])
+    assert not await _guardado_en_la_pc(servicios, fin["id"])
+    salida = capsys.readouterr().out
+    assert re.search(
+        r'CheckViolation: new row .* violates check constraint "simulacros\w*"', salida
+    )
+    assert "Failing row" not in salida, "el log copió la fila rechazada"
+
 # --- Barrido del outbox ------------------------------------------------------
 
 
@@ -599,12 +658,17 @@ async def test_marcar_publicados_marca_solo_las_que_le_pasan(datos, alta):
         assert dict(await cur.fetchall()) == {a["id"]: True, b["id"]: False}
 
 
-async def test_un_sobre_invalido_en_el_outbox_no_se_publica_ni_se_marca(datos, alta):
+@pytest.mark.parametrize("falla", ["sin correlationid", "con un campo de más"])
+async def test_un_sobre_invalido_en_el_outbox_no_se_publica_ni_se_marca(datos, alta, falla):
     """Queda pendiente a propósito: así aparece en la métrica de retraso y
-    alguien lo mira. Marcarlo lo haría desaparecer en silencio."""
+    alguien lo mira. Marcarlo lo haría desaparecer en silencio. El relay tiene
+    que ver el sobre tal como está en el outbox, sin quitarle nada."""
     p = alta
     malo = sobre("sesion.iniciada.v1", {"sesionId": SESION}, p)
-    del malo["correlationid"]
+    if falla == "sin correlationid":
+        del malo["correlationid"]
+    else:
+        malo["x"] = 1
     eid = malo["id"]
 
     async with datos.cursor() as cur:
@@ -627,6 +691,269 @@ async def test_un_sobre_invalido_en_el_outbox_no_se_publica_ni_se_marca(datos, a
         )
         assert (await cur.fetchone())[0] is None, "un sobre inválido no se marca"
 
+
+async def _publicar_como_la_app(datos, p: str, crudo_json: str) -> None:
+    """`fn_publicar_evento` con la sesión del participante, como la app."""
+    async with datos.transaction(), datos.cursor() as cur:
+        await cur.execute("select set_config('request.jwt.claim.sub', %s, true)", (p,))
+        await cur.execute(
+            "select set_config('request.jwt.claims', %s, true)",
+            (json.dumps({"sub": p, "role": "authenticated"}),),
+        )
+        await cur.execute("select set_config('role', 'authenticated', true)")
+        await cur.execute("select public.fn_publicar_evento(%s::jsonb)", (crudo_json,))
+
+
+def _sin_lo_que_fija_supabase(crudo: dict) -> dict:
+    return {k: v for k, v in crudo.items() if k not in ("recibidoen", "subject")}
+
+
+async def test_un_numero_enorme_en_el_outbox_no_traba_el_relay(datos, alta):
+    """`fn_publicar_evento` deja entrar dos filas que Python no puede leer y
+    que caben en 16 KB: un `1e5000`, que jsonb guarda como un entero de 5001
+    cifras (Python no convierte más de 4300), y un JSON anidado 3000 niveles
+    (en Windows; en Linux lo rechaza el schema). Hasta el 21/11 cualquiera de
+    las dos hacía fallar la lectura del lote, en cada barrido, y ningún evento
+    de nadie salía del outbox."""
+    p = alta
+    async with datos.cursor() as cur:
+        await cur.execute("delete from public.eventos_entrada where publicado_en is null")
+
+    data = {"sesionId": SESION, "duracionS": 0, "appsAbiertas": 0, "appsCriticasAbiertas": 0}
+    enorme = _sin_lo_que_fija_supabase(sobre("sesion.terminada.v1", data, p))
+    texto = como_json(enorme).replace('"duracionS": 0', '"duracionS": 1e5000')
+    assert "1e5000" in texto
+    await _publicar_como_la_app(datos, p, texto)
+    hondo = _sin_lo_que_fija_supabase(sobre("sesion.terminada.v1", data, p))
+    texto = como_json(hondo).replace(
+        '"duracionS": 0', '"duracionS": ' + "[" * 3000 + "0" + "]" * 3000
+    )
+    assert len(texto) < 16384
+    await _publicar_como_la_app(datos, p, texto)
+    bueno = sobre("sesion.iniciada.v1", {"sesionId": SESION}, p)
+    await _publicar_como_la_app(datos, p, como_json(_sin_lo_que_fija_supabase(bueno)))
+
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "select length(sobre -> 'data' ->> 'duracionS') from public.eventos_entrada"
+            " where id = %s",
+            (enorme["id"],),
+        )
+        assert (await cur.fetchone())[0] == 5001, "jsonb no lo guardó como entero"
+
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel(publisher_confirms=True)
+        pub = Publicador(canal)
+        await pub.preparar()
+        espia = await canal.declare_queue(
+            f"prueba.espia.{uuid.uuid4().hex[:8]}", exclusive=True, auto_delete=True
+        )
+        exchange = await canal.get_exchange(bus.EXCHANGE, ensure=True)
+        await espia.bind(exchange, routing_key="sesion.*")
+
+        assert await ida.publicar_pendientes(datos, pub, LOG) == 1
+
+        mensaje = await espia.get(timeout=10, fail=False)
+        assert mensaje is not None, "el evento sano no salió"
+        assert sb.leer(mensaje.body).id == bueno["id"]
+        await mensaje.ack()
+        assert await espia.get(timeout=1, fail=False) is None, "salió el enorme"
+
+    async with datos.cursor() as cur:
+        await cur.execute(
+            "select id::text, publicado_en is not null from public.eventos_entrada"
+            " where id = any(%s::uuid[])",
+            ([enorme["id"], hondo["id"], bueno["id"]],),
+        )
+        marcados = dict(await cur.fetchall())
+    # Los dos quedan pendientes a propósito, como todo sobre inválido.
+    assert marcados == {enorme["id"]: False, hondo["id"]: False, bueno["id"]: True}
+
+
+async def _ingerir_por_el_bus(servicios, eventos: list[dict]) -> tuple[dict[str, int], int]:
+    """Publica `eventos` en `ingesta.q` y los atiende con la ingesta real, hasta
+    que se guarda el último. Devuelve (intentos por id, cuántos quedaron en la
+    DLQ). Corta si un evento se reintenta más de 3 veces: sin el arreglo del
+    21/11, eso era para siempre."""
+    async with servicios.cursor() as cur:
+        await idempotencia.preparar(cur, ESQUEMA)
+        await almacen_local.preparar(cur)
+    intentos: dict[str, int] = {}
+    parar = asyncio.Event()
+    con_datos = await psycopg.AsyncConnection.connect(
+        os.environ["SUPABASE_DB_URL"], autocommit=False
+    )
+
+    async def manejar(s) -> None:
+        intentos[s.id] = intentos.get(s.id, 0) + 1
+        if intentos[s.id] > 3:
+            parar.set()
+        await _procesar(servicios, con_datos, s, LOG)
+        if s.id == eventos[-1]["id"]:
+            parar.set()
+
+    try:
+        async with bus.conectar("prueba") as conexion:
+            canal = await conexion.channel(publisher_confirms=True)
+            cola = await canal.declare_queue("ingesta.q", passive=True)
+            dlq = await canal.declare_queue("ingesta.dlq", passive=True)
+            await cola.purge()
+            await dlq.purge()
+            pub = Publicador(canal)
+            await pub.preparar()
+            for crudo in eventos:
+                await pub.publicar(sb.leer(crudo))
+
+            await asyncio.wait_for(bus.consumir("prueba", "ingesta.q", manejar, parar=parar), 20)
+            await asyncio.sleep(1.0)
+
+            async with conexion.channel() as medidor:
+                en_dlq = await medidor.declare_queue("ingesta.dlq", passive=True)
+                n_dlq = en_dlq.declaration_result.message_count
+            await cola.purge()
+            await dlq.purge()
+    finally:
+        await con_datos.close()
+    return intentos, n_dlq
+
+
+async def _guardado_en_la_pc(servicios, evento_id: str) -> bool:
+    async with servicios.cursor() as cur:
+        await cur.execute("select 1 from ingesta.eventos where id = %s", (evento_id,))
+        return await cur.fetchone() is not None
+
+
+async def test_un_dato_que_no_cabe_en_la_pc_va_a_la_dlq_sin_reintentos(
+    servicios, alta, monkeypatch
+):
+    """`duracionS` no tiene máximo en el schema y la columna es `integer`:
+    3 000 000 000 pasa la validación y Postgres lo rechaza al guardarlo. Es un
+    error del dato, no del entorno: hasta el 21/11 se reintentaba para siempre,
+    y cada vuelta dejaba a la ingesta, que va de a uno, 5 s sin atender nada."""
+    monkeypatch.setattr(bus, "ESPERA_TRANSITORIO_S", 0.1)
+    p = alta
+    otra = str(uuid.uuid4())
+    data = {"sesionId": otra, "duracionS": 3_000_000_000, "appsAbiertas": 1,
+            "appsCriticasAbiertas": 0}
+    grande = sobre("sesion.terminada.v1", data, p, sesion=otra)
+    sb.leer(grande)  # el contrato lo acepta: el freno está en la base
+    bueno = sobre("sesion.iniciada.v1", {"sesionId": SESION}, p)
+
+    intentos, n_dlq = await _ingerir_por_el_bus(servicios, [grande, bueno])
+
+    assert intentos[grande["id"]] == 1, "un dato que no cabe se reintentó"
+    assert n_dlq == 1, "no llegó a la DLQ"
+    assert await _guardado_en_la_pc(servicios, bueno["id"]), "el evento de atrás no se guardó"
+
+
+async def test_un_check_violado_en_supabase_va_a_la_dlq_sin_reintentos(
+    servicios, alta, monkeypatch, capsys
+):
+    """Un simulacro que termina antes de empezar (el reloj del celular cambió
+    en medio) cumple el contrato, y `simulacros` lo rechaza con su `check`.
+    Con el mismo evento da siempre lo mismo."""
+    monkeypatch.setattr(bus, "ESPERA_TRANSITORIO_S", 0.1)
+    p = alta
+    sid = str(uuid.uuid4())
+    t = datetime(2026, 11, 21, 10, 0, 0, tzinfo=LIMA)
+    ini = sobre("simulacro.iniciado.v1", {"simulacroId": sid, "escenario": "A"}, p,
+                origen="simulacro", momento=t)
+    fin = sobre("simulacro.terminado.v1", {"simulacroId": sid}, p,
+                origen="simulacro", momento=t - timedelta(hours=1))
+    bueno = sobre("sesion.iniciada.v1", {"sesionId": SESION}, p)
+
+    intentos, n_dlq = await _ingerir_por_el_bus(servicios, [ini, fin, bueno])
+
+    assert intentos[fin["id"]] == 1, "un check violado se reintentó"
+    salida = capsys.readouterr().out
+    assert re.search(
+        r'descartado simulacro\.terminado.*CheckViolation: new row .*'
+        r'violates check constraint "simulacros\w*"',
+        salida,
+    )
+    assert "Failing row" not in salida, "el log copió la fila rechazada"
+    assert n_dlq == 1, "no llegó a la DLQ"
+    assert await _guardado_en_la_pc(servicios, ini["id"])
+    assert await _guardado_en_la_pc(servicios, bueno["id"]), "el evento de atrás no se guardó"
+
+
+@pytest.mark.parametrize("error", [pg.ForeignKeyViolation, pg.UniqueViolation])
+async def test_unicidad_y_clave_foranea_se_reintentan(alta, monkeypatch, error):
+    """Dependen de lo que ya hay en la base, no solo del evento: pueden pasar
+    al reintentar. No son DATO_QUE_NO_CABE, y no van a la DLQ."""
+    monkeypatch.setattr(bus, "ESPERA_TRANSITORIO_S", 0.1)
+    crudo = sobre("sesion.iniciada.v1", {"sesionId": SESION}, alta)
+    vistos = 0
+    parar = asyncio.Event()
+
+    async def fallar(_s) -> None:
+        nonlocal vistos
+        vistos += 1
+        if vistos >= 3:
+            parar.set()
+        raise error("depende de otra fila")
+
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel(publisher_confirms=True)
+        cola = await canal.declare_queue("ingesta.q", passive=True)
+        dlq = await canal.declare_queue("ingesta.dlq", passive=True)
+        await cola.purge()
+        await dlq.purge()
+        pub = Publicador(canal)
+        await pub.preparar()
+        await pub.publicar(sb.leer(crudo))
+
+        await asyncio.wait_for(bus.consumir("prueba", "ingesta.q", fallar, parar=parar), 15)
+        await asyncio.sleep(1.0)
+
+        async with conexion.channel() as medidor:
+            en_dlq = await medidor.declare_queue("ingesta.dlq", passive=True)
+            en_cola = await medidor.declare_queue("ingesta.q", passive=True)
+            assert en_dlq.declaration_result.message_count == 0, "se fue a la DLQ"
+            assert en_cola.declaration_result.message_count == 1, "se perdió"
+        await cola.purge()
+
+    assert vistos == 3
+
+
+
+async def test_el_log_de_un_reintento_no_copia_la_fila(servicios, alta, monkeypatch, capsys):
+    """Un `not null` violado se reintenta (no es DATO_QUE_NO_CABE) y Postgres
+    pone la fila entera en `DETAIL`. El log lleva solo el mensaje principal."""
+    monkeypatch.setattr(bus, "ESPERA_TRANSITORIO_S", 0.1)
+    crudo = sobre("sesion.iniciada.v1", {"sesionId": SESION}, alta)
+    async with servicios.cursor() as cur:
+        await cur.execute("create temp table prueba_fila (a text, b int not null)")
+    vistos = 0
+    parar = asyncio.Event()
+
+    async def fallar(_s) -> None:
+        nonlocal vistos
+        vistos += 1
+        if vistos >= 2:
+            parar.set()
+        async with servicios.cursor() as cur:
+            await cur.execute("insert into prueba_fila values ('-12.0464,-77.0428', null)")
+
+    async with bus.conectar("prueba") as conexion:
+        canal = await conexion.channel(publisher_confirms=True)
+        cola = await canal.declare_queue("ingesta.q", passive=True)
+        await cola.purge()
+        pub = Publicador(canal)
+        await pub.preparar()
+        await pub.publicar(sb.leer(crudo))
+        capsys.readouterr()
+
+        await asyncio.wait_for(bus.consumir("prueba", "ingesta.q", fallar, parar=parar), 15)
+        await asyncio.sleep(0.5)
+        await cola.purge()
+
+    salida = capsys.readouterr().out
+    assert re.search(
+        r'se reintenta sesion\.iniciada.*NotNullViolation: null value in column "b"', salida
+    )
+    assert "Failing row" not in salida
+    assert "-77.0428" not in salida, "el log copió la fila rechazada"
 
 # --- Bus: de a uno y en orden ------------------------------------------------
 
