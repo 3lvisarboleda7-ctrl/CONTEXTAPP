@@ -89,11 +89,55 @@ def _validador_data(dataschema: str) -> Draft202012Validator:
     return Draft202012Validator(schema, format_checker=_FORMATOS)
 
 
+# Reglas cuyo valor en el schema es corto y no sale del sobre: se pueden
+# mostrar. `required` y `dependentRequired` dicen qué campo falta (el nombre
+# sale del schema). El resto (oneOf, anyOf, if, additionalProperties), solo
+# por nombre.
+_REGLAS_CON_VALOR = frozenset({
+    "type", "enum", "const", "format", "pattern",
+    "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+    "minLength", "maxLength", "minItems", "maxItems", "multipleOf",
+})
+
+
 def _errores(validador: Draft202012Validator, doc: Any) -> list[str]:
-    return [
-        f"{'/'.join(str(p) for p in e.absolute_path) or '(raíz)'}: {e.message}"
-        for e in sorted(validador.iter_errors(doc), key=lambda e: list(e.absolute_path))
-    ]
+    """Dónde falla y qué regla, **sin el valor que mandó el celular**.
+
+    El mensaje de jsonschema copia el valor rechazado, y con `oneOf` o `anyOf`
+    copia el `data` entero: un `uso.registrado` sin `paquete` dejaba en el log
+    de Docker la latitud y la longitud del participante (21/11). Estos mensajes
+    van a los logs del relay, de la ingesta y de `rellenar`, así que solo dicen
+    el campo, la regla y lo que pide el schema.
+    """
+    errores = []
+    for e in sorted(validador.iter_errors(doc), key=lambda e: list(e.absolute_path)):
+        donde = "/".join(str(p) for p in e.absolute_path) or "(raíz)"
+        regla = str(e.validator)
+        if regla in _REGLAS_CON_VALOR:
+            regla += f" {e.validator_value!r}"
+        elif regla in ("required", "dependentRequired"):
+            regla += f": falta {_que_falta(e)}"
+        errores.append(f"{donde}: no cumple {regla}")
+    # jsonschema da un error por campo que falta, y cada uno ya los nombra a
+    # todos: sin quitar los repetidos, el log crecía con el cuadrado.
+    return list(dict.fromkeys(errores))
+
+
+def _que_falta(e: Any) -> str:
+    """Los campos que faltan, con nombres del schema y no del sobre: de las
+    claves que trajo el celular solo se mira si están."""
+    trajo = e.instance if isinstance(e.instance, dict) else {}
+    if e.validator == "required":
+        faltan = [repr(k) for k in e.validator_value if k not in trajo]
+    else:  # dependentRequired: {"latitud": ["longitud"], ...}
+        faltan = [
+            f"{d!r} (lo exige {campo!r})"
+            for campo, exige in e.validator_value.items()
+            if campo in trajo
+            for d in exige
+            if d not in trajo
+        ]
+    return ", ".join(dict.fromkeys(faltan)) or "?"
 
 
 @dataclass(frozen=True, slots=True)

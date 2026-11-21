@@ -798,11 +798,18 @@ async def test_un_numero_enorme_en_el_outbox_no_traba_el_relay(datos, alta):
     assert marcados == {enorme["id"]: False, hondo["id"]: False, bueno["id"]: True}
 
 
-async def _ingerir_por_el_bus(servicios, eventos: list[dict]) -> tuple[dict[str, int], int]:
+async def _ingerir_por_el_bus(
+    servicios, eventos: list[dict], en_dlq_esperados: int
+) -> tuple[dict[str, int], int]:
     """Publica `eventos` en `ingesta.q` y los atiende con la ingesta real, hasta
     que se guarda el último. Devuelve (intentos por id, cuántos quedaron en la
     DLQ). Corta si un evento se reintenta más de 3 veces: sin el arreglo del
-    21/11, eso era para siempre."""
+    21/11, eso era para siempre.
+
+    El paso a la DLQ es asíncrono en RabbitMQ y, con el disco de Docker en el
+    HDD (S17), a veces tarda más de un segundo: con una espera fija de 1 s la
+    prueba fallaba de vez en cuando en la suite completa. Se pregunta hasta que
+    hay `en_dlq_esperados` o pasan 15 s."""
     async with servicios.cursor() as cur:
         await idempotencia.preparar(cur, ESQUEMA)
         await almacen_local.preparar(cur)
@@ -833,8 +840,18 @@ async def _ingerir_por_el_bus(servicios, eventos: list[dict]) -> tuple[dict[str,
                 await pub.publicar(sb.leer(crudo))
 
             await asyncio.wait_for(bus.consumir("prueba", "ingesta.q", manejar, parar=parar), 20)
-            await asyncio.sleep(1.0)
 
+            limite = asyncio.get_running_loop().time() + 15
+            while True:
+                async with conexion.channel() as medidor:
+                    en_dlq = await medidor.declare_queue("ingesta.dlq", passive=True)
+                    n_dlq = en_dlq.declaration_result.message_count
+                if n_dlq >= en_dlq_esperados or asyncio.get_running_loop().time() > limite:
+                    break
+                await asyncio.sleep(0.2)
+            # Y un rato más: si llegara uno de más (otro evento que no debía ir
+            # a la DLQ), que se note.
+            await asyncio.sleep(1.0)
             async with conexion.channel() as medidor:
                 en_dlq = await medidor.declare_queue("ingesta.dlq", passive=True)
                 n_dlq = en_dlq.declaration_result.message_count
@@ -867,7 +884,7 @@ async def test_un_dato_que_no_cabe_en_la_pc_va_a_la_dlq_sin_reintentos(
     sb.leer(grande)  # el contrato lo acepta: el freno está en la base
     bueno = sobre("sesion.iniciada.v1", {"sesionId": SESION}, p)
 
-    intentos, n_dlq = await _ingerir_por_el_bus(servicios, [grande, bueno])
+    intentos, n_dlq = await _ingerir_por_el_bus(servicios, [grande, bueno], 1)
 
     assert intentos[grande["id"]] == 1, "un dato que no cabe se reintentó"
     assert n_dlq == 1, "no llegó a la DLQ"
@@ -890,7 +907,7 @@ async def test_un_check_violado_en_supabase_va_a_la_dlq_sin_reintentos(
                 origen="simulacro", momento=t - timedelta(hours=1))
     bueno = sobre("sesion.iniciada.v1", {"sesionId": SESION}, p)
 
-    intentos, n_dlq = await _ingerir_por_el_bus(servicios, [ini, fin, bueno])
+    intentos, n_dlq = await _ingerir_por_el_bus(servicios, [ini, fin, bueno], 1)
 
     assert intentos[fin["id"]] == 1, "un check violado se reintentó"
     salida = capsys.readouterr().out
