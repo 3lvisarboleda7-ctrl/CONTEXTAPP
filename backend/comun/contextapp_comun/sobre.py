@@ -190,9 +190,10 @@ def leer(crudo: dict[str, Any] | str | bytes) -> Sobre:
     quien llama (el relay, `bus._atender`) solo aparta lo que da SobreInvalido.
     `fn_publicar_evento` deja entrar dos cosas que Python no lee y que caben en
     sus 16 KB: un `1e5000`, que jsonb guarda como un entero de 5001 cifras
-    (`ValueError`: Python no convierte más de 4300), y un JSON anidado unos
-    3000 niveles (`RecursionError`). Antes del 21/11, una fila así frenaba el
-    relay para todos.
+    (`ValueError`: Python no convierte más de 4300), y, en Windows, un JSON
+    anidado unos 3000 niveles (`RecursionError`; en Linux, el de los
+    contenedores, el límite pasa los 16 KB). Antes del 21/11, una fila así
+    frenaba el relay para todos.
     """
     if isinstance(crudo, (str, bytes)):
         try:

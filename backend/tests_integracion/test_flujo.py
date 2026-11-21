@@ -711,9 +711,10 @@ def _sin_lo_que_fija_supabase(crudo: dict) -> dict:
 async def test_un_numero_enorme_en_el_outbox_no_traba_el_relay(datos, alta):
     """`fn_publicar_evento` deja entrar dos filas que Python no puede leer y
     que caben en 16 KB: un `1e5000`, que jsonb guarda como un entero de 5001
-    cifras (Python no convierte más de 4300), y un JSON anidado 3000 niveles.
-    Hasta el 21/11 cualquiera de las dos hacía fallar la lectura del lote, en
-    cada barrido, y ningún evento de nadie salía del outbox."""
+    cifras (Python no convierte más de 4300), y un JSON anidado 3000 niveles
+    (en Windows; en Linux lo rechaza el schema). Hasta el 21/11 cualquiera de
+    las dos hacía fallar la lectura del lote, en cada barrido, y ningún evento
+    de nadie salía del outbox."""
     p = alta
     async with datos.cursor() as cur:
         await cur.execute("delete from public.eventos_entrada where publicado_en is null")

@@ -183,26 +183,26 @@ def _anidado(niveles: int) -> str:
     )
 
 
+# Dónde salta el límite depende de la plataforma: en Windows, `json.loads`
+# lanza RecursionError con ~3000 niveles; en Linux (los contenedores y la CI),
+# entre 8000 y 20 000, más de lo que cabe en los 16 KB de `fn_publicar_evento`.
+# Lo que vale en las dos es que el resultado sea siempre SobreInvalido.
+
+
 @pytest.mark.parametrize("como", [str, lambda t: t.encode("utf-8")], ids=["str", "bytes"])
-def test_un_json_anidado_3000_niveles_es_un_sobre_invalido(como):
-    """Cabe en los 16 KB de `fn_publicar_evento` y `json.loads` lanza
-    `RecursionError`, que tampoco es un `JSONDecodeError`."""
+@pytest.mark.parametrize("niveles", [3000, 8000])
+def test_lo_anidado_que_cabe_en_16_kb_es_un_sobre_invalido(como, niveles):
+    """En Windows lo corta `json.loads`; en Linux lo rechaza el schema."""
+    with pytest.raises(sb.SobreInvalido):
+        sb.leer(como(_anidado(niveles)))
+
+
+@pytest.mark.parametrize("como", [str, lambda t: t.encode("utf-8")], ids=["str", "bytes"])
+def test_un_json_anidado_mas_alla_del_limite_de_python_no_es_json(como):
+    """100 000 niveles dan RecursionError en las dos plataformas, y eso no es
+    un JSONDecodeError."""
     with pytest.raises(sb.SobreInvalido, match="no es JSON"):
-        sb.leer(como(_anidado(3000)))
-
-
-def test_un_dict_ya_leido_y_muy_anidado_es_un_sobre_invalido():
-    """Leído por otro camino (un dict), lo que se pasa del límite es validarlo."""
-    crudo = json.loads(
-        json.dumps(next(c for _, c in VALIDOS if c["type"].endswith("sesion.terminada.v1")))
-    )
-    hondo: list = [0]
-    for _ in range(5000):
-        hondo = [hondo]
-    # En un campo del schema, para que el validador entre a mirarlo.
-    crudo["data"]["duracionS"] = hondo
-    with pytest.raises(sb.SobreInvalido, match="anidado"):
-        sb.leer(crudo)
+        sb.leer(como(_anidado(100_000)))
 
 
 def test_un_poco_anidado_sigue_siendo_un_error_de_contrato():
@@ -216,15 +216,40 @@ def _ejemplo(tipo: str) -> dict:
     return json.loads(json.dumps(next(c for _, c in VALIDOS if c["type"].endswith(tipo))))
 
 
-def test_un_dict_con_el_sobre_mismo_muy_anidado_es_un_sobre_invalido():
-    """En el sobre, no en `data`: lo que falla es validar el sobre."""
+@pytest.mark.parametrize("donde", ["id", "data"])
+def test_un_dict_ya_leido_y_muy_anidado_es_un_sobre_invalido(donde):
+    """Leído por otro camino (un dict): ni en el sobre ni en `data` se escapa
+    otro error. En un campo del schema, para que el validador lo mire."""
     crudo = _ejemplo("sesion.terminada.v1")
     hondo: list = [0]
     for _ in range(5000):
         hondo = [hondo]
-    crudo["id"] = hondo
-    with pytest.raises(sb.SobreInvalido, match="anidado"):
+    if donde == "id":
+        crudo["id"] = hondo
+    else:
+        crudo["data"]["duracionS"] = hondo
+    with pytest.raises(sb.SobreInvalido):
         sb.leer(crudo)
+
+
+@pytest.mark.parametrize("falla_al_validar", ["el sobre", "data"])
+def test_un_recursionerror_al_validar_es_un_sobre_invalido(monkeypatch, falla_al_validar):
+    """En Windows, validar (el `repr` del mensaje de jsonschema) puede pasarse
+    del límite antes que `json.loads`. Se fuerza para que la prueba no dependa
+    de la plataforma."""
+    original = sb._errores
+    llamadas = 0
+
+    def errores(validador, doc):
+        nonlocal llamadas
+        llamadas += 1
+        if (falla_al_validar == "el sobre") == (llamadas == 1):
+            raise RecursionError("maximum recursion depth exceeded")
+        return original(validador, doc)
+
+    monkeypatch.setattr(sb, "_errores", errores)
+    with pytest.raises(sb.SobreInvalido, match="anidado"):
+        sb.leer(_ejemplo("sesion.terminada.v1"))
 
 
 @pytest.mark.parametrize("campo", ["id", "data"])
