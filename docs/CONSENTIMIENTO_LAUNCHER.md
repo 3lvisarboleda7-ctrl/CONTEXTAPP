@@ -42,7 +42,11 @@ El modelo se equivoca a veces. Está ajustado para que **a ti** te pida el PIN e
 1. **Del [POR CONFIRMAR: 15 al 19] de diciembre de 2026, 5 días.** Instalamos el launcher contigo.
 2. **El día 1, solo observa.** El launcher calcula y anota lo que habría hecho, pero no te pide nada. Sirve para comprobar que no te va a molestar más de la cuenta.
 3. **Desde el día 2, protege**, siempre que el día 1 haya pedido el PIN en el 10 % de tus aperturas de apps críticas o menos. Si pasó de eso, sigue solo observando y ajustamos el modelo.
-4. **Botón «Pausar protección»:** lo puedes usar cuando quieras. Queda anotado que lo pausaste, sin preguntarte por qué.
+4. **Dos botones, que puedes usar cuando quieras, sin explicar por qué:**
+   - **«Pausar protección»:** el launcher sigue anotando lo que habría hecho, pero no te pide nada.
+   - **«Voy a prestar el celular»:** mientras lo tiene otra persona, el launcher no calcula ni anota nada, para no guardar datos de alguien que no firmó este documento.
+
+   Los dos terminan solos a la medianoche, o antes si los quitas.
 
 ## Qué se registra
 
@@ -57,6 +61,8 @@ Por cada vez que abres una **app crítica**:
 | Cuánto tardó el cálculo | Comprobar que no hace lento el celular |
 | Tu ubicación aproximada, **solo si en el estudio aceptaste la ubicación** | Ver si los errores dependen del lugar |
 | Tu respuesta a «Fui yo» | Corregir el modelo con tus propias respuestas |
+
+Mientras el celular está prestado no se registra nada.
 
 También medimos el **consumo de batería** del launcher.
 

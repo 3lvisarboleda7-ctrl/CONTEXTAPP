@@ -7,9 +7,11 @@ Dos bases, como la ingesta (ver `ingesta_svc.consumidor.procesar`):
   el participante (0009) y de ahí sale el FRR medido en campo.
 - **La PC**, esquema `adaptacion`: la marca de idempotencia, las respuestas que
   llegaron antes que su evaluación, y cada evaluación real con su día (hora de
-  Lima) y si pidió PIN, de donde sale la tasa de PIN por día (`tasas_por_dia`).
-  Es la entrada del cambio de hábitos (`cambio_habitos.py`), que todavía no se
-  juzga aquí: ver docs/PENDIENTES.md.
+  Lima), si pidió PIN, su modo y su puntaje. Las lee el juicio diario del
+  cambio de hábitos y de la recalibración (`juicio.py`), que corre en este
+  mismo proceso, una vez por hora, descarta lo marcado «no fui yo» en Supabase
+  y escribe en `adaptacion.juicios`. `tasas_por_dia` las cuenta todas, sin
+  descartar nada: es para mirarlas a mano.
 
 Supabase va primero y es idempotente por sí solo (`on conflict`, `fui_yo is
 null`); la PC después, con la marca en la misma transacción que la tasa: un
@@ -36,12 +38,15 @@ from contextapp_comun import observabilidad as obs
 from prometheus_client import Counter
 from psycopg import AsyncCursor
 
+from . import juicio
 from .cambio_habitos import tasa_pin
 from .umbrales import ALTO, BAJO, MEDIO
 
 SERVICIO = "adaptacion"
 COLA = "adaptacion.q"
 ESQUEMA = "adaptacion"
+# El candado de `preparar`: un número fijo y propio de este esquema.
+CANDADO_DDL = 7_330_601
 LIMA = ZoneInfo("America/Lima")
 CONOCIDOS = {
     "riesgo.evaluado",
@@ -75,6 +80,11 @@ create table if not exists {ESQUEMA}.evaluaciones (
 );
 create index if not exists evaluaciones_participante_dia
     on {ESQUEMA}.evaluaciones (participante, dia);
+-- El juicio diario las necesita para recalibrar sin lo de la pausa (decisión L).
+-- Las guardadas antes del 22/11 quedan con nulo: no había ninguna en real.
+alter table {ESQUEMA}.evaluaciones
+    add column if not exists modo text,
+    add column if not exists puntaje double precision;
 -- «Fui yo» que llegó antes que su evaluación (ver _confirmacion).
 create table if not exists {ESQUEMA}.respuestas_pendientes (
     evento_riesgo_id uuid not null,
@@ -99,8 +109,26 @@ def url_servicios() -> str:
 
 
 async def preparar(cur: AsyncCursor) -> None:
-    await idempotencia.preparar(cur, ESQUEMA)
-    await cur.execute(DDL_EVALUACIONES)
+    """Crea lo que falta del esquema, de a un proceso por vez.
+
+    Dos arranques a la vez (el consumidor y `python -m adaptacion_svc.juicio` a
+    mano, al desplegar) chocaban en `create table if not exists`: Postgres no
+    lo hace atómico, y el que perdía caía con `UniqueViolation`; si era el
+    consumidor, se llevaba al lanzador entero (probador, 22/11). El candado
+    los pone en fila, y dura hasta que lo creado se ve: el commit.
+
+    Por eso es de transacción, en una transacción propia: con autocommit o
+    sin él, se suelta con el commit (o el rollback, si algo falla); dentro de
+    otra transacción, como en `correr`, es un savepoint y el candado dura hasta
+    el commit de afuera. Un candado de sesión se soltaba antes del commit
+    cuando la conexión ya tenía o abría una transacción, y el otro arranque
+    chocaba igual.
+    """
+    async with cur.connection.transaction():
+        await cur.execute("select pg_advisory_xact_lock(%s)", (CANDADO_DDL,))
+        await idempotencia.preparar(cur, ESQUEMA)
+        await cur.execute(DDL_EVALUACIONES)
+        await cur.execute(juicio.DDL)
 
 
 def comprobar(s: Sobre) -> None:
@@ -291,7 +319,7 @@ async def _pendiente(cur: AsyncCursor, evaluacion: str, participante: str) -> tu
 async def a_la_pc(cur: AsyncCursor, s: Sobre, log: logging.Logger, estado: str = LISTO) -> None:
     match s.routing_key:
         case "participante.retirado":
-            for tabla in ("evaluaciones", "respuestas_pendientes"):
+            for tabla in ("evaluaciones", "respuestas_pendientes", "juicios"):
                 await cur.execute(
                     f"delete from {ESQUEMA}.{tabla} where participante = %s", (s.participante,)
                 )
@@ -317,13 +345,16 @@ async def a_la_pc(cur: AsyncCursor, s: Sobre, log: logging.Logger, estado: str =
 async def _contar(cur: AsyncCursor, s: Sobre) -> None:
     await cur.execute(
         f"insert into {ESQUEMA}.evaluaciones"
-        " (evento_riesgo_id, participante, dia, con_pin) values (%s, %s, %s, %s)"
+        " (evento_riesgo_id, participante, dia, con_pin, modo, puntaje)"
+        " values (%s, %s, %s, %s, %s, %s)"
         " on conflict (evento_riesgo_id) do nothing",
         (
             s.campo("eventoRiesgoId"),
             s.participante,
             _dia(s),
             s.campo("nivel") in (MEDIO, ALTO),
+            s.campo("modo"),
+            _puntaje(s),
         ),
     )
 
@@ -390,11 +421,38 @@ async def correr(parar: asyncio.Event | None = None) -> None:
             con_datos = await _conectar_datos()
         await procesar(con_local, con_datos, s, log)
 
+    juicios = asyncio.create_task(juzgar_cada_hora(parar, log))
     try:
         await bus.consumir(SERVICIO, COLA, manejar, parar=parar)
     finally:
+        juicios.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await juicios
         await con_local.close()
         await con_datos.close()
+
+
+async def juzgar_cada_hora(
+    parar: asyncio.Event, log: logging.Logger, cada: float = 3600
+) -> None:
+    """El juicio diario, con conexiones propias para no cruzarse con el consumo.
+
+    Mira cada hora si terminó un día en Lima; si no, no hace nada. Como la PC
+    no siempre está prendida, al arrancar se pone al día. Un juicio que falla
+    no tumba el consumidor: se vuelve a intentar a la hora siguiente.
+    """
+    while not parar.is_set():
+        try:
+            async with (
+                await psycopg.AsyncConnection.connect(url_servicios(), autocommit=True) as local,
+                await psycopg.AsyncConnection.connect(url_supabase(), autocommit=True) as datos,
+            ):
+                if hechos := await juicio.juzgar_lo_cerrado(local, datos, log):
+                    log.info("juicio diario: %d participantes", len(hechos))
+        except Exception:
+            log.exception("el juicio diario falló; se reintenta en %.0f s", cada)
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(parar.wait(), cada)
 
 
 async def main() -> None:
