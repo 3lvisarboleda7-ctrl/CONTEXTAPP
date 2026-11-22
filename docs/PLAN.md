@@ -9,7 +9,7 @@
 | **Equipo** | Elvis Arboleda · Steven Cadillo · Juan Medina |
 | **Plataforma** | Android 10+ (Flutter + Kotlin nativo), desarrollado en VS Code |
 | **Arquitectura** | Orientada a eventos en la captura e ingesta → microservicios mínimos (por confirmar) |
-| **Versión** | 2.3 — 06/11/2026. Cada participante recolecta 30 días desde su primer envío, con corte automático y tope el 15/12; la instalación se extiende al 16/11; la división temporal pasa a 16/7/7 (§6.2, §9.5). La 2.2 (01/11/2026): el histórico pasa a la PC del equipo y Supabase queda como puerta de entrada, para soportar hasta 80 participantes en el plan gratuito (§8.5); se agrega cómo generar confianza al reclutar (§6.6) y se reparten las tareas desde S4 (§13.2). Incluye lo medido en dev con P05 hasta el 01/11: volumen del outbox (§8.5), batería (§11.1) y una cuenta usada en dos celulares (§16). La 2.1 (26/10/2026) corrió el cronograma una semana: la instalación del 13/10 no se realizó y pasó al 27/10. La 2.0 (11/10/2026) reemplazó a la v1.1 (recomendador de apps), tras la revisión del profesor del 06/10/2026 |
+| **Versión** | 2.4 — 22/11/2026. El profesor adelantó la presentación final al **08/12**: se mueven las fechas y se cumplen todos los entregables (§13.4). La recolección termina el 02/12 para todos, y los simulacros se abren para todos desde el 24/11 (migración 0024). La 2.3 (06/11/2026): cada participante recolecta 30 días desde su primer envío, con corte automático y tope el 15/12; la instalación se extiende al 16/11; la división temporal pasa a 16/7/7 (§6.2, §9.5). La 2.2 (01/11/2026): el histórico pasa a la PC del equipo y Supabase queda como puerta de entrada, para soportar hasta 80 participantes en el plan gratuito (§8.5); se agrega cómo generar confianza al reclutar (§6.6) y se reparten las tareas desde S4 (§13.2). Incluye lo medido en dev con P05 hasta el 01/11: volumen del outbox (§8.5), batería (§11.1) y una cuenta usada en dos celulares (§16). La 2.1 (26/10/2026) corrió el cronograma una semana: la instalación del 13/10 no se realizó y pasó al 27/10. La 2.0 (11/10/2026) reemplazó a la v1.1 (recomendador de apps), tras la revisión del profesor del 06/10/2026 |
 
 > Los diagramas usan Mermaid, que GitHub muestra de forma nativa.
 
@@ -152,7 +152,7 @@ Desarrollar y evaluar un modelo predictivo que, a partir de la correlación entr
 | El núcleo es el modelo predictivo; la APK es un anexo | Todo el plan prioriza la calidad de los datos y la evaluación | §9 |
 | Correlacionar ubicación, tiempo y aplicación | Variables de las tres dimensiones + ablación H1 | §9.2, §9.5 |
 | Apps críticas y no críticas | Catálogo curado con la marca `es_critica` | §7.4 |
-| 15 a 20+ usuarios de distintas edades, al menos 1 mes | Instalación del 27/10 al 16/11; 30 días por participante, a más tardar hasta el 15/12 | §6, §13 |
+| 15 a 20+ usuarios de distintas edades, al menos 1 mes | Instalación del 27/10 al 16/11; 30 días por participante, a más tardar hasta el 02/12 (0024; antes el 15/12). Desde el reajuste del 22/11, solo P02, P04 y P11 completan el mes: el resto tiene de 15 a 27 días | §6, §13 |
 | Identificador anónimo (el profesor sugirió el IMEI) | **UUID aleatorio + código de participante.** Android 10+ no permite leer el IMEI a apps normales, y el IMEI es un dato personal permanente | §7.3 |
 | Variables de control: edad, estado civil, ingresos | Tabla separada con RLS estricta; ingresos en rangos con "prefiero no responder" | §6.4 |
 | APK ligera, en segundo plano, sin agotar la batería | WorkManager cada 15 min + eventos; meta ≤ 3 % de batería al día | §11 |
@@ -207,12 +207,12 @@ Desarrollar y evaluar un modelo predictivo que, a partir de la correlación entr
 | Fase | Fechas | Qué ocurre |
 |---|---|---|
 | Pruebas del equipo | 11–26/10 | Los 3 integrantes en ContextApp Dev. La instalación en clase del 13/10 no se realizó |
-| Instalación y reclutamiento | 27/10 – 16/11 | Instalación en clase el 27/10, consentimiento y perfil. El 16/11 es el último día que permite completar 30 días antes del tope |
-| **Recolección** | **30 días por participante, tope 15/12** | Uso normal del celular, sin intervención. El día 1 es el de su primer envío de datos, y lo fija el servidor (`0019_fin_recoleccion.sql`). Al pasar el día 30, el servidor rechaza lo nuevo y la app deja de capturar. P11 cuenta desde su regreso, el 03/11 |
-| Simulacros | 26/11 – 15/12 | Cada participante, dentro de **su** semana de prueba (días 24 a 30 desde su primer envío) |
-| Congelamiento del dataset | 03/12 (tanda 1), 07/12 (tanda 2) y 16/12 (todos) | El 03/12, quienes terminaron al 02/12 (P02, P04 y P11); el 07/12, quienes terminaron al 06/12 (P01, P15, P20, P21 y P22); el 16/12, el resto. La tanda 2 se agregó el 08/11: congelando solo el 03/12, la evaluación preliminar tendría 3 personas y la prueba de campo un solo voluntario posible (P04) |
+| Instalación y reclutamiento | 27/10 – 16/11 | Instalación en clase el 27/10, consentimiento y perfil. El 16/11 era el último día que permitía completar 30 días antes del tope del 15/12. Con el tope del 02/12 (0024), solo los completa quien empezó el 03/11 |
+| **Recolección** | **30 días por participante, tope 02/12** (antes el 15/12; 0024) | Uso normal del celular, sin intervención. El día 1 es el de su primer envío de datos, y lo fija el servidor (`0019_fin_recoleccion.sql`). Al pasar el día 30 o el tope, lo que llegue primero, el servidor rechaza lo nuevo y la app deja de capturar. P02, P04 y P11 cumplen sus 30 días justo el 02/12; el resto se corta antes. P11 cuenta desde su regreso, el 03/11 |
+| Simulacros | **24/11 – 02/12** (antes 26/11 – 15/12) | Para todos desde el 24/11, aunque no hayan llegado a su día 24 (0024): con el tope del 02/12, P09, P16 y P19 llegaban a su día 24 recién el 03/12 |
+| Congelamiento del dataset | **25/11 (tanda 1), 27/11 (tanda 2) y 03/12 (todos)**; antes 03/12, 07/12 y 16/12 | Las tandas 1 y 2 son cortes preliminares (`congelar --preliminar`): entran con lo que tienen hasta el día anterior al corte. Antes del 22/11, el plan era: el 03/12, quienes terminaron al 02/12 (P02, P04 y P11); el 07/12, quienes terminaron al 06/12 (P01, P15, P20, P21 y P22); el 16/12, el resto. La tanda 2 se agregó el 08/11: congelando solo el 03/12, la evaluación preliminar tendría 3 personas y la prueba de campo un solo voluntario posible (P04) |
 
-**Regla de la extensión.** La división temporal (§9.5) se cuenta desde el primer envío de **cada** participante, así que entrar tarde no cambia el protocolo: solo retrasa cuándo se puede evaluar a esa persona. Como impostores cruzados, todos cuentan en los días que se solapan. La evaluación se corre en tres cortes (§13.2): el 03/12 con la tanda 1, que estrena la cadena del modelo con datos reales; el 07/12 con las tandas 1 y 2, que es la evaluación preliminar; y del 16 al 18/12 con todos, la definitiva.
+**Regla de la extensión.** La división temporal (§9.5) se cuenta desde el primer envío de **cada** participante, así que, con el tope del 15/12, entrar tarde no cambiaba el protocolo: solo retrasaba cuándo se podía evaluar a esa persona. Con el corte del 02/12 para todos (0024), entrar tarde sí quita días. Como impostores cruzados, todos cuentan en los días que se solapan. La evaluación se corre en tres cortes (§13.4, desde el 22/11): el 25/11 con la tanda 1, que estrena la cadena del modelo con datos reales; el 27/11 con la tanda 2, que da los modelos de la prueba de campo; y el 03/12 con todos, la definitiva. Los dos primeros son preliminares (`congelar --preliminar`). Con el corte por calendario, el reparto 16/7/7 contado desde el día 1 lo decide Juan (#169).
 
 ### 6.3 Consentimiento informado (una página, firmado)
 
@@ -657,6 +657,8 @@ gantt
 
 ### 13.2 Detalle semanal
 
+> **Desde el 22/11 rige el cronograma de §13.4.** Esta tabla queda como registro de lo planeado; las tareas son las mismas, con las fechas nuevas de §13.4.
+
 | Semana | Fechas | Elvis | Steven | Juan | Hito |
 |---|---|---|---|---|---|
 | **S0** | 11–12/10 | Migraciones (participantes, perfil, consentimientos, outbox, catálogo, `app_config`) y pruebas de seguridad; CI con *flavors* y QR de descarga; texto del consentimiento | APK v0: captura, onboarding, perfil, sincronización, pantalla de estado | Documento de alcance; guía de instalación; entorno de Python | **APK v0 instalable** |
@@ -686,6 +688,31 @@ gantt
 | 02/12 | Fin de la recolección de la tanda 1: participantes válidos y estadísticas (congelada el 03/12; la tanda 2, el 07/12) |
 | 08/12 | Resultados preliminares: comparación de algoritmos y H1 con las tandas 1 y 2 |
 | 22/12 | Resultados definitivos con todos (H1 y H2), launcher funcionando y borrador del artículo |
+
+Desde el 22/11, los puntos de control son los de §13.4: preliminares el 26/11 y el 01/12, y la presentación final el 08/12.
+
+### 13.4 Cronograma desde el 22/11: presentación final el 08/12
+
+El profesor adelantó la presentación final al martes 08/12. **Se mantienen todos los entregables; solo se mueven las fechas.** El aviso al equipo está en el issue #169.
+
+| Fecha | Elvis | Steven | Juan | Hito |
+|---|---|---|---|---|
+| Lun 23 – mar 24/11 | Aplicar la 0024; desplegar el juicio diario (#170) | Lo pendiente del launcher de S6; probar un simulacro en dev con Elvis | Pipeline ensayado con la extracción actual; reparto de días y regla de dueño válido | Simulacros desde el 24/11 |
+| Mié 25/11 | Congelar la tanda 1 (preliminar) y publicar sus modelos | — | — | Fin de la tanda 1 |
+| Jue 26/11 | — | PIN y ocultamiento | Evaluación preliminar y H1 | Preliminares al profesor (el de S6) |
+| Vie 27/11 | Congelar la tanda 2 (preliminar) | Modelos reales en el launcher | — | — |
+| Sáb 28/11 | Modelos de la tanda 2 y del equipo | **Launcher v2** para el equipo | Selección y figuras | — |
+| Dom 29/11 – sáb 05/12 | Vigilar la prueba de campo | **Prueba de campo, 7 días**, con el equipo | — | — |
+| Mar 01/12 | — | — | — | Preliminares al profesor (el de S9) |
+| Mié 02/12 | — | — | — | Fin de la recolección |
+| Jue 03/12 | Congelar a todos | — | Pipeline final | — |
+| Vie 04/12 | Publicar los modelos finales | — | Evaluación definitiva de H1 | — |
+| Dom 06/12 | Informe técnico; el juicio sobre el outbox de dev (`--outbox --hoy 2026-12-06`, hasta el 04/12) | Resultados de la prueba de campo | H2 y discusión | Borrador del artículo |
+| Lun 07/12 | El juicio con el 05/12 (`--hoy 2026-12-07`) | Demo | — | Ensayo general |
+| **Mar 08/12** | | | | **Presentación final** |
+| 31/12 | Reducir coordenadas a 3 decimales | — | — | Compromiso de privacidad, sin cambio |
+
+El camino crítico es el launcher: lo pendiente de S6, PIN y ocultamiento, modelos reales y el v2 tienen que estar el 28/11 para que la prueba de campo dure 7 días.
 
 ---
 

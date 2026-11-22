@@ -9,7 +9,17 @@ para la corrida oficial; el modo exploratorio queda separado y explícito.
 Sigue pendiente acordar con Elvis la gracia de tres días de eventos atrasados
 antes de confirmar las fechas de los cortes.
 
-## Cortes del plan 2.3
+## Cortes desde el 22/11 (presentación final el 08/12)
+
+| Corte | Grupo | Uso |
+|---|---|---|
+| 25/11/2026, preliminar | Tanda 1: con lo que tienen hasta el 24/11 | Estrenar la cadena del modelo con datos reales y publicar sus modelos |
+| 27/11/2026, preliminar | Tanda 2: con lo que tienen hasta el 26/11 | Modelos del equipo para la prueba de campo (29/11 – 05/12) |
+| 03/12/2026 | Todos: la recolección termina el 02/12 (`0024`) | Evaluación definitiva (H1 el 04/12, H2 el 06/12) |
+
+Los preliminares se congelan con `--preliminar`: acepta a quien sigue recolectando, con el día anterior al corte como último, y deja solo lo de antes de las 00:00 de Lima del día del corte, por la hora del celular. Quien empieza el día del corte o después no tiene días y no entra. El reparto de días y la regla de dueño válido con el corte por calendario son decisiones pendientes de Juan (#169).
+
+## Cortes del plan 2.3 (hasta el 22/11)
 
 | Corte | Grupo | Uso |
 |---|---|---|
@@ -21,6 +31,8 @@ La tanda 2 se agregó el 08/11 (PLAN §13.2). Congelando solo el 03/12, la evalu
 
 ### Quién termina y en qué tanda entra
 
+**Desde el 22/11 esta consulta ya no reparte en tandas:** con el tope del 02/12, todos tienen su último día el 02/12 o antes, y la consulta los pondría a todos en la «tanda 1 (03/12)». Sirve para ver el día 1 y el último día de cada uno. El grupo de las tandas preliminares del 25/11 y el 27/11 lo fija Juan con la regla de dueño válido (#169); la tanda 2 incluye al equipo, que hace la prueba de campo.
+
 La lista sale de la base, no de una planilla: el día 1 lo fija el servidor con el primer envío (`0019`). Proyecto real, solo lectura:
 
 ```bash
@@ -30,8 +42,9 @@ supabase db query --linked --project-ref yjzbktkovfjwdsxdmhst "select codigo, (i
 Al 08/11 daba 8 personas: P02, P04 y P11 en la tanda 1; P01, P20, P21 y P22 (último día 05/12) y P15 (06/12) en la tanda 2. **Repetirla el 17/11**, con la instalación cerrada, para la lista definitiva, y otra vez el día de cada corte por si alguien se retiró. Quien no tiene día 1 todavía no envió datos y no aparece.
 
 Antes de cada corte, confirmar con Elvis la lista de personas, su día oficial,
-su último día y los retiros. Una persona todavía en recolección no entra en el
-grupo congelado aunque ya alcance el mínimo de 28 días y 70 %.
+su último día y los retiros. En un corte normal, una persona todavía en recolección
+no entra en el grupo congelado aunque ya alcance el mínimo de 28 días y 70 %; en uno
+preliminar (`--preliminar`) entra con lo que tiene hasta el día anterior al corte.
 
 ## Precondiciones
 
@@ -59,8 +72,9 @@ uv run --locked python -m contextapp_ml.congelar --verificar datos/corte_2026-12
 ```
 
 - **Antes de escribir nada** comprueba el grupo: cada código existe, no se
-  retiró, tiene día 1 y su último día (día 1 + 29 o el tope del 15/12, en hora
-  de Lima, como `fn_fin_recoleccion`) es anterior al corte. Si alguien sigue en
+  retiró, tiene día 1 y su último día (día 1 + 29 o el tope del 02/12 de la `0024`,
+  en hora de Lima, como `fn_fin_recoleccion`) es anterior al corte. Con
+  `--preliminar`, quien sigue en recolección entra hasta el día anterior al corte. Si alguien sigue en
   recolección, no congela nada y dice quién y hasta cuándo. Tampoco congela un
   corte que todavía no llegó en Lima.
 - **Nunca pisa** `datos/corte_<fecha>/`. Escribe en `corte_<fecha>.parcial` y
