@@ -49,15 +49,24 @@ class PoliticaProteccionTest {
     }
 
     @Test
-    fun usaLosUmbralesDelMovimiento() {
-        val porMovimiento = UmbralesPorMovimiento(quieto = umbrales, enMovimiento = Umbrales(0.8, 0.95))
-        assertEquals(NivelProteccion.PIN, PoliticaProteccion.nivel(0.7, porMovimiento.para(enMovimiento = false), true))
-        assertEquals(NivelProteccion.NORMAL, PoliticaProteccion.nivel(0.7, porMovimiento.para(enMovimiento = true), true))
-    }
-
-    @Test
     fun rechazaUmbralesInvalidos() {
         assertThrows(IllegalArgumentException::class.java) { Umbrales(0.9, 0.6) }
         assertThrows(IllegalArgumentException::class.java) { Umbrales(Double.NaN, 0.9) }
+        // Un umbral infinito no oculta nunca: Python (umbrales.py) tampoco lo acepta.
+        assertThrows(IllegalArgumentException::class.java) { Umbrales(Double.NEGATIVE_INFINITY, 0.9) }
+        assertThrows(IllegalArgumentException::class.java) { Umbrales(0.6, Double.POSITIVE_INFINITY) }
+    }
+
+    @Test
+    fun losNombresSonLosQueLeeDart() {
+        // `values.byName` en lib/dominio/modelos/launcher.dart: otro nombre rompe el launcher.
+        assertEquals(listOf("normal", "pin", "oculta"), NivelProteccion.values().map { it.nombre })
+    }
+
+    @Test
+    fun sinModeloElLauncherAbreTodo() {
+        // Hasta S8 no hay modelo del dueño: ninguna app se protege todavía.
+        assertEquals(NivelProteccion.NORMAL, PoliticaProteccion.evaluar("com.banco", critica = true))
+        assertEquals(NivelProteccion.NORMAL, PoliticaProteccion.evaluar("com.banco", critica = false))
     }
 }

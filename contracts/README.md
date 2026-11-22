@@ -32,7 +32,7 @@ Los ejemplos son **sobres completos** (no solo `data`), para que cada prueba val
 
 ## Schemas de la v2 ([PLAN §8.3](../docs/PLAN.md#83-catálogo-de-eventos-cloudevents-10-prefijo-peunicontextapp))
 
-Los 14 están escritos, con 20 ejemplos válidos y 19 inválidos.
+Los 14 están escritos, con 23 ejemplos válidos y 25 inválidos.
 
 | Schema | Productor | `source` | Pasa por `fn_publicar_evento` |
 |---|---|---|---|

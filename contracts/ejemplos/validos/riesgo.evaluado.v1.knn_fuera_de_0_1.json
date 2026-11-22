@@ -19,7 +19,7 @@
     "modo": "activo",
     "esCritica": true,
     "categoria": "banca",
-    "actividad": "en_vehiculo",
+    "actividad": "a_pie",
     "latenciaMs": 38,
     "latitud": -12.09,
     "longitud": -77.05

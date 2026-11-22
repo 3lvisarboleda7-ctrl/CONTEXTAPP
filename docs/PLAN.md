@@ -539,7 +539,7 @@ Así el FRR queda controlado **por diseño** (AbouGrad y Sankuru; Hu et al. fija
 | Mecanismo | Comportamiento | Respaldo |
 |---|---|---|
 | **Niveles de protección** | Bajo: normal. Medio: PIN propio del launcher. Alto: apps críticas ocultas hasta ingresar el PIN | Mayrhofer et al.: añadir fricción, no reemplazar el desbloqueo |
-| **Umbral por contexto de movimiento** | Umbrales separados para "quieto" y "en movimiento" | Lee y Lee (2017) |
+| **Contexto de movimiento** | El estado de movimiento (quieto, a pie, en vehículo) es una variable del modelo LTM (§9), no un juego de umbrales aparte: cada modelo trae un solo par, P95 y P99 (decisión H, 08/11). Dos pares no se pueden estimar: en 7 días cada participante tiene de 8 a 361 aperturas en movimiento, y un P99 pide unas 1000 | Lee y Lee (2017) |
 | **Confirmación "fui yo"** | Tras un PIN correcto, ese evento pasa al historial normal del dueño | Adaptación al dueño |
 | **Detección de cambio de hábitos** | Si el PIN aparece en más del 10 % de las aperturas críticas durante 3 días, se recalibran los umbrales y se reentrena | Wen et al. (cambios sostenidos vs. anomalías puntuales) |
 | **Recalibración semanal** | Con los datos de la última semana | Xie et al.; Hu, Zhang, You y Tu |
@@ -978,7 +978,7 @@ contextapp/
 | 7 | Decidir por sesión, no por evento | Hu, He y Lee 2021; Wen et al. 2025 |
 | 8 | Paradas y distancia a *k* vecinos como novedad | Wen et al. 2025; Girardini et al. 2026 |
 | 9 | Limpieza de GPS y paradas cortas | Pereira y Sofia 2023; Wang et al. 2026; Girardini et al. 2026 |
-| 10 | Umbrales según el estado de movimiento | Lee y Lee 2017 |
+| 10 | El estado de movimiento como variable del modelo LTM | Lee y Lee 2017 |
 | 11 | Impostores cruzados y simulacros por separado; sin identidad de app | Stragapede et al. 2022; Hu et al. 2025; Hu, Zhang, You y Tu |
 | 12 | Simulacros por rondas con acuerdo firmado | Hu et al. 2025; Xie et al. 2024 |
 | 13 | División temporal | Fridman et al. 2017; Wen et al. 2025; Thivaios et al. 2026 |
