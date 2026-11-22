@@ -261,7 +261,7 @@ precisión de kNN en casos con pocos ejemplos y distancias grandes.
 
 Antes, cada corte se congela con `contextapp_ml.congelar` (`--corte` y
 `--codigos` del grupo): extracción en `datos/corte_<fecha>/`, huellas `sha256` y
-registro, y `--verificar` para comprobar que nadie la tocó. Detalle en el
+registro, y `--verificar` para comprobar que nadie la tocó. Con `--preliminar` (las tandas del 25 y el 27/11, PLAN §13.4) acepta a quien sigue recolectando y deja solo lo de antes de las 00:00 de Lima del día del corte, por la hora del celular. El tope (02/12) y la apertura de los simulacros (24/11) de la `0024` están en `conjuntos.py`. Detalle en el
 [protocolo de congelamiento](../docs/PROTOCOLO_CONGELAMIENTO_JUAN.md#extracción-y-trazabilidad).
 
 Para publicarlo, `exportar_carpeta` deja en una carpeta `modelo.onnx` y

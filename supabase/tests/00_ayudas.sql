@@ -146,9 +146,27 @@ as $fn$
   );
 $fn$;
 
--- El tope real (15/12) haría fallar estas pruebas después de esa fecha, porque
--- usan eventos de origen real. 19_fin_recoleccion.sql prueba el tope de verdad.
+-- Las fechas de verdad, antes de que las cambien las pruebas: 24_corte_02_12.sql
+-- comprueba que son las que dejó la migración.
+do $do$
+begin
+  execute format(
+    'create function test_fechas_originales(out tope date, out apertura date) '
+    'language sql immutable as %L',
+    format('select %L::date, %L::date',
+           public.fn_tope_recoleccion(), public.fn_apertura_simulacros()));
+end
+$do$;
+
+-- El tope real (02/12) haría fallar estas pruebas después de esa fecha, porque
+-- usan eventos de origen real. 19_fin_recoleccion.sql y 24_corte_02_12.sql
+-- prueban el tope de verdad.
 create or replace function public.fn_tope_recoleccion()
+returns date language sql stable set search_path = '' as $$ select date '2099-12-31' $$;
+
+-- Lo mismo con la apertura de los simulacros para todos (24/11): con ella en el
+-- pasado, 21_ventana_simulacros.sql no vería la regla de los días 24 a 30.
+create or replace function public.fn_apertura_simulacros()
 returns date language sql stable set search_path = '' as $$ select date '2099-12-31' $$;
 
 -- preparar_base.sql quita el EXECUTE por defecto, igual que en la nube. Las
@@ -161,5 +179,6 @@ grant execute on function
   test_como(text, uuid),
   test_usuario(uuid),
   test_dia_de_recoleccion(uuid, int),
-  test_sobre(text, jsonb, uuid)
+  test_sobre(text, jsonb, uuid),
+  test_fechas_originales()
 to public;

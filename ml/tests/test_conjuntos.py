@@ -1,8 +1,9 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pandas as pd
-from conftest import DUENO, LUNES, OTRO, uso
+from conftest import APERTURA_REAL, DUENO, LUNES, OTRO, uso
 
+from contextapp_ml import conjuntos
 from contextapp_ml.conjuntos import (
     armar_conjuntos,
     asignar_division,
@@ -181,6 +182,60 @@ def test_solo_cuentan_los_simulacros_de_los_dias_24_a_30():
     validos = _validos(*[_simulacro(DUENO, d) for d in dias])
     empezados = (pd.to_datetime(validos["iniciado_en"]).dt.tz_convert("America/Lima") - pd.Timestamp(LUNES)).dt.days + 1
     assert sorted(empezados) == [24, 27, 30]
+
+
+def _dias_de(validos, desde=LUNES):
+    iniciados = pd.to_datetime(validos["iniciado_en"]).dt.tz_convert("America/Lima")
+    return sorted((iniciados - pd.Timestamp(desde)).dt.days + 1)
+
+
+def test_las_fechas_son_las_de_la_0024():
+    """fn_tope_recoleccion() y fn_apertura_simulacros() de supabase/migrations/0024."""
+    assert conjuntos.TOPE_RECOLECCION == date(2026, 12, 2)
+    assert APERTURA_REAL == date(2026, 11, 24)
+
+
+def test_desde_el_24_11_cuenta_un_simulacro_de_cualquier_dia(monkeypatch):
+    """LUNES es el 02/11: el 24/11 es su día 23, y el 23/11, su día 22."""
+    monkeypatch.setattr(conjuntos, "APERTURA_SIMULACROS", APERTURA_REAL)
+    validos = _validos(*[_simulacro(DUENO, d) for d in (1, 22, 23, 24, 30, 31)])
+    assert _dias_de(validos) == [23, 24, 30]
+
+
+def test_la_apertura_empieza_a_las_00_de_lima(monkeypatch):
+    monkeypatch.setattr(conjuntos, "APERTURA_SIMULACROS", APERTURA_REAL)
+    # 23:50 del 23/11 en Lima (ya 24/11 en UTC): todavía no.
+    tarde = _simulacro(DUENO, 22, hora=23, minutos=5)
+    tarde["iniciado_en"] += pd.Timedelta(minutes=50)
+    tarde["terminado_en"] += pd.Timedelta(minutes=50)
+    assert _validos(tarde).empty
+    assert len(_validos(_simulacro(DUENO, 23, hora=0))) == 1
+
+
+def test_con_la_apertura_cuenta_tambien_quien_empezo_tarde(monkeypatch):
+    """OTRO empezó el 17/11: el 24/11 es su día 8, y el 23/11, su día 7."""
+    monkeypatch.setattr(conjuntos, "APERTURA_SIMULACROS", APERTURA_REAL)
+    inicios = pd.Series({OTRO: pd.Timestamp(LUNES + timedelta(days=15))})
+    validos = _validos(_simulacro(OTRO, 22), _simulacro(OTRO, 23), inicios=inicios)
+    assert _dias_de(validos) == [23]
+
+
+def test_el_tope_del_02_12_cierra_la_ventana_antes_del_dia_30(monkeypatch):
+    """OTRO empezó el 10/11: su día 30 sería el 09/12, pero el tope es el 02/12."""
+    monkeypatch.setattr(conjuntos, "APERTURA_SIMULACROS", APERTURA_REAL)
+    inicios = pd.Series({OTRO: pd.Timestamp(LUNES + timedelta(days=8))})
+    validos = _validos(_simulacro(OTRO, 31), _simulacro(OTRO, 32), inicios=inicios)
+    assert _dias_de(validos) == [31]  # el 02/12 sí; el 03/12 ya no
+
+
+def test_el_dia_1_se_cuenta_por_su_dia_aunque_traiga_hora():
+    """El inicio oficial trae la hora del primer envío (08:00); un simulacro a las
+    07:00 de su día 24 cuenta igual."""
+    inicios = pd.Series({DUENO: pd.Timestamp("2026-10-20 08:00", tz="America/Lima")})
+    empieza = pd.Timestamp("2026-11-12 07:00", tz="America/Lima")
+    simulacro = {"participante_id": DUENO, "escenario": "A", "iniciado_en": empieza,
+                 "terminado_en": empieza + pd.Timedelta(minutes=30)}
+    assert len(_validos(simulacro, inicios=inicios)) == 1
 
 
 def test_el_dia_se_cuenta_en_hora_de_lima():

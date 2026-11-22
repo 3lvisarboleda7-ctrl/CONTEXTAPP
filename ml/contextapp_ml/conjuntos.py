@@ -12,6 +12,8 @@ Tres conjuntos de prueba que se reportan por separado y nunca se promedian:
   ese escenario. Un evento de simulacro nunca entra a entrenamiento ni validación.
 """
 
+from datetime import date
+
 import pandas as pd
 
 DIAS_ENTRENAMIENTO = 16
@@ -62,7 +64,14 @@ def asignar_division(
     return division
 
 
-VENTANA_SIMULACRO = (24, 30)
+DIAS_RECOLECCION = 30
+DIA_SIMULACROS = 24
+# fn_tope_recoleccion() y fn_apertura_simulacros() de la `0024` (22/11): la
+# recolección termina el 02/12 para todos (antes, el 15/12), y desde el 24/11
+# cualquiera puede abrir un simulacro aunque no haya llegado a su día 24. Tienen
+# que coincidir con la base.
+TOPE_RECOLECCION = date(2026, 12, 2)
+APERTURA_SIMULACROS = date(2026, 11, 24)
 # El tope de la app (`topeSimulacro` en mobile/lib/dominio/modelos/simulacro.dart):
 # si el dueño se olvida de terminarlo, la app lo cierra a los 60 min justos, y
 # ese simulacro es válido.
@@ -72,12 +81,13 @@ DURACION_MAXIMA_SIMULACRO = pd.Timedelta(minutes=60)
 def simulacros_validos(simulacros: pd.DataFrame, inicios: pd.Series) -> pd.DataFrame:
     """Los simulacros que cuentan para la evaluación (#42, hallazgo S13).
 
-    Cerrados, de hasta 60 min (el tope de la app) y empezados entre el día 24
-    y el 30 de su dueño, contando desde su inicio oficial ([inicios], por
-    participante): la misma ventana de días que exige la `0021` en el servidor.
-    Sin ella, los que se abrieron probando la app en el día 1 o 2 entraban a
-    `prueba_A` y `prueba_B` como si fueran de un impostor. Un simulacro cuyo
-    dueño no tiene día 1 no se puede ubicar y no cuenta.
+    Cerrados, de hasta 60 min (el tope de la app) y empezados dentro de la
+    misma ventana que exige el servidor (`0021` y `0024`): desde el día 24 de
+    su dueño o el 24/11, lo que llegue primero, hasta su último día (el 30, o
+    el 02/12 si llega antes), contando desde su inicio oficial ([inicios], por
+    participante). Sin ella, los que se abrieron probando la app en el día 1 o
+    2 entraban a `prueba_A` y `prueba_B` como si fueran de un impostor. Un
+    simulacro cuyo dueño no tiene día 1 no se puede ubicar y no cuenta.
     """
     cerrados = simulacros[simulacros["terminado_en"].notna()]
     if cerrados.empty:
@@ -85,18 +95,27 @@ def simulacros_validos(simulacros: pd.DataFrame, inicios: pd.Series) -> pd.DataF
     # Con un diccionario y no con la Series: mapear con una Series de fechas
     # vacía (nadie tiene día 1) lanza TypeError en pandas.
     por_participante = {str(k): v for k, v in inicios.items()}
-    inicio = pd.to_datetime(cerrados["participante_id"].astype(str).map(por_participante), utc=True)
+    inicio = dia_lima(pd.to_datetime(
+        cerrados["participante_id"].astype(str).map(por_participante), utc=True))
     iniciado = pd.to_datetime(cerrados["iniciado_en"], utc=True)
     terminado = pd.to_datetime(cerrados["terminado_en"], utc=True)
-    dia = (dia_lima(iniciado) - inicio).dt.days + 1
+    desde = (inicio + pd.Timedelta(days=DIA_SIMULACROS - 1)).clip(
+        upper=_en_lima(APERTURA_SIMULACROS))
+    hasta = (inicio + pd.Timedelta(days=DIAS_RECOLECCION - 1)).clip(
+        upper=_en_lima(TOPE_RECOLECCION))
     duracion = terminado - iniciado
     validos = (
         inicio.notna()
-        & dia.between(*VENTANA_SIMULACRO)
+        & dia_lima(iniciado).between(desde, hasta)
         & (duracion >= pd.Timedelta(0))
         & (duracion <= DURACION_MAXIMA_SIMULACRO)
     )
     return cerrados[validos.fillna(False).astype(bool)]
+
+
+def _en_lima(dia: date) -> pd.Timestamp:
+    """Las 00:00 de ese día en Lima. Se lee al llamar: las pruebas cambian las fechas."""
+    return pd.Timestamp(dia).tz_localize("America/Lima")
 
 
 def asignar_escenario(
@@ -105,7 +124,7 @@ def asignar_escenario(
     """El escenario del simulacro en el que cayó cada evento de simulacro; nulo si ninguno.
 
     Solo delimitan los simulacros válidos ([simulacros_validos]): uno sin
-    cerrar, demasiado largo o fuera de los días 24 a 30 deja sus eventos sin
+    cerrar, demasiado largo o fuera de la ventana deja sus eventos sin
     escenario, y así no entran a ningún conjunto de prueba.
     """
     escenario = pd.Series(None, index=usos.index, dtype="object")

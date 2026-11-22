@@ -15,9 +15,13 @@ Deja `ml/datos/corte_<fecha>/` (fuera de git) con:
   código, versiones, huella de `uv.lock`, filas por tabla y la huella del CSV.
 
 Antes de escribir nada comprueba el grupo: cada código existe, no se retiró,
-tiene día 1 y su último día (día 1 + 29 o el tope del 15/12, en hora de Lima,
-igual que `fn_fin_recoleccion` de la `0019`) es anterior al corte. Una persona
-todavía en recolección no entra al grupo. Nunca pisa un corte existente, y
+tiene día 1 y su último día (día 1 + 29 o el tope del 02/12, en hora de Lima,
+igual que `fn_fin_recoleccion` de la `0019` con el tope de la `0024`) es anterior al corte. Una persona
+todavía en recolección no entra al grupo, salvo en un corte **preliminar**
+(`--preliminar`, las tandas del 25 y el 27/11 del cronograma del 22/11): ahí
+entra con lo que tiene hasta el día anterior al corte, y de todas las tablas
+solo queda lo de antes de las 00:00 de Lima del día del corte, por la hora del
+celular, para que el corte no dependa de a qué hora se corrió. Nunca pisa un corte existente, y
 escribe primero en una carpeta `.parcial` que solo al final toma el nombre
 definitivo: un corte a medias no queda con apariencia de completo.
 """
@@ -38,11 +42,13 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from contextapp_ml import extraccion
+from contextapp_ml.conjuntos import DIAS_RECOLECCION, TOPE_RECOLECCION
 
 LIMA = ZoneInfo("America/Lima")
-DIAS_RECOLECCION = 30
-# fn_tope_recoleccion() de la 0019: último día de recolección para todos.
-TOPE_RECOLECCION = date(2026, 12, 15)
+# La hora del celular de cada tabla: en un corte preliminar, solo entra lo de antes
+# del corte. `cobertura` va por su día; `participantes` entra entera.
+HORA_DEL_DATO = {"usos": "abierta_en", "sesiones": "iniciada_en", "ubicaciones": "capturado_en",
+                 "movimiento": "cambiado_en", "simulacros": "iniciado_en"}
 HUELLAS = "huellas_sha256.csv"
 REGISTRO = "registro.json"
 PAQUETES = ("pandas", "numpy", "pyarrow", "scikit-learn", "onnx", "onnxruntime",
@@ -61,8 +67,12 @@ def ultimo_dia(inicio: pd.Timestamp) -> date:
 
 
 def revisar_grupo(participantes: pd.DataFrame, codigos: list[str], corte: date,
-                  hoy: date) -> dict[str, date]:
-    """El último día de cada código del grupo; GrupoInvalido con todos los problemas."""
+                  hoy: date, preliminar: bool = False) -> dict[str, date]:
+    """El último día de cada código del grupo; GrupoInvalido con todos los problemas.
+
+    En un corte preliminar, quien sigue en recolección entra hasta el día
+    anterior al corte, que es el último que queda en los datos.
+    """
     if corte > hoy:
         raise GrupoInvalido(f"el corte {corte} todavía no llegó (hoy es {hoy} en Lima)")
     if not codigos:
@@ -87,8 +97,14 @@ def revisar_grupo(participantes: pd.DataFrame, codigos: list[str], corte: date,
             continue
         ultimo = ultimo_dia(fila["inicio_recoleccion"])
         if ultimo >= corte:
-            problemas.append(f"{codigo}: sigue en recolección hasta el {ultimo}")
-            continue
+            if not preliminar:
+                problemas.append(f"{codigo}: sigue en recolección hasta el {ultimo}")
+                continue
+            dia_1 = pd.Timestamp(fila["inicio_recoleccion"]).tz_convert(LIMA).date()
+            if dia_1 >= corte:
+                problemas.append(f"{codigo}: su día 1 es el {dia_1}, no tiene días antes del corte")
+                continue
+            ultimo = corte - timedelta(days=1)
         ultimos[codigo] = ultimo
     if problemas:
         raise GrupoInvalido("; ".join(problemas))
@@ -122,7 +138,7 @@ def escribir_huellas(carpeta: Path) -> Path:
 
 
 def congelar(tablas: dict[str, pd.DataFrame], destino: Path, corte: date, codigos: list[str],
-             *, ahora: datetime, trazabilidad: dict) -> dict:
+             *, ahora: datetime, trazabilidad: dict, preliminar: bool = False) -> dict:
     """Escribe el corte en [destino] a partir de las tablas tal como salen de las bases."""
     destino = Path(destino)
     parcial = destino.with_name(destino.name + ".parcial")
@@ -134,20 +150,35 @@ def congelar(tablas: dict[str, pd.DataFrame], destino: Path, corte: date, codigo
             )
     ahora = ahora.astimezone(LIMA)
     participantes = tablas["participantes"]
-    ultimos = revisar_grupo(participantes, codigos, corte, ahora.date())
+    ultimos = revisar_grupo(participantes, codigos, corte, ahora.date(), preliminar)
 
     normalizadas = extraccion.normalizar(tablas)
+    if preliminar:
+        normalizadas = antes_del_corte(normalizadas, corte)
     retirados = participantes.loc[participantes["retirado_en"].notna()]
     limpias, huerfanas = _sin_huerfanas(extraccion._sin_retirados(normalizadas, retirados))
     parcial.mkdir(parents=True)
     try:
         registro = _escribir(parcial, limpias, corte, codigos, ultimos, ahora,
-                             len(retirados), huerfanas, trazabilidad)
+                             len(retirados), huerfanas, trazabilidad, preliminar)
     except BaseException:
         shutil.rmtree(parcial, ignore_errors=True)  # la creó esta llamada: nada ajeno
         raise
     parcial.rename(destino)
     return registro
+
+
+def antes_del_corte(tablas: dict[str, pd.DataFrame], corte: date) -> dict[str, pd.DataFrame]:
+    """Solo lo de antes de las 00:00 de Lima del día del corte, por la hora del celular."""
+    limite = pd.Timestamp(corte).tz_localize(LIMA)
+    salida = {}
+    for nombre, df in tablas.items():
+        if nombre in HORA_DEL_DATO:
+            df = df[df[HORA_DEL_DATO[nombre]] < limite]
+        elif nombre == "cobertura":
+            df = df[pd.to_datetime(df["dia"]).dt.date < corte]
+        salida[nombre] = df
+    return salida
 
 
 def _sin_huerfanas(tablas: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame], dict]:
@@ -167,11 +198,12 @@ def _sin_huerfanas(tablas: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFr
 
 
 def _escribir(parcial, limpias, corte, codigos, ultimos, ahora, n_retirados, huerfanas,
-              trazabilidad):
+              trazabilidad, preliminar=False):
     extraccion.guardar(limpias, parcial)
     huellas = escribir_huellas(parcial)
     registro = {
         "corte": corte.isoformat(),
+        "preliminar": preliminar,
         "extraido_en": ahora.isoformat(timespec="seconds"),
         "grupo": {codigo: ultimos[codigo].isoformat() for codigo in codigos},
         "participantes_en_datos": sorted({p.parent.name for p in _parquets(parcial)}),
@@ -254,6 +286,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="Por defecto ml/datos/corte_<fecha>")
     parser.add_argument("--permitir-cambios", action="store_true",
                         help="Congelar aunque haya cambios sin commitear (solo ensayos)")
+    parser.add_argument("--preliminar", action="store_true",
+                        help="Corte antes del fin de la recolección (tandas del 25 y el 27/11):"
+                             " acepta a quien sigue recolectando y deja solo lo de antes del corte")
     parser.add_argument("--verificar", type=Path, metavar="CARPETA",
                         help="Solo comprobar que un corte sigue intacto")
     args = parser.parse_args(argv)
@@ -278,7 +313,8 @@ def main(argv: list[str] | None = None) -> int:
     tablas = extraccion.consultar(os.environ["SUPABASE_DB_URL"], os.environ["SERVICIOS_DB_URL"])
     try:
         registro = congelar(tablas, destino, args.corte, args.codigos,
-                            ahora=datetime.now(LIMA), trazabilidad=traza)
+                            ahora=datetime.now(LIMA), trazabilidad=traza,
+                            preliminar=args.preliminar)
     except (GrupoInvalido, FileExistsError) as e:
         print(f"No se congeló nada: {e}")
         return 1

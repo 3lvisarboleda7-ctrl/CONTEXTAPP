@@ -6,16 +6,22 @@ Marcar una casilla cambia este archivo, así que entra con el siguiente PR o dir
 
 ## Fechas que no se mueven
 
+Desde el 22/11 (presentación final el **08/12**, [PLAN §13.4](PLAN.md#134-cronograma-desde-el-2211-presentación-final-el-0812), issue #169): se mueven las fechas y se cumplen todos los entregables.
+
 | Fecha | Qué pasa |
 |---|---|
-| **16/11** | Último día de instalación que permite completar los 30 días |
-| **26/11** | Empieza la ventana de simulacros: días 24 a 30 de cada participante, hasta el 15/12 |
-| **02/12** | Último día de P02, P04 y P11 |
-| **03/12** | Se congela la tanda 1 (P02, P04, P11) y se publican sus modelos |
-| **07/12** | Se congela la tanda 2 (P01, P15, P20, P21, P22): evaluación preliminar |
-| **14/12** | Launcher v2 para el equipo y los voluntarios |
-| **15/12** | Tope de la recolección |
-| **16/12** | Se congela a todos |
+| **24/11** | Se abren los simulacros para todos, hasta el 02/12 (0024) |
+| **25/11** | Se congela la tanda 1 (preliminar) y se publican sus modelos |
+| **26/11** | Evaluación preliminar y H1: preliminares al profesor |
+| **27/11** | Se congela la tanda 2 (preliminar) |
+| **28/11** | Launcher v2 para el equipo |
+| **29/11 – 05/12** | Prueba de campo, 7 días, con el equipo |
+| **01/12** | Preliminares al profesor |
+| **02/12** | Fin de la recolección para todos (0024). P02, P04 y P11 cumplen sus 30 días |
+| **03/12** | Se congela a todos |
+| **06/12** | H2 y borrador del artículo |
+| **07/12** | Ensayo general |
+| **08/12** | **Presentación final** |
 | **31/12** | Reducción de coordenadas |
 
 ## Avance frente al plan
@@ -145,7 +151,20 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [ ] Escribirle a P07: aceptó el consentimiento el 06/11 a las 18:53 y **nunca envió un dato** (0 en Supabase y en la PC; sigue igual el 15/11). Lo más probable es que le falte un permiso o el autoencendido; que abra la app y deje la pantalla de estado en verde.
 - [ ] Hablar con el profesor: temor por el uso de los datos, carta, recolección extendida y simulacros. Llevar impresas la [carta](entrega/CARTA_PRESENTACION.pdf) para que la firme y la [hoja informativa](entrega/HOJA_INFORMATIVA.pdf). Pedirle también que valide el protocolo de simulacros.
 
-### Antes del 26/11, cuando empiezan los simulacros
+### Reajuste del 22/11 (presentación final el 08/12)
+
+- [x] Avisar a Juan y a Steven (22/11, issue #169).
+- [x] Migración `0024`: tope de la recolección el 02/12 y simulacros para todos desde el 24/11, con sus pruebas SQL (`24_corte_02_12.sql`). Las mismas fechas en `ml/` (`conjuntos.TOPE_RECOLECCION` y `APERTURA_SIMULACROS`, que usan `simulacros_validos` y `congelar`).
+- [x] `congelar --preliminar` para las tandas del 25 y el 27/11: acepta a quien sigue recolectando y deja solo lo de antes de las 00:00 de Lima del día del corte.
+- [ ] Aplicar la `0024` en dev y en real **antes del martes 24/11** (Elvis, con `supabase db push --include-all`).
+- [ ] Avisar al grupo de participantes: simulacros desde el 24/11 y fin de la recolección el 02/12.
+- [ ] Que cada integrante pase su código de participante en real: sus modelos salen de la tanda 2 (#169).
+- [ ] Juan: reparto de días por calendario y regla de dueño válido, antes del 25/11 (#169).
+- [ ] El reporte (`infra/reporte/participantes.py`, `TOPE`) sigue con el tope del 15/12, y sus escenarios de prueba y `revisar_pdf.py` también: pasarlos al 02/12 antes de generar el reporte de los preliminares (26/11). No está en el camino crítico.
+- [ ] Fechas del plan 2.3 que siguen en `ml/README.md` (líneas de la hoja de ruta de Juan) y en las tablas de avance de esta lista (S7 a S10): pasarlas al cronograma de PLAN §13.4. Tampoco está en el camino crítico.
+- [ ] Pruebas opcionales de `congelar --preliminar` que señaló el probador (22/11), para casos que hoy no se pueden dar porque la instalación cerró: un día 1 a las 22:00 de Lima (en UTC ya es el día siguiente), correrlo un día después del corte, y un simulacro que empieza justo a las 00:00 del corte. Y aclarar en su docstring que lo capturado antes del corte que llega tarde (3 días de gracia, `0019`) sí depende de la hora a la que se corre.
+
+### Antes del 24/11, cuando empiezan los simulacros
 
 - [x] Definir quién coordina (#42): Elvis (08/11). Está en el [protocolo](PROTOCOLO_SIMULACROS.md), con la consulta para ver la semana de cada participante.
 - [x] Aplicar la `0021` en dev y en real (08/11, ensayo y efectos comprobados): solo deja abrir simulacros en los días 24 a 30 (S13). Después, fijar el día 1 de la cuenta de prueba de Steven en dev (P01, Motorola Edge 50).
@@ -282,7 +301,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
   - [x] Escrito (16/11, Claude): `adaptacion_svc.consumidor`, con 28 pruebas de integración (`test_adaptacion.py`; el probador del 18/11 halló que un puntaje imposible o una hora sin día en Lima se reintentaban para siempre en vez de ir a la DLQ: corregido). Ver `backend/README.md`.
   - [x] Desplegarlo (20/11, 18:44, imagen de `main` en `a5ce9f4`): los 119 mensajes acumulados en `adaptacion.q` eran todos `consentimiento.cambiado` (16 participantes, del 28/10 al 18/11), sin retiros ni evaluaciones; se leyeron sin confirmarlos antes de desplegar. Quedaron 119 en `adaptacion.eventos_procesados`, 0 en `evaluaciones`, la cola y su DLQ en 0, y Supabase = PC (13 385 en 48 h).
   - [x] **El juicio del cambio de hábitos** (más del 10 % de PIN en 3 días con datos) y después la recalibración. **Escrito (22/11, Claude):** `adaptacion_svc/juicio.py`, dentro del consumidor, cada hora, hasta anteayer (como la alerta de `calidad`: ayer todavía recibe datos tardíos, y con el día a medias habría avisos falsos); si la PC estuvo apagada, al volver juzga cada día que faltó, en orden y hasta 30 días atrás, y avisa lo mismo que si hubiera estado prendida; los cinco casos del 16/11 son pruebas (93 unitarias del juicio y la simulación, 38 de integración). Deja en `adaptacion.juicios` el juicio y los umbrales propuestos (con 100 puntajes de la última semana), y avisa solo al pasar de «no» a «sí». No publica umbrales al celular: los revisa Juan y salen con `registro_svc.publicar`. Para la prueba de campo, `python -m adaptacion_svc.juicio --outbox` con el entorno de dev. Antes: Se sacó del consumidor el 16/11: juzgarlo con cada evento y con el reloj del celular dio un caso borde nuevo en cada una de 4 pasadas del probador (día en curso a medias, aviso repetido, un atrasado que completa un día viejo, días con pocas aperturas que llenan la ventana, un reloj adelantado un año que apaga los juicios). Diseño propuesto: un juicio **diario** con la hora del servidor, sobre los días de Lima ya cerrados (`tasas_por_dia`, sin ventana fija), que guarde el resultado por participante y avise al pasar de no a sí. Los casos del probador están en el informe de la 4.ª pasada; convertirlos en pruebas antes de escribirlo.
-    - [ ] Desplegarlo en la PC después de fusionar.
+    - [x] Desplegarlo en la PC después de fusionar (22/11, 14:52, imagen de `main` en `8255440`): conteos Supabase = PC (14 055 en 48 h) antes y después, colas y DLQ en 0, `adaptacion.juicios` creada y `evaluaciones` con `modo` y `puntaje`. En real hay 0 evaluaciones: empieza a juzgar cuando el launcher llegue a los celulares. `up -d` recreó todos los contenedores, no solo `backend` y `relay`; los volúmenes se conservaron.
     - [ ] Decidir con Juan la ventana de la recalibración (M17): con la última semana, solo un tercio de las semanas junta los 100 puntajes; con 30 días, todas.
     - [ ] Decidir con Juan si entran a la recalibración los puntajes con PIN pedido y sin «fui yo»: pueden ser de alguien que no supo el PIN. PLAN §10 dice que el evento pasa al historial del dueño «tras un PIN correcto»; hoy el juicio los usa (lo señaló el probador el 22/11).
   - [x] Decidir si las evaluaciones en modo `pausado` cuentan en la tasa de PIN del dueño (lo señaló el probador el 16/11). **Decidido el 22/11: decisión L.**

@@ -1,12 +1,16 @@
 """Datos inventados para las pruebas. Ningún dato real de participantes entra aquí."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pandas as pd
 import pytest
 
+from contextapp_ml import conjuntos as _conjuntos
+
 LIMA = ZoneInfo("America/Lima")
+# La de la 0024, antes de que la fixture de abajo la cambie.
+APERTURA_REAL = _conjuntos.APERTURA_SIMULACROS
 # Lunes 02/11/2026, 00:00 en Lima.
 LUNES = datetime(2026, 11, 2, tzinfo=LIMA)
 
@@ -62,6 +66,14 @@ def uso(participante: str, t: datetime, categoria: str = "mensajeria", **otros) 
     }
     base.update(otros)
     return base
+
+
+@pytest.fixture(autouse=True)
+def sin_apertura_de_simulacros(monkeypatch):
+    """Como `00_ayudas.sql`: con la apertura del 24/11 (0024), los datos de
+    noviembre de estas pruebas no verían la regla de los días 24 a 30. Las
+    pruebas de la apertura la ponen de vuelta."""
+    monkeypatch.setattr(_conjuntos, "APERTURA_SIMULACROS", date(2099, 12, 31))
 
 
 @pytest.fixture

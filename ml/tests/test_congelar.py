@@ -2,7 +2,7 @@
 
 import csv
 import json
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
 import pytest
@@ -34,7 +34,7 @@ def tablas():
         "P01": _utc("2026-11-01T15:00"),   # día 1 el 01/11 → último 30/11
         # 04:00 UTC del 03/11 = 23:00 del 02/11 en Lima: día 1 el 02/11 → último 01/12.
         "P02": _utc("2026-11-03T04:00"),
-        "P03": _utc("2026-11-10T15:00"),   # último 09/12
+        "P03": _utc("2026-11-10T15:00"),   # su día 30 sería el 09/12: último 02/12 (tope)
         "P04": _utc("2026-11-01T15:00"),
         "P05": None,
     }
@@ -69,6 +69,7 @@ def test_congela_a_todos_con_huellas_y_registro(tmp_path):
     assert not (destino / "P04").exists()
     assert registro["grupo"] == {"P01": "2026-11-30", "P02": "2026-12-01"}
     assert registro["corte"] == "2026-12-03"
+    assert registro["preliminar"] is False
     assert registro["extraido_en"] == "2026-12-03T04:00:00-05:00"
     assert registro["retirados_excluidos"] == 1
     assert registro["filas"] == {"participantes": 4, "ubicaciones": 3}
@@ -89,8 +90,10 @@ def test_congela_a_todos_con_huellas_y_registro(tmp_path):
 def test_el_ultimo_dia_se_cuenta_en_hora_de_lima_y_con_el_tope():
     assert ultimo_dia(pd.Timestamp(_utc("2026-11-03T04:00"))) == date(2026, 12, 1)
     assert ultimo_dia(pd.Timestamp(_utc("2026-11-03T05:00"))) == date(2026, 12, 2)
-    # Empezó el 20/11: el día 30 sería el 19/12, pero el tope es el 15/12.
-    assert ultimo_dia(pd.Timestamp(_utc("2026-11-20T15:00"))) == date(2026, 12, 15)
+    # Empezó el 10/11: el día 30 sería el 09/12, pero el tope es el 02/12 (0024).
+    assert ultimo_dia(pd.Timestamp(_utc("2026-11-10T15:00"))) == date(2026, 12, 2)
+    # Empezó el 03/11: cumple sus 30 días justo el 02/12.
+    assert ultimo_dia(pd.Timestamp(_utc("2026-11-03T15:00"))) == date(2026, 12, 2)
 
 
 def test_el_corte_es_el_dia_siguiente_al_ultimo():
@@ -102,7 +105,7 @@ def test_el_corte_es_el_dia_siguiente_al_ultimo():
 
 
 @pytest.mark.parametrize("codigos,motivo", [
-    (["P01", "P03"], "P03: sigue en recolección hasta el 2026-12-09"),
+    (["P01", "P03"], "P03: sigue en recolección hasta el 2026-12-02"),
     (["P01", "P04"], "P04: se retiró"),
     (["P05"], "P05: no tiene día 1"),
     (["P09"], "P09: no existe"),
@@ -110,14 +113,15 @@ def test_el_corte_es_el_dia_siguiente_al_ultimo():
     ([], "el grupo está vacío"),
 ])
 def test_un_grupo_invalido_no_escribe_nada(tmp_path, codigos, motivo):
+    # El 02/12, el día del tope: P03 todavía recolecta.
     with pytest.raises(GrupoInvalido, match=motivo):
-        correr(tmp_path / "corte", codigos=codigos)
+        correr(tmp_path / "corte", codigos=codigos, corte=date(2026, 12, 2))
     assert list(tmp_path.iterdir()) == []
 
 
 def test_avisa_todos_los_problemas_juntos(tmp_path):
     with pytest.raises(GrupoInvalido) as error:
-        correr(tmp_path / "corte", codigos=["P03", "P04", "P09"])
+        correr(tmp_path / "corte", codigos=["P03", "P04", "P09"], corte=date(2026, 12, 2))
     assert all(c in str(error.value) for c in ("P03:", "P04:", "P09:"))
 
 
@@ -278,3 +282,108 @@ def test_al_congelar_muestra_la_huella_del_registro(tmp_path, monkeypatch, capsy
                  "--destino", str(destino)]) == 0
     salida = capsys.readouterr().out
     assert f"Huella de registro.json: {mod.sha256_de(destino / 'registro.json')}" in salida
+
+
+# --- Corte preliminar (las tandas del 25 y el 27/11, cronograma del 22/11) ----
+
+def _con_datos_en_el_borde(corte):
+    """Una ubicación de P03 un minuto antes de las 00:00 de Lima del corte y otra justo a
+    esa hora, y su cobertura del día anterior y del día del corte."""
+    datos = tablas()
+    # En UTC, como las demás filas: así salen de la base.
+    limite = pd.Timestamp(corte).tz_localize("America/Lima").tz_convert("UTC").to_pydatetime()
+    borde = pd.DataFrame({
+        "participante_id": [IDS["P03"]] * 2,
+        "evento_id": ["antes", "en_el_corte"],
+        "capturado_en": [limite - timedelta(minutes=1), limite],
+        "latitud": [-12.05] * 2,
+        "longitud": [-77.04] * 2,
+        "recibido_en": [limite, limite],
+    })
+    datos["ubicaciones"] = pd.concat([datos["ubicaciones"], borde], ignore_index=True)
+    datos["cobertura"] = pd.DataFrame({
+        "participante_id": [IDS["P03"]] * 2,
+        "dia": [corte - timedelta(days=1), corte],
+        "ventanas": [96, 10],
+        "eventos": [100, 5],
+    })
+    return datos
+
+
+def test_un_corte_preliminar_acepta_a_quien_sigue_y_deja_solo_lo_de_antes(tmp_path):
+    corte = date(2026, 11, 25)
+    destino = tmp_path / "corte_2026-11-25"
+    registro = congelar(_con_datos_en_el_borde(corte), destino, corte, ["P01", "P03"],
+                        ahora=datetime(2026, 11, 25, 13, 0, tzinfo=UTC), trazabilidad=TRAZA,
+                        preliminar=True)
+    assert registro["preliminar"] is True
+    # Los dos siguen en recolección: entran hasta el día anterior al corte.
+    assert registro["grupo"] == {"P01": "2026-11-24", "P03": "2026-11-24"}
+    datos = leer(destino)
+    assert sorted(datos["ubicaciones"]["evento_id"]) == ["antes", "e1", "e2", "e3"]
+    assert list(pd.to_datetime(datos["cobertura"]["dia"]).dt.date) == [date(2026, 11, 24)]
+    assert verificar(destino) == []
+
+
+def test_sin_preliminar_el_mismo_corte_rechaza_a_quien_sigue():
+    with pytest.raises(GrupoInvalido, match="P03: sigue en recolección hasta el 2026-12-02"):
+        revisar_grupo(tablas()["participantes"], ["P03"], date(2026, 11, 25), date(2026, 11, 25))
+    assert revisar_grupo(tablas()["participantes"], ["P03"], date(2026, 11, 25),
+                         date(2026, 11, 25), preliminar=True) == {"P03": date(2026, 11, 24)}
+
+
+def test_un_corte_normal_no_recorta_los_datos(tmp_path):
+    """Al final ya nadie recolecta: el corte normal guarda lo extraído tal cual."""
+    corte = date(2026, 12, 3)
+    destino = tmp_path / "corte"
+    congelar(_con_datos_en_el_borde(corte), destino, corte, ["P01", "P03"], ahora=AHORA,
+             trazabilidad=TRAZA)
+    assert "en_el_corte" in set(leer(destino)["ubicaciones"]["evento_id"])
+
+
+def test_la_linea_de_comandos_hace_el_corte_preliminar(tmp_path, monkeypatch):
+    monkeypatch.setenv("SUPABASE_DB_URL", "postgresql://x")
+    monkeypatch.setenv("SERVICIOS_DB_URL", "postgresql://y")
+    monkeypatch.setattr(mod, "trazabilidad", lambda: TRAZA)
+    monkeypatch.setattr(mod.extraccion, "consultar",
+                        lambda *a: _con_datos_en_el_borde(date(2026, 11, 25)))
+    monkeypatch.setattr(mod, "datetime", type("Reloj", (), {"now": staticmethod(lambda tz: AHORA)}))
+    destino = tmp_path / "corte"
+    assert main(["--corte", "2026-11-25", "--codigos", "P03", "--preliminar",
+                 "--destino", str(destino)]) == 0
+    registro = json.loads((destino / "registro.json").read_text(encoding="utf-8"))
+    assert registro["preliminar"] is True
+    assert registro["grupo"] == {"P03": "2026-11-24"}
+    assert "en_el_corte" not in set(leer(destino)["ubicaciones"]["evento_id"])
+
+
+def test_un_preliminar_rechaza_a_quien_empieza_el_dia_del_corte():
+    """Entraría con un último día anterior a su día 1, sin un solo dato."""
+    participantes = tablas()["participantes"].copy()
+    participantes.loc[participantes["codigo"] == "P03", "inicio_recoleccion"] = _utc(
+        "2026-11-25T15:00")
+    with pytest.raises(GrupoInvalido,
+                       match="P03: su día 1 es el 2026-11-25, no tiene días antes del corte"):
+        revisar_grupo(participantes, ["P03"], date(2026, 11, 25), date(2026, 11, 25),
+                      preliminar=True)
+    # Con un día de datos, sí entra.
+    assert revisar_grupo(participantes, ["P03"], date(2026, 11, 26), date(2026, 11, 26),
+                         preliminar=True) == {"P03": date(2026, 11, 25)}
+
+
+def test_el_preliminar_recorta_cada_tabla_por_la_hora_del_celular():
+    lima = "America/Lima"
+    antes = pd.Timestamp("2026-11-24 23:59", tz=lima)
+    en_el_corte = pd.Timestamp("2026-11-25 00:00", tz=lima)
+    tablas_ = {
+        "usos": pd.DataFrame({"abierta_en": [antes, en_el_corte]}),
+        "sesiones": pd.DataFrame({"iniciada_en": [antes, en_el_corte]}),
+        "movimiento": pd.DataFrame({"cambiado_en": [antes, en_el_corte]}),
+        # Empezó antes del corte y terminó después: queda, se recorta por cuándo empezó.
+        "simulacros": pd.DataFrame({"iniciado_en": [pd.Timestamp("2026-11-24 23:55", tz=lima)],
+                                    "terminado_en": [pd.Timestamp("2026-11-25 00:05", tz=lima)]}),
+        "participantes": pd.DataFrame({"codigo": ["P01"]}),
+    }
+    recortadas = mod.antes_del_corte(tablas_, date(2026, 11, 25))
+    assert {n: len(df) for n, df in recortadas.items()} == {
+        "usos": 1, "sesiones": 1, "movimiento": 1, "simulacros": 1, "participantes": 1}
