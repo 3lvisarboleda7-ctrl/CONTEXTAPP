@@ -15,17 +15,13 @@ enum class NivelProteccion(val nombre: String) {
 /**
  * Los percentiles 95 y 99 de los puntajes del propio dueño (PLAN §9.7): por
  * encima del primero se pide el PIN y por encima del segundo se ocultan las
- * críticas. Vienen con cada modelo, uno por estado de movimiento.
+ * críticas. Vienen con cada modelo: un solo par, en la escala de ese modelo
+ * (decisión H; el movimiento es una variable del modelo LTM, no otro par).
  */
 data class Umbrales(val p95: Double, val p99: Double) {
     init {
         require(p95.isFinite() && p99.isFinite() && p95 <= p99) { "Umbrales inválidos: $p95, $p99" }
     }
-}
-
-/** Umbrales separados para quieto y en movimiento (Lee y Lee 2017, PLAN §10). */
-data class UmbralesPorMovimiento(val quieto: Umbrales, val enMovimiento: Umbrales) {
-    fun para(enMovimiento: Boolean) = if (enMovimiento) this.enMovimiento else quieto
 }
 
 /**

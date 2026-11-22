@@ -79,7 +79,7 @@
       ]
     },
     "actividad": {
-      "description": "Estado de movimiento al evaluar: los umbrales son distintos quieto y en movimiento (Lee y Lee 2017).",
+      "description": "Estado de movimiento al evaluar. Es una variable del modelo LTM (Lee y Lee 2017; T y LT no la usan), no elige umbrales: cada modelo trae un solo par, umbralMedio y umbralAlto (decision H). Sirve para ver despues en que contexto se equivoca.",
       "enum": [
         "quieto",
         "a_pie",
