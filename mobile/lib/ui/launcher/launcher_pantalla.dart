@@ -77,10 +77,41 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
       await widget.launcher.abrirConPin(app);
       return;
     }
-    final nivel = await widget.launcher.abrir(app);
-    if (nivel == NivelProteccion.normal || !mounted) return;
-    if (await _pedir('Abrir ${app.nombre}')) await widget.launcher.abrirConPin(app);
+    final apertura = await widget.launcher.abrir(app);
+    if (apertura.nivel == NivelProteccion.normal || !mounted) return;
+    if (!await _pedir('Abrir ${app.nombre}')) return;
+    // Solo si se envió la evaluación: sin ella no hay nada que responder.
+    if (apertura.eventoRiesgoId != null && mounted) {
+      final fuiYo = await _preguntarFuiYo();
+      if (fuiYo != null) await widget.launcher.confirmar(apertura, fuiYo: fuiYo);
+    }
+    await widget.launcher.abrirConPin(app);
   }
+
+  /// «Fui yo» (PLAN §10): si se repite mucho, el modelo se equivoca con el
+  /// dueño y se recalibran los umbrales. Nulo si cierra sin responder.
+  Future<bool?> _preguntarFuiYo() => showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('¿Fuiste tú?'),
+      content: const Text(
+        'El launcher pidió el PIN porque este uso no se parecía al habitual. '
+        'Si eras tú, el modelo aprende que se equivocó.',
+      ),
+      actions: [
+        TextButton(
+          key: const Key('no_fui_yo'),
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('No fui yo'),
+        ),
+        FilledButton(
+          key: const Key('fui_yo'),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Fui yo'),
+        ),
+      ],
+    ),
+  );
 
   Future<bool> _pedir(String titulo) async {
     final forzado = await widget.launcher.nivelForzado() != null;

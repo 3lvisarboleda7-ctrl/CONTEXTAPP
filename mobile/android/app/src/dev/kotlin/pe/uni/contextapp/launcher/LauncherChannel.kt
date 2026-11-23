@@ -58,13 +58,13 @@ class LauncherChannel(private val activity: Activity, messenger: BinaryMessenger
             }
             // Captura al día y modelo: fuera del hilo principal.
             "evaluar" -> {
-                val pedido = MotorLauncher.Pedido.desde(llamada.arguments as Map<*, *>)
+                val args = llamada.arguments as Map<*, *>
                 // Su propio hilo: no espera detrás de los íconos de «apps».
                 hiloMotor.execute {
-                    val nivel = MotorLauncher.nivelSeguro({ Log.e(MotorLauncher.ETIQUETA, "No se pudo evaluar la apertura", it) }) {
-                        motor.evaluar(pedido).nivel
-                    }
-                    principal.post { resultado.success(nivel.nombre) }
+                    val respuesta = MotorLauncher.atender(
+                        args, { Log.e(MotorLauncher.ETIQUETA, "No se pudo evaluar la apertura", it) }, motor::evaluar,
+                    )
+                    principal.post { resultado.success(respuesta) }
                 }
             }
             // Dibujar cien íconos tarda: fuera del hilo principal.

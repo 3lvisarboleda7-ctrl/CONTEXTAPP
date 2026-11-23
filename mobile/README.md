@@ -168,6 +168,23 @@ El launcher pide **menos de lo que parece**: no bloquea ni modifica otras apps (
   - **Las categorías** de las apps las pasa Dart con la misma regla que la captura: el catálogo, o la que declara la app en Android. Manda también las del catálogo que no están en el cajón, porque una app anterior de la sesión puede no tener ícono.
   - **Todavía no decide:** usa el modelo de demostración (`bosque`) y un perfil vacío, así que el nivel queda en normal. Faltan el modelo del dueño, sus umbrales y su perfil (#172). El «forzar nivel» de pruebas sigue igual.
   - **Pruebas:** `ContextoMomentoTest` comprueba que la apertura armada en el launcher coincide con el `uso.registrado` que la captura emite después para esa misma apertura. `ContextoRecienteTest` cubre la poda y el JSON.
+  - **En el motorola edge 50 de Steven** (22/11, captura de dev apagada): de 1,2 a 3,9 ms por evaluación, contando la captura, las variables y el modelo. La app se abre unos 20 ms después del toque.
+- **Estado al 23/11 (Paso 2):** `riesgo.evaluado` y «Fui yo» (`servicios/registro_riesgo.dart`).
+  - **Qué se envía:** al tocar una app crítica, el motor devuelve todo lo del contrato y Dart lo deja en el outbox.
+    - La evaluación trae puntaje, nivel, versión del modelo, categoría y latencia.
+    - También la actividad, que es la que vio el modelo (las columnas `mov_*`).
+    - La ubicación va solo con el consentimiento de ubicación vigente, y la actividad solo con el de movimiento. Si no, sale `desconocida`, aunque la copia corta todavía tenga movimientos de los 30 min previos.
+    - Sale con `origen: prueba`, o `simulacro` si hay uno en curso. La prueba de campo también es en dev (decisión J).
+  - **Solo con el modelo del dueño:** sin versión de modelo no se envía nada. Hoy no se envía nada, porque es el de demostración.
+    - Tampoco se envía con el nivel forzado de pruebas.
+    - Tampoco cuando el launcher evalúa todas las críticas al volver al inicio para decidir qué ocultar: eso no es una apertura.
+    - Tampoco lo que el contrato rechazaría (puntaje negativo, versión vacía o de más de 40 caracteres): el servidor lo descartaría y la pantalla preguntaría «¿Fuiste tú?» por un evento que no existe.
+    - Si guardar el evento falla, la app se abre igual: se pierde el registro de esa apertura, no la apertura. El error se anota sin el sobre, que lleva coordenadas.
+    - Un puntaje por encima de 10¹⁵ (el tope general de la `0023`) va como nulo, que el contrato ya trata como riesgo alto: es un impostor muy raro, y perder el evento sería perder esa señal.
+    - `riesgo.confirmado` lleva el origen de la evaluación que cita, aunque el simulacro haya terminado mientras el dueño respondía.
+  - **`latenciaMs`** es lo que espera quien tocó la app: captura, variables y modelo.
+  - **«¿Fuiste tú?»:** después de un PIN correcto, si se envió la evaluación, la pantalla pregunta antes de abrir la app. «Fui yo» o «No fui yo» dejan un `riesgo.confirmado` con los segundos hasta responder. Si se cierra sin responder, no se envía nada.
+  - **El modo** sale siempre `activo` por ahora. `sombra` (día 1) y `pausado` (los dos botones de la decisión L) llegan con el Paso 3.
 
 **Prueba en el celular.** `connectedDevDebugAndroidTest` desinstala la app al terminar y borra la sesión y lo capturado. Para conservarlos, se instala encima (las dos APK firman con la clave de depuración si no hay `key.properties`) y se lanza a mano:
 
