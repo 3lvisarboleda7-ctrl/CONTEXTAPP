@@ -285,6 +285,10 @@ ningún archivo nuevo; escribe el manifiesto al final. Una métrica que no se
 pudo calcular (NaN) queda como `null`, porque NaN no es JSON. La carpeta va
 dentro de `ml/datos/`: no entra a git.
 
+Al volver a exportar un modelo T en una carpeta usada por un LT o un LTM,
+el exportador elimina el `perfil.json` anterior después de guardar el
+manifiesto de T.
+
 En [paridad/README.md](paridad/README.md) están el contrato, 200 vectores
 sintéticos y siete modelos de demostración. La comprobación Python–ONNX forma
 parte de las pruebas de ML. Kotlin/Android CPU pasó en un emulador; latencia y batería en celulares físicos siguen pendientes.

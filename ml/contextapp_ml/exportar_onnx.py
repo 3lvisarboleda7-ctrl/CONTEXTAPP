@@ -431,4 +431,7 @@ def exportar_carpeta(modelo, carpeta, vectores, *, participante_id, version, gru
         json.dumps(manifiesto, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8"
     )
     temporal.replace(ruta)
+    if grupo == "T":
+        # El manifiesto anterior puede referir al perfil hasta que quede reemplazado.
+        (carpeta / ARCHIVO_PERFIL).unlink(missing_ok=True)
     return manifiesto
