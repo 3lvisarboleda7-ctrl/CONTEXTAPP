@@ -20,7 +20,17 @@ ESQUEMA = json.loads(
         encoding="utf-8"
     )
 )
+ESQUEMA_PERFIL = json.loads(
+    (Path(__file__).parents[2] / "contracts/archivos/perfil_dueno.v1.json").read_text(
+        encoding="utf-8"
+    )
+)
 DUENO = "11111111-1111-1111-1111-111111111111"
+# Un perfil como el de construir_perfil, con coordenadas que no quedan en 4 decimales.
+PERFIL = features.PerfilDueno(
+    lugares=(features.Lugar(-12.050012345, -77.040049, (0.9, 0.3, 0.2, 0.8)),),
+    historial=((-12.05001, -77.04004), (-12.0501, -77.0402)),
+)
 
 
 def validar(manifiesto):
@@ -38,7 +48,7 @@ def datos(**cambios):
     base = {"participante_id": DUENO, "version": "2026-12-03-ltm", "grupo": "LTM",
             "umbral_medio": 2.5, "umbral_alto": 5.0,
             "metricas": {"cruzados": {"auc_roc": 0.8, "far": 0.1}},
-            "corte": "2026-12-03", "commit": "fd4afc3"}
+            "corte": "2026-12-03", "commit": "fd4afc3", "perfil": PERFIL}
     return {**base, **cambios}
 
 
@@ -63,7 +73,8 @@ def test_el_manifiesto_describe_el_onnx_que_queda_al_lado(tmp_path):
     assert (m["familia"], m["grupoVariables"]) == ("knn", "LTM")
     assert (m["umbralMedio"], m["umbralAlto"]) == (2.5, 5.0)
     assert m["trazabilidad"] == {"corte": "2026-12-03", "commit": "fd4afc3"}
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["manifiesto.json", "modelo.onnx"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "manifiesto.json", "modelo.onnx", "perfil.json"]  # LTM: con el perfil del dueño (#172)
 
 
 def test_el_bosque_se_llama_random_forest_en_el_contrato(tmp_path):
@@ -205,7 +216,8 @@ def test_una_segunda_exportacion_reemplaza_la_pareja(tmp_path):
     assert m["sha256"] == sha256((tmp_path / "modelo.onnx").read_bytes()).hexdigest()
     guardado = json.loads((tmp_path / "manifiesto.json").read_text(encoding="utf-8"))
     assert (guardado["version"], guardado["familia"]) == ("v2", "regresion_logistica")
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["manifiesto.json", "modelo.onnx"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "manifiesto.json", "modelo.onnx", "perfil.json"]  # LTM: con el perfil del dueño (#172)
 
 
 def test_bordes_del_commit_y_uuid_como_objeto(tmp_path):
@@ -233,3 +245,95 @@ def test_el_grupo_del_manifiesto_es_el_del_modelo(tmp_path):
     m = exportar_carpeta(modelo, tmp_path, x, **datos(grupo="T"))
     assert m["grupoVariables"] == "T"
     validar(m)
+
+
+# --- El perfil del dueño (#172) -------------------------------------------------
+
+
+def test_un_modelo_ltm_deja_su_perfil_y_lo_declara(tmp_path):
+    modelo, x = knn()
+    m = exportar_carpeta(modelo, tmp_path, x, **datos())
+    validar(m)
+    contenido = (tmp_path / "perfil.json").read_bytes()
+    assert m["perfil"] == {"archivo": "perfil.json", "sha256": sha256(contenido).hexdigest(),
+                           "tamanoBytes": len(contenido)}
+    perfil = json.loads(contenido)
+    assert not list(Draft202012Validator(ESQUEMA_PERFIL).iter_errors(perfil))
+    # El formato que Features.kt ya lee, con 4 decimales en las coordenadas.
+    assert perfil == {"lugares": [{"latitud": -12.05, "longitud": -77.04,
+                                   "frecuencia_franja": [0.9, 0.3, 0.2, 0.8]}],
+                      "historial": [[-12.05, -77.04], [-12.0501, -77.0402]]}
+
+
+@pytest.mark.parametrize("grupo", ["LT", "LTM"])
+def test_sin_perfil_un_modelo_con_ubicacion_no_se_exporta(tmp_path, grupo):
+    modelo, x = knn()
+    with pytest.raises(ValueError, match="perfil del dueño"):
+        exportar_carpeta(modelo, tmp_path, x[:, :len(features.nombres(grupo))],
+                         **datos(grupo=grupo, perfil=None))
+    assert not list(tmp_path.iterdir()), "no deja ningún archivo"
+
+
+def test_un_modelo_t_no_deja_perfil(tmp_path):
+    x = vectores_demo()
+    d = len(features.nombres("T"))
+    modelo_t = modelo_demo("knn", x[:120, :d], np.arange(120) % 2)
+    m = exportar_carpeta(modelo_t, tmp_path, x[:, :d], **datos(grupo="T"))
+    validar(m)
+    assert "perfil" not in m
+    assert not (tmp_path / "perfil.json").exists()
+
+
+def test_un_perfil_con_nan_no_se_exporta(tmp_path):
+    modelo, x = knn()
+    roto = features.PerfilDueno(lugares=(features.Lugar(-12.05, -77.04,
+                                                        (float("nan"), 0, 0, 0)),), historial=())
+    with pytest.raises(ValueError):
+        exportar_carpeta(modelo, tmp_path, x, **datos(perfil=roto))
+    assert not list(tmp_path.iterdir())
+
+
+def test_un_perfil_de_mas_de_256_kib_no_se_exporta(tmp_path):
+    modelo, x = knn()
+    grande = features.PerfilDueno(
+        lugares=tuple(features.Lugar(-12.05, -77.04, (0.25,) * 4) for _ in range(5000)),
+        historial=())
+    with pytest.raises(ValueError, match="256 KiB"):
+        exportar_carpeta(modelo, tmp_path, x, **datos(perfil=grande))
+    assert not list(tmp_path.iterdir())
+
+
+def _lugar(latitud=-12.05, longitud=-77.04, franjas=(0.25,) * 4):
+    return features.Lugar(latitud, longitud, franjas)
+
+
+@pytest.mark.parametrize("perfil", [
+    features.PerfilDueno(lugares=tuple(_lugar() for _ in range(201)), historial=()),
+    features.PerfilDueno(lugares=(), historial=tuple((-12.05, -77.04) for _ in range(501))),
+    features.PerfilDueno(lugares=(_lugar(franjas=(1.5, 0, 0, 0)),), historial=()),
+    features.PerfilDueno(lugares=(_lugar(franjas=(-0.1, 0, 0, 0)),), historial=()),
+    features.PerfilDueno(lugares=(_lugar(franjas=(0.25,) * 3),), historial=()),
+    features.PerfilDueno(lugares=(_lugar(latitud=95.0),), historial=()),
+    features.PerfilDueno(lugares=(_lugar(longitud=200.0),), historial=()),
+    features.PerfilDueno(lugares=(), historial=((95.0, -77.04),)),
+    features.PerfilDueno(lugares=(), historial=((-12.05, -200.0),)),
+], ids=["201-lugares", "501-puntos", "franja-1.5", "franja-negativa", "3-franjas",
+        "latitud-95", "longitud-200", "historial-latitud", "historial-longitud"])
+def test_un_perfil_que_el_contrato_rechaza_no_se_exporta(tmp_path, perfil):
+    """Falla aquí y no en el registro, sin dejar archivos ni mostrar coordenadas."""
+    modelo, x = knn()
+    with pytest.raises(ValueError) as error:
+        exportar_carpeta(modelo, tmp_path, x, **datos(perfil=perfil))
+    assert not list(tmp_path.iterdir())
+    assert "12.05" not in str(error.value) and "77.04" not in str(error.value)
+
+
+def test_coordenadas_de_numpy_tambien_se_exportan(tmp_path):
+    modelo, x = knn()
+    perfil = features.PerfilDueno(
+        lugares=(_lugar(np.float32(-12.05), np.float64(-77.040049)),),
+        historial=((np.float32(-12.05), np.float32(-77.04)),))
+    exportar_carpeta(modelo, tmp_path, x, **datos(perfil=perfil))
+    contenido = json.loads((tmp_path / "perfil.json").read_bytes())
+    assert contenido["lugares"][0]["longitud"] == -77.04
+    assert contenido["historial"] == [[-12.05, -77.04]]

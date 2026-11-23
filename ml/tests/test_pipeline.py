@@ -252,3 +252,23 @@ def test_cli_no_entrena_si_el_dataset_cambia_mientras_se_lee(tmp_path, monkeypat
     with pytest.raises(SystemExit, match="2"):
         pipeline.main(args + ["--exploratorio"])
     assert not (tmp_path / "salida").exists()
+
+
+def test_un_ganador_ltm_exporta_el_perfil_de_su_propio_entrenamiento(tmp_path):
+    """#172: el pipeline le pasa a exportar_carpeta el perfil del dueño, no otro."""
+    from contextapp_ml import evaluar
+    from contextapp_ml.exportar_onnx import perfil_json
+
+    t = tablas()
+    _, s, _ = pipeline.ejecutar(t, tmp_path / "ltm", corte=CORTE, commit=COMMIT,
+                                codigos=["P01"], algoritmos=("knn",), grupos=("LTM",))
+    assert s["exportado"].all()
+    contenido = (tmp_path / "ltm/modelos/P01/perfil.json").read_bytes()
+    al_corte = pipeline._datos_al_corte(tablas(), CORTE)
+    esperado = evaluar.perfil_de(al_corte, PARTICIPANTES[0][0])
+    assert esperado.lugares and esperado.historial
+    assert contenido == perfil_json(esperado)
+    otro = evaluar.perfil_de(al_corte, PARTICIPANTES[1][0])
+    assert contenido != perfil_json(otro)
+    m = json.loads((tmp_path / "ltm/modelos/P01/manifiesto.json").read_text(encoding="utf8"))
+    assert m["perfil"]["tamanoBytes"] == len(contenido)

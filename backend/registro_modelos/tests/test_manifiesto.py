@@ -204,14 +204,14 @@ def test_los_errores_del_perfil_no_muestran_coordenadas(tmp_path, texto):
 
 
 def test_un_perfil_que_anida_demasiado_no_rompe_el_comando(tmp_path):
-    escribir(tmp_path, perfil='{"lugares": [], "historial": ' + "[" * 5000 + "]" * 5000 + "}")
+    escribir(tmp_path, perfil='{"lugares": [], "historial": ' + "[" * 100_000 + "]" * 100_000 + "}")
     with pytest.raises(ManifiestoInvalido, match="anida demasiados niveles"):
         leer_carpeta(tmp_path)
 
 
 def test_un_manifiesto_que_anida_demasiado_no_rompe_el_comando(tmp_path):
     escribir(tmp_path)
-    (tmp_path / "manifiesto.json").write_text("[" * 5000 + "]" * 5000, encoding="utf-8")
+    (tmp_path / "manifiesto.json").write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
     with pytest.raises(ManifiestoInvalido, match="anida demasiados niveles"):
         leer_carpeta(tmp_path)
 

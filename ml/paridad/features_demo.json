@@ -89,7 +89,7 @@
     "horas_por_franja": 6
   },
   "sha256_calculo": {
-    "features.py": "57167540497c2aeb6b37c160b71d33fc5bb15f92f7bab1fb5b534f8dcdc64a7f",
+    "features.py": "9d9c96a02c7dd5876fc77a3cbb64301c0b8050a8f3da31144bb0ae20b6217bdd",
     "geo.py": "b7e235e465a0afe9c8abbd8d75a314701585c202ae7489fee2ea73cd1fdb2327"
   },
   "perfiles": {

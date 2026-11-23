@@ -38,6 +38,8 @@ K_VECINOS = 5
 MOVIMIENTO_VIGENTE_S = 30 * 60
 HORAS_POR_FRANJA = 6
 N_FRANJAS = 24 // HORAS_POR_FRANJA
+# Las coordenadas del perfil del dueño, como en el servidor.
+DECIMALES_COORDENADAS = 4
 
 
 @dataclass(frozen=True)
@@ -267,10 +269,13 @@ def construir_perfil(paradas, ubicaciones, max_historial: int = 500) -> PerfilDu
             w + p.duracion_s,
         )
 
+    # Con los 4 decimales del servidor (numeric(6,4)/(7,4)): es el perfil que
+    # viaja al celular (#172), y así el modelo se entrena con el mismo.
+    d = DECIMALES_COORDENADAS
     lugares = tuple(
         Lugar(
-            latitud=centros[i][0] / centros[i][2],
-            longitud=centros[i][1] / centros[i][2],
+            latitud=round(centros[i][0] / centros[i][2], d),
+            longitud=round(centros[i][1] / centros[i][2], d),
             frecuencia_franja=tuple(s / t if t > 0 else 0.0 for s, t in zip(por_lugar[i], total)),
         )
         for i in sorted(por_lugar)
@@ -279,7 +284,8 @@ def construir_perfil(paradas, ubicaciones, max_historial: int = 500) -> PerfilDu
     puntos = ubicaciones[["latitud", "longitud"]].dropna().to_numpy()
     if len(puntos) > max_historial:
         puntos = puntos[np.linspace(0, len(puntos) - 1, max_historial).astype(int)]
-    return PerfilDueno(lugares=lugares, historial=tuple((float(a), float(b)) for a, b in puntos))
+    return PerfilDueno(lugares=lugares,
+                       historial=tuple((round(float(a), d), round(float(b), d)) for a, b in puntos))
 
 
 def _nulo(v):

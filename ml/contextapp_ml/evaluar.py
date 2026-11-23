@@ -104,6 +104,13 @@ def perfil_del_dueno(
     return features.construir_perfil(paradas, puntos)
 
 
+def perfil_de(tablas: dict[str, pd.DataFrame], dueno_id: str):
+    """El perfil con el que se entrena y que se exporta junto al modelo (#172)."""
+    ubicaciones = tablas.get("ubicaciones", _ubicaciones_vacias())
+    usos = features.asociar_ubicaciones(tablas["usos"], ubicaciones)
+    return perfil_del_dueno(ubicaciones, usos, dueno_id, tablas.get("participantes"))
+
+
 def preparar_dueno(
     tablas: dict[str, pd.DataFrame],
     dueno_id: str,
@@ -116,7 +123,7 @@ def preparar_dueno(
     simulacros = tablas.get("simulacros", _simulacros_vacios())
     participantes = tablas.get("participantes")
     conjuntos = armar_conjuntos(usos, simulacros, dueno_id, participantes)
-    perfil = perfil_del_dueno(ubicaciones, usos, dueno_id, participantes)
+    perfil = perfil_de(tablas, dueno_id)
 
     def xy(nombre):
         c = conjuntos[nombre]

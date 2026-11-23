@@ -264,15 +264,19 @@ Antes, cada corte se congela con `contextapp_ml.congelar` (`--corte` y
 registro, y `--verificar` para comprobar que nadie la tocó. Con `--preliminar` (las tandas del 25 y el 27/11, PLAN §13.4) acepta a quien sigue recolectando y deja solo lo de antes de las 00:00 de Lima del día del corte, por la hora del celular. El tope (02/12) y la apertura de los simulacros (24/11) de la `0024` están en `conjuntos.py`. Detalle en el
 [protocolo de congelamiento](../docs/PROTOCOLO_CONGELAMIENTO_JUAN.md#extracción-y-trazabilidad).
 
-Para publicarlo, `exportar_carpeta` deja en una carpeta `modelo.onnx` y
-`manifiesto.json` según [`manifiesto_modelo.v1`](../contracts/archivos/manifiesto_modelo.v1.json)
+Para publicarlo, `exportar_carpeta` deja en una carpeta `modelo.onnx`,
+`manifiesto.json` y, en LT y LTM, `perfil.json`: el perfil del dueño con el que
+se entrenó (`perfil=`, contrato `perfil_dueno.v1`, #172), que el celular necesita
+para las variables de ubicación. `construir_perfil` deja sus coordenadas con 4
+decimales, como el servidor. El resto va en `manifiesto.json` según [`manifiesto_modelo.v1`](../contracts/archivos/manifiesto_modelo.v1.json)
 (decisión H), que es lo que lee `registro_svc.publicar`:
 
 ```python
 exportar_carpeta(modelo, "ml/datos/modelos/P02", vectores,
                  participante_id=uuid, version="2026-12-03-ltm", grupo="LTM",
                  umbral_medio=p95, umbral_alto=p99, metricas=metricas,
-                 corte="2026-12-03", commit="<commit del código>")
+                 corte="2026-12-03", commit="<commit del código>",
+                 perfil=evaluar.perfil_de(tablas, uuid))  # LT y LTM (#172)
 ```
 
 Valida todo antes de escribir (uuid, versión, umbrales finitos con el alto ≥

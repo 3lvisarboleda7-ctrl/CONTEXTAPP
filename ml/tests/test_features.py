@@ -240,3 +240,23 @@ def test_es_critica_refleja_la_app_que_se_abre(perfil):
     critica = dict(zip(F.nombres(), F.variables(un_uso(es_critica=True), [], [], perfil)))
     comun = dict(zip(F.nombres(), F.variables(un_uso(es_critica=False), [], [], perfil)))
     assert (critica["es_critica"], comun["es_critica"]) == (1.0, 0.0)
+
+
+def test_el_perfil_va_con_4_decimales_como_el_servidor(perfil):
+    """Es el que viaja al celular (#172): el modelo se entrena con el mismo."""
+    coordenadas = [c for lugar in perfil.lugares for c in (lugar.latitud, lugar.longitud)]
+    coordenadas += [c for punto in perfil.historial for c in punto]
+    assert coordenadas
+    assert all(round(c, 4) == c for c in coordenadas)
+
+
+def test_construir_perfil_redondea_cada_coordenada():
+    """Sin depender de la huella de la paridad: con más de 4 decimales en todo."""
+    inicio = LUNES + timedelta(hours=9)
+    paradas = pd.DataFrame([{"lugar_id": 0, "inicio": inicio, "fin": inicio + timedelta(hours=1),
+                             "latitud": -12.050012345, "longitud": -77.040049,
+                             "duracion_s": 3600.0}])
+    ubicaciones = pd.DataFrame({"latitud": [-12.05001], "longitud": [-77.04004]})
+    perfil = F.construir_perfil(paradas, ubicaciones)
+    assert [(lugar.latitud, lugar.longitud) for lugar in perfil.lugares] == [(-12.05, -77.04)]
+    assert perfil.historial == ((-12.05, -77.04),)
