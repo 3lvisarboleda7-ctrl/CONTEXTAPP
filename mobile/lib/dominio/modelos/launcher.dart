@@ -15,6 +15,56 @@ enum NivelProteccion {
   static NivelProteccion desdeNombre(String nombre) => values.byName(nombre);
 }
 
+/// Lo que devolvió el motor al evaluar una apertura
+/// (`MotorLauncher.Evaluacion.aMapa`): lo que necesita `riesgo.evaluado.v1`.
+class EvaluacionLauncher {
+  const EvaluacionLauncher({
+    required this.nivel,
+    this.puntaje,
+    this.modeloVersion,
+    this.categoria = 'otro',
+    this.actividad = 'desconocida',
+    this.latitud,
+    this.longitud,
+    this.latenciaMs = 0,
+  });
+
+  factory EvaluacionLauncher.desdeMapa(Map<Object?, Object?> m) => EvaluacionLauncher(
+    nivel: NivelProteccion.desdeNombre(m['nivel']! as String),
+    puntaje: (m['puntaje'] as num?)?.toDouble(),
+    modeloVersion: m['modeloVersion'] as String?,
+    categoria: m['categoria'] as String? ?? 'otro',
+    actividad: m['actividad'] as String? ?? 'desconocida',
+    latitud: (m['latitud'] as num?)?.toDouble(),
+    longitud: (m['longitud'] as num?)?.toDouble(),
+    latenciaMs: (m['latenciaMs'] as num?)?.toInt() ?? 0,
+  );
+
+  final NivelProteccion nivel;
+
+  /// Nulo si el modelo no dio un número finito (M4) o si no se corrió.
+  final double? puntaje;
+
+  /// La del modelo del dueño. Nula con el de demostración o con un nivel
+  /// forzado: entonces no hay nada que enviar.
+  final String? modeloVersion;
+  final String categoria;
+  final String actividad;
+  final double? latitud;
+  final double? longitud;
+  final int latenciaMs;
+}
+
+/// Una apertura ya decidida. [eventoRiesgoId] es el del `riesgo.evaluado` que
+/// se envió, o nulo si no se envió nada: sin él no hay «fui yo» que responder.
+class Apertura {
+  const Apertura(this.nivel, {this.eventoRiesgoId, this.evaluadaEn});
+
+  final NivelProteccion nivel;
+  final String? eventoRiesgoId;
+  final DateTime? evaluadaEn;
+}
+
 /// Una app en la pantalla del launcher.
 class AppDelLauncher {
   const AppDelLauncher({

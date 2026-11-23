@@ -26,13 +26,13 @@ class LauncherNativo {
 
   /// [categorias] y [criticas] son las de todas las apps del launcher: el
   /// motor necesita también las de las apps anteriores de la sesión.
-  Future<NivelProteccion> evaluar(
+  Future<EvaluacionLauncher> evaluar(
     String paquete, {
     required bool critica,
     Map<String, String> categorias = const {},
     Set<String> criticas = const {},
-  }) async => NivelProteccion.desdeNombre(
-    (await _canal.invokeMethod<String>('evaluar', {
+  }) async => EvaluacionLauncher.desdeMapa(
+    (await _canal.invokeMapMethod<Object?, Object?>('evaluar', {
       'paquete': paquete,
       'critica': critica,
       'categorias': categorias,
