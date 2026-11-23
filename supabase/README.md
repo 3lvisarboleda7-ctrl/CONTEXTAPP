@@ -114,6 +114,8 @@ supabase db push      # luego, enlazado al proyecto real
 
 La CLI no aplica una migración con un número menor que la última que ya está en el proyecto: por eso el reset en dev, y por eso los números siguen el orden en que se crean.
 
+**Estado al 23/11/2026:** dev y real hasta la `0024`, aplicada en las dos el 23/11 a las 00:20 con `db push --include-all` (antes, `--dry-run`; en real, con `--db-url` de `infra/.env`). Comprobado después: el tope da `2026-12-02` y la apertura de los simulacros `2026-11-24`, y la cadena sigue al día (Supabase = PC).
+
 **Estado al 21/11/2026:** dev y real hasta la `0023`. En real, la `0022` (con el visto bueno de Juan en #125) y la `0023` se aplicaron juntas a las 16:24, después de un ensayo en una transacción que termina en error (no dejó nada) y de un `--dry-run`. Para real se usó `--db-url` con la URL de `infra/.env`, sin cambiar el enlace de la CLI, que sigue en dev. **`db push` necesita `--include-all`** desde la `0023`: la migración del catálogo tiene número de fecha (`20261012043605_…`) y queda «después» de las `00NN` al ordenarlas, así que sin el flag se niega con `DbPushMissingRemoteError`. Antes, un `--dry-run --include-all` muestra qué aplicaría.
 
 **Aplicar en el proyecto real sin el SQL Editor,** que tiene un límite de líneas y agrega saltos de línea de Windows al pegar:
