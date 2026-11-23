@@ -22,6 +22,7 @@ class AppDelLauncher {
     required this.nombre,
     required this.icono,
     required this.critica,
+    this.categoria = 'otro',
   });
 
   final String paquete;
@@ -32,4 +33,7 @@ class AppDelLauncher {
 
   /// Del catálogo o marcada por el dueño en «Mis apps críticas».
   final bool critica;
+
+  /// La del catálogo o la de Android, como en la captura (`Catalogo.resolver`).
+  final String categoria;
 }

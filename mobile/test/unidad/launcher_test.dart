@@ -40,7 +40,8 @@ void main() {
           // Como las ordena Android: por nombre.
           'apps' => [
             {'paquete': _citas, 'nombre': 'Citas', 'icono': Uint8List(0)},
-            {'paquete': _notas, 'nombre': 'Notas', 'icono': Uint8List(0)},
+            // Fuera del catálogo: vale la categoría que declara en Android.
+            {'paquete': _notas, 'nombre': 'Notas', 'icono': Uint8List(0), 'categoriaAndroid': 7},
             {'paquete': _whatsapp, 'nombre': 'WhatsApp', 'icono': Uint8List(0)},
             {'paquete': _yape, 'nombre': 'Yape', 'icono': Uint8List(0)},
           ],
@@ -96,7 +97,55 @@ void main() {
 
       final pedidos = llamadas.where((l) => l.method != 'apps').toList();
       expect(pedidos.map((l) => l.method), ['evaluar', 'abrir']);
-      expect(pedidos.first.arguments, {'paquete': _yape, 'critica': true});
+      // El motor necesita también las categorías de las apps anteriores de la sesión.
+      expect(pedidos.first.arguments, {
+        'paquete': _yape,
+        'critica': true,
+        'categorias': {
+          _citas: 'otro',
+          _notas: 'productividad',
+          _whatsapp: 'mensajeria',
+          _yape: 'billetera',
+        },
+        'criticas': unorderedEquals([_whatsapp, _yape]),
+      });
+    });
+
+    test('manda también las apps del catálogo que no están en el cajón', () async {
+      // Una app anterior de la sesión puede no tener ícono: la captura la
+      // resolvería con el catálogo, y el launcher tiene que hacer lo mismo.
+      await base.escribirAjuste(
+        Sincronizador.claveCatalogo,
+        const Catalogo(
+          apps: {
+            _yape: AppCatalogo(categoria: 'billetera', esCritica: true),
+            'pe.banco.sinicono': AppCatalogo(categoria: 'banca', esCritica: true),
+            'pe.juego.sinicono': AppCatalogo(categoria: 'entretenimiento', esCritica: false),
+          },
+          criticasPropias: {'org.propia.sinicono'},
+        ).aJson(),
+      );
+      final launcher = Launcher(base: base);
+      final yape = (await launcher.apps()).firstWhere((a) => a.paquete == _yape);
+
+      await launcher.evaluar(yape);
+
+      final args = llamadas.firstWhere((l) => l.method == 'evaluar').arguments as Map;
+      expect((args['categorias'] as Map)['pe.banco.sinicono'], 'banca');
+      expect((args['categorias'] as Map)['pe.juego.sinicono'], 'entretenimiento');
+      expect(args['criticas'], unorderedEquals([_yape, 'pe.banco.sinicono', 'org.propia.sinicono']));
+    });
+
+    test('una app que no es crítica se pregunta como no crítica', () async {
+      await guardarCriticas();
+      final launcher = Launcher(base: base);
+      final notas = (await launcher.apps()).firstWhere((a) => a.paquete == _notas);
+
+      await launcher.abrir(notas);
+
+      final pedido = llamadas.firstWhere((l) => l.method == 'evaluar');
+      expect((pedido.arguments as Map)['paquete'], _notas);
+      expect((pedido.arguments as Map)['critica'], isFalse);
     });
 
     test('el nivel forzado vale solo para las críticas', () async {

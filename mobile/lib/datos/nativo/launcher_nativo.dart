@@ -11,7 +11,7 @@ class LauncherNativo {
   static const _canal = MethodChannel(nombreCanal);
 
   /// Las apps del cajón, por nombre, sin ContextApp.
-  Future<List<({String paquete, String nombre, Uint8List icono})>> apps() async {
+  Future<List<({String paquete, String nombre, Uint8List icono, int categoriaAndroid})>> apps() async {
     final lista = await _canal.invokeListMethod<Object?>('apps');
     return [
       for (final a in (lista ?? const []).cast<Map<Object?, Object?>>())
@@ -19,14 +19,26 @@ class LauncherNativo {
           paquete: a['paquete']! as String,
           nombre: a['nombre']! as String,
           icono: a['icono'] as Uint8List? ?? Uint8List(0),
+          categoriaAndroid: (a['categoriaAndroid'] as num?)?.toInt() ?? -1,
         ),
     ];
   }
 
-  Future<NivelProteccion> evaluar(String paquete, {required bool critica}) async =>
-      NivelProteccion.desdeNombre(
-        (await _canal.invokeMethod<String>('evaluar', {'paquete': paquete, 'critica': critica}))!,
-      );
+  /// [categorias] y [criticas] son las de todas las apps del launcher: el
+  /// motor necesita también las de las apps anteriores de la sesión.
+  Future<NivelProteccion> evaluar(
+    String paquete, {
+    required bool critica,
+    Map<String, String> categorias = const {},
+    Set<String> criticas = const {},
+  }) async => NivelProteccion.desdeNombre(
+    (await _canal.invokeMethod<String>('evaluar', {
+      'paquete': paquete,
+      'critica': critica,
+      'categorias': categorias,
+      'criticas': criticas.toList(),
+    }))!,
+  );
 
   /// Falso si la app ya no está instalada.
   Future<bool> abrir(String paquete) async =>

@@ -19,18 +19,36 @@ class Launcher {
   final BaseLocal base;
   final LauncherNativo nativo;
 
+  /// Las de la última lista: el motor las usa también para las apps anteriores de la sesión.
+  Map<String, String> _categorias = const {};
+  Set<String> _paquetesCriticos = const {};
+
   /// Primero las críticas, después el resto; cada grupo por nombre.
   Future<List<AppDelLauncher>> apps() async {
-    final criticas = await _criticas();
+    final catalogo = await _catalogo();
     final apps = [
       for (final a in await nativo.apps())
         AppDelLauncher(
           paquete: a.paquete,
           nombre: a.nombre,
           icono: a.icono,
-          critica: criticas(a.paquete),
+          critica: _esCritica(catalogo, a.paquete),
+          // Misma regla que la captura: el catálogo, o la categoría de Android.
+          categoria: catalogo.apps[a.paquete]?.categoria ?? categoriaDesdeAndroid(a.categoriaAndroid),
         ),
     ];
+    // Con todo el catálogo: una app anterior de la sesión puede no estar en el
+    // cajón (sin ícono o instalada después) y la captura la resolvería igual.
+    _categorias = {
+      for (final MapEntry(:key, :value) in catalogo.apps.entries) key: value.categoria,
+      for (final a in apps) a.paquete: a.categoria,
+    };
+    _paquetesCriticos = {
+      for (final MapEntry(:key, :value) in catalogo.apps.entries)
+        if (value.esCritica) key,
+      ...catalogo.criticasPropias,
+      for (final a in apps.where((a) => a.critica)) a.paquete,
+    };
     return [...apps.where((a) => a.critica), ...apps.where((a) => !a.critica)];
   }
 
@@ -38,7 +56,13 @@ class Launcher {
   /// pruebas, vale para las críticas: las demás se abren siempre.
   Future<NivelProteccion> evaluar(AppDelLauncher app) async {
     final forzado = app.critica ? await nivelForzado() : null;
-    return forzado ?? await nativo.evaluar(app.paquete, critica: app.critica);
+    return forzado ??
+        await nativo.evaluar(
+          app.paquete,
+          critica: app.critica,
+          categorias: _categorias,
+          criticas: _paquetesCriticos,
+        );
   }
 
   /// La abre si la política lo permite y devuelve lo que decidió. Con otro
@@ -72,14 +96,16 @@ class Launcher {
 
   static const claveNivelForzado = 'launcher_nivel_forzado';
 
-  Future<bool Function(String paquete)> _criticas() async {
+  /// El que guardó la última sincronización, con las críticas marcadas solo aquí.
+  Future<Catalogo> _catalogo() async {
     final guardado = await base.leerAjuste(Sincronizador.claveCatalogo);
     final locales = await base.leerAjuste(Sincronizador.claveCriticasLocales);
-    var catalogo = guardado == null ? const Catalogo(apps: {}) : Catalogo.desdeJson(guardado);
-    if (locales != null) {
-      catalogo = catalogo.conCriticas({...(jsonDecode(locales) as List<Object?>).cast<String>()});
-    }
-    return (paquete) =>
-        (catalogo.apps[paquete]?.esCritica ?? false) || catalogo.criticasPropias.contains(paquete);
+    final catalogo = guardado == null ? const Catalogo(apps: {}) : Catalogo.desdeJson(guardado);
+    return locales == null
+        ? catalogo
+        : catalogo.conCriticas({...(jsonDecode(locales) as List<Object?>).cast<String>()});
   }
+
+  static bool _esCritica(Catalogo catalogo, String paquete) =>
+      (catalogo.apps[paquete]?.esCritica ?? false) || catalogo.criticasPropias.contains(paquete);
 }

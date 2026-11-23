@@ -62,11 +62,4 @@ class PoliticaProteccionTest {
         // `values.byName` en lib/dominio/modelos/launcher.dart: otro nombre rompe el launcher.
         assertEquals(listOf("normal", "pin", "oculta"), NivelProteccion.values().map { it.nombre })
     }
-
-    @Test
-    fun sinModeloElLauncherAbreTodo() {
-        // Hasta S8 no hay modelo del dueño: ninguna app se protege todavía.
-        assertEquals(NivelProteccion.NORMAL, PoliticaProteccion.evaluar("com.banco", critica = true))
-        assertEquals(NivelProteccion.NORMAL, PoliticaProteccion.evaluar("com.banco", critica = false))
-    }
 }

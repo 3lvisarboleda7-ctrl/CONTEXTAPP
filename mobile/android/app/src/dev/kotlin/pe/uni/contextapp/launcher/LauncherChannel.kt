@@ -2,6 +2,9 @@ package pe.uni.contextapp.launcher
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.util.Log
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Handler
@@ -27,6 +30,8 @@ class LauncherChannel(private val activity: Activity, messenger: BinaryMessenger
 
     private val canal = MethodChannel(messenger, NOMBRE)
     private val hilo = Executors.newSingleThreadExecutor()
+    private val motor = MotorLauncher(activity.applicationContext)
+    private val hiloMotor = Executors.newSingleThreadExecutor()
     private val principal = Handler(Looper.getMainLooper())
 
     init {
@@ -51,18 +56,24 @@ class LauncherChannel(private val activity: Activity, messenger: BinaryMessenger
                 activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                 resultado.success(null)
             }
-            "evaluar" -> resultado.success(
-                PoliticaProteccion.evaluar(
-                    llamada.argument<String>("paquete")!!,
-                    llamada.argument<Boolean>("critica") ?: false,
-                ).nombre
-            )
+            // Captura al día y modelo: fuera del hilo principal.
+            "evaluar" -> {
+                val pedido = MotorLauncher.Pedido.desde(llamada.arguments as Map<*, *>)
+                // Su propio hilo: no espera detrás de los íconos de «apps».
+                hiloMotor.execute {
+                    val nivel = MotorLauncher.nivelSeguro({ Log.e(MotorLauncher.ETIQUETA, "No se pudo evaluar la apertura", it) }) {
+                        motor.evaluar(pedido).nivel
+                    }
+                    principal.post { resultado.success(nivel.nombre) }
+                }
+            }
             // Dibujar cien íconos tarda: fuera del hilo principal.
             "apps" -> hilo.execute {
                 try {
                     val pm = activity.packageManager
                     val apps = AppsLanzables.listar(activity).map {
-                        it + ("icono" to icono(pm.getApplicationIcon(it.getValue("paquete"))))
+                        val paquete = it.getValue("paquete")
+                        it + mapOf("icono" to icono(pm.getApplicationIcon(paquete)), "categoriaAndroid" to categoriaAndroid(paquete))
                     }
                     principal.post { resultado.success(apps) }
                 } catch (e: Exception) {
@@ -71,6 +82,14 @@ class LauncherChannel(private val activity: Activity, messenger: BinaryMessenger
             }
             else -> resultado.notImplemented()
         }
+    }
+
+    /** `ApplicationInfo.category`, como en la captura: Dart la traduce con la misma tabla. */
+    @Suppress("DEPRECATION")
+    private fun categoriaAndroid(paquete: String): Int = try {
+        activity.packageManager.getApplicationInfo(paquete, 0).category
+    } catch (_: PackageManager.NameNotFoundException) {
+        ApplicationInfo.CATEGORY_UNDEFINED
     }
 
     /** PNG de [LADO_ICONO] px: Flutter no sabe dibujar un Drawable. */
