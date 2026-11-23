@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.util.Log
 import org.json.JSONObject
 import pe.uni.contextapp.captura.AppEnPrimerPlano
 import pe.uni.contextapp.captura.EstadoCaptura
@@ -57,6 +58,10 @@ class BufferNativo private constructor(context: Context) :
      */
     fun tipoActivo(tipo: String): Boolean =
         capturaActiva && (leer(CLAVE_TIPOS)?.let { JSONObject(it).optBoolean(tipo) } ?: false)
+
+    /** Lo último capturado, para el launcher (ver [ContextoReciente]). */
+    val contexto: ContextoReciente
+        get() = ContextoReciente.leido(leer(CLAVE_CONTEXTO), System.currentTimeMillis())
 
     fun configurarTipos(tipos: Map<String, Boolean>) {
         writableDatabase.transaction { escribir(this, CLAVE_TIPOS, JSONObject(tipos).toString()) }
@@ -180,6 +185,23 @@ class BufferNativo private constructor(context: Context) :
                 put("datos", r.datos.toString())
             })
         }
+        recordar(db, registros)
+    }
+
+    /**
+     * La copia corta para el launcher ([ContextoReciente]), con los mismos
+     * registros que se acaban de guardar y en la misma transacción: no hay un
+     * segundo camino que pueda quedar desfasado de lo que se envía. Nunca
+     * traba la captura: si falla, el registro ya está guardado y solo se pierde
+     * la copia.
+     */
+    private fun recordar(db: SQLiteDatabase, registros: List<RegistroGuardado>) {
+        if (registros.isEmpty()) return
+        try {
+            escribir(db, CLAVE_CONTEXTO, ContextoReciente.guardado(leer(CLAVE_CONTEXTO, db), registros, System.currentTimeMillis()))
+        } catch (e: Exception) {
+            Log.w("BufferNativo", "No se pudo actualizar el contexto reciente", e)
+        }
     }
 
     private fun escribir(db: SQLiteDatabase, clave: String, valor: String) {
@@ -209,6 +231,7 @@ class BufferNativo private constructor(context: Context) :
         private const val CLAVE_HASTA = "consultado_hasta_ms"
         private const val CLAVE_ESTADO = "estado_captura"
         private const val CLAVE_TIPOS = "tipos_activos"
+        private const val CLAVE_CONTEXTO = "contexto_reciente"
 
         @Volatile private var instancia: BufferNativo? = null
 

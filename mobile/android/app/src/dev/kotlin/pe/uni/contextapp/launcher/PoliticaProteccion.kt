@@ -47,12 +47,6 @@ object PoliticaProteccion {
         else -> NivelProteccion.NORMAL
     }
 
-    /**
-     * Lo que pregunta la pantalla del launcher al tocar una app. Todavía no
-     * hay de dónde sacar las 49 variables del momento (`Features.kt`, M7) ni
-     * modelos del dueño (S8), así que es uso normal; cuando estén, se calcula
-     * el puntaje con `Inferencia` y se pasa por [nivel].
-     */
-    @Suppress("UNUSED_PARAMETER") // Los usará el modelo; la firma ya es la final.
-    fun evaluar(paquete: String, critica: Boolean): NivelProteccion = NivelProteccion.NORMAL
+    // El recorrido completo de una apertura (captura, variables, modelo y este
+    // nivel) está en MotorLauncher.
 }

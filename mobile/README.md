@@ -150,6 +150,24 @@ El launcher pide **menos de lo que parece**: no bloquea ni modifica otras apps (
   - Mientras `PoliticaProteccion` no tenga modelo, el menú «Pruebas: forzar nivel» (que pide el PIN) fuerza el nivel de las críticas.
   - Pendiente para cuando haya modelo (S8): emitir `riesgo.evaluado` y `riesgo.confirmado` («Fui yo»), porque el contrato exige `modeloVersion` y `puntaje`, y una prueba forzada no debe ensuciar los datos.
 - **Estado al 07/11:** `inferencia/Features.kt` (M7, #95), solo en dev. Calcula las 49 variables LTM igual que `features.py` y `geo.py`. `FeaturesTest` (JVM, `./gradlew :app:testDevDebugUnitTest -Ptarget=lib/main_dev.dart`) lo compara con los 128 vectores de [ml/paridad/features_demo.json](../ml/paridad/FEATURES.md): todos los valores con error < 1e-4. Falta conectarlo en S8: armar el `Uso` de la apertura con los eventos del celular y el `PerfilDueno` que llegue con el modelo.
+- **Estado al 22/11:** el launcher ya recorre el camino completo al tocar una app crítica (`launcher/MotorLauncher.kt`, solo dev):
+  1. Captura al día con `UsoAppsCollector.capturar()`, para que la sesión llegue hasta este instante.
+  2. Arma la apertura con `inferencia/ContextoMomento.kt`, con las mismas reglas que la captura:
+     - la app que seguía abierta cuenta como anterior y la nueva va en la posición siguiente;
+     - sin bloqueo de pantalla, cuenta desde el encendido.
+     - La ubicación es el último punto de los 15 min previos (decisión K), sin los de precisión peor que 100 m, como `limpieza.py`.
+     - Los picos de GPS son la única diferencia con el entrenamiento: se reconocen con el punto siguiente, que en vivo todavía no existe.
+  3. Calcula las 49 variables con `Features.kt`.
+  4. Obtiene un puntaje del modelo y lo anota en `adb logcat -s MotorLauncher`, con la latencia.
+  - **Los datos del momento** salen de `buffer/ContextoReciente.kt`, una copia corta dentro de la base nativa. Hace falta porque el buffer se vacía en cuanto Dart envía.
+    - `BufferNativo` la arma con los mismos registros que guarda para enviar, en la misma transacción. Si algo falla, solo se pierde la copia, nunca el registro.
+    - Guarda la ubicación y el movimiento de los últimos 30 min, y las apps ya cerradas de la sesión en curso.
+    - Son los mismos datos que la captura ya envía: nunca salen del celular y `BufferNativo.vaciar()` los borra.
+    - Pesa unos pocos KB. Se escribe también en la APK de recolección (el código está en `main`), pero allí nadie lo lee.
+    - Se poda al escribir y al leer. Con la captura en pausa, lo viejo sigue en la base hasta la próxima escritura, pero nadie lo ve.
+  - **Las categorías** de las apps las pasa Dart con la misma regla que la captura: el catálogo, o la que declara la app en Android. Manda también las del catálogo que no están en el cajón, porque una app anterior de la sesión puede no tener ícono.
+  - **Todavía no decide:** usa el modelo de demostración (`bosque`) y un perfil vacío, así que el nivel queda en normal. Faltan el modelo del dueño, sus umbrales y su perfil (#172). El «forzar nivel» de pruebas sigue igual.
+  - **Pruebas:** `ContextoMomentoTest` comprueba que la apertura armada en el launcher coincide con el `uso.registrado` que la captura emite después para esa misma apertura. `ContextoRecienteTest` cubre la poda y el JSON.
 
 **Prueba en el celular.** `connectedDevDebugAndroidTest` desinstala la app al terminar y borra la sesión y lo capturado. Para conservarlos, se instala encima (las dos APK firman con la clave de depuración si no hay `key.properties`) y se lanza a mano:
 
