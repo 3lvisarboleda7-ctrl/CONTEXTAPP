@@ -284,6 +284,28 @@ def test_un_modelo_t_no_deja_perfil(tmp_path):
     assert not (tmp_path / "perfil.json").exists()
 
 
+def test_reexportar_como_t_elimina_el_perfil_anterior_tras_publicar_el_manifiesto(tmp_path):
+    modelo_ltm, x = knn()
+    exportar_carpeta(modelo_ltm, tmp_path, x, **datos())
+    anterior = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    assert "perfil.json" in anterior
+
+    d = len(features.nombres("T"))
+    modelo_t = modelo_demo("knn", x[:120, :d], np.arange(120) % 2)
+    nuevo = datos(grupo="T", version="2026-12-03-t")
+    # Una entrada de dimensión equivocada falla en la comprobación del ONNX.
+    with pytest.raises(ValueError):
+        exportar_carpeta(modelo_t, tmp_path, x, **nuevo)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == anterior
+
+    m = exportar_carpeta(modelo_t, tmp_path, x[:, :d], **nuevo)
+    validar(m)
+    assert m["grupoVariables"] == "T"
+    assert m["version"] == nuevo["version"]
+    assert {p.name for p in tmp_path.iterdir()} == {"modelo.onnx", "manifiesto.json"}
+    assert m["sha256"] == sha256((tmp_path / "modelo.onnx").read_bytes()).hexdigest()
+
+
 def test_un_perfil_con_nan_no_se_exporta(tmp_path):
     modelo, x = knn()
     roto = features.PerfilDueno(lugares=(features.Lugar(-12.05, -77.04,
