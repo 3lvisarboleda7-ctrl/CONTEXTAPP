@@ -34,12 +34,17 @@ LOG = logging.getLogger("prueba")
 def _carpeta(tmp_path, p: str, version: str = "v1"):
     contenido = os.urandom(4096)
     (tmp_path / "modelo.onnx").write_bytes(contenido)
+    # El perfil del dueño (#172): un LTM no se publica sin él.
+    perfil = json.dumps({"lugares": [], "historial": [[-12.05, -77.04]]}).encode()
+    (tmp_path / "perfil.json").write_bytes(perfil)
     (tmp_path / "manifiesto.json").write_text(json.dumps({
         "participanteId": p, "version": version, "familia": "knn", "grupoVariables": "LTM",
         "archivo": "modelo.onnx", "sha256": hashlib.sha256(contenido).hexdigest(),
         "tamanoBytes": len(contenido), "umbralMedio": 2.71, "umbralAlto": 5.6,
         "metricas": {}, "paridad": {"vectores": 200, "errorMaximoAbsoluto": 1e-6},
         "trazabilidad": {"corte": "2026-12-03", "commit": "fd4afc3"},
+        "perfil": {"archivo": "perfil.json", "sha256": hashlib.sha256(perfil).hexdigest(),
+                   "tamanoBytes": len(perfil)},
     }), encoding="utf-8")
     return leer_carpeta(tmp_path)
 
@@ -113,11 +118,13 @@ async def test_por_el_bus_llega_al_relay_y_queda_vigente(tmp_path, datos, alta):
             "definitions.json tiene que llevar modelo.publicado a relay.salida.q")
 
     assert almacen.archivos[f"{p}/v1.onnx"] == modelo.contenido
+    assert almacen.archivos[f"{p}/v1.perfil.json"] == modelo.perfil
     async with datos.cursor() as cur:
         await cur.execute(
-            "select ruta_onnx, sha256, umbral_medio, umbral_alto, vigente from public.modelos"
-            " where participante_id = %s", (p,))
-        assert await cur.fetchall() == [(f"{p}/v1.onnx", modelo.sha256, 2.71, 5.6, True)]
+            "select ruta_onnx, sha256, umbral_medio, umbral_alto, vigente, ruta_perfil,"
+            " sha256_perfil from public.modelos where participante_id = %s", (p,))
+        assert await cur.fetchall() == [(f"{p}/v1.onnx", modelo.sha256, 2.71, 5.6, True,
+                                         f"{p}/v1.perfil.json", modelo.sha256_perfil)]
     assert s.routing_key == "modelo.publicado"
 
 
@@ -130,6 +137,37 @@ async def test_una_fila_vieja_con_otro_archivo_no_cuenta_como_publicada(tmp_path
     viejo = armar_sobre(modelo, "prueba").crudo
     viejo["data"] = {**viejo["data"], "sha256": "b" * 64}
     await publicar_modelo(datos, sb.leer(viejo), LOG)
+
+    async def emitir_al_vacio(s):
+        return None
+
+    with pytest.raises(publicar.NoPublicable, match="no quedó"):
+        await publicar.publicar_uno(modelo, almacen=AlmacenMemoria(), emitir=emitir_al_vacio,
+                                    datos=datos, origen="prueba", espera_s=2, log=LOG)
+
+
+async def test_una_fila_vieja_con_otro_perfil_no_cuenta_como_publicada(tmp_path, datos, alta):
+    """Volver a exportar puede cambiar solo el perfil: con el mismo ONNX, la fila
+    vieja tiene el sha256 del perfil anterior, y el launcher rechazaría el nuevo."""
+    modelo = _carpeta(tmp_path, alta)
+    viejo = armar_sobre(modelo, "prueba").crudo
+    viejo["data"] = {**viejo["data"], "sha256Perfil": "c" * 64}
+    await publicar_modelo(datos, sb.leer(viejo), LOG)
+
+    async def emitir_al_vacio(s):
+        return None
+
+    with pytest.raises(publicar.NoPublicable, match="no quedó"):
+        await publicar.publicar_uno(modelo, almacen=AlmacenMemoria(), emitir=emitir_al_vacio,
+                                    datos=datos, origen="prueba", espera_s=2, log=LOG)
+
+
+async def test_una_fila_igual_pero_no_vigente_no_cuenta_como_publicada(tmp_path, datos, alta):
+    modelo = _carpeta(tmp_path, alta)
+    await publicar_modelo(datos, armar_sobre(modelo, "prueba"), LOG)
+    async with datos.cursor() as cur:
+        await cur.execute("update public.modelos set vigente = false where participante_id = %s",
+                          (alta,))
 
     async def emitir_al_vacio(s):
         return None
@@ -179,7 +217,8 @@ async def _servicios_tx():
 async def test_el_retiro_borra_su_carpeta_y_solo_la_suya(participante):
     p, otro = participante, str(uuid.uuid4())
     almacen = AlmacenMemoria()
-    for r in (f"{p}/v1.onnx", f"{p}/v2.onnx", f"{otro}/v1.onnx"):
+    for r in (f"{p}/v1.onnx", f"{p}/v1.perfil.json", f"{p}/v2.onnx", f"{otro}/v1.onnx",
+              f"{otro}/v1.perfil.json"):
         almacen.subir(r, b"x")
     retiro = sb.leer(sobre("participante.retirado.v1", {"retiradoEn": "2026-11-20T10:00:00Z"}, p))
 
@@ -192,7 +231,8 @@ async def test_el_retiro_borra_su_carpeta_y_solo_la_suya(participante):
                 await consumidor.procesar(cur, retiro, almacen, LOG)
     finally:
         await con.close()
-    assert sorted(almacen.archivos) == [f"{otro}/v1.onnx"]
+    # El perfil son coordenadas del dueño: se va con su modelo (#172).
+    assert sorted(almacen.archivos) == [f"{otro}/v1.onnx", f"{otro}/v1.perfil.json"]
 
 
 async def test_si_el_borrado_falla_el_evento_se_reintenta(participante):

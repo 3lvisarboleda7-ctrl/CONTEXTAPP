@@ -15,7 +15,14 @@ import pandas as pd
 
 from contextapp_ml import features
 from contextapp_ml.congelar import REGISTRO, sha256_de, trazabilidad, verificar
-from contextapp_ml.evaluar import CONJUNTOS_PRUEBA, metricas, preparar_dueno, resumen, umbrales
+from contextapp_ml.evaluar import (
+    CONJUNTOS_PRUEBA,
+    metricas,
+    perfil_de,
+    preparar_dueno,
+    resumen,
+    umbrales,
+)
 from contextapp_ml.exportar_onnx import _json_limpio, comprobar, convertir, exportar_carpeta
 from contextapp_ml.extraccion import DATOS, leer
 from contextapp_ml.limpieza import COLUMNA_TIEMPO, limpiar
@@ -189,6 +196,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                 metricas={"validacion": ganador["validacion"], **pruebas_ganador,
                           "paridad_validacion": control_validacion},
                 corte=corte, commit=commit,
+                perfil=perfil_de(tablas, persona.participante_id),
             )
             seleccion["exportado"] = True
         except ValueError:

@@ -7,9 +7,10 @@
 Sin `--aplicar` solo valida y cuenta lo que haría: no sube ni publica nada.
 Con `--aplicar`, por cada carpeta y en este orden:
 
-1. Sube el ONNX a `modelos/<participante>/<version>.onnx`, lo vuelve a bajar y
-   compara el sha256. El archivo tiene que estar antes de que el launcher vea
-   la fila: al revés, bajaría un archivo que no existe.
+1. Sube el ONNX a `modelos/<participante>/<version>.onnx` y, si es LT o LTM,
+   el perfil del dueño a `<version>.perfil.json` en la misma carpeta (#172).
+   Vuelve a bajar cada uno y compara el sha256. Los archivos tienen que estar
+   antes de que el launcher vea la fila: al revés, bajaría algo que no existe.
 2. Emite `modelo.publicado.v1` al bus. El relay lo deja en la tabla `modelos`,
    que es la única vía por la que se escribe esa tabla.
 3. Espera a ver la fila vigente en Supabase con ese sha256. «Publicado en el
@@ -70,12 +71,15 @@ async def esperar_fila(
     while True:
         async with datos.cursor() as cur:
             await cur.execute(
-                "select sha256, vigente from public.modelos"
+                # También el perfil: volver a exportar la versión puede cambiar solo
+                # el perfil, y la fila vieja, con el sha256 del perfil anterior,
+                # no puede darse por publicada (el launcher lo rechazaría).
+                "select sha256, vigente, sha256_perfil from public.modelos"
                 " where participante_id = %s and version = %s",
                 (modelo.participante, modelo.version),
             )
             fila = await cur.fetchone()
-        if fila == (modelo.sha256, True):
+        if fila == (modelo.sha256, True, modelo.sha256_perfil):
             return
         if time.monotonic() >= limite:
             raise NoPublicable(
@@ -98,14 +102,18 @@ async def publicar_uno(
     await comprobar_participante(datos, modelo.participante)
     sobre = armar_sobre(modelo, origen)
 
-    await asyncio.to_thread(almacen.subir, modelo.ruta_en_bucket, modelo.contenido)
-    bajado = await asyncio.to_thread(almacen.descargar, modelo.ruta_en_bucket)
-    if hashlib.sha256(bajado).hexdigest() != modelo.sha256:
-        raise NoPublicable(
-            f"lo que quedó en el bucket en {modelo.ruta_en_bucket} no tiene el sha256 del"
-            " modelo: no se emite el evento"
-        )
-    log.info("subido %s (%d bytes, sha256 comprobado)", modelo.ruta_en_bucket, len(bajado))
+    archivos = [(modelo.ruta_en_bucket, modelo.contenido, modelo.sha256)]
+    if modelo.perfil is not None:
+        archivos.append((modelo.ruta_perfil_en_bucket, modelo.perfil, modelo.sha256_perfil))
+    for ruta, contenido, sha256 in archivos:
+        await asyncio.to_thread(almacen.subir, ruta, contenido)
+        bajado = await asyncio.to_thread(almacen.descargar, ruta)
+        if hashlib.sha256(bajado).hexdigest() != sha256:
+            raise NoPublicable(
+                f"lo que quedó en el bucket en {ruta} no tiene el sha256 declarado:"
+                " no se emite el evento"
+            )
+        log.info("subido %s (%d bytes, sha256 comprobado)", ruta, len(bajado))
 
     await emitir(sobre)
     await esperar_fila(datos, modelo, espera_s)
@@ -127,6 +135,7 @@ async def _main(args: argparse.Namespace) -> int:
     for m in modelos:
         print(f"OK  {m.participante[:8]}  {m.version:<24} {m.manifiesto['familia']:<20}"
               f" {m.manifiesto['grupoVariables']:<4} {len(m.contenido):>8} bytes"
+              f"  {'con perfil' if m.perfil is not None else 'sin perfil'}"
               f"  umbrales {m.manifiesto['umbralMedio']:.4f} / {m.manifiesto['umbralAlto']:.4f}")
     if not args.aplicar:
         print(f"\n{len(modelos)} modelo(s) válidos. No se subió ni publicó nada:"

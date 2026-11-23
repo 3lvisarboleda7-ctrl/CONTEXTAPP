@@ -270,6 +270,13 @@ def exportar(modelo, ruta, vectores, grupo="LTM"):
 # sus reglas para fallar aquí, antes de escribir nada, y no en el registro.
 ARCHIVO_MODELO = "modelo.onnx"
 ARCHIVO_MANIFIESTO = "manifiesto.json"
+# El perfil del dueño (contracts/archivos/perfil_dueno.v1.json, #172): lo necesita
+# Features.kt para las variables de ubicación de un modelo LT o LTM.
+ARCHIVO_PERFIL = "perfil.json"
+GRUPOS_CON_UBICACION = ("LT", "LTM")
+TAMANO_MAXIMO_PERFIL = 256 * 1024 - 1
+MAXIMO_LUGARES = 200
+MAXIMO_HISTORIAL = 500
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 _VERSION = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
 _COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
@@ -305,9 +312,55 @@ def _umbral(nombre, valor):
     return valor
 
 
+def perfil_json(perfil: features.PerfilDueno) -> bytes:
+    """El perfil en el formato de perfil_dueno.v1, con 4 decimales en las coordenadas.
+
+    `construir_perfil` ya las deja así; se redondea igual por si el perfil vino de
+    otro lado: el registro rechaza una coordenada con más precisión que el servidor.
+    """
+    d = features.DECIMALES_COORDENADAS
+    # float(): un np.float32 o un Decimal daría TypeError, que el pipeline no atrapa.
+    datos = {
+        "lugares": [
+            {"latitud": round(float(lugar.latitud), d), "longitud": round(float(lugar.longitud), d),
+             "frecuencia_franja": [float(f) for f in lugar.frecuencia_franja]}
+            for lugar in perfil.lugares
+        ],
+        "historial": [[round(float(a), d), round(float(b), d)] for a, b in perfil.historial],
+    }
+    # allow_nan=False: un NaN no es JSON y pasaría los mínimos del contrato.
+    return json.dumps(datos, allow_nan=False, separators=(",", ":")).encode("utf-8")
+
+
+def _validar_perfil(datos):
+    """Las reglas de perfil_dueno.v1 sobre el JSON que se va a escribir.
+
+    Así un perfil que el registro rechazaría falla aquí, sin dejar archivos. Los
+    mensajes no muestran coordenadas: son del dueño.
+    """
+    def coordenada(latitud, longitud):
+        if not (-90 <= latitud <= 90 and -180 <= longitud <= 180):
+            raise ValueError("el perfil tiene una coordenada fuera de rango")
+
+    if len(datos["lugares"]) > MAXIMO_LUGARES:
+        raise ValueError(f"el perfil pasa de {MAXIMO_LUGARES} lugares: el contrato no lo acepta")
+    if len(datos["historial"]) > MAXIMO_HISTORIAL:
+        raise ValueError(f"el historial pasa de {MAXIMO_HISTORIAL} puntos: el contrato no lo acepta")
+    for lugar in datos["lugares"]:
+        coordenada(lugar["latitud"], lugar["longitud"])
+        franjas = lugar["frecuencia_franja"]
+        if len(franjas) != features.N_FRANJAS or not all(0 <= f <= 1 for f in franjas):
+            raise ValueError("frecuencia_franja: 4 valores entre 0 y 1")
+    for punto in datos["historial"]:
+        coordenada(*punto)
+
+
 def exportar_carpeta(modelo, carpeta, vectores, *, participante_id, version, grupo,
-                     umbral_medio, umbral_alto, metricas, corte, commit):
-    """Deja en [carpeta] `modelo.onnx` y `manifiesto.json`, listos para el registro.
+                     umbral_medio, umbral_alto, metricas, corte, commit, perfil=None):
+    """Deja en [carpeta] `modelo.onnx`, `manifiesto.json` y, en LT y LTM, `perfil.json`.
+
+    `perfil` es el `PerfilDueno` con el que se entrenó (#172): sin él, el celular
+    calcularía la ubicación contra un perfil vacío y pediría el PIN de más.
 
     Valida todo antes de escribir: con un dato inválido no queda ningún archivo
     nuevo. El manifiesto se escribe al final, así que una carpeta sin él
@@ -336,6 +389,14 @@ def exportar_carpeta(modelo, carpeta, vectores, *, participante_id, version, gru
     metricas = _json_limpio(metricas)
     if not isinstance(metricas, dict):
         raise TypeError("Las métricas deben ser un diccionario")
+    contenido_perfil = None
+    if grupo in GRUPOS_CON_UBICACION:
+        if perfil is None:
+            raise ValueError(f"un modelo {grupo} necesita el perfil del dueño (#172)")
+        contenido_perfil = perfil_json(perfil)
+        if len(contenido_perfil) > TAMANO_MAXIMO_PERFIL:
+            raise ValueError("el perfil pasa de 256 KiB: el contrato no lo acepta")
+        _validar_perfil(json.loads(contenido_perfil))
 
     carpeta = Path(carpeta)
     resultado = exportar(modelo, carpeta / ARCHIVO_MODELO, vectores, grupo)
@@ -356,6 +417,14 @@ def exportar_carpeta(modelo, carpeta, vectores, *, participante_id, version, gru
         },
         "trazabilidad": {"corte": corte, "commit": commit},
     }
+    if contenido_perfil is not None:
+        ruta_perfil = carpeta / ARCHIVO_PERFIL
+        temporal = ruta_perfil.with_name(ruta_perfil.name + ".tmp")
+        temporal.write_bytes(contenido_perfil)
+        temporal.replace(ruta_perfil)
+        manifiesto["perfil"] = {"archivo": ARCHIVO_PERFIL,
+                                "sha256": sha256(contenido_perfil).hexdigest(),
+                                "tamanoBytes": len(contenido_perfil)}
     ruta = carpeta / ARCHIVO_MANIFIESTO
     temporal = ruta.with_name(ruta.name + ".tmp")
     temporal.write_text(

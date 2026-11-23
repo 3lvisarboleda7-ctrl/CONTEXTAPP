@@ -39,11 +39,13 @@ async def publicar_modelo(con: psycopg.AsyncConnection, s: Sobre, log: logging.L
         await cur.execute(
             "insert into public.modelos"
             " (id, participante_id, version, ruta_onnx, sha256, familia, grupo_variables,"
-            "  umbral_medio, umbral_alto, metricas, vigente)"
-            " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, true)"
+            "  umbral_medio, umbral_alto, metricas, ruta_perfil, sha256_perfil, vigente)"
+            " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, true)"
             " on conflict (participante_id, version) do update set"
             "  ruta_onnx = excluded.ruta_onnx,"
             "  sha256 = excluded.sha256,"
+            "  ruta_perfil = excluded.ruta_perfil,"
+            "  sha256_perfil = excluded.sha256_perfil,"
             "  umbral_medio = excluded.umbral_medio,"
             "  umbral_alto = excluded.umbral_alto,"
             "  metricas = excluded.metricas,"
@@ -59,6 +61,9 @@ async def publicar_modelo(con: psycopg.AsyncConnection, s: Sobre, log: logging.L
                 s.campo("umbralMedio"),
                 s.campo("umbralAlto"),
                 json.dumps(s.campo("metricas", {})),
+                # El perfil del dueño (#172): en LT y LTM lo exige el contrato.
+                s.campo("rutaPerfil"),
+                s.campo("sha256Perfil"),
             ),
         )
 

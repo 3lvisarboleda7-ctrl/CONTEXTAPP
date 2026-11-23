@@ -84,7 +84,7 @@ Así que la regla vive donde se puede hacer cumplir: el tipo `numeric(6,4)` / `n
 
 ## Archivos entre módulos (`archivos/`)
 
-Además de los eventos, `contracts/` define los archivos que cruzan de un módulo a otro sin pasar por el bus. Hoy hay uno: [`manifiesto_modelo.v1.json`](archivos/manifiesto_modelo.v1.json), que `ml/` deja junto a `modelo.onnx` en la carpeta de cada modelo y que `registro_svc.publicar` valida antes de subirlo (decisión H). Lo que el esquema no puede comprobar lo comprueba el registro: que el `sha256` y el tamaño sean los del archivo real, y que `umbralAlto ≥ umbralMedio`. Sus ejemplos están en `ejemplos/archivos/`, con el nombre `<schema>.<caso>.json`, y `validar.py` los prueba igual que a los eventos.
+Además de los eventos, `contracts/` define los archivos que cruzan de un módulo a otro sin pasar por el bus. Hoy hay dos. [`perfil_dueno.v1.json`](archivos/perfil_dueno.v1.json) es el perfil del dueño (lugares habituales e historial) que va junto al ONNX de un modelo LT o LTM, para que `Features.kt` calcule las variables de ubicación con el mismo perfil del entrenamiento (#172); el manifiesto declara su `sha256`. El otro es [`manifiesto_modelo.v1.json`](archivos/manifiesto_modelo.v1.json), que `ml/` deja junto a `modelo.onnx` en la carpeta de cada modelo y que `registro_svc.publicar` valida antes de subirlo (decisión H). Lo que el esquema no puede comprobar lo comprueba el registro: que el `sha256` y el tamaño sean los del archivo real, que `umbralAlto ≥ umbralMedio`, y que las coordenadas del perfil no tengan más de 4 decimales. Sus ejemplos están en `ejemplos/archivos/`, con el nombre `<schema>.<caso>.json`, y `validar.py` los prueba igual que a los eventos.
 
 ## Reglas de versionado
 

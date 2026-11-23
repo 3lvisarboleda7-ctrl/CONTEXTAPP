@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/archivos/perfil_dueno.v1.json",
+  "title": "perfil_dueno.v1",
+  "description": "No es un evento: es el perfil.json que ml/ deja junto a modelo.onnx en la carpeta de un modelo LT o LTM (#172). Es el PerfilDueno de features.py, armado solo con los dias de entrenamiento de ese modelo, y el que necesita Features.kt para las cinco variables de ubicacion. Mismo formato que los perfiles de ml/paridad/features_demo.json, que el celular ya sabe leer (por eso frecuencia_franja va con guion bajo). Son coordenadas del propio dueno: viajan solo a su carpeta del bucket privado modelos. Van con 4 decimales como maximo, como en el servidor (numeric(6,4)/(7,4)); eso lo comprueba registro_svc, porque multipleOf falla con punto flotante.",
+  "type": "object",
+  "required": [
+    "lugares",
+    "historial"
+  ],
+  "properties": {
+    "lugares": {
+      "description": "Los lugares habituales del dueno, en el orden de features.construir_perfil.",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "latitud",
+          "longitud",
+          "frecuencia_franja"
+        ],
+        "properties": {
+          "latitud": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitud": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "frecuencia_franja": {
+            "description": "Fraccion del tiempo del dueno en cada franja de 6 h que paso en este lugar: 00-06, 06-12, 12-18 y 18-24 en hora de Lima.",
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "historial": {
+      "description": "Hasta 500 puntos [latitud, longitud] de sus ubicaciones de entrenamiento, ya muestreados (features.construir_perfil, max_historial=500): los vecinos de log_distancia_knn.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      }
+    }
+  },
+  "additionalProperties": false
+}

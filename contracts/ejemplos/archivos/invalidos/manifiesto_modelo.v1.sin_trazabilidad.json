@@ -19,5 +19,10 @@
   "paridad": {
     "vectores": 200,
     "errorMaximoAbsoluto": 3.2e-06
+  },
+  "perfil": {
+    "archivo": "perfil.json",
+    "sha256": "3e7a00000000000000000000000000000000000000000000000000000000c0de",
+    "tamanoBytes": 2140
   }
 }
