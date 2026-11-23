@@ -156,7 +156,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [x] Avisar a Juan y a Steven (22/11, issue #169).
 - [x] Migración `0024`: tope de la recolección el 02/12 y simulacros para todos desde el 24/11, con sus pruebas SQL (`24_corte_02_12.sql`). Las mismas fechas en `ml/` (`conjuntos.TOPE_RECOLECCION` y `APERTURA_SIMULACROS`, que usan `simulacros_validos` y `congelar`).
 - [x] `congelar --preliminar` para las tandas del 25 y el 27/11: acepta a quien sigue recolectando y deja solo lo de antes de las 00:00 de Lima del día del corte.
-- [ ] Aplicar la `0024` en dev y en real **antes del martes 24/11** (Elvis, con `supabase db push --include-all`).
+- [x] Aplicar la `0024` en dev y en real **antes del martes 24/11** (Elvis, con `supabase db push --include-all`). **Aplicada el 23/11 (00:20)**, con `--dry-run` antes en cada una: `fn_tope_recoleccion()` da `2026-12-02` y `fn_apertura_simulacros()` `2026-11-24` en dev y en real; después, Supabase = PC (12 790 eventos en 48 h), colas y DLQ en 0.
 - [ ] Avisar al grupo de participantes: simulacros desde el 24/11 y fin de la recolección el 02/12.
 - [ ] Que cada integrante pase su código de participante en real: sus modelos salen de la tanda 2 (#169).
 - [ ] Juan: reparto de días por calendario y regla de dueño válido, antes del 25/11 (#169).
