@@ -45,4 +45,7 @@ def armar_sobre(modelo: Modelo, origen: str = "real") -> Sobre:
             "metricas": m["metricas"],
         },
     }
+    if modelo.perfil is not None:  # LT y LTM (#172): el contrato los exige ahí
+        crudo["data"]["rutaPerfil"] = modelo.ruta_perfil_en_bucket
+        crudo["data"]["sha256Perfil"] = modelo.sha256_perfil
     return leer(crudo)

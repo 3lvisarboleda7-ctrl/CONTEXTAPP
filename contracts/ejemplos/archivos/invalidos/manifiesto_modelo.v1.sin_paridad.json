@@ -19,5 +19,10 @@
   "trazabilidad": {
     "corte": "2026-12-03",
     "commit": "fd4afc3"
+  },
+  "perfil": {
+    "archivo": "perfil.json",
+    "sha256": "3e7a00000000000000000000000000000000000000000000000000000000c0de",
+    "tamanoBytes": 2140
   }
 }

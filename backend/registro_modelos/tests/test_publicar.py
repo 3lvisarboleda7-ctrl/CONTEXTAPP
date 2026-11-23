@@ -95,3 +95,53 @@ async def test_si_el_bucket_guardo_otra_cosa_no_se_emite(tmp_path, sin_base):
         await publicar.publicar_uno(modelo, almacen=Corrupto(), emitir=emitir, datos=None,
                                     origen="real", espera_s=1, log=LOG)
     assert emitidos == []
+
+
+# --- El perfil del dueño (#172) -------------------------------------------------
+
+
+def test_el_evento_trae_el_perfil_en_la_carpeta_del_dueno(tmp_path):
+    m = escribir(tmp_path)
+    s = armar_sobre(leer_carpeta(tmp_path))
+    assert s.campo("rutaPerfil") == f"{P}/2026-12-03-ltm.perfil.json"
+    assert s.campo("sha256Perfil") == m["perfil"]["sha256"]
+
+
+def test_un_modelo_t_sale_sin_perfil(tmp_path):
+    escribir(tmp_path, perfil=None, grupoVariables="T")
+    s = armar_sobre(leer_carpeta(tmp_path))
+    assert s.campo("rutaPerfil") is None
+    assert s.campo("sha256Perfil") is None
+
+
+async def test_el_perfil_sube_junto_al_onnx_antes_del_evento(tmp_path, sin_base):
+    escribir(tmp_path)
+    modelo = leer_carpeta(tmp_path)
+    almacen, vistos = AlmacenMemoria(), []
+
+    async def emitir(s):
+        vistos.append(almacen.archivos.get(s.campo("rutaPerfil")))
+
+    await publicar.publicar_uno(modelo, almacen=almacen, emitir=emitir, datos=None,
+                                origen="real", espera_s=1, log=LOG)
+    assert vistos == [modelo.perfil], "el launcher no puede ver la fila antes que el perfil"
+    assert sorted(almacen.archivos) == [modelo.ruta_en_bucket, modelo.ruta_perfil_en_bucket]
+
+
+async def test_si_el_bucket_guardo_otro_perfil_no_se_emite(tmp_path, sin_base):
+    escribir(tmp_path)
+    modelo = leer_carpeta(tmp_path)
+
+    class PerfilCorrupto(AlmacenMemoria):
+        def descargar(self, ruta):
+            return b"otro perfil" if ruta.endswith(".perfil.json") else super().descargar(ruta)
+
+    emitidos = []
+
+    async def emitir(s):
+        emitidos.append(s)
+
+    with pytest.raises(publicar.NoPublicable, match="perfil.json"):
+        await publicar.publicar_uno(modelo, almacen=PerfilCorrupto(), emitir=emitir, datos=None,
+                                    origen="real", espera_s=1, log=LOG)
+    assert emitidos == []

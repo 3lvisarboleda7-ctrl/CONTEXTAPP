@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/contracts/eventos/modelo.publicado.v1.json",
   "title": "modelo.publicado.v1",
-  "description": "Lo publica el registro de modelos cuando hay una version nueva para un participante. El relay la deja en la tabla modelos y el launcher descarga su ONNX de Storage (PLAN 9.8). Va con source /contextapp/registro.",
+  "description": "Lo publica el registro de modelos cuando hay una version nueva para un participante. El relay la deja en la tabla modelos y el launcher descarga su ONNX de Storage (PLAN 9.8), y en LT y LTM tambien el perfil del dueno (#172). Va con source /contextapp/registro.",
   "type": "object",
   "required": [
     "modeloId",
@@ -57,6 +57,18 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
+    "rutaPerfil": {
+      "description": "Ruta del perfil del dueno (perfil_dueno.v1) dentro del bucket modelos, junto al ONNX: <participante_id>/<archivo>.perfil.json. Obligatoria en LT y LTM (#172).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[A-Za-z0-9_.-]+\\.perfil\\.json$"
+    },
+    "sha256Perfil": {
+      "description": "Huella SHA-256 del perfil, en hexadecimal. El launcher la comprueba antes de usarlo.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "umbralMedio": {
       "description": "Percentil 95 de los puntajes del propio participante, en la escala del modelo (#96): pide PIN.",
       "type": "number",
@@ -71,6 +83,30 @@
       "description": "FAR, FRR, EER, AUC-ROC y AUC-PR por escenario, como las deja evaluar.py. La accuracy se reporta pero no elige el modelo (PLAN 9.6).",
       "type": "object"
     }
+  },
+  "dependentRequired": {
+    "rutaPerfil": [
+      "sha256Perfil"
+    ],
+    "sha256Perfil": [
+      "rutaPerfil"
+    ]
+  },
+  "if": {
+    "properties": {
+      "grupoVariables": {
+        "enum": [
+          "LT",
+          "LTM"
+        ]
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "rutaPerfil",
+      "sha256Perfil"
+    ]
   },
   "additionalProperties": false
 }
