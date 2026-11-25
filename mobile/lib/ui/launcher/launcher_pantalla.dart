@@ -48,6 +48,9 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
   final _buscador = TextEditingController();
   String _filtro = '';
 
+  /// Todas las apps a la vista. Al volver al inicio se cierra, como en cualquier celular.
+  bool _cajon = false;
+
   /// Lo que ofrece el menú; el aviso de la lista lo dice.
   bool _enPausa = false;
 
@@ -100,6 +103,7 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     _buscador.clear();
     setState(() {
       _filtro = '';
+      _cajon = false;
       _desbloqueado = false;
       _datos = _cargar();
     });
@@ -164,7 +168,13 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
   Future<void> _menu(String opcion) async {
     switch (opcion) {
       case 'desbloquear':
-        if (await _pedir('Mostrar las apps protegidas')) setState(() => _desbloqueado = true);
+        if (await _pedir('Mostrar las apps protegidas')) {
+          setState(() {
+            _desbloqueado = true;
+            // Lo que se acaba de desbloquear está en el cajón.
+            _cajon = true;
+          });
+        }
       case 'cambiar_pin':
         if (await _pedir('Cambiar el PIN') && mounted) await crearPin(context, pin: widget.pin);
       case 'forzar':
@@ -269,9 +279,12 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
 
   @override
   Widget build(BuildContext context) {
-    // Una pantalla de inicio no se cierra con Atrás.
+    // Una pantalla de inicio no se cierra con Atrás: solo cierra el cajón.
     return PopScope(
       canPop: false,
+      onPopInvokedWithResult: (_, _) {
+        if (_cajon) _cerrarCajon();
+      },
       child: AnnotatedRegion(
         value: barrasSobreAzul,
         child: Scaffold(
@@ -282,7 +295,18 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
             // Con la letra más grande no caben el reloj, el buscador y la lista.
             child: MediaQuery.withClampedTextScaling(
               maxScaleFactor: 1.3,
-              child: _contenido(escribiendo: MediaQuery.viewInsetsOf(context).bottom > 0),
+              // Deslizar hacia arriba desde cualquier parte, también desde los
+              // favoritos, donde cae el pulgar. En el cajón no estorba a la lista.
+              child: GestureDetector(
+                key: const Key('inicio_launcher'),
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragEnd: _cajon
+                    ? null
+                    : (d) {
+                        if ((d.primaryVelocity ?? 0) < -velocidadCajon) _abrirCajon();
+                      },
+                child: _contenido(escribiendo: MediaQuery.viewInsetsOf(context).bottom > 0),
+              ),
             ),
           ),
         ),
@@ -294,38 +318,41 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
   /// tiene contraste 4,7 a 1.
   static const veloLauncher = Color(0x8C000000);
 
-  /// Con el teclado abierto, el lugar es para los resultados.
+  /// Inicio limpio (hora, fondo y favoritos) o el cajón con todas las apps, como
+  /// las pantallas de inicio de siempre. Con el teclado abierto, el lugar es para
+  /// los resultados.
   Widget _contenido({required bool escribiendo}) {
     return Column(
       children: [
-        // Cada fila con su clave: sin ella, al quitar el reloj Flutter tomaría su
-        // lugar por el del buscador y lo destruiría con el foco y el teclado.
-        if (!escribiendo)
-          Padding(
-            key: const ValueKey('fila_reloj'),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: RelojLauncher(reloj: widget.reloj),
-            ),
-          ),
+        // Con claves: sin ellas, al quitar una fila Flutter tomaría su lugar por el
+        // de otra y destruiría el buscador con el foco y el teclado.
         Padding(
           key: const ValueKey('fila_buscador'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 4, 8),
+          padding: EdgeInsets.fromLTRB(_cajon ? 0 : 16, 12, 4, 8),
           child: Row(
             children: [
-              Expanded(
-                child: TextField(
-                  key: const Key('buscar_app'),
-                  controller: _buscador,
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Buscar una app',
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                  onChanged: (v) => setState(() => _filtro = v),
+              if (_cajon)
+                IconButton(
+                  key: const Key('cerrar_cajon'),
+                  tooltip: 'Volver al inicio',
+                  icon: const Icon(Icons.expand_more, color: Colors.white, shadows: sombraTexto),
+                  onPressed: _cerrarCajon,
                 ),
+              Expanded(
+                key: const ValueKey('columna_buscador'),
+                child: _cajon
+                    ? TextField(
+                        key: const Key('buscar_app'),
+                        controller: _buscador,
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.search),
+                          hintText: 'Buscar una app',
+                          filled: true,
+                          fillColor: Colors.white,
+                        ),
+                        onChanged: (v) => setState(() => _filtro = v),
+                      )
+                    : const SizedBox.shrink(),
               ),
               PopupMenuButton<String>(
                 key: const Key('menu_launcher'),
@@ -349,13 +376,74 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
             ],
           ),
         ),
-        Expanded(key: const ValueKey('fila_lista'), child: _lista()),
+        Expanded(key: const ValueKey('fila_lista'), child: _cajon ? _lista() : _inicio(escribiendo: escribiendo)),
         if (!escribiendo) _favoritos(),
       ],
     );
   }
 
-  /// Abajo, siempre a la vista. Una crítica oculta tampoco aparece aquí, y al
+  /// La flecha es para quien no puede deslizar (TalkBack).
+  Widget _inicio({required bool escribiendo}) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Con el teclado del PIN encima no cabe en un celular chico.
+        if (!escribiendo) ...[RelojLauncher(reloj: widget.reloj), const SizedBox(height: 12)],
+        Expanded(child: ClipRect(child: _mensajes())),
+        Center(
+          child: IconButton(
+            key: const Key('abrir_cajon'),
+            tooltip: 'Todas las apps',
+            icon: const Icon(Icons.expand_less, color: Colors.white, shadows: sombraTexto),
+            onPressed: _abrirCajon,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// En píxeles por segundo: un gesto claro hacia arriba, no un toque movido.
+  static const velocidadCajon = 250.0;
+
+  Widget _mensajes() => FutureBuilder(
+    future: _datos,
+    builder: (context, s) {
+      final datos = s.data;
+      final aviso = datos == null ? null : _aviso(datos);
+      return ListView(
+        // No compite con el gesto que abre el cajón.
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        children: [
+          if (s.hasError) Text(mensajeDeError(s.error!), style: _sobreFondo(context)),
+          if (aviso != null)
+            Text(aviso, key: const Key('aviso_proteccion'), style: _sobreFondo(context)),
+          if (datos != null && datos.favoritos.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                'Desliza hacia arriba para ver tus apps. Mantén presionada una para dejarla abajo.',
+                key: const Key('ayuda_inicio'),
+                style: _sobreFondo(context),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
+  void _abrirCajon() => setState(() => _cajon = true);
+
+  void _cerrarCajon() {
+    _buscador.clear();
+    setState(() {
+      _filtro = '';
+      _cajon = false;
+    });
+  }
+
+  /// Abajo, en el inicio y en el cajón. Una crítica oculta tampoco aparece aquí, y al
   /// tocarla pasa por la misma política que en la lista.
   Widget _favoritos() => FutureBuilder(
     future: _datos,

@@ -24,6 +24,7 @@ import 'package:contextapp/servicios/registro_riesgo.dart';
 import 'package:contextapp/servicios/simulacros.dart';
 import 'package:contextapp/servicios/sincronizador.dart';
 import 'package:contextapp/ui/launcher/launcher_pantalla.dart';
+import 'package:contextapp/ui/launcher/reloj_launcher.dart';
 
 const _yape = 'com.bcp.innovacxion.yapeapp';
 const _whatsapp = 'com.whatsapp';
@@ -994,13 +995,20 @@ void main() {
   group('LauncherPantalla', () {
     late PinLauncher pin;
 
-    Future<void> mostrar(WidgetTester tester, {bool conPin = true}) async {
+    Future<void> abrirCajon(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('abrir_cajon')));
+      await tester.pumpAndSettle();
+    }
+
+    /// Con [cajon], con todas las apps a la vista; sin él, el inicio.
+    Future<void> mostrar(WidgetTester tester, {bool conPin = true, bool cajon = true}) async {
       pin = PinLauncher(base: base, iteraciones: 10);
       if (conPin) await tester.runAsync(() => pin.definir('1234'));
       await tester.pumpWidget(
         MaterialApp(home: LauncherPantalla(launcher: Launcher(base: base), pin: pin)),
       );
       await tester.pumpAndSettle();
+      if (cajon && conPin) await abrirCajon(tester);
     }
 
     Future<void> escribirPin(WidgetTester tester, String valor) async {
@@ -1155,6 +1163,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await abrirCajon(tester);
 
       await tester.tap(find.byKey(const Key('app_$_yape')));
       await tester.pumpAndSettle();
@@ -1248,7 +1257,9 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(estado);
       }
       await tester.pumpAndSettle();
+      await abrirCajon(tester);
 
+      expect(find.byKey(const Key('app_$_notas')), findsOneWidget);
       expect(find.byKey(const Key('app_$_yape')), findsNothing);
     });
 
@@ -1495,8 +1506,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('alternar_favorito')));
       await tester.pumpAndSettle();
+      await abrirCajon(tester);
 
       expect(find.byKey(const Key('fav_$_notas')), findsOneWidget);
+      expect(find.byKey(const Key('app_$_notas')), findsOneWidget);
       expect(find.byKey(const Key('app_$_yape')), findsNothing);
     });
 
@@ -1575,8 +1588,7 @@ void main() {
         tester.view
           ..devicePixelRatio = 1
           ..physicalSize = const Size(360, 640)
-          ..padding = const FakeViewPadding(top: 24, bottom: 24)
-          ..viewInsets = const FakeViewPadding(bottom: 300);
+          ..padding = const FakeViewPadding(top: 24, bottom: 24);
         tester.platformDispatcher.textScaleFactorTestValue = escala;
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -1584,7 +1596,10 @@ void main() {
           await guardarCriticas();
           await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode([_citas, _whatsapp, _yape, _notas]));
         });
-        await mostrar(tester);
+        await mostrar(tester, cajon: false);
+        expect(tester.takeException(), isNull, reason: 'el inicio cabe');
+        await abrirCajon(tester);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
         await tester.enterText(find.byKey(const Key('buscar_app')), 'not');
         await tester.pumpAndSettle();
 
@@ -1595,12 +1610,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(abiertas(), [_notas]);
 
-        // Al cerrar el teclado vuelven, y todo cabe.
+        // Al cerrar el teclado vuelven los favoritos, y todo cabe.
         tester.view.viewInsets = FakeViewPadding.zero;
         await tester.enterText(find.byKey(const Key('buscar_app')), '');
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.byKey(const Key('hora_launcher')), findsOneWidget);
         expect(find.byKey(const Key('fav_$_notas')), findsOneWidget);
         expect(tester.getSize(find.byType(CustomScrollView)).height, greaterThan(150));
       });
@@ -1625,7 +1639,9 @@ void main() {
         await tester.tap(find.byKey(const Key('alternar_favorito')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.textContaining('Algo salió mal'), findsOneWidget);
+        expect(find.textContaining('Algo salió mal'), findsOneWidget, reason: 'en el inicio');
+        await abrirCajon(tester);
+        expect(find.textContaining('Algo salió mal'), findsOneWidget, reason: 'en el cajón');
       });
     }
 
@@ -1709,13 +1725,182 @@ void main() {
       expect(abrir.arguments, {'paquete': _notas});
     });
 
-    testWidgets('Atrás no cierra la pantalla de inicio', (tester) async {
+    testWidgets('el inicio es limpio: hora y favoritos, sin la lista ni el buscador', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode([_notas]));
+      });
+      await mostrar(tester, cajon: false);
+
+      expect(find.byKey(const Key('hora_launcher')), findsOneWidget);
+      expect(find.byKey(const Key('fav_$_notas')), findsOneWidget);
+      expect(find.byKey(const Key('app_$_notas')), findsNothing);
+      expect(find.byKey(const Key('buscar_app')), findsNothing);
+      expect(find.byKey(const Key('cerrar_cajon')), findsNothing);
+      expect(find.byKey(const Key('ayuda_inicio')), findsNothing);
+
+      await abrirCajon(tester);
+      expect(find.byKey(const Key('hora_launcher')), findsNothing);
+      expect(find.byKey(const Key('app_$_notas')), findsOneWidget);
+      expect(find.byKey(const Key('abrir_cajon')), findsNothing);
+    });
+
+    testWidgets('sin favoritos, el inicio explica cómo se usa', (tester) async {
+      await tester.runAsync(guardarCriticas);
+      await mostrar(tester, cajon: false);
+      final ayuda = tester.widget<Text>(find.byKey(const Key('ayuda_inicio'))).style!;
+      expect((ayuda.color, ayuda.shadows), (Colors.white, sombraTexto));
+    });
+
+    testWidgets('una crítica oculta tampoco está en los favoritos del inicio', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode([_yape, _notas]));
+      });
+      nivel = 'oculta';
+      await mostrar(tester, cajon: false);
+      expect(find.byKey(const Key('fav_$_notas')), findsOneWidget);
+      expect(find.byKey(const Key('fav_$_yape')), findsNothing);
+
+      await desbloquear(tester);
+      await tester.tap(find.byKey(const Key('cerrar_cajon')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fav_$_yape')), findsOneWidget);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fav_$_yape')), findsNothing);
+    });
+
+    testWidgets('deslizar sirve desde el borde, la hora y los favoritos, y no abre el favorito', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode([_notas]));
+      });
+      await mostrar(tester, cajon: false);
+      final alto = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      for (final desde in [
+        Offset(5, alto / 2),
+        tester.getCenter(find.byKey(const Key('hora_launcher'))),
+        tester.getCenter(find.byKey(const Key('fav_$_notas'))),
+      ]) {
+        await tester.flingFrom(desde, const Offset(0, -150), 1000);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('buscar_app')), findsOneWidget, reason: '$desde');
+        await tester.tap(find.byKey(const Key('cerrar_cajon')));
+        await tester.pumpAndSettle();
+      }
+      expect(abiertas(), isEmpty);
+    });
+
+    testWidgets('con letra grande y teclado, el campo del PIN se alcanza y nada desborda', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode([_yape]));
+      });
+      nivel = 'pin';
+      await mostrar(tester, cajon: false);
+      await tester.tap(find.byKey(const Key('fav_$_yape')));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(const Key('pin_campo')));
+      await escribirPin(tester, '1234');
+      expect(abiertas(), [_yape]);
+    });
+
+    testWidgets('deslizar hacia arriba abre el cajón; hacia abajo, a los lados o despacio, no', (tester) async {
+      await tester.runAsync(guardarCriticas);
+      await mostrar(tester, cajon: false);
+      final inicio = find.byKey(const Key('inicio_launcher'));
+      for (final (gesto, velocidad) in [
+        (const Offset(0, 200), 1000.0),
+        (const Offset(200, 0), 1000.0),
+        (const Offset(0, -200), 200.0),
+      ]) {
+        await tester.fling(inicio, gesto, velocidad, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('buscar_app')), findsNothing, reason: '$gesto a $velocidad');
+      }
+      await tester.fling(inicio, const Offset(0, -200), 1000);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('buscar_app')), findsOneWidget);
+    });
+
+    for (final (nombre, cerrar) in [
+      ('la flecha', (WidgetTester t) => t.tap(find.byKey(const Key('cerrar_cajon')))),
+      ('Atrás', (WidgetTester t) => t.binding.handlePopRoute()),
+    ]) {
+      testWidgets('$nombre cierra el cajón y borra la búsqueda', (tester) async {
+        await tester.runAsync(guardarCriticas);
+        await mostrar(tester);
+        await tester.enterText(find.byKey(const Key('buscar_app')), 'yape');
+        await tester.pumpAndSettle();
+        await cerrar(tester);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('hora_launcher')), findsOneWidget);
+
+        await abrirCajon(tester);
+        expect(find.byKey(const Key('app_$_notas')), findsOneWidget, reason: 'sin filtro');
+        expect(tester.widget<TextField>(find.byKey(const Key('buscar_app'))).controller!.text, isEmpty);
+      });
+    }
+
+    testWidgets('volver al inicio cierra el cajón y borra la búsqueda', (tester) async {
+      await tester.runAsync(guardarCriticas);
       await mostrar(tester);
+      await tester.enterText(find.byKey(const Key('buscar_app')), 'yape');
+      await tester.pumpAndSettle();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hora_launcher')), findsOneWidget);
+      expect(find.byKey(const Key('buscar_app')), findsNothing);
+
+      await abrirCajon(tester);
+      expect(find.byKey(const Key('app_$_notas')), findsOneWidget, reason: 'sin filtro');
+      expect(tester.widget<TextField>(find.byKey(const Key('buscar_app'))).controller!.text, isEmpty);
+    });
+
+    testWidgets('desbloquear con PIN abre el cajón; cancelarlo, no', (tester) async {
+      await tester.runAsync(guardarCriticas);
+      nivel = 'oculta';
+      await mostrar(tester, cajon: false);
+      await menu(tester, 'Desbloquear con PIN');
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('buscar_app')), findsNothing);
+
+      await desbloquear(tester);
+      expect(find.byKey(const Key('app_$_yape')), findsOneWidget);
+    });
+
+    testWidgets('el aviso de la protección está en el inicio y en el cajón', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas(activa: false);
+        await guardarModelo();
+      });
+      await mostrar(tester, cajon: false);
+      expect(find.textContaining('En observación (día 1)'), findsOneWidget);
+      final aviso = tester.widget<Text>(find.byKey(const Key('aviso_proteccion'))).style!;
+      expect((aviso.color, aviso.shadows), (Colors.white, sombraTexto));
+      await abrirCajon(tester);
+      expect(find.textContaining('En observación (día 1)'), findsOneWidget);
+    });
+
+    testWidgets('Atrás no cierra la pantalla de inicio', (tester) async {
+      await mostrar(tester, cajon: false);
 
       final puedeCerrar = await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
       expect(puedeCerrar, isTrue); // Lo atendió PopScope, no el sistema.
+      expect(find.byKey(const Key('buscar_app')), findsNothing, reason: 'ni abre el cajón');
       expect(find.byType(LauncherPantalla), findsOneWidget);
     });
   });
