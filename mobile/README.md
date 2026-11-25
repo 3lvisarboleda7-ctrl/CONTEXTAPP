@@ -196,6 +196,11 @@ El launcher pide **menos de lo que parece**: no bloquea ni modifica otras apps (
   - **Si el modelo no se puede usar** (archivo dañado, ONNX que no carga, recorrido que falla), una crítica **pide el PIN** y dice «No se pudo comprobar si este uso es del dueño». No se envía `riesgo.evaluado`, porque no hay puntaje. Un puntaje que no es número no es una falla: sigue siendo riesgo alto (M4).
   - **Sin modelo publicado** todo sigue igual que antes: el de demostración, nivel normal y nada que enviar.
   - **Falta:** probarlo en un celular con un modelo publicado en dev.
+- **Estado al 25/11 (aspecto, S9):** fondo de pantalla, favoritos y reloj.
+  - **Fondo del usuario:** lo dibuja el sistema (`LauncherTheme`, `windowShowWallpaper`, y Flutter transparente), sin leerlo ni pedir permisos. Un velo negro al 55 % deja el texto blanco con contraste 4,7 a 1 sobre un fondo blanco.
+  - **Favoritos:** hasta 4, con una pulsación larga. Pasan por la misma política que la lista, una crítica oculta tampoco aparece ahí, y se guardan solo en el celular (`BaseLocal.vaciar` se los lleva).
+  - **Reloj y fecha:** se actualizan al cambiar el minuto, no cada segundo, por la batería.
+  - **Comprobar en el celular:** que se vea el fondo y que el cambio de pantalla de inicio siga funcionando.
 - **Estado al 25/11 (Paso 3, segunda parte):** sombra y pausa (`servicios/proteccion.dart`), con la especificación de `backend/adaptacion/adaptacion_svc/modo.py` y sus mismos casos de prueba.
   - **Sombra:** el día 1 es el de la primera evaluación con el modelo del dueño. Se evalúa y se envía con `modo: sombra`, y la app se abre siempre. Se activa al día siguiente del primer día con 5 evaluaciones o más y 10 % o menos de PIN, y queda activa. Los días son de Lima.
   - **Qué cuenta:** las críticas evaluadas con el modelo del dueño, también en pausa. No cuentan las fallas, el nivel forzado, lo de un simulacro ni lo marcado «No fui yo».

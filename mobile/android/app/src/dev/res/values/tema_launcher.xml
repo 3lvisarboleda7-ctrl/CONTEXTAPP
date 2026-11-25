@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- El fondo del usuario detrás del launcher lo dibuja el sistema
+         (windowShowWallpaper): no hace falta leerlo, que en Android 13+ pide el
+         permiso de almacenamiento. No depende del modo oscuro. -->
+    <style name="LauncherTheme" parent="@android:style/Theme.Wallpaper.NoTitleBar">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+    </style>
+</resources>

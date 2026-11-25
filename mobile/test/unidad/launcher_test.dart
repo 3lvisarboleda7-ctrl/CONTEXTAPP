@@ -56,6 +56,9 @@ void main() {
   double? latitud;
   double? longitud;
   late bool falla;
+  late bool otraApp;
+  Object? errorAlListar;
+  Future<void> Function()? alListar;
   Object? errorAlCargar;
   Future<void> Function()? alCargar;
   Object? errorAlEvaluar;
@@ -72,6 +75,9 @@ void main() {
     latitud = null;
     longitud = null;
     falla = false;
+    otraApp = false;
+    errorAlListar = null;
+    alListar = null;
     errorAlCargar = null;
     alCargar = null;
     errorAlEvaluar = null;
@@ -92,17 +98,20 @@ void main() {
       const MethodChannel(LauncherNativo.nombreCanal),
       (llamada) async {
         llamadas.add(llamada);
+        if (llamada.method == 'apps') await alListar?.call();
         if (llamada.method == 'cargarModelo') await alCargar?.call();
         if (llamada.method == 'cargarModelo' && errorAlCargar != null) throw errorAlCargar!;
         if (llamada.method == 'evaluar' && errorAlEvaluar != null) throw errorAlEvaluar!;
         return switch (llamada.method) {
           // Como las ordena Android: por nombre.
+          'apps' when errorAlListar != null => throw errorAlListar!,
           'apps' => [
             {'paquete': _citas, 'nombre': 'Citas', 'icono': Uint8List(0)},
             // Fuera del catálogo: vale la categoría que declara en Android.
             {'paquete': _notas, 'nombre': 'Notas', 'icono': Uint8List(0), 'categoriaAndroid': 7},
             {'paquete': _whatsapp, 'nombre': 'WhatsApp', 'icono': Uint8List(0)},
             {'paquete': _yape, 'nombre': 'Yape', 'icono': Uint8List(0)},
+            if (otraApp) {'paquete': 'org.ejemplo.zeta', 'nombre': 'Zeta', 'icono': Uint8List(0)},
           ],
           'evaluar' => {
             'nivel': nivel,
@@ -167,6 +176,75 @@ void main() {
     await base.escribirAjuste(ModeloDueno.claveFicha, ficha.aJson());
     return ficha;
   }
+
+  group('favoritos', () {
+    late Launcher launcher;
+    late List<AppDelLauncher> apps;
+
+    setUp(() async {
+      launcher = Launcher(base: base);
+      apps = await launcher.apps();
+    });
+
+    test('se agregan al final, se quitan y se conservan', () async {
+      expect(await launcher.favoritos(), isEmpty);
+      expect(await launcher.alternarFavorito(_yape, apps), isTrue);
+      expect(await launcher.alternarFavorito(_citas, apps), isTrue);
+      expect(await Launcher(base: base).favoritos(), [_yape, _citas]);
+      expect(await launcher.alternarFavorito(_yape, apps), isTrue);
+      expect(await launcher.favoritos(), [_citas]);
+    });
+
+    test('hasta cuatro; quitar siempre se puede', () async {
+      otraApp = true;
+      apps = await launcher.apps();
+      for (final p in [_citas, _whatsapp, _yape, _notas]) {
+        await launcher.alternarFavorito(p, apps);
+      }
+      expect(await launcher.alternarFavorito('org.ejemplo.zeta', apps), isFalse);
+      expect(await launcher.favoritos(), [_citas, _whatsapp, _yape, _notas]);
+      expect(await launcher.alternarFavorito(_whatsapp, apps), isTrue);
+      expect(await launcher.favoritos(), hasLength(3));
+    });
+
+    test('una desinstalada no ocupa lugar', () async {
+      await base.escribirAjuste(
+        Launcher.claveFavoritos,
+        jsonEncode(['no.esta', _citas, _whatsapp, _yape]),
+      );
+      expect(await launcher.alternarFavorito(_notas, apps), isTrue);
+      expect(await launcher.favoritos(), [_citas, _whatsapp, _yape, _notas]);
+    });
+
+    test('repetidos y de más no se dibujan', () async {
+      await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode([_yape, _yape, 'a', 'b', 'c', 'd']));
+      expect(await launcher.favoritos(), [_yape, 'a', 'b', 'c']);
+    });
+
+    test('dos cambios a la vez no se pisan', () async {
+      await Future.wait([
+        launcher.alternarFavorito(_notas, apps),
+        launcher.alternarFavorito(_citas, apps),
+      ]);
+      expect((await launcher.favoritos()).toSet(), {_notas, _citas});
+    });
+
+    test('una lista ilegible vale como ninguna y se puede reemplazar', () async {
+      for (final roto in ['no es json', '{}', '[1]', 'null']) {
+        await base.escribirAjuste(Launcher.claveFavoritos, roto);
+        expect(await launcher.favoritos(), isEmpty, reason: roto);
+      }
+      await launcher.alternarFavorito(_notas, apps);
+      expect(await launcher.favoritos(), [_notas]);
+    });
+
+    test('no salen del celular y se van al retirarse', () async {
+      await launcher.alternarFavorito(_notas, apps);
+      expect(await base.select(base.outbox).get(), isEmpty);
+      await base.vaciar();
+      expect(await launcher.favoritos(), isEmpty);
+    });
+  });
 
   group('modo de la protección', () {
     late Launcher launcher;
@@ -1315,6 +1393,278 @@ void main() {
       });
       await mostrar(tester);
       expect(find.byKey(const Key('aviso_proteccion')), findsNothing);
+    });
+
+    Future<void> alternar(WidgetTester tester, String clave) async {
+      await tester.ensureVisible(find.byKey(Key(clave)));
+      await tester.longPress(find.byKey(Key(clave)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('alternar_favorito')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('mantener presionada una app la agrega a favoritos, y desde ahí se quita', (tester) async {
+      await tester.runAsync(guardarCriticas);
+      await mostrar(tester);
+      expect(find.byKey(const Key('fav_$_notas')), findsNothing);
+
+      await alternar(tester, 'app_$_notas');
+      expect(find.byKey(const Key('fav_$_notas')), findsOneWidget);
+      expect(find.byKey(const Key('app_$_notas')), findsOneWidget, reason: 'sigue en la lista');
+
+      await tester.tap(find.byKey(const Key('fav_$_notas')));
+      await tester.pumpAndSettle();
+      expect(abiertas(), [_notas]);
+
+      await alternar(tester, 'fav_$_notas');
+      expect(find.byKey(const Key('fav_$_notas')), findsNothing);
+    });
+
+    testWidgets('cerrar la hoja sin elegir no cambia los favoritos', (tester) async {
+      await tester.runAsync(guardarCriticas);
+      await mostrar(tester);
+      await tester.longPress(find.byKey(const Key('app_$_notas')));
+      await tester.pumpAndSettle();
+      expect(find.text('Agregar a favoritos'), findsOneWidget);
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fav_$_notas')), findsNothing);
+      expect(abiertas(), isEmpty);
+    });
+
+    testWidgets('una crítica en favoritos pide el PIN igual que en la lista', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode([_yape]));
+      });
+      nivel = 'pin';
+      await mostrar(tester);
+
+      await tester.tap(find.byKey(const Key('fav_$_yape')));
+      await tester.pumpAndSettle();
+      expect(abiertas(), isEmpty);
+      await escribirPin(tester, '1234');
+      expect(abiertas(), [_yape]);
+    });
+
+    testWidgets('una crítica oculta tampoco está en favoritos, hasta el PIN', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode([_yape, _notas]));
+      });
+      nivel = 'oculta';
+      await mostrar(tester);
+      expect(find.byKey(const Key('fav_$_yape')), findsNothing);
+      expect(find.byKey(const Key('fav_$_notas')), findsOneWidget);
+
+      await desbloquear(tester);
+      expect(find.byKey(const Key('fav_$_yape')), findsOneWidget);
+    });
+
+    testWidgets('buscar no cambia los favoritos', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode([_notas]));
+      });
+      await mostrar(tester);
+      await tester.enterText(find.byKey(const Key('buscar_app')), 'yape');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('app_$_notas')), findsNothing);
+      expect(find.byKey(const Key('fav_$_notas')), findsOneWidget);
+    });
+
+    testWidgets('con cuatro favoritos avisa y no agrega otro', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode([_citas, _whatsapp, _yape, _notas]));
+      });
+      otraApp = true;
+      await mostrar(tester);
+      await alternar(tester, 'app_org.ejemplo.zeta');
+      expect(find.textContaining('Ya hay 4 favoritos'), findsOneWidget);
+      expect(find.byKey(const Key('fav_org.ejemplo.zeta')), findsNothing);
+    });
+
+    testWidgets('si una crítica se oculta con la hoja abierta, agregar otra no la vuelve a mostrar', (tester) async {
+      await tester.runAsync(guardarCriticas);
+      await mostrar(tester);
+      await tester.longPress(find.byKey(const Key('app_$_notas')));
+      await tester.pumpAndSettle();
+      nivel = 'oculta';
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('alternar_favorito')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('fav_$_notas')), findsOneWidget);
+      expect(find.byKey(const Key('app_$_yape')), findsNothing);
+    });
+
+    testWidgets('agregar un favorito no termina el desbloqueo ni vuelve a evaluar', (tester) async {
+      await tester.runAsync(guardarCriticas);
+      nivel = 'oculta';
+      await mostrar(tester);
+      await desbloquear(tester);
+      llamadas.clear();
+      await alternar(tester, 'app_$_notas');
+      expect(find.byKey(const Key('app_$_yape')), findsOneWidget);
+      expect(llamadas, isEmpty);
+    });
+
+    testWidgets('al subir y bajar el teclado el buscador sigue siendo el mismo, con su foco', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(360, 640);
+      addTearDown(tester.view.reset);
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode([_notas]));
+      });
+      await mostrar(tester);
+      await tester.tap(find.byKey(const Key('buscar_app')));
+      await tester.pumpAndSettle();
+      final campo = tester.state<EditableTextState>(find.byType(EditableText));
+      final lista = tester.state(find.byType(Scrollable).last);
+
+      for (final alto in [40.0, 160.0, 260.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: alto);
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(EditableText)), same(campo));
+      expect(campo.widget.focusNode.hasFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+      tester.testTextInput.enterText('not');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('app_$_notas')), findsOneWidget);
+      expect(find.byKey(const Key('app_$_yape')), findsNothing);
+
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(EditableText)), same(campo));
+      expect(tester.state(find.byType(Scrollable).last), same(lista));
+    });
+
+    testWidgets('el menú abierto con el teclado sigue sirviendo cuando el teclado baja', (tester) async {
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.reset);
+      await tester.runAsync(guardarCriticas);
+      await mostrar(tester);
+      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Desbloquear con PIN'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pin_campo')), findsOneWidget);
+    });
+
+    testWidgets('en orden, y uno desinstalado no rompe la pantalla', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode(['no.esta', _yape, _notas]));
+      });
+      await mostrar(tester);
+      expect(find.byKey(const Key('fav_no.esta')), findsNothing);
+      final x = tester.getCenter(find.byKey(const Key('fav_$_yape'))).dx;
+      expect(x, lessThan(tester.getCenter(find.byKey(const Key('fav_$_notas'))).dx));
+    });
+
+    for (final escala in [1.0, 2.0]) {
+      testWidgets('con el teclado abierto en una pantalla chica se ven los resultados (letra $escala)', (tester) async {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = const Size(360, 640)
+          ..padding = const FakeViewPadding(top: 24, bottom: 24)
+          ..viewInsets = const FakeViewPadding(bottom: 300);
+        tester.platformDispatcher.textScaleFactorTestValue = escala;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.runAsync(() async {
+          await guardarCriticas();
+          await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode([_citas, _whatsapp, _yape, _notas]));
+        });
+        await mostrar(tester);
+        await tester.enterText(find.byKey(const Key('buscar_app')), 'not');
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('hora_launcher')), findsNothing);
+        expect(find.byKey(const Key('fav_$_notas')), findsNothing);
+        await tester.tap(find.byKey(const Key('app_$_notas')));
+        await tester.pumpAndSettle();
+        expect(abiertas(), [_notas]);
+
+        // Al cerrar el teclado vuelven, y todo cabe.
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.enterText(find.byKey(const Key('buscar_app')), '');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('hora_launcher')), findsOneWidget);
+        expect(find.byKey(const Key('fav_$_notas')), findsOneWidget);
+        expect(tester.getSize(find.byType(CustomScrollView)).height, greaterThan(150));
+      });
+    }
+
+    // El fallo puede llegar antes del cuadro en que la lista escucha, o después.
+    for (final espera in [false, true]) {
+      testWidgets('si volver al inicio falla con la hoja abierta, agregar no deja un error suelto ($espera)', (tester) async {
+        await tester.runAsync(guardarCriticas);
+        await mostrar(tester);
+        await tester.longPress(find.byKey(const Key('app_$_notas')));
+        await tester.pumpAndSettle();
+        errorAlListar = PlatformException(code: 'x');
+        final puerta = Completer<void>();
+        if (espera) alListar = () => puerta.future;
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pump();
+        await tester.pump();
+        puerta.complete();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'antes de agregar');
+        await tester.tap(find.byKey(const Key('alternar_favorito')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('Algo salió mal'), findsOneWidget);
+      });
+    }
+
+    testWidgets('los textos se leen sobre el fondo, y el buscador es blanco', (tester) async {
+      await tester.runAsync(() => guardarCriticas(activa: false));
+      await tester.runAsync(guardarModelo);
+      await mostrar(tester);
+      for (final t in ['Notas', 'Apps críticas', 'Otras apps']) {
+        final estilo = tester.widget<Text>(find.text(t)).style!;
+        expect(estilo.color, Colors.white, reason: t);
+        expect(estilo.shadows, isNotEmpty, reason: t);
+      }
+      final aviso = tester.widget<Text>(find.byKey(const Key('aviso_proteccion')));
+      expect(aviso.style!.color, Colors.white);
+      final buscador = tester.widget<TextField>(find.byKey(const Key('buscar_app'))).decoration!;
+      expect((buscador.filled, buscador.fillColor), (true, Colors.white));
+      final barras = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+        find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
+      );
+      expect(barras.value.statusBarIconBrightness, Brightness.light);
+    });
+
+    testWidgets('muestra la hora y la fecha, y el fondo del usuario detrás', (tester) async {
+      await tester.runAsync(guardarCriticas);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LauncherPantalla(
+            launcher: Launcher(base: base),
+            pin: PinLauncher(base: base, iteraciones: 10),
+            reloj: () => DateTime(2026, 11, 25, 8, 43),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('8:43 a. m.'), findsOneWidget);
+      expect(find.text('miércoles 25 de noviembre'), findsOneWidget);
+      final color = tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor!;
+      expect(color.a, inExclusiveRange(0.5, 0.7), reason: 'un velo: ni opaco ni sin contraste');
+      await tester.pumpAndSettle();
     });
 
     testWidgets('separa las críticas del resto', (tester) async {
