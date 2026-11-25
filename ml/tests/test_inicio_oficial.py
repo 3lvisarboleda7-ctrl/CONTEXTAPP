@@ -50,9 +50,9 @@ def test_evaluador_y_perfil_respetan_el_inicio_del_servidor(tmp_path, monkeypatc
     # Construye los mismos conjuntos y perfil del evaluador sin entrenar modelos:
     # se comprueban los datos que recibirían, no su rendimiento de autenticación.
     evaluar.evaluar_dueno(tablas, PID, algoritmos=())
-    assert [len(v) for v in ventanas[:3]] == [16 - retraso, 7, 7]
-    assert min(ventanas[2]) == INICIO.normalize() + pd.Timedelta(days=23)
-    assert set(gps_perfil) == set(pd.date_range(INICIO.normalize(), periods=16, freq="D"))
+    assert [len(v) for v in ventanas[:3]] == [14 - retraso, 7, 9]
+    assert min(ventanas[2]) == INICIO.normalize() + pd.Timedelta(days=21)
+    assert set(gps_perfil) == set(pd.date_range(INICIO.normalize(), periods=14, freq="D"))
 
 
 @pytest.mark.parametrize("estado", ["sin_tabla", "sin_columna", "nulo", "sin_fila"])
@@ -73,8 +73,7 @@ def test_sin_fecha_oficial_se_conserva_el_respaldo_anterior(estado):
 
 def test_fecha_utc_se_convierte_al_dia_de_lima_y_cada_persona_tiene_su_inicio():
     usos = pd.DataFrame([
-        uso(PID, INICIO + pd.Timedelta(days=16)),
-        uso("otra_persona", INICIO + pd.Timedelta(days=16)),
+        uso(PID, INICIO), uso("otra_persona", INICIO),
     ])
     participantes = pd.DataFrame({
         "participante_id": [PID, "otra_persona"],
@@ -82,7 +81,7 @@ def test_fecha_utc_se_convierte_al_dia_de_lima_y_cada_persona_tiene_su_inicio():
         "inicio_recoleccion": [pd.Timestamp("2026-11-04 00:55Z"),
                                pd.Timestamp("2026-11-05 00:55Z")],
     })
-    assert asignar_division(usos, participantes).tolist() == ["validacion", "entrenamiento"]
+    assert asignar_division(usos, participantes).tolist() == ["entrenamiento", "fuera_de_periodo"]
 
 
 def test_metadatos_duplicados_se_rechazan_en_vez_de_elegir_una_fecha():
@@ -110,3 +109,18 @@ def test_ningun_registro_anterior_al_inicio_entra_a_conjuntos():
     assert len(conjuntos["entrenamiento"]) == 1
     assert conjuntos["entrenamiento"]["etiqueta"].eq(0).all()
     assert conjuntos["prueba_A"].empty
+
+
+def test_el_perfil_va_del_inicio_al_16_11_en_hora_de_lima(monkeypatch):
+    tablas = caso(0)
+    horas = {"antes": "2026-11-02 23:30", "primero": "2026-11-03 10:00", "ultimo": "2026-11-16 20:00",
+             "despues": "2026-11-17 00:30"}
+    gps = pd.DataFrame([{"participante_id": PID, "capturado_en": pd.Timestamp(h, tz="America/Lima"),
+                         "latitud": UNI[0], "longitud": UNI[1], "origen": "real"}
+                        for h in horas.values()])
+    vistos = []
+    original = features.construir_perfil
+    monkeypatch.setattr(features, "construir_perfil", lambda paradas, puntos: (
+        vistos.extend(puntos["capturado_en"].dt.strftime("%Y-%m-%d %H:%M")), original(paradas, puntos))[1])
+    evaluar.perfil_del_dueno(gps, tablas["usos"], PID, tablas["participantes"])
+    assert vistos == [horas["primero"], horas["ultimo"]]

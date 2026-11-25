@@ -69,8 +69,8 @@ Una aplicación Android (Flutter con captura nativa en Kotlin) registró en segu
 El nombre de la app solo se guardó si estaba en un catálogo público; el resto, como *hash* con sal por participante. Los eventos viajaron como CloudEvents 1.0 a Supabase y, por un bus RabbitMQ, a la base de la PC del equipo.
 
 **Validez:**
-- Un participante fue válido con ≥ 28 días con datos y ≥ 70 % de las ventanas de 15 min esperadas. La ventana se cuenta por la hora del evento, no por la de llegada al servidor (§5).
-- Los datos se congelaron en tres cortes: el 03/12, el 07/12 y el 16/12.
+- Un participante fue válido con ≥ 20 días con datos y ≥ 70 % de las ventanas de 15 min entre su día 1 y su último día autorizado (el 30 o el 02/12). La regla original, 28 días y 70 % de 30, se informa aparte: al adelantarse el cierre al 02/12, solo la podía cumplir quien empezó hasta el 05/11. La ventana se cuenta por la hora del evento, no por la de llegada al servidor (§5).
+- Los datos se congelaron en tres cortes: el 25/11 y el 27/11, preliminares, y el 03/12, el definitivo.
 
 ### 3.3 Variables
 
@@ -102,7 +102,7 @@ Un modelo por participante, con tres grupos de variables (T, LT, LTM).
 
 ### 3.5 Protocolo de evaluación
 
-- **División temporal por participante:** 16 días para entrenar, 7 para validar y fijar umbrales, y 7 para probar. Nunca aleatoria.
+- **División temporal por fechas, iguales para todos:** hasta el 16/11 para entrenar, del 17 al 23/11 para validar y fijar umbrales, y del 24/11 al 02/12 para probar. Nunca aleatoria.
 - **Umbrales por participante:** el percentil 95 (pedir PIN) y el 99 (ocultar) de los puntajes del dueño en validación. Así el FRR queda controlado por diseño.
 - **Tres conjuntos de prueba, reportados por separado:**
   - *impostores cruzados*: otros participantes en los mismos días, sin las categorías que el dueño nunca usa;

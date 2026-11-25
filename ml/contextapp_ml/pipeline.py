@@ -116,7 +116,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
     if con_shap and not analizar:
         raise ValueError("SHAP requiere activar el análisis")
     tablas = _datos_al_corte(tablas, corte)
-    informe = seleccionar(participantes(tablas), codigos)
+    informe = seleccionar(participantes(tablas, corte), codigos)
     if informe["codigo"].isna().any() or informe["codigo"].duplicated().any() or not all(
         re.fullmatch(r"P[0-9]{2,}", str(c)) for c in informe["codigo"]
     ):

@@ -84,3 +84,30 @@ def test_cuadernos_no_miden_retirados_ni_los_usan_como_impostores(monkeypatch):
     monkeypatch.setattr(cuadernos, "leer", lambda p: t)
     r = cuadernos.evaluar_algoritmo("knn", datos="inventados", exploratorio=True)
     assert r.empty
+
+
+@pytest.mark.parametrize("por_entorno", [False, True])
+def test_un_corte_preliminar_mide_la_validez_hasta_el_corte(tmp_path, monkeypatch, por_entorno):
+    """23 días con 68 ventanas: 70,8 % hasta el corte del 25/11 y 54,3 % de 30 días."""
+    t = tablas(dias=23)
+    t["cobertura"]["ventanas"] = 68
+    codigos = {pid: codigo for pid, codigo, _ in PARTICIPANTES}
+    for nombre, tabla in t.items():
+        for pid, parte in tabla.groupby("participante_id"):
+            (tmp_path / codigos[pid]).mkdir(exist_ok=True)
+            parte.assign(codigo=codigos[pid]).to_parquet(
+                tmp_path / codigos[pid] / f"{nombre}.parquet", index=False)
+    monkeypatch.delenv("CONTEXTAPP_CORTE", raising=False)
+    sin = cuadernos.evaluar_algoritmo("knn", datos=tmp_path, exploratorio=False)
+    assert sin.empty
+    if por_entorno:
+        monkeypatch.setenv("CONTEXTAPP_CORTE", "2026-11-25")
+        con = cuadernos.evaluar_algoritmo("knn", datos=tmp_path, exploratorio=False)
+    else:
+        con = cuadernos.evaluar_algoritmo("knn", datos=tmp_path, exploratorio=False,
+                                          corte="2026-11-25")
+    assert set(con["codigo"]) == {"P01", "P02", "P03"}
+    # Y los datos del día del corte en adelante no entran.
+    antes = cuadernos.evaluar_algoritmo("knn", datos=tmp_path, exploratorio=True,
+                                        corte="2026-11-24")
+    assert "prueba_cruzados" not in set(antes.get("conjunto", []))

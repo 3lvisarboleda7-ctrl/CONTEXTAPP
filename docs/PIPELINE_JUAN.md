@@ -45,7 +45,7 @@ La fecha excluye desde las 00:00 de ese día en Lima; para un ensayo posterior,
 cambiar fecha y carpetas. La salida no debe existir: no se pisa una corrida.
 Si nadie llegó a los días de validación, se conservan informes vacíos e
 incidencias, sin inventar modelos o métricas. Un ensayo puede tener menos de
-28 días/70 %; queda marcado `exploratorio` y su versión comienza por `ensayo-`.
+20 días/70 %; queda marcado `exploratorio` y su versión comienza por `ensayo-`.
 Estos modelos sirven para control en dev, no para presentarlos como resultado
 oficial ni publicarlos a participantes reales.
 
@@ -61,7 +61,7 @@ uv run --locked --extra interpretabilidad python -m contextapp_ml.pipeline --dat
 ```
 
 Sin `--exploratorio`, comprueba las huellas del corte, su fecha y su grupo;
-aplica M3 (28 días y 70 %), excluye retirados también como impostores y exige
+aplica M3 (20 días y 70 % hasta el corte, #169), excluye retirados también como impostores y exige
 el árbol Git limpio. El resto de participantes se conserva como impostores.
 `--codigos` puede elegir un subconjunto de dueños del grupo congelado.
 

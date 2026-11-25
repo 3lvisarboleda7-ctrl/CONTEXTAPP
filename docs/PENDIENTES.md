@@ -159,7 +159,10 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [x] Aplicar la `0024` en dev y en real **antes del martes 24/11** (Elvis, con `supabase db push --include-all`). **Aplicada el 23/11 (00:20)**, con `--dry-run` antes en cada una: `fn_tope_recoleccion()` da `2026-12-02` y `fn_apertura_simulacros()` `2026-11-24` en dev y en real; después, Supabase = PC (12 790 eventos en 48 h), colas y DLQ en 0.
 - [ ] Avisar al grupo de participantes: simulacros desde el 24/11 y fin de la recolección el 02/12.
 - [ ] Que cada integrante pase su código de participante en real: sus modelos salen de la tanda 2 (#169).
-- [ ] Juan: reparto de días por calendario y regla de dueño válido, antes del 25/11 (#169).
+- [x] Juan: reparto de días por calendario y regla de dueño válido, antes del 25/11 (#169). Los propuso el 23/11 y se acordaron el 25/11; en el código, desde el 25/11 (`conjuntos.asignar_division` y `validez.participantes`, con el corte preliminar en el denominador). La tanda 1 la corre Elvis.
+- [x] **Tanda 1 congelada y entrenada (25/11, Elvis)**, corte `ml/datos/corte_2026-11-25`, commit `1f7cafb`, huella de `registro.json` `ff949a21…5a5`: P02 y P04 válidos (79 % y 82 %; ninguno cumple la regla original a la fecha) y con su paquete (AUC de validación 0,884 y 0,961; sin incidencias). P11 no es válido (47 % de cobertura): se entrenó aparte como ensayo, solo para dev. Sin simulacros en la prueba y con un solo día (24/11): nada de esto es resultado del estudio.
+- [ ] Elegir con qué modelo se publica en dev cada uno (M18) y publicarlo; nada publicado todavía.
+- [ ] El sustento de decisiones (`paper/sustento/`, PDF de `docs/entrega/`), los cuadernos por participante y el reporte siguen citando el reparto 16/7/7 y los 28 días: pasarlos a las reglas del #169 en el próximo reporte.
 - [ ] El reporte (`infra/reporte/participantes.py`, `TOPE`) sigue con el tope del 15/12, y sus escenarios de prueba y `revisar_pdf.py` también: pasarlos al 02/12 antes de generar el reporte de los preliminares (26/11). No está en el camino crítico.
 - [ ] Fechas del plan 2.3 que siguen en `ml/README.md` (líneas de la hoja de ruta de Juan) y en las tablas de avance de esta lista (S7 a S10): pasarlas al cronograma de PLAN §13.4. Tampoco está en el camino crítico.
 - [ ] Pruebas opcionales de `congelar --preliminar` que señaló el probador (22/11), para casos que hoy no se pueden dar porque la instalación cerró: un día 1 a las 22:00 de Lima (en UTC ya es el día siguiente), correrlo un día después del corte, y un simulacro que empieza justo a las 00:00 del corte. Y aclarar en su docstring que lo capturado antes del corte que llega tarde (3 días de gracia, `0019`) sí depende de la hora a la que se corre.
@@ -274,7 +277,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [x] Marcar en #43 lo que ya está hecho (08/11, en un comentario). Su comentario aún da `Features.kt` como pendiente, pero ya está desde #107.
 - [x] #121, prueba de CI: cerrado sin fusionar (estado verificado en GitHub por Juan el 17/11). Las ramas del repo del equipo ya ejecutan el CI.
 - [x] Implementar el filtro de dueños válidos en `evaluar_todos` (M3): [28 días y 70 %](VALIDEZ_PARTICIPANTES_JUAN.md), con cobertura exportada y motivos. Volver a extraer antes de usarlo con el dataset real.
-- [ ] Al congelar (03/12 la tanda 1, 07/12 la tanda 2), repetir con datos reales el reparto 16/7/7 (M11), la calibración (M2), la categoría anterior (M6) y la comparación del bosque (M8). [Procedimiento preparado](PROTOCOLO_CONGELAMIENTO_JUAN.md).
+- [ ] Al congelar (03/12 la tanda 1, 07/12 la tanda 2), repetir con datos reales el reparto por fechas (M11, #169), la calibración (M2), la categoría anterior (M6) y la comparación del bosque (M8). [Procedimiento preparado](PROTOCOLO_CONGELAMIENTO_JUAN.md).
 - [x] Revisar #77 y decidir la configuración del bosque (M8).
 
 ## Todos

@@ -31,37 +31,52 @@ SIN_SIMULACROS = pd.DataFrame(
 )
 
 
-def test_division_temporal_por_semanas_desde_el_primer_dia():
-    usos = usos_de(un_mes(DUENO))
+def test_las_fechas_del_reparto_son_las_del_169():
+    assert conjuntos.FIN_ENTRENAMIENTO == date(2026, 11, 16)
+    assert conjuntos.FIN_VALIDACION == date(2026, 11, 23)
+
+
+def test_division_por_fechas_con_validacion_de_una_semana_completa():
+    """LUNES es el 02/11: entrena hasta el 16/11, valida del 17 al 23 y prueba del
+    24/11 a su día 30 (01/12). El 02/12 y después ya no está autorizado."""
+    usos = usos_de(un_mes(DUENO, dias=35))
     division = asignar_division(usos)
     dias = (usos["abierta_en"] - LUNES).dt.days
-    assert set(division[dias < 16]) == {"entrenamiento"}
-    assert set(division[(dias >= 16) & (dias < 23)]) == {"validacion"}
-    assert set(division[dias >= 23]) == {"prueba"}
+    assert set(dias[division == "entrenamiento"]) == set(range(15))
+    assert set(dias[division == "validacion"]) == set(range(15, 22))
+    assert set(dias[division == "prueba"]) == set(range(22, 30))
+    assert set(division[dias >= 30]) == {"fuera_de_periodo"}
 
 
-def test_en_30_dias_la_prueba_es_una_semana_completa():
-    """Con 21/7/resto, 30 días dejaban solo 2 días de prueba (decisión del 06/11)."""
-    usos = usos_de(un_mes(DUENO, dias=30))
-    division = asignar_division(usos)
-    dias = (usos["abierta_en"] - LUNES).dt.days
-    assert dias[division == "entrenamiento"].nunique() == 16
-    assert dias[division == "validacion"].nunique() == 7
-    assert dias[division == "prueba"].nunique() == 7
-
-
-def test_cada_participante_cuenta_desde_su_propio_inicio():
+def test_las_fechas_son_las_mismas_para_todos_y_el_tope_corta_al_que_empezo_tarde():
+    """OTRO empezó el 09/11: su día 30 sería el 08/12, pero el tope es el 02/12."""
     tarde = [uso(OTRO, LUNES + timedelta(days=7 + d, hours=10)) for d in range(28)]
     usos = usos_de(un_mes(DUENO) + tarde)
-    division = asignar_division(usos)
-    del_otro = usos["participante_id"] == OTRO
-    primer_dia_prueba = LUNES + timedelta(days=7 + 23)
-    assert set(division[del_otro & (usos["abierta_en"] >= primer_dia_prueba)]) <= {"prueba"}
-    assert (
-        division[del_otro & (usos["abierta_en"] < LUNES + timedelta(days=23))]
-        .eq("entrenamiento")
-        .all()
-    )
+    division = asignar_division(usos)[usos["participante_id"] == OTRO]
+    dias = (usos.loc[division.index, "abierta_en"] - LUNES).dt.days
+    assert set(dias[division == "entrenamiento"]) == set(range(7, 15))
+    assert set(dias[division == "validacion"]) == set(range(15, 22))
+    assert set(dias[division == "prueba"]) == set(range(22, 31))  # hasta el 02/12
+    assert set(division[dias >= 31]) == {"fuera_de_periodo"}
+
+
+def test_quien_empezo_despues_del_16_11_no_entrena_pero_es_impostor():
+    tarde = [uso(OTRO, LUNES + timedelta(days=15 + d, hours=10)) for d in range(14)]
+    usos = usos_de(un_mes(DUENO) + tarde)
+    del_otro = armar_conjuntos(usos, SIN_SIMULACROS, OTRO)
+    assert del_otro["entrenamiento"].empty
+    assert (del_otro["validacion"]["etiqueta"] == 0).all()
+    del_dueno = armar_conjuntos(usos, SIN_SIMULACROS, DUENO)
+    assert (del_dueno["validacion"]["etiqueta"] == 1).sum() == 7
+
+
+def test_un_impostor_tampoco_cuenta_fuera_de_su_periodo():
+    otro = [uso(OTRO, LUNES + timedelta(days=d, hours=12)) for d in range(35)]
+    dueno = [uso(DUENO, LUNES + timedelta(days=d, hours=10)) for d in range(5, 35)]
+    c = armar_conjuntos(usos_de(otro + dueno), SIN_SIMULACROS, DUENO)["prueba_cruzados"]
+    ultimo = (c["abierta_en"] - pd.Timestamp(LUNES)).dt.days.groupby(c["etiqueta"]).max()
+    assert ultimo[0] == 30  # DUENO empezó el 07/11: hasta el tope, 02/12
+    assert ultimo[1] == 29  # OTRO empezó el 02/11: hasta su día 30, 01/12
 
 
 def test_impostores_sin_las_categorias_que_el_dueno_no_usa():
@@ -122,10 +137,11 @@ def test_conjuntos_vacios_conservan_el_formato_sin_fallar():
 def test_el_corte_de_semanas_usa_el_dia_de_lima():
     """Las 20:00 en Lima ya son el día siguiente en UTC: el corte no puede depender de eso."""
     inicio = uso(DUENO, LUNES + timedelta(hours=10))
-    ultimo_dia_entrena = uso(DUENO, LUNES + timedelta(days=15, hours=20))
-    assert asignar_division(usos_de([inicio, ultimo_dia_entrena])).tolist() == [
-        "entrenamiento",
-        "entrenamiento",
+    finales = [uso(DUENO, LUNES + timedelta(days=d, hours=20)) for d in (14, 21, 29)]
+    # El 02/12 a las 20:00 en Lima, de quien empezó el 03/11, todavía cuenta.
+    otro = [uso(OTRO, LUNES + timedelta(days=1)), uso(OTRO, LUNES + timedelta(days=30, hours=20))]
+    assert asignar_division(usos_de([inicio, *finales, *otro])).tolist() == [
+        "entrenamiento", "entrenamiento", "validacion", "prueba", "entrenamiento", "prueba",
     ]
 
 
@@ -134,9 +150,10 @@ def test_un_simulacro_anterior_no_corre_el_inicio_del_participante():
     simulado = uso(DUENO, LUNES - timedelta(days=10), "banca", origen="simulacro")
     real = uso(DUENO, LUNES + timedelta(hours=10))
     assert asignar_division(usos_de([simulado, real])).iloc[1] == "entrenamiento"
-    real_tardio = uso(DUENO, LUNES + timedelta(days=15, hours=10))
+    # Contando desde el simulacro, su día 30 sería el 21/11 y esto quedaría fuera.
+    real_tardio = uso(DUENO, LUNES + timedelta(days=25, hours=10))
     division = asignar_division(usos_de([simulado, real, real_tardio]))
-    assert division.iloc[2] == "entrenamiento"
+    assert division.iloc[2] == "prueba"
 
 
 def test_el_simulacro_de_otro_no_es_un_impostor_cruzado():
@@ -151,8 +168,8 @@ def test_el_simulacro_de_otro_no_es_un_impostor_cruzado():
 
 def test_las_categorias_del_dueno_salen_solo_de_su_entrenamiento():
     """Si salieran también de la prueba, el conjunto de prueba decidiría a sus impostores."""
-    del_dueno = un_mes(DUENO) + [uso(DUENO, LUNES + timedelta(days=30, hours=15), "compras")]
-    ajenos = [uso(OTRO, LUNES + timedelta(days=30, hours=16), "compras")]
+    del_dueno = un_mes(DUENO) + [uso(DUENO, LUNES + timedelta(days=25, hours=15), "compras")]
+    ajenos = [uso(OTRO, LUNES + timedelta(days=25, hours=16), "compras")]
     conjuntos = armar_conjuntos(usos_de(del_dueno + ajenos), SIN_SIMULACROS, DUENO)
     assert (conjuntos["prueba_cruzados"]["etiqueta"] == 1).sum() == 0
 
@@ -334,3 +351,15 @@ def test_armar_conjuntos_usa_el_inicio_oficial_para_los_simulacros():
     assert (armar_conjuntos(todos, sims, DUENO)["prueba_A"]["etiqueta"] == 1).sum() == 1
     con_oficial = armar_conjuntos(todos, sims, DUENO, participantes)
     assert (con_oficial["prueba_A"]["etiqueta"] == 1).sum() == 0, "con inicio oficial es su día 21"
+
+
+def test_de_un_simulacro_que_cruza_el_ultimo_dia_solo_cuenta_lo_autorizado(monkeypatch):
+    """OTRO empezó el 10/11: su último día es el 02/12 por el tope."""
+    monkeypatch.setattr(conjuntos, "APERTURA_SIMULACROS", APERTURA_REAL)
+    base = [uso(OTRO, LUNES + timedelta(days=d, hours=10), "banca") for d in range(8, 30)]
+    noche = LUNES + timedelta(days=30, hours=23, minutes=40)  # 02/12, 23:40
+    simulados = [uso(OTRO, noche + timedelta(minutes=m), "banca", origen="simulacro") for m in (5, 30)]
+    sims = pd.DataFrame([{"participante_id": OTRO, "escenario": "A", "iniciado_en": pd.Timestamp(noche),
+                          "terminado_en": pd.Timestamp(noche + timedelta(minutes=50))}])
+    c = armar_conjuntos(usos_de(base + simulados), sims, OTRO)["prueba_A"]
+    assert c.loc[c["etiqueta"] == 1, "abierta_en"].dt.day.tolist() == [2]

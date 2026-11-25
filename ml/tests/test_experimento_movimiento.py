@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
@@ -63,3 +63,11 @@ def test_comparacion_entrena_ambas_y_conserva_los_escenarios():
     assert set(r["conjunto"]) == {"prueba_A", "prueba_cruzados"}
     assert r["auc_roc"].notna().all()
     assert "participante_id" not in r.columns
+
+
+def test_el_experimento_cuenta_la_validez_hasta_el_corte():
+    t = tablas(dias=23)
+    t["cobertura"]["ventanas"] = 68  # 70,8 % hasta el corte; 54,3 % de 30 días
+    preliminar = comparar(t, corte=date(2026, 11, 25), codigos=["P01"], algoritmos=("knn",))
+    assert set(preliminar["codigo"]) == {"P01"}
+    assert comparar(t, corte=date(2026, 12, 3), codigos=["P01"], algoritmos=("knn",)).empty

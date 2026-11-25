@@ -34,7 +34,7 @@ extraccion.py (Supabase + PC → parquet)
 
 - **`ml/datos/` y `ml/modelos/` nunca entran a git** (ignorados). Con 20+ participantes y coordenadas, un parquet subido por error es una brecha de datos personales (Ley 29733), no un descuido.
 - **Ninguna variable usa la identidad de la app** (paquete ni hash). Si se usara, un impostor cruzado se delataría por tener apps distintas y el modelo aprendería a reconocer *otro celular*, no *otra persona*.
-- **División temporal, nunca aleatoria**: de 30 días, 16 entrenar, 7 validar y fijar umbrales, 7 probar. Escalado y remuestreo se ajustan **solo** con datos de entrenamiento.
+- **División temporal, nunca aleatoria**: por fechas de Lima, iguales para todos (#169, 25/11): entrena hasta el 16/11, valida y fija umbrales del 17 al 23/11, y prueba del 24/11 al último día de cada uno (el 30 o el 02/12). Escalado y remuestreo se ajustan **solo** con datos de entrenamiento.
 - Eventos con `origen: prueba` se excluyen; `origen: simulacro` **no** se excluye — son los conjuntos de prueba A y B, nunca se promedian entre sí.
 - Resultados siempre **por participante y por escenario** (media ± desviación entre participantes), nunca solo el promedio global.
 - `evaluar.py` reporta accuracy porque lo pide el profesor, pero **no elige el modelo** — la selección va por FAR/FRR/AUC.
@@ -51,8 +51,9 @@ Predicción de categoría (multiclase) → detección de anomalía por persona. 
 ## Validez de la muestra (M3)
 
 La extracción también lee `calidad.cobertura_diaria` de la PC y guarda `cobertura.parquet`.
-`evaluar_todos` aplica por defecto los 28 días con datos y el 70 % de 30 × 96 ventanas,
-desde el inicio oficial en Lima. Los datasets anteriores deben volver a extraerse;
+`evaluar_todos` aplica por defecto 20 días con datos y el 70 % de las ventanas entre el
+inicio oficial y el último día autorizado (o el corte, si es preliminar), y `cumple_original`
+dice quién cumple 28 días y 70 % de 30 (#169). Los datasets anteriores deben volver a extraerse;
 no se infiere la cobertura a partir de los usos. `--exploratorio` permite los ensayos
 cortos y separa sus archivos; `--codigos` elige los dueños del corte conservando a los
 otros como impostores. Ver `docs/VALIDEZ_PARTICIPANTES_JUAN.md` y el protocolo de congelamiento.

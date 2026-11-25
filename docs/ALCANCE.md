@@ -27,7 +27,7 @@ No incluye iOS, publicación en Google Play ni modificación del funcionamiento 
 
 | Dimensión | Meta del plan |
 |---|---|
-| Muestra | Al menos 18 participantes válidos: 28 días con datos y cobertura individual de al menos 70 %; 3 rangos de edad con al menos 2 personas cada uno. |
+| Muestra | Al menos 18 participantes válidos: 20 días con datos y cobertura individual de al menos 70 % (28 días hasta el 25/11, #169); 3 rangos de edad con al menos 2 personas cada uno. |
 | Captura | Cobertura media de al menos 70 %; batería atribuible a la APK de como máximo 3 % diario. |
 | Modelo | AUC-ROC media de al menos 0,75 en impostores cruzados; rechazo del dueño (FRR) cercano a 5 % en el nivel medio. Reportar también aceptación del impostor (FAR), EER y accuracy. |
 | Evaluación | Separar impostores cruzados y simulacros A/B; división temporal. Reportar el aporte de ubicación con intervalo de confianza de 95 %, cualquiera sea el resultado. |

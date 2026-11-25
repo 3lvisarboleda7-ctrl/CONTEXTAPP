@@ -1,9 +1,11 @@
 """Conjuntos de entrenamiento, validación y prueba de un dueño (PLAN §9.4 y §9.5).
 
-Etiqueta: 0 = el dueño, 1 = otra persona. División temporal por participante,
-contando desde su inicio oficial: de 30 días, 16 entrenan, 7 validan y fijan
-umbrales, y los últimos 7 prueban. Las dos últimas partes son semanas completas,
-para que estén todos los días de la semana. Nunca aleatoria.
+Etiqueta: 0 = el dueño, 1 = otra persona. División temporal por fechas de Lima,
+iguales para todos (acordado en el #169, 25/11): entrena desde el inicio oficial
+de cada uno hasta el 16/11, valida y fija umbrales del 17 al 23/11 (una semana
+completa) y prueba del 24/11 al último día autorizado (el 30 de cada uno o el
+02/12). Con el tope del 02/12, contar 16/7/7 desde el inicio de cada persona
+dejaba sin prueba a quien empezó tarde. Nunca aleatoria.
 
 Tres conjuntos de prueba que se reportan por separado y nunca se promedian:
 - `prueba_cruzados`: eventos reales de los demás en los días de prueba del dueño,
@@ -16,8 +18,8 @@ from datetime import date
 
 import pandas as pd
 
-DIAS_ENTRENAMIENTO = 16
-DIAS_VALIDACION = 7
+FIN_ENTRENAMIENTO = date(2026, 11, 16)
+FIN_VALIDACION = date(2026, 11, 23)
 
 
 def dia_lima(tiempos: pd.Series) -> pd.Series:
@@ -50,17 +52,20 @@ def inicios_recoleccion(
 def asignar_division(
     usos: pd.DataFrame, participantes: pd.DataFrame | None = None
 ) -> pd.Series:
-    """División desde el día oficial; nunca entrenar con datos anteriores a él."""
+    """División por fecha; fuera de su periodo (antes de su día oficial o después
+    de su último día autorizado), nada entra a ningún conjunto."""
     dia = dia_lima(usos["abierta_en"])
     reales = usos["origen"] == "real"
     division = pd.Series("prueba", index=usos.index)
     if not reales.any():
         return division
     inicio = inicios_recoleccion(usos, participantes)
-    dias = (dia - usos["participante_id"].astype(str).map(inicio)).dt.days
-    division[dias < DIAS_ENTRENAMIENTO + DIAS_VALIDACION] = "validacion"
-    division[dias < DIAS_ENTRENAMIENTO] = "entrenamiento"
-    division[dias < 0] = "fuera_de_periodo"
+    inicio_de_cada_uso = usos["participante_id"].astype(str).map(inicio)
+    dias = (dia - inicio_de_cada_uso).dt.days
+    division[dia <= _en_lima(FIN_VALIDACION)] = "validacion"
+    division[dia <= _en_lima(FIN_ENTRENAMIENTO)] = "entrenamiento"
+    division[(dias < 0) | (dias >= DIAS_RECOLECCION)
+             | (dia > _en_lima(TOPE_RECOLECCION))] = "fuera_de_periodo"
     return division
 
 
