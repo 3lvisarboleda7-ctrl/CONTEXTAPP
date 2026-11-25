@@ -199,6 +199,7 @@ El launcher pide **menos de lo que parece**: no bloquea ni modifica otras apps (
 - **Estado al 25/11 (aspecto, S9):** fondo de pantalla, favoritos y reloj.
   - **Fondo del usuario:** lo dibuja el sistema (`LauncherTheme`, `windowShowWallpaper`, y Flutter transparente), sin leerlo ni pedir permisos. Un velo negro al 55 % deja el texto blanco con contraste 4,7 a 1 sobre un fondo blanco.
   - **Favoritos:** hasta 4, con una pulsación larga. Pasan por la misma política que la lista, una crítica oculta tampoco aparece ahí, y se guardan solo en el celular (`BaseLocal.vaciar` se los lleva).
+  - **Inicio limpio y cajón:** la pantalla de inicio muestra la hora, los avisos y los favoritos; deslizar hacia arriba desde cualquier parte (o la flecha) abre todas las apps con el buscador. Atrás, la flecha y volver al inicio lo cierran. Android no deja copiar el orden, las carpetas ni los gestos de la pantalla de inicio del fabricante.
   - **Reloj y fecha:** se actualizan al cambiar el minuto, no cada segundo, por la batería.
   - **Comprobar en el celular:** que se vea el fondo y que el cambio de pantalla de inicio siga funcionando.
 - **Estado al 25/11 (Paso 3, segunda parte):** sombra y pausa (`servicios/proteccion.dart`), con la especificación de `backend/adaptacion/adaptacion_svc/modo.py` y sus mismos casos de prueba.

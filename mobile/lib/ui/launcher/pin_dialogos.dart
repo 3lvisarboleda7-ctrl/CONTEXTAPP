@@ -68,6 +68,8 @@ class _PedirPinState extends State<_PedirPin> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      // Con letra grande y el teclado, el campo quedaría fuera de la pantalla.
+      scrollable: true,
       icon: const Icon(Icons.lock_outline),
       title: Text(widget.titulo),
       content: Column(
@@ -152,6 +154,7 @@ class _CrearPinState extends State<_CrearPin> {
     return PopScope(
       canPop: widget.cancelable,
       child: AlertDialog(
+        scrollable: true,
         icon: const Icon(Icons.pin_outlined),
         title: const Text('PIN del launcher'),
         content: Column(
