@@ -1,3 +1,5 @@
+import uuid
+
 import pandas as pd
 import pytest
 
@@ -36,6 +38,14 @@ def test_quita_el_tramo_de_p02_y_deja_los_bordes():
     assert quedan(t) == [("P02", "25 08:43:27"), ("P02", "25 08:49:35")]
 
 
+def test_de_antes_del_simulacro_solo_quita_el_toque_de_prueba():
+    t = {"usos": usos(
+        ("P02", "2026-11-25 08:41:52"), ("P02", "2026-11-25 08:41:53.247"),
+        ("P02", "2026-11-25 08:41:55"), ("P02", "2026-11-25 08:43:06"),
+    )}
+    assert quedan(t) == [("P02", "25 08:41:52"), ("P02", "25 08:41:55"), ("P02", "25 08:43:06")]
+
+
 def test_la_misma_hora_de_otra_persona_u_otro_dia_se_queda():
     filas = [("P04", "2026-11-25 08:45:00"), ("P02", "2026-11-24 08:45:00"),
              ("P02", "2026-11-26 08:45:00"), ("P02", "2026-11-25 20:45:00")]
@@ -62,11 +72,14 @@ def test_quita_el_simulacro_tecnico_de_p04_y_ningun_otro():
     s = simulacros(
         ("P04", "2026-11-25 00:32:11.906646", "2026-11-25 00:33:24"),
         ("P04", "2026-11-25 00:40:00", "2026-11-25 00:45:00"),
+        ("P04", "2026-11-25 00:32:10", "2026-11-25 00:33:24"),
+        ("P04", "2026-11-25 00:32:13", "2026-11-25 00:33:24"),
         ("P02", "2026-11-25 00:32:11", "2026-11-25 00:33:24"),
         ("P04", "2026-11-26 00:32:11", "2026-11-26 00:33:24"),
     )
     assert quedan({"simulacros": s}, "simulacros", "iniciado_en") == [
-        ("P04", "25 00:40:00"), ("P02", "25 00:32:11"), ("P04", "26 00:32:11")]
+        ("P04", "25 00:40:00"), ("P04", "25 00:32:10"), ("P04", "25 00:32:13"),
+        ("P02", "25 00:32:11"), ("P04", "26 00:32:11")]
 
 
 def test_no_se_confunden_las_dos_listas():
@@ -92,13 +105,15 @@ def test_lo_demas_no_se_toca_ni_se_cambian_las_tablas_de_entrada():
     u = usos(("P02", "2026-11-25 08:45:00"))
     otras = {n: pd.DataFrame({"codigo": ["P02"], "x": [1]}) for n in ("ubicaciones", "movimiento",
                                                                        "sesiones", "cobertura")}
-    s = exclusiones.excluir({"usos": u, **otras})
-    assert len(u) == 1 and s["usos"].empty
+    entrada = {"usos": u, **otras}
+    s = exclusiones.excluir(entrada)
+    assert entrada["usos"] is u and len(u) == 1 and s["usos"].empty
     assert all(s[n] is otras[n] for n in otras)
 
 
 def test_sin_tablas_o_vacias_no_falla():
     assert exclusiones.excluir({}) == {}
+    assert exclusiones.excluir({"usos": pd.DataFrame()})["usos"].empty
     vacia = usos(("P02", "2026-11-25 08:45:00")).iloc[0:0]
     assert exclusiones.excluir({"usos": vacia})["usos"].empty
 
@@ -107,6 +122,22 @@ def test_una_segunda_vez_no_quita_nada_mas():
     t = {"usos": usos(("P02", "2026-11-25 08:45:00"), ("P02", "2026-11-25 09:00:00"))}
     una = exclusiones.excluir(t)
     assert len(exclusiones.excluir(una)["usos"]) == len(una["usos"]) == 1
+
+
+def test_el_indice_queda_seguido():
+    u = usos(("P02", "2026-11-25 08:00:00"), ("P02", "2026-11-25 08:45:00"),
+             ("P02", "2026-11-25 09:00:00"))
+    assert list(exclusiones.excluir({"usos": u})["usos"].index) == [0, 1]
+
+
+@pytest.mark.parametrize(("en_usos", "en_meta"), [(uuid.UUID, str), (str, uuid.UUID)])
+def test_el_identificador_vale_como_uuid_o_como_texto(en_usos, en_meta):
+    quien = "212bb5ec-1590-4d20-9188-000000000000"
+    u = usos(("P02", "2026-11-25 08:45:00")).drop(columns="codigo")
+    u["participante_id"] = pd.Series([en_usos(quien)], dtype="object")
+    meta = pd.DataFrame({"participante_id": pd.Series([en_meta(quien)], dtype="object"),
+                         "codigo": ["P02"]})
+    assert exclusiones.excluir({"usos": u, "participantes": meta})["usos"].empty
 
 
 def test_limpiar_lo_aplica():

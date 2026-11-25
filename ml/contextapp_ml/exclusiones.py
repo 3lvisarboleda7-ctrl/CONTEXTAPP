@@ -39,6 +39,10 @@ class Tramo:
 
 
 USO_INDUCIDO = (
+    # Solo ese toque, de 1 segundo: lo que abrió después, hasta el simulacro, es suyo.
+    Tramo("P02", "2026-11-25 08:41:53", "2026-11-25 08:41:55",
+          "Abrió una app crítica para la misma prueba, antes de iniciar el simulacro (lo confirmó"
+          " el mismo día)"),
     Tramo("P02", "2026-11-25 08:43:28", "2026-11-25 08:49:35",
           "Simulacro de prueba en dev: en recolección quedó como uso real del dueño, que abrió"
           " apps críticas solo para probar (lo confirmó el mismo día)"),
