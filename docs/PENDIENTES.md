@@ -227,7 +227,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 ## Steven
 
 - [x] Revisar `mobile/` de #97. Sin nada urgente. Se corrigió en `main` que la pantalla de estado y el inicio esperaban la respuesta del servidor sin límite: sale con la próxima APK, no antes.
-- [ ] Probar los simulacros contra la `0017` y la `0021`, con Elvis, en dev, antes del 26/11 (#42).
+- [x] Probar los simulacros en dev con un celular (#42): Elvis, 25/11, P05. Inicio y fin llegaron, y lo usado dentro salió con `origen: simulacro`. Falta ver el rechazo fuera de fecha con el aviso nuevo.
 - [ ] Pasos de Samsung y Huawei en la guía, y los 8 paquetes del catálogo por ADB (#40). **Antes del 16/11**: después ya no sirven para esta recolección.
 - [ ] Medir la batería de la APK de recolección (pendiente de S1): 24 h con `dumpsys batterystats`.
 - [x] `Features.kt` y su paridad desde los eventos (M7, #95): los 128 vectores de Juan coinciden (< 1e-4). Falta conectarlo al launcher en S8.
@@ -245,8 +245,9 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
   - [x] El launcher baja `ruta_perfil` de la fila vigente de `modelos`, comprueba `sha256_perfil` y se lo pasa a `Features.kt` (25/11, Elvis).
   - [ ] Probarlo en dev con un paquete LT o LTM publicado y un celular (lo pidió Juan en #172). El modelo de P02 se publica con el identificador de P05 de dev: anotar la equivalencia.
 - [ ] **Antes de publicar los modelos de la prueba de campo, medir la tasa de PIN en las aperturas críticas de validación** (Juan y Elvis). M2 vio un FRR de 14 % a 33 %: con más de 10 % de PIN, nadie sale de la sombra.
+- [x] Resumen de resultados de la prueba de campo: `python -m adaptacion_svc.resultados` (25/11), con el outbox de dev y solo lectura. Falta correrlo con datos: todavía no hay modelo publicado en dev.
 - [ ] Batería de la prueba de campo: medirla **del 03 al 05/12**. La decisión J suponía la app de recolección ya apagada, pero con la `0024` las dos conviven hasta el 02/12.
-- [ ] Poner el día 1 a la cuenta de dev con la que se pruebe un simulacro y **quitarlo al terminar**: con día 1, dev se da por terminada el 02/12 y la app deja de ofrecer la captura en plena prueba de campo.
+- [x] Día 1 de la cuenta de dev para probar un simulacro, puesto y quitado el 25/11 (P05). Si se repite, **quitarlo al terminar**: con día 1, dev se da por terminada el 02/12 y la app deja de ofrecer la captura en plena prueba de campo.
 - [x] El aviso al no poder iniciar un simulacro decía «hace falta internet» con cualquier error, también cuando el servidor contestaba que no (25/11: cuenta de dev sin día 1). Ahora dice el motivo. Sale en dev; en recolección, con la próxima APK.
 - [x] Tratar un `NaN` del modelo como riesgo alto en el launcher (M4).
 - [ ] Revisar en `mobile/` lo del 14/11 (S16): `registro_sesion.dart`, las anotaciones en `sesion_compartida.dart` y la actualización dentro de la app, que en Android vive en `src/dev/` (instala) y `src/recoleccion/` (no hace nada).
