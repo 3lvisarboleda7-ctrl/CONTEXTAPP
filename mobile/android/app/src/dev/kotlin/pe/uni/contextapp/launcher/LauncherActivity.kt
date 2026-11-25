@@ -2,6 +2,7 @@ package pe.uni.contextapp.launcher
 
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import pe.uni.contextapp.canal.CapturaChannel
 
 /**
  * La pantalla de inicio del launcher v2 (PLAN §10). Solo existe en el flavor
@@ -18,5 +19,7 @@ class LauncherActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         LauncherChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        // «Voy a prestar el celular» detiene la captura, y al terminar la devuelve.
+        CapturaChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
     }
 }

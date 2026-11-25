@@ -85,6 +85,8 @@ void main() {
     RegistroSesion.desactivar();
   });
 
+  Future<void> prepararSesion() async {}
+
   Sincronizador sincronizador(Arranque a, ModeloRemoto remoto) {
     final base = BaseLocal(NativeDatabase.memory());
     addTearDown(base.close);
@@ -95,6 +97,7 @@ void main() {
       descargarCatalogo: () async => const Catalogo(apps: {}),
       simulacros: Simulacros(base: base, remoto: _SimulacrosVacios()),
       modeloRemoto: remoto,
+      prepararSesion: prepararSesion,
     );
   }
 
@@ -118,6 +121,7 @@ void main() {
         expect(s.modeloDueno, isNull, reason: 'no hay launcher');
         expect(s.entorno, Entorno.recoleccion);
         expect(s.simulacros, isNotNull);
+        expect(s.prepararSesion, same(prepararSesion));
         expect(RegistroSesion.activo, isFalse, reason: 'sin registro de la sesión');
         RegistroSesion.anotar('no debe salir');
         expect(impresas, isEmpty);

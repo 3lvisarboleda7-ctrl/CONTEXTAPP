@@ -10,14 +10,18 @@ import 'package:uuid/uuid.dart';
 import 'package:uuid/data.dart' show V4Options;
 
 import 'package:contextapp/datos/local/base_local.dart';
+import 'package:contextapp/datos/nativo/captura_nativa.dart';
 import 'package:contextapp/datos/nativo/launcher_nativo.dart';
 import 'package:contextapp/dominio/modelos/catalogo.dart';
 import 'package:contextapp/dominio/modelos/launcher.dart';
 import 'package:contextapp/dominio/modelos/modelo_dueno.dart';
+import 'package:contextapp/dominio/modelos/simulacro.dart';
 import 'package:contextapp/servicios/launcher.dart';
 import 'package:contextapp/servicios/modelo_dueno.dart';
 import 'package:contextapp/servicios/pin_launcher.dart';
+import 'package:contextapp/servicios/proteccion.dart';
 import 'package:contextapp/servicios/registro_riesgo.dart';
+import 'package:contextapp/servicios/simulacros.dart';
 import 'package:contextapp/servicios/sincronizador.dart';
 import 'package:contextapp/ui/launcher/launcher_pantalla.dart';
 
@@ -55,6 +59,10 @@ void main() {
   Object? errorAlCargar;
   Future<void> Function()? alCargar;
   Object? errorAlEvaluar;
+  late List<String> captura;
+  late bool capturaActiva;
+  Object? errorAlPausar;
+  Object? errorAlActivar;
 
   setUp(() {
     base = BaseLocal(NativeDatabase.memory());
@@ -67,6 +75,19 @@ void main() {
     errorAlCargar = null;
     alCargar = null;
     errorAlEvaluar = null;
+    captura = [];
+    capturaActiva = true;
+    errorAlPausar = null;
+    errorAlActivar = null;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel(CapturaNativa.nombreCanal),
+      (llamada) async {
+        captura.add(llamada.method);
+        if (llamada.method == 'pausar' && errorAlPausar != null) throw errorAlPausar!;
+        if (llamada.method == 'activar' && errorAlActivar != null) throw errorAlActivar!;
+        return llamada.method == 'estado' ? {'activa': capturaActiva} : null;
+      },
+    );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel(LauncherNativo.nombreCanal),
       (llamada) async {
@@ -103,9 +124,18 @@ void main() {
 
   tearDown(() => base.close());
 
+  /// Un día anterior con 10 evaluaciones y sin PIN: la protección ya actúa.
+  Future<void> activarProteccion() => base.escribirAjuste(
+    Proteccion.claveDias,
+    jsonEncode({
+      fechaLima(DateTime.now().subtract(const Duration(days: 2))): {'n': 10, 'pin': 0},
+    }),
+  );
+
   /// Lo que deja la sincronización: el catálogo descargado y las críticas
-  /// marcadas solo en el celular.
-  Future<void> guardarCriticas({List<String> locales = const []}) async {
+  /// marcadas solo en el celular. Con [activa], la protección ya actúa.
+  Future<void> guardarCriticas({List<String> locales = const [], bool activa = true}) async {
+    if (activa) await activarProteccion();
     await base.escribirAjuste(
       Sincronizador.claveCatalogo,
       const Catalogo(
@@ -137,6 +167,257 @@ void main() {
     await base.escribirAjuste(ModeloDueno.claveFicha, ficha.aJson());
     return ficha;
   }
+
+  group('modo de la protección', () {
+    late Launcher launcher;
+    late AppDelLauncher yape;
+
+    Future<void> preparar({bool activa = false}) async {
+      await guardarCriticas(activa: activa);
+      await guardarModelo();
+      version = 'v1';
+      launcher = Launcher(base: base);
+      yape = (await launcher.apps()).firstWhere((a) => a.paquete == _yape);
+    }
+
+    Iterable<String> abiertas() => llamadas
+        .where((l) => l.method == 'abrir')
+        .map((l) => (l.arguments as Map)['paquete'] as String);
+    Iterable<MethodCall> evaluadas() => llamadas.where((l) => l.method == 'evaluar');
+    Future<List<Map<String, Object?>>> datos() async => [
+      for (final f in await base.select(base.outbox).get())
+        (jsonDecode(f.sobre) as Map<String, Object?>)['data']! as Map<String, Object?>,
+    ];
+    Future<Object?> contado() async {
+      final texto = await base.leerAjuste(Proteccion.claveDias);
+      return texto == null ? null : (jsonDecode(texto) as Map)[fechaLima(DateTime.now())];
+    }
+
+    for (final n in ['pin', 'oculta']) {
+      test('en sombra evalúa y registra «$n», pero abre', () async {
+        await preparar();
+        nivel = n;
+
+        final apertura = await launcher.abrir(yape);
+
+        expect(apertura.nivel, NivelProteccion.normal);
+        expect(abiertas(), [_yape]);
+        final d = (await datos()).single;
+        expect((d['modo'], d['nivel'], d['accion']), ('sombra', n == 'pin' ? 'medio' : 'alto', 'permitio'));
+        expect(await contado(), {'n': 1, 'pin': 1});
+      });
+
+      test('pausada evalúa, registra y cuenta «$n», pero abre', () async {
+        await preparar(activa: true);
+        await launcher.proteccion.pausar(TipoPausa.pausado);
+        nivel = n;
+
+        expect((await launcher.abrir(yape)).nivel, NivelProteccion.normal);
+
+        expect(abiertas(), [_yape]);
+        expect(((await datos()).single['modo'], (await datos()).single['accion']), ('pausado', 'permitio'));
+        expect(await contado(), {'n': 1, 'pin': 1});
+      });
+    }
+
+    test('activa pide el PIN y lo cuenta; una normal cuenta sin PIN', () async {
+      await preparar(activa: true);
+      nivel = 'pin';
+      expect((await launcher.abrir(yape)).nivel, NivelProteccion.pin);
+      nivel = 'normal';
+      await launcher.abrir(yape);
+
+      expect((await datos()).map((d) => d['modo']), ['activo', 'activo']);
+      expect(await contado(), {'n': 2, 'pin': 1});
+    });
+
+    test('prestado abre sin evaluar, registrar ni contar, también con nivel forzado', () async {
+      await preparar(activa: true);
+      await launcher.proteccion.pausar(TipoPausa.prestado);
+      nivel = 'oculta';
+      llamadas.clear();
+
+      final apertura = await launcher.abrir(yape);
+      await launcher.forzarNivel(NivelProteccion.oculta);
+      await launcher.abrir(yape);
+
+      expect((apertura.nivel, apertura.eventoRiesgoId), (NivelProteccion.normal, null));
+      expect(abiertas(), [_yape, _yape]);
+      expect(evaluadas(), isEmpty);
+      expect(await launcher.ocultas([yape]), isEmpty);
+      expect(await datos(), isEmpty);
+      expect(await contado(), isNull);
+    });
+
+    test('solo activa esconde las críticas; en sombra ni las evalúa', () async {
+      await preparar();
+      nivel = 'oculta';
+      expect(await launcher.ocultas([yape]), isEmpty);
+      expect(evaluadas(), isEmpty);
+
+      await activarProteccion();
+      expect(await launcher.ocultas([yape]), {_yape});
+      await launcher.proteccion.pausar(TipoPausa.pausado);
+      expect(await launcher.ocultas([yape]), isEmpty);
+    });
+
+    test('el nivel forzado actúa también en sombra, y no cuenta ni se envía', () async {
+      await preparar();
+      await launcher.forzarNivel(NivelProteccion.oculta);
+
+      expect((await launcher.abrir(yape)).nivel, NivelProteccion.oculta);
+      expect(await launcher.ocultas([yape]), {_yape});
+      expect(await datos(), isEmpty);
+      expect(await contado(), isNull);
+    });
+
+    test('una falla del modelo en sombra no pide el PIN ni cuenta', () async {
+      await preparar();
+      errorAlCargar = PlatformException(code: 'modelo');
+
+      final apertura = await launcher.abrir(yape);
+
+      expect((apertura.nivel, apertura.falla), (NivelProteccion.normal, false));
+      expect(abiertas(), [_yape]);
+      expect(await contado(), isNull);
+    });
+
+    test('sin modelo del dueño no cuenta: el día 1 empieza con él', () async {
+      await preparar();
+      version = null;
+
+      await launcher.abrir(yape);
+
+      expect(await contado(), isNull);
+      expect((await launcher.proteccion.ahora()).dia, 1);
+    });
+
+    test('lo de un simulacro no cuenta: es de otra persona', () async {
+      await preparar();
+      await base.escribirAjuste(
+        Simulacros.clave,
+        jsonEncode([
+          PeriodoSimulacro(
+            id: 's1',
+            escenario: Escenario.b,
+            inicio: DateTime.now().subtract(const Duration(minutes: 5)),
+          ).aJson(),
+        ]),
+      );
+
+      await launcher.abrir(yape);
+
+      expect(await datos(), hasLength(1));
+      expect(await contado(), isNull);
+    });
+
+    test('«no fui yo» la descuenta; «fui yo» no', () async {
+      await preparar(activa: true);
+      nivel = 'pin';
+      final a = await launcher.abrir(yape);
+      final b = await launcher.abrir(yape);
+      expect(await contado(), {'n': 2, 'pin': 2});
+
+      await launcher.confirmar(a, fuiYo: true);
+      expect(await contado(), {'n': 2, 'pin': 2});
+      await launcher.confirmar(b, fuiYo: false);
+      expect(await contado(), {'n': 1, 'pin': 1});
+    });
+
+    test('«no fui yo» en un simulacro no toca la cuenta', () async {
+      await preparar(activa: true);
+      nivel = 'pin';
+      await launcher.abrir(yape);
+      final antes = await base.leerAjuste(Proteccion.claveDias);
+      await base.escribirAjuste(
+        Simulacros.clave,
+        jsonEncode([
+          PeriodoSimulacro(
+            id: 's1',
+            escenario: Escenario.b,
+            inicio: DateTime.now().subtract(const Duration(minutes: 5)),
+          ).aJson(),
+        ]),
+      );
+
+      final apertura = await launcher.abrir(yape);
+      expect(apertura.eventoRiesgoId, isNotNull);
+      await launcher.confirmar(apertura, fuiYo: false);
+
+      expect(await base.leerAjuste(Proteccion.claveDias), antes);
+    });
+
+    test('el nivel forzado no vale para una no crítica: se abre', () async {
+      await preparar(activa: true);
+      await launcher.forzarNivel(NivelProteccion.pin);
+      final notas = (await launcher.apps()).firstWhere((a) => a.paquete == _notas);
+
+      expect((await launcher.abrir(notas)).nivel, NivelProteccion.normal);
+      expect(abiertas(), [_notas]);
+    });
+
+    test('con el disco lleno el día que se activa, las apps se abren igual', () async {
+      await preparar(activa: true);
+      final notas = (await launcher.apps()).firstWhere((a) => a.paquete == _notas);
+      // El modelo ya está cargado; sin cargarlo se pediría el PIN (falla segura).
+      await launcher.abrir(yape);
+      llamadas.clear();
+      await base.borrarAjuste(Proteccion.claveActivada);
+      await base.customStatement('PRAGMA query_only = ON');
+
+      await launcher.abrir(notas);
+      await launcher.abrir(yape);
+
+      expect(abiertas(), [_notas, _yape]);
+    });
+
+    test('prestado con el disco lleno tampoco evalúa', () async {
+      await preparar(activa: true);
+      await launcher.proteccion.pausar(TipoPausa.prestado);
+      await base.customStatement('PRAGMA query_only = ON');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      await launcher.abrir(yape);
+
+      expect(abiertas(), [_yape]);
+      expect(evaluadas(), isEmpty);
+    });
+
+    test('un historial ilegible protege, abre y envía igual', () async {
+      await preparar();
+      await base.escribirAjuste(Proteccion.claveDias, 'roto');
+      nivel = 'pin';
+
+      final apertura = await launcher.abrir(yape);
+
+      expect(apertura.nivel, NivelProteccion.pin);
+      expect(apertura.contada, isFalse);
+      expect((await datos()).single['modo'], 'activo');
+      await launcher.confirmar(apertura, fuiYo: false);
+      expect(await datos(), hasLength(2));
+    });
+
+    test('al volver al inicio se cierra la pausa vencida; si la captura no arranca, sigue', () async {
+      await preparar();
+      await base.escribirAjuste(
+        Proteccion.clavePausa,
+        jsonEncode({
+          'tipo': 'prestado',
+          'visto': '2026-11-20T15:00:00.000Z',
+          'hasta': '2026-11-21T05:00:00.000Z',
+          'capturaba': true,
+        }),
+      );
+      errorAlActivar = PlatformException(code: 'x');
+      expect(await launcher.apps(), isNotEmpty);
+      expect(await base.leerAjuste(Proteccion.clavePausa), isNotNull);
+
+      errorAlActivar = null;
+      await launcher.apps();
+      expect(captura.last, 'activar');
+      expect(await base.leerAjuste(Proteccion.clavePausa), isNull);
+    });
+  });
 
   group('modelo del dueño', () {
     late Launcher launcher;
@@ -444,6 +725,7 @@ void main() {
     });
 
     test('no abre la app si la política la protege', () async {
+      await activarProteccion();
       nivel = 'pin';
       final launcher = Launcher(base: base);
       final notas = (await launcher.apps()).firstWhere((a) => a.paquete == _notas);
@@ -907,6 +1189,132 @@ void main() {
 
       expect(find.byKey(const Key('app_$_yape')), findsNothing);
       expect(find.byKey(const Key('app_$_notas')), findsOneWidget);
+    });
+
+    Future<void> menu(WidgetTester tester, String texto) async {
+      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(texto));
+      await tester.pumpAndSettle();
+    }
+
+    for (final (texto, aviso, tipo) in [
+      ('Voy a prestar el celular', 'no se calcula ni se anota nada', TipoPausa.prestado),
+      ('Pausar protección', 'Protección pausada', TipoPausa.pausado),
+    ]) {
+      testWidgets('«$texto» pide el PIN, avisa, y se reanuda también con PIN', (tester) async {
+        await tester.runAsync(guardarCriticas);
+        await mostrar(tester);
+        Future<TipoPausa?> pausa() async =>
+            await tester.runAsync<TipoPausa?>(() async => (await Proteccion(base: base).ahora()).pausa);
+
+        await menu(tester, texto);
+        expect(find.textContaining('Hasta la medianoche'), findsOneWidget);
+        await escribirPin(tester, '0000');
+        expect(await pausa(), isNull, reason: 'el PIN fue incorrecto');
+        await escribirPin(tester, '1234');
+        await tester.pumpAndSettle();
+
+        expect(await pausa(), tipo);
+        expect(find.textContaining(aviso), findsOneWidget);
+        expect(captura.contains('pausar'), tipo == TipoPausa.prestado);
+
+        await tester.tap(find.byKey(const Key('menu_launcher')));
+        await tester.pumpAndSettle();
+        expect(find.text(texto), findsNothing);
+        await tester.tap(find.text('Reanudar protección'));
+        await tester.pumpAndSettle();
+        expect(await pausa(), tipo, reason: 'todavía sin PIN');
+        await escribirPin(tester, '1234');
+        await tester.pumpAndSettle();
+
+        expect(await pausa(), isNull);
+        expect(find.byKey(const Key('aviso_proteccion')), findsNothing);
+        expect(captura.contains('activar'), tipo == TipoPausa.prestado);
+      });
+    }
+
+    testWidgets('cancelar el PIN no pausa, no presta ni reanuda', (tester) async {
+      await tester.runAsync(guardarCriticas);
+      await mostrar(tester);
+      Future<TipoPausa?> pausa() =>
+          tester.runAsync<TipoPausa?>(() async => (await Proteccion(base: base).ahora()).pausa);
+
+      for (final texto in ['Voy a prestar el celular', 'Pausar protección']) {
+        await menu(tester, texto);
+        await tester.tap(find.text('Cancelar'));
+        await tester.pumpAndSettle();
+        expect(await pausa(), isNull, reason: texto);
+      }
+      await tester.runAsync(() => Proteccion(base: base).pausar(TipoPausa.prestado));
+      captura.clear();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      await menu(tester, 'Reanudar protección');
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(await pausa(), TipoPausa.prestado);
+      expect(captura.where((m) => m != 'estado'), isEmpty);
+    });
+
+    testWidgets('al pausar o reanudar termina el desbloqueo', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await guardarModelo();
+      });
+      nivel = 'oculta';
+      await mostrar(tester);
+      expect(find.byKey(const Key('app_$_yape')), findsNothing);
+      await menu(tester, 'Desbloquear con PIN');
+      await escribirPin(tester, '1234');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('app_$_yape')), findsOneWidget);
+
+      for (final texto in ['Pausar protección', 'Reanudar protección']) {
+        await menu(tester, texto);
+        await escribirPin(tester, '1234');
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.byKey(const Key('app_$_yape')), findsNothing);
+    });
+
+    testWidgets('si no se puede detener la captura, avisa y no queda prestado', (tester) async {
+      await tester.runAsync(guardarCriticas);
+      errorAlPausar = PlatformException(code: 'x');
+      await mostrar(tester);
+
+      await menu(tester, 'Voy a prestar el celular');
+      await escribirPin(tester, '1234');
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('No se pudo'), findsOneWidget);
+      expect(find.byKey(const Key('aviso_proteccion')), findsNothing);
+    });
+
+    testWidgets('en sombra lo avisa solo si hay modelo del dueño', (tester) async {
+      await tester.runAsync(() => guardarCriticas(activa: false));
+      await mostrar(tester);
+      expect(find.byKey(const Key('aviso_proteccion')), findsNothing);
+    });
+
+    testWidgets('en sombra con modelo: dice el día', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas(activa: false);
+        await guardarModelo();
+      });
+      await mostrar(tester);
+      expect(find.textContaining('En observación (día 1)'), findsOneWidget);
+    });
+
+    testWidgets('activa no avisa nada', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await guardarModelo();
+      });
+      await mostrar(tester);
+      expect(find.byKey(const Key('aviso_proteccion')), findsNothing);
     });
 
     testWidgets('separa las críticas del resto', (tester) async {

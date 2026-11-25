@@ -195,7 +195,15 @@ El launcher pide **menos de lo que parece**: no bloquea ni modifica otras apps (
   - **Cómo decide:** el launcher compara en cada apertura la ficha guardada con la cargada, así que un modelo o unos umbrales nuevos valen sin reiniciarlo. Kotlin (`ModeloDueno.kt`) vuelve a comprobar las huellas; un modelo T recibe las 39 primeras columnas, uno LT las 44 y uno LTM las 49.
   - **Si el modelo no se puede usar** (archivo dañado, ONNX que no carga, recorrido que falla), una crítica **pide el PIN** y dice «No se pudo comprobar si este uso es del dueño». No se envía `riesgo.evaluado`, porque no hay puntaje. Un puntaje que no es número no es una falla: sigue siendo riesgo alto (M4).
   - **Sin modelo publicado** todo sigue igual que antes: el de demostración, nivel normal y nada que enviar.
-  - **Falta:** probarlo en un celular con un modelo publicado en dev, la sombra del día 1 y los dos botones de pausa.
+  - **Falta:** probarlo en un celular con un modelo publicado en dev.
+- **Estado al 25/11 (Paso 3, segunda parte):** sombra y pausa (`servicios/proteccion.dart`), con la especificación de `backend/adaptacion/adaptacion_svc/modo.py` y sus mismos casos de prueba.
+  - **Sombra:** el día 1 es el de la primera evaluación con el modelo del dueño. Se evalúa y se envía con `modo: sombra`, y la app se abre siempre. Se activa al día siguiente del primer día con 5 evaluaciones o más y 10 % o menos de PIN, y queda activa. Los días son de Lima.
+  - **Qué cuenta:** las críticas evaluadas con el modelo del dueño, también en pausa. No cuentan las fallas, el nivel forzado, lo de un simulacro ni lo marcado «No fui yo».
+  - **«Voy a prestar el celular»:** hasta la medianoche de Lima no se evalúa, no se envía y se detiene la captura **de dev**. La app de recolección es otra y se pausa aparte; el diálogo lo dice. **«Pausar protección»:** sigue evaluando con `modo: pausado`, sin actuar. Las dos, y reanudar, piden el PIN.
+  - **El reloj del celular** lo puede cambiar quien lo tenga: que ya se activó queda guardado, y atrasarlo (más de 5 min respecto a lo último que vio el launcher) termina la pausa y no revive una vencida. Un historial ilegible protege.
+  - **El nivel forzado** de pruebas actúa también en sombra: es el plan B de la demo. Prestado, no.
+  - **Comprobar en el celular** (ninguna prueba lo cubre): que los dos botones no fallen con `MissingPluginException`, es decir, que `LauncherActivity` registre `CapturaChannel`.
+  - **Para la prueba de campo hay que activar la captura en ContextApp Dev:** sin ella, la sesión y el contexto que ve el modelo no son los del momento.
 
 **Prueba en el celular.** `connectedDevDebugAndroidTest` desinstala la app al terminar y borra la sesión y lo capturado. Para conservarlos, se instala encima (las dos APK firman con la clave de depuración si no hay `key.properties`) y se lanza a mano:
 
