@@ -1,4 +1,10 @@
-"""Validez de los dueños según PLAN §6.1: 28 días y 70 % de cobertura.
+"""Validez de los dueños (PLAN §6.1, #169): 20 días y 70 % de cobertura.
+
+El periodo de cada persona va de su inicio oficial a su último día autorizado (el
+30, o el 02/12 si llega antes) y, en un corte preliminar, hasta el día anterior
+al corte. Antes del 25/11 eran 28 días y el 70 % de 30 días completos: con el
+tope del 02/12, quien empezó después del 05/11 no podía cumplirla. El informe
+dice también quién cumple esa regla original.
 
 La cobertura proviene de calidad.cobertura_diaria (cualquier evento, por fecha
 de recepción del servidor). No se infiere a partir de aperturas de apps.
@@ -6,15 +12,18 @@ de recepción del servidor). No se infiere a partir de aperturas de apps.
 
 import pandas as pd
 
+from contextapp_ml import conjuntos
+
 ZONA = "America/Lima"
 DIAS_PERIODO = 30
 VENTANAS_DIA = 96
-MIN_DIAS = 28
+MIN_DIAS = 20
+MIN_DIAS_ORIGINAL = 28
 MIN_PORCENTAJE = 70
 COLUMNAS = [
     "participante_id", "codigo", "inicio_ventana", "fin_ventana_exclusivo",
     "dias_con_datos", "ventanas_cubiertas", "ventanas_esperadas", "cobertura",
-    "valido", "motivo",
+    "valido", "motivo", "cumple_original",
 ]
 
 
@@ -53,7 +62,7 @@ def _cobertura(tabla):
     return tabla
 
 
-def participantes(tablas):
+def participantes(tablas, corte=None):
     """Informe por dueño candidato; una persona sin evidencia no se declara válida.
 
     Candidatos: cuentas con usos reales. Los demás participantes siguen
@@ -72,7 +81,9 @@ def participantes(tablas):
             raise ValueError("Hay participantes duplicados en los metadatos")
         por_id = metadatos.set_index("participante_id").to_dict("index")
     cobertura = _cobertura(tablas["cobertura"]) if "cobertura" in tablas else None
-    esperadas = DIAS_PERIODO * VENTANAS_DIA
+    tope = pd.Timestamp(conjuntos.TOPE_RECOLECCION, tz=ZONA) + pd.Timedelta(days=1)
+    if corte is not None:
+        tope = min(tope, pd.Timestamp(corte, tz=ZONA))
     filas = []
     for pid in ids:
         meta = por_id.get(pid, {})
@@ -82,13 +93,16 @@ def participantes(tablas):
             codigo = propios["codigo"].iloc[0]
         inicio = pd.to_datetime(meta.get("inicio_recoleccion"), utc=True)
         fin, dias, ventanas, proporcion = pd.NaT, None, None, None
+        esperadas, original = None, False
         motivos = []
         if inicio is None or pd.isna(inicio):
             inicio = pd.NaT
             motivos.append("sin_inicio_oficial")
         else:
             inicio = inicio.tz_convert(ZONA).normalize()
-            fin = inicio + pd.Timedelta(days=DIAS_PERIODO)
+            # Quien empieza el día del corte o después no tiene ningún día.
+            fin = max(min(inicio + pd.Timedelta(days=DIAS_PERIODO), tope), inicio)
+            esperadas = (fin - inicio).days * VENTANAS_DIA
         if cobertura is None:
             motivos.append("sin_cobertura_exportada")
         elif pd.notna(inicio):
@@ -98,12 +112,14 @@ def participantes(tablas):
             ]
             dias = int((periodo["ventanas"] > 0).sum())
             ventanas = int(periodo["ventanas"].sum())
-            proporcion = ventanas / esperadas
+            proporcion = ventanas / esperadas if esperadas else None
             if dias < MIN_DIAS:
-                motivos.append("menos_de_28_dias")
+                motivos.append(f"menos_de_{MIN_DIAS}_dias")
             # Comparar enteros evita que el redondeo decida el límite del 70 %.
             if ventanas * 100 < MIN_PORCENTAJE * esperadas:
                 motivos.append("cobertura_inferior_70")
+            original = (dias >= MIN_DIAS_ORIGINAL and ventanas * 100
+                        >= MIN_PORCENTAJE * DIAS_PERIODO * VENTANAS_DIA)
         if pd.notna(meta.get("retirado_en")):
             motivos.append("retirado")
         filas.append({
@@ -112,5 +128,6 @@ def participantes(tablas):
             "ventanas_cubiertas": ventanas, "ventanas_esperadas": esperadas,
             "cobertura": proporcion, "valido": not motivos,
             "motivo": ";".join(motivos) if motivos else "cumple",
+            "cumple_original": original and pd.isna(meta.get("retirado_en")),
         })
     return pd.DataFrame(filas, columns=COLUMNAS)

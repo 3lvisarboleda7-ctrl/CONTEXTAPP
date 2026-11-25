@@ -272,3 +272,32 @@ def test_un_ganador_ltm_exporta_el_perfil_de_su_propio_entrenamiento(tmp_path):
     assert contenido != perfil_json(otro)
     m = json.loads((tmp_path / "ltm/modelos/P01/manifiesto.json").read_text(encoding="utf8"))
     assert m["perfil"]["tamanoBytes"] == len(contenido)
+
+
+def test_la_validez_del_pipeline_cuenta_hasta_el_corte(tmp_path):
+    """23 días con 68 ventanas: 70,8 % hasta el corte del 25/11 y 54,3 % de 30 días."""
+    t = tablas(dias=30)
+    t["cobertura"] = t["cobertura"].groupby("participante_id").head(23).assign(ventanas=68)
+    r, s, _ = pipeline.ejecutar(t, tmp_path / "preliminar", corte=date(2026, 11, 25),
+                                commit=COMMIT, codigos=["P01"], algoritmos=("knn",), grupos=("T",))
+    assert s["exportado"].all()
+    informe = pd.read_csv(tmp_path / "preliminar/validez.csv").iloc[0]
+    assert informe["valido"] and not informe["cumple_original"]
+    # El 24/11 es el único día de prueba antes del corte, aunque haya datos después.
+    usos = t["usos"]
+    del_24 = usos[(usos["participante_id"] == PARTICIPANTES[0][0]) & usos["origen"].eq("real")
+                  & (usos["abierta_en"].dt.date == date(2026, 11, 24))]
+    assert r[r["conjunto"] == "prueba_cruzados"].iloc[0]["n_dueno"] == len(del_24) > 0
+    _, s, _ = pipeline.ejecutar(t, tmp_path / "final", corte=date(2026, 12, 3),
+                                commit=COMMIT, codigos=["P01"], algoritmos=("knn",), grupos=("T",))
+    assert s.empty
+
+
+def test_sin_dias_de_entrenamiento_queda_como_incidencia_y_no_rompe(tmp_path):
+    """Quien empezó después del 16/11 no tiene con qué entrenar."""
+    t = tablas()
+    t["participantes"].loc[0, "inicio_recoleccion"] = pd.Timestamp(LUNES + timedelta(days=16))
+    _, s, registro = ejecutar(t, tmp_path / "tarde", exploratorio=True)
+    assert s.empty and registro["modelos_exportados"] == 0
+    etapas = pd.read_csv(tmp_path / "tarde/incidencias.csv")["etapa"].tolist()
+    assert etapas == ["ajuste_validacion", "sin_candidatos"]

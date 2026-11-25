@@ -13,14 +13,16 @@ Uso, con el dataset ya extraído en `ml/datos/`:
 """
 
 import argparse
+from datetime import date
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score, roc_auc_score, roc_curve
 
+from contextapp_ml import conjuntos as particion
 from contextapp_ml import features
-from contextapp_ml.conjuntos import DIAS_ENTRENAMIENTO, armar_conjuntos, inicios_recoleccion
+from contextapp_ml.conjuntos import armar_conjuntos, inicios_recoleccion
 from contextapp_ml.modelos import ALGORITMOS, crear
 from contextapp_ml.paradas import lugares_de
 from contextapp_ml.validez import participantes as informe_validez
@@ -98,7 +100,7 @@ def perfil_del_dueno(
     if propios.empty or puntos.empty:
         return features.PerfilDueno(lugares=(), historial=())
     inicio = inicios_recoleccion(usos, participantes).get(dueno_id, pd.NaT)
-    fin = inicio + pd.Timedelta(days=DIAS_ENTRENAMIENTO)
+    fin = pd.Timestamp(particion.FIN_ENTRENAMIENTO, tz="America/Lima") + pd.Timedelta(days=1)
     puntos = puntos[(puntos["capturado_en"] >= inicio) & (puntos["capturado_en"] < fin)]
     paradas, _ = lugares_de(puntos)
     return features.construir_perfil(paradas, puntos)
@@ -179,14 +181,16 @@ def evaluar_dueno(
 
 def evaluar_todos(
     tablas: dict[str, pd.DataFrame], grupo: str = "LTM", exploratorio: bool = False,
-    codigos: list[str] | None = None, **kw
+    codigos: list[str] | None = None, corte=None, **kw
 ) -> pd.DataFrame:
     """Solo dueños válidos por defecto; exploratorio permite ensayos identificados.
 
     Se conservan las otras cuentas como impostores (PLAN §6.2). La validez
     limita qué dueños entran al reporte y, por tanto, a la media entre personas.
+    Con [corte], la validez se mide hasta el día anterior; las tablas ya vienen
+    recortadas a él (`pipeline._datos_al_corte`).
     """
-    informe = seleccionar_muestra(informe_validez(tablas), codigos)
+    informe = seleccionar_muestra(informe_validez(tablas, corte), codigos)
     ids = informe["participante_id"].tolist()
     if not exploratorio:
         ids = informe.loc[informe["valido"], "participante_id"].tolist()
@@ -248,6 +252,7 @@ def _ubicaciones_vacias() -> pd.DataFrame:
 def main() -> None:
     from contextapp_ml.extraccion import DATOS, leer
     from contextapp_ml.limpieza import limpiar
+    from contextapp_ml.pipeline import _datos_al_corte
 
     parser = argparse.ArgumentParser(description="Evalúa los 6 algoritmos por participante.")
     parser.add_argument("--grupo", choices=list(features.GRUPOS), default="LTM")
@@ -257,12 +262,15 @@ def main() -> None:
                         help="Incluir dueños sin validez; identifica y separa los reportes")
     parser.add_argument("--codigos", nargs="+",
                         help="Dueños del grupo congelado, por código; el resto sigue como impostores")
+    parser.add_argument("--corte", type=date.fromisoformat,
+                        help="Fecha del corte: obligatoria en un corte preliminar (AAAA-MM-DD)")
     args = parser.parse_args()
 
-    tablas = limpiar(leer(args.datos))
-    informe = seleccionar_muestra(informe_validez(tablas), args.codigos)
+    leidas = leer(args.datos)
+    tablas = limpiar(leidas) if args.corte is None else _datos_al_corte(leidas, args.corte)
+    informe = seleccionar_muestra(informe_validez(tablas, args.corte), args.codigos)
     resultados = evaluar_todos(tablas, args.grupo, exploratorio=args.exploratorio,
-                               codigos=args.codigos)
+                               codigos=args.codigos, corte=args.corte)
     args.salida.mkdir(parents=True, exist_ok=True)
     prefijo = "exploratorio_" if args.exploratorio else ""
     # Los UUID no se escriben al informe; se usa el código, como en las métricas.

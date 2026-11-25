@@ -17,7 +17,7 @@ antes de confirmar las fechas de los cortes.
 | 27/11/2026, preliminar | Tanda 2: con lo que tienen hasta el 26/11 | Modelos del equipo para la prueba de campo (29/11 – 05/12) |
 | 03/12/2026 | Todos: la recolección termina el 02/12 (`0024`) | Evaluación definitiva (H1 el 04/12, H2 el 06/12) |
 
-Los preliminares se congelan con `--preliminar`: acepta a quien sigue recolectando, con el día anterior al corte como último, y deja solo lo de antes de las 00:00 de Lima del día del corte, por la hora del celular. Quien empieza el día del corte o después no tiene días y no entra. El reparto de días y la regla de dueño válido con el corte por calendario son decisiones pendientes de Juan (#169).
+Los preliminares se congelan con `--preliminar`: acepta a quien sigue recolectando, con el día anterior al corte como último, y deja solo lo de antes de las 00:00 de Lima del día del corte, por la hora del celular. Quien empieza el día del corte o después no tiene días y no entra. El reparto de días y la regla de dueño válido se acordaron el 25/11 (#169): entrenamiento hasta el 16/11, validación del 17 al 23/11 y prueba del 24/11 en adelante; 20 días con datos y 70 % de las ventanas que cada uno tuvo, informando también la regla original.
 
 ## Cortes del plan 2.3 (hasta el 22/11)
 
@@ -43,7 +43,7 @@ Al 08/11 daba 8 personas: P02, P04 y P11 en la tanda 1; P01, P20, P21 y P22 (úl
 
 Antes de cada corte, confirmar con Elvis la lista de personas, su día oficial,
 su último día y los retiros. En un corte normal, una persona todavía en recolección
-no entra en el grupo congelado aunque ya alcance el mínimo de 28 días y 70 %; en uno
+no entra en el grupo congelado aunque ya alcance el mínimo de días y 70 %; en uno
 preliminar (`--preliminar`) entra con lo que tiene hasta el día anterior al corte.
 
 ## Precondiciones
@@ -113,16 +113,17 @@ grupo antes de evaluar** y pasar su lista con `--codigos`: M3 por sí solo no
 elige quién ya terminó su recolección ni congela el contenido de las bases.
 Se conservan los demás participantes en los datos como impostores cruzados.
 
-## M11: división 16/7/7 y ausencia de fuga
+## M11: división por fechas y ausencia de fuga
 
-Por dueño del grupo: contar desde el día oficial en Lima y comprobar estos
-intervalos de calendario, aunque existan días sin eventos:
+Desde el 25/11 (#169) las fechas son las mismas para todos, en hora de Lima. Hasta
+entonces eran 16/7/7 días desde el día oficial de cada uno. Comprobar estos
+intervalos por dueño del grupo, aunque existan días sin eventos:
 
-| Periodo | Días relativos, empezando en cero |
+| Periodo | Fechas |
 |---|---|
-| Entrenamiento | 0 a 15 |
-| Validación | 16 a 22 |
-| Prueba | 23 a 29 |
+| Entrenamiento | Día oficial de cada uno a 16/11 |
+| Validación | 17/11 a 23/11 |
+| Prueba | 24/11 al último día autorizado (el 30 o el 02/12) |
 
 Registrar cantidad de días y filas por periodo, por dueño y por escenario.
 Comprobar que no entren registros anteriores al inicio; que perfil, escala y

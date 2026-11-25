@@ -3,7 +3,18 @@
 Juan Medina — 07/11/2026. Implementa el criterio de PLAN §6.1 para los dueños
 que entran al informe y a la media entre participantes.
 
-## Criterio aplicado
+## Regla vigente desde el 25/11 (#169)
+
+- Al menos **20 días con datos**, en vez de 28.
+- Al menos **70 % de las ventanas entre el inicio oficial y el último día autorizado** de cada
+  persona: su día 30 o el 02/12, lo que llegue primero. En un corte preliminar, hasta el día
+  anterior al corte, para no contar como perdidos los días que todavía no llegan.
+- El informe agrega `cumple_original`: quién cumple la regla de abajo, sin cambiarla.
+
+Lo demás sigue igual. Con el tope del 02/12, la regla original solo la puede cumplir quien
+empezó hasta el 05/11.
+
+## Criterio original (07/11)
 
 - Al menos **28 fechas locales con datos** en los 30 días oficiales.
 - Al menos **70 % de las 2.880 ventanas esperadas** (30 × 96 ventanas de 15 min).

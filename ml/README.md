@@ -21,7 +21,7 @@ ml/
 │   ├── paridad_features.py # eventos sintéticos → variables para Features.kt (#95)
 │   ├── paradas.py         # paradas (65 m, ≥ 5 min), DBSCAN, casa y trabajo
 │   ├── features.py        # variables T, L, M — NUNCA la identidad de la app
-│   ├── validez.py         # dueños válidos: 28 días y 70 % de cobertura (M3)
+│   ├── validez.py         # dueños válidos: 20 días y 70 % de cobertura (M3, #169)
 │   ├── conjuntos.py       # impostores cruzados filtrados, simulacros A y B
 │   ├── modelos.py         # LR, árbol/RF, MLP, kNN, IForest, autoencoder
 │   ├── evaluar.py         # FAR, FRR, EER, AUC-ROC, AUC-PR, accuracy
@@ -57,8 +57,11 @@ Implementados: `extraccion`, `limpieza`, `paradas`, `features`, `conjuntos`, `mo
 
 ### Muestra válida (M3)
 
-Por defecto, `evaluar_todos` solo reporta dueños con 28 días con datos y al
-menos 70 % de las ventanas de los 30 días oficiales. La extracción añade
+Por defecto, `evaluar_todos` solo reporta dueños con 20 días con datos y al
+menos 70 % de las ventanas entre su inicio oficial y su último día autorizado (el 30,
+o el 02/12 si llega antes; en un corte preliminar, hasta el día anterior al corte). El
+informe dice también quién cumple la regla original, 28 días y 70 % de 30 días
+(`cumple_original`, #169). La extracción añade
 `calidad.cobertura_diaria` de la PC y guarda `cobertura.parquet`. Hace falta
 volver a extraer para incluirla; sin evidencia no se declara validez.
 `--exploratorio` conserva los ensayos técnicos y los identifica en archivos
@@ -69,7 +72,7 @@ como impostores. [Criterios y límites](../docs/VALIDEZ_PARTICIPANTES_JUAN.md).
 ### Entrenar y medir
 
 ```powershell
-uv run python -m contextapp_ml.evaluar --grupo LTM   # también T y LT, para la ablación H1
+uv run python -m contextapp_ml.evaluar --grupo LTM   # también T y LT, para la ablación H1; en un corte preliminar, --corte AAAA-MM-DD (cuadernos: CONTEXTAPP_CORTE)
 ```
 
 Por participante: entrena los 7 modelos (regresión logística, árbol, bosque, MLP, *k* vecinos, Isolation Forest, autoencoder), fija los umbrales con sus días de validación (percentiles 95 y 99 de sus propios puntajes) y mide cada conjunto de prueba por separado. Escribe `ml/reportes/metricas_<grupo>.csv` (una fila por participante, algoritmo y conjunto, identificado por su código `Pxx`, nunca por su UUID) y `resumen_<grupo>.csv` (media ± desviación entre participantes). Un conjunto sin eventos de otra persona (por ejemplo, nadie hizo un simulacro B) no se reporta.
@@ -113,7 +116,7 @@ Estado y limitaciones locales: [ENTREGA_JUAN.md](../docs/apoyo/ENTREGA_JUAN.md#e
 - **Si dueño e impostor se comportan igual, el AUC tiene que rondar 0,5.** Lo comprueba `tests/test_controles.py` con el pipeline completo: fuera de ahí hay una fuga, no un buen modelo. Tiene que seguir pasando después de tocar `conjuntos.py`, `features.py` o `evaluar.py`. Los hallazgos de estas pruebas están en [docs/HALLAZGOS.md](../docs/HALLAZGOS.md).
 - **Los datos reales nunca entran a git.** Van en `ml/datos/`. Con 20+ participantes y coordenadas, un parquet subido por error es una brecha de datos personales (Ley 29733), no un descuido.
 - **Ninguna variable usa la identidad de la app** (paquete ni *hash*). Si se usara, un impostor cruzado se delataría solo por tener apps distintas y el modelo aprendería a reconocer *otro celular*, no *otra persona* ([PLAN §9.2](../docs/PLAN.md#92-variables)).
-- **División temporal, nunca aleatoria:** de 30 días, 16 entrenar, 7 validar y fijar umbrales, 7 probar. Lo anterior al día 1 de cada participante se quita al limpiar (`recortar_al_inicio`). La escala de variables y el remuestreo se ajustan **solo** con los datos de entrenamiento.
+- **División temporal, nunca aleatoria:** por fechas de Lima, iguales para todos (#169, 25/11): entrena hasta el 16/11, valida y fija umbrales del 17 al 23/11, y prueba del 24/11 al último día de cada uno (el 30 o el 02/12). Lo anterior al día 1 de cada participante se quita al limpiar (`recortar_al_inicio`). La escala de variables y el remuestreo se ajustan **solo** con los datos de entrenamiento.
 - Los eventos con `origen: prueba` se excluyen. Los de `origen: simulacro` **no**: son los conjuntos de prueba A y B, pero solo los de un simulacro válido (`simulacros_validos` en `conjuntos.py`): cerrado, de hasta 60 min (el tope de la app) y empezado entre el día 24 y el 30 de su dueño, la ventana que exige la `0021`. No es idéntica: la `0021` mira la hora del servidor y `ml/` la de `iniciado_en`, que es la del celular (el servidor le tolera hasta 1 h de diferencia). Un reloj atrasado cerca de la medianoche puede dejar fuera un simulacro bueno, nunca meter uno inválido. Los que se abrieron antes, probando la app (S13), quedan fuera.
 - Todo resultado se reporta **por participante y por escenario**, con media ± desviación entre participantes. Nunca solo el promedio.
 - La *accuracy* se reporta porque la pide el profesor, pero **no elige el modelo** ([PLAN §9.6](../docs/PLAN.md#96-métricas)).

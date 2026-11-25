@@ -51,7 +51,7 @@ def variante(preparados, movimiento):
 def comparar(tablas, *, corte, codigos=None, exploratorio=False, algoritmos=ALGORITMOS):
     """Reentrena cada alternativa por separado; calibra solo con validación."""
     tablas = _datos_al_corte(tablas, corte)
-    informe = seleccionar(participantes(tablas), codigos)
+    informe = seleccionar(participantes(tablas, corte), codigos)
     if not exploratorio:
         informe = informe[informe["valido"]]
     filas = []
