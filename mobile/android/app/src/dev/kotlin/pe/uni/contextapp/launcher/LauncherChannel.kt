@@ -56,6 +56,17 @@ class LauncherChannel(private val activity: Activity, messenger: BinaryMessenger
                 activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                 resultado.success(null)
             }
+            // En el hilo del motor: una apertura posterior lo espera.
+            "cargarModelo" -> hiloMotor.execute {
+                MotorLauncher.atenderCarga(
+                    cargar = { motor.cargar(llamada.arguments as Map<*, *>?) },
+                    exito = { principal.post { resultado.success(null) } },
+                    error = {
+                        Log.e(MotorLauncher.ETIQUETA, "No se pudo cargar el modelo del dueño ($it)")
+                        principal.post { resultado.error("modelo", it, null) }
+                    },
+                )
+            }
             // Captura al día y modelo: fuera del hilo principal.
             "evaluar" -> {
                 val args = llamada.arguments as Map<*, *>

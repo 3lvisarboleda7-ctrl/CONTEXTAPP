@@ -27,7 +27,14 @@ class EvaluacionLauncher {
     this.latitud,
     this.longitud,
     this.latenciaMs = 0,
+    this.falla = false,
   });
+
+  /// Hay un modelo del dueño y no se pudo usar (archivo dañado, ONNX que no
+  /// carga, captura que falla). Se pide el PIN: abrir dejaría pasar a cualquiera
+  /// justo cuando algo falla, y ocultar castigaría al dueño por un error técnico.
+  /// Sin versión: no hay puntaje que enviar.
+  static const conFalla = EvaluacionLauncher(nivel: NivelProteccion.pin, falla: true);
 
   factory EvaluacionLauncher.desdeMapa(Map<Object?, Object?> m) => EvaluacionLauncher(
     nivel: NivelProteccion.desdeNombre(m['nivel']! as String),
@@ -38,6 +45,7 @@ class EvaluacionLauncher {
     latitud: (m['latitud'] as num?)?.toDouble(),
     longitud: (m['longitud'] as num?)?.toDouble(),
     latenciaMs: (m['latenciaMs'] as num?)?.toInt() ?? 0,
+    falla: m['falla'] as bool? ?? false,
   );
 
   final NivelProteccion nivel;
@@ -53,16 +61,22 @@ class EvaluacionLauncher {
   final double? latitud;
   final double? longitud;
   final int latenciaMs;
+
+  /// No se pudo evaluar con el modelo del dueño ([conFalla]).
+  final bool falla;
 }
 
 /// Una apertura ya decidida. [eventoRiesgoId] es el del `riesgo.evaluado` que
 /// se envió, o nulo si no se envió nada: sin él no hay «fui yo» que responder.
 class Apertura {
-  const Apertura(this.nivel, {this.eventoRiesgoId, this.evaluadaEn});
+  const Apertura(this.nivel, {this.eventoRiesgoId, this.evaluadaEn, this.falla = false});
 
   final NivelProteccion nivel;
   final String? eventoRiesgoId;
   final DateTime? evaluadaEn;
+
+  /// Se pide el PIN porque el modelo falló, no porque el uso parezca ajeno.
+  final bool falla;
 }
 
 /// Una app en la pantalla del launcher.

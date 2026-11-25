@@ -139,7 +139,7 @@ class MotorLauncherTest {
         assertEquals(
             mapOf(
                 "nivel" to "pin", "puntaje" to null, "modeloVersion" to "v3", "categoria" to "banca",
-                "actividad" to "a_pie", "latitud" to -12.1, "longitud" to -77.1, "latenciaMs" to 4L,
+                "actividad" to "a_pie", "latitud" to -12.1, "longitud" to -77.1, "latenciaMs" to 4L, "falla" to false,
             ),
             e.aMapa(),
         )
@@ -249,6 +249,102 @@ class MotorLauncherTest {
         assertEquals(MotorLauncher.SIN_MODELO.aMapa(), fallida)
         assertNull(fallida["modeloVersion"])
         assertEquals("normal", fallida["nivel"])
+    }
+
+    private val perfilAqui = Features.PerfilDueno(
+        listOf(Features.Lugar(-12.0464, -77.0428, listOf(1.0, 1.0, 1.0, 1.0))), listOf(-12.0464 to -77.0428),
+    )
+
+    private fun dueno(puntaje: Double, perfil: Features.PerfilDueno = perfilAqui, vistas: MutableList<FloatArray> = mutableListOf()) =
+        ModeloDueno("id-1", "v7", Umbrales(1.0, 2.0), perfil, 49, { vistas += it; puntaje })
+
+    @Test
+    fun `con el modelo del dueno decide con sus umbrales, su perfil y su version`() {
+        val vistas = mutableListOf<FloatArray>()
+        fun nivel(puntaje: Double) = MotorLauncher.calcular(pedido, momento, dueno(puntaje, vistas = vistas)) { error("no es el de demostración") }
+
+        assertEquals(NivelProteccion.NORMAL, nivel(1.0).nivel)
+        assertEquals(NivelProteccion.PIN, nivel(1.5).nivel)
+        assertEquals(NivelProteccion.OCULTA, nivel(2.5).nivel)
+        // M4: lo que no es un número es riesgo alto, y sí se envía (con su versión).
+        val sinNumero = nivel(Double.NaN)
+        assertEquals(NivelProteccion.OCULTA, sinNumero.nivel)
+        assertEquals("v7", sinNumero.modeloVersion)
+        assertFalse(sinNumero.falla)
+        assertEquals(1.5, nivel(1.5).puntaje!!, 0.0)
+
+        // Con el perfil del dueño, este lugar es habitual; con el vacío no lo sería.
+        val columna = Features.NOMBRES.indexOf("en_lugar_habitual")
+        assertEquals(1f, vistas.first()[columna])
+        val sinPerfil = mutableListOf<FloatArray>()
+        MotorLauncher.calcular(pedido, momento, dueno(0.0, Features.PerfilDueno(emptyList(), emptyList()), sinPerfil)) { 0.0 }
+        assertEquals(0f, sinPerfil.single()[columna])
+    }
+
+    @Test
+    fun `el recorrido usa el modelo del dueno solo si es el que pide Dart`() {
+        fun recorrer(id: String?) = MotorLauncher.recorrer(
+            pedido.copy(modeloId = id), capturar = {}, leer = { momento }, modelo = { 9.0 }, cargado = dueno(1.5),
+        )
+
+        assertEquals(NivelProteccion.PIN, recorrer("id-1").nivel)
+        assertEquals("v7", recorrer("id-1").modeloVersion)
+        // Sin id, el de demostración: no decide ni se envía.
+        assertEquals(NivelProteccion.NORMAL, recorrer(null).nivel)
+        assertNull(recorrer(null).modeloVersion)
+        assertEquals(9.0, recorrer(null).puntaje!!, 0.0)
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) { recorrer("id-2") }
+    }
+
+    @Test
+    fun `se evalua con el modelo que pide Dart o no se evalua`() {
+        val cargado = dueno(0.0)
+        val conId = MotorLauncher.Pedido.desde(mapOf("paquete" to yape, "critica" to true, "modeloId" to "id-1"))
+
+        assertEquals("id-1", conId.modeloId)
+        assertEquals(cargado, MotorLauncher.elegir(conId, cargado))
+        // Sin id, el de demostración aunque haya uno cargado.
+        assertNull(MotorLauncher.elegir(pedido, cargado))
+        for (otro in listOf(null, dueno(0.0).let { ModeloDueno("id-2", "v7", it.umbrales, perfilAqui, 49, { 0.0 }) })) {
+            org.junit.Assert.assertThrows(IllegalStateException::class.java) { MotorLauncher.elegir(conId, otro) }
+        }
+    }
+
+    @Test
+    fun `con modelo del dueno una falla pide el PIN y no tiene que enviar`() {
+        val args = mapOf("paquete" to yape, "critica" to true, "modeloId" to "id-1")
+        for (fallo in listOf(IllegalStateException("x"), UnsatisfiedLinkError("libonnxruntime"))) {
+            val r = MotorLauncher.atender(args) { throw fallo }
+            assertEquals("pin", r["nivel"])
+            assertEquals(true, r["falla"])
+            assertNull(r["modeloVersion"])
+            assertNull(r["puntaje"])
+        }
+        // También si lo que está mal es el pedido.
+        assertEquals("pin", MotorLauncher.atender(args - "paquete") { MotorLauncher.SIN_MODELO }["nivel"])
+        // Una no crítica se abre siempre, y sin modelo no hay nada que proteger.
+        assertEquals("normal", MotorLauncher.atender(args + ("critica" to false)) { throw IllegalStateException("x") }["nivel"])
+        assertEquals("normal", MotorLauncher.atender(args - "modeloId") { throw IllegalStateException("x") }["nivel"])
+    }
+
+    @Test
+    fun `cargar el modelo responde exito solo si se cargo, y el error no lleva el mensaje`() {
+        val respuestas = mutableListOf<String>()
+        fun atender(cargar: () -> Unit) =
+            MotorLauncher.atenderCarga(cargar, exito = { respuestas += "exito" }, error = { respuestas += it })
+
+        atender {}
+        atender { throw IllegalStateException("-12.0464, -77.0428") }
+        atender { throw UnsatisfiedLinkError("libonnxruntime") }
+
+        assertEquals(listOf("exito", "IllegalStateException", "UnsatisfiedLinkError"), respuestas)
+    }
+
+    @Test
+    fun `intentar devuelve lo que fallo`() {
+        assertNull(MotorLauncher.intentar {})
+        assertEquals("x", MotorLauncher.intentar { throw IllegalStateException("x") }!!.message)
+        assertEquals("y", MotorLauncher.intentar { throw UnsatisfiedLinkError("y") }!!.message)
     }
 
     @Test

@@ -85,7 +85,7 @@ class InferenciaTest(private val algoritmo: String) {
         val modelo = contexto.assets.open(referencia.getString("archivo")).use { it.readBytes() }
         modelo[modelo.size - 1] = (modelo.last() + 1).toByte()
         assertThrows(IllegalArgumentException::class.java) {
-            Inferencia(modelo, referencia.getString("sha256")).close()
+            Inferencia(modelo, referencia.getString("sha256"), Inferencia.VARIABLES).close()
         }
     }
 }

@@ -3,9 +3,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config.dart';
 import '../core/entorno.dart';
+import '../datos/local/base_local.dart';
+import '../datos/nativo/captura_nativa.dart';
+import '../datos/remoto/modelo_remoto.dart';
+import '../datos/remoto/publicador_eventos.dart';
 import '../datos/remoto/registro_sesion.dart';
 import '../datos/remoto/sesion_compartida.dart';
+import '../dominio/modelos/catalogo.dart';
 import '../servicios/actualizacion_en_app.dart';
+import '../servicios/modelo_dueno.dart';
+import '../servicios/simulacros.dart';
+import '../servicios/sincronizador.dart';
 
 /// `Supabase.initialize` con los parámetros que usa la app; se reemplaza en
 /// las pruebas para ver qué recibe.
@@ -28,7 +36,15 @@ Future<void> _inicializarDeVerdad({
 /// `app.dart` y `segundo_plano.dart` para poder probar que la APK de los
 /// participantes (recolección) no activa nada de esto.
 class Arranque {
-  const Arranque._({required this.conPantalla, this.httpClient, this.actualizarEnApp});
+  const Arranque._({
+    required this.entorno,
+    required this.conPantalla,
+    this.httpClient,
+    this.actualizarEnApp,
+    this.bajaModelo = false,
+  });
+
+  final Entorno entorno;
 
   /// La app con su interfaz, o el motor sin pantalla del worker.
   final bool conPantalla;
@@ -38,6 +54,33 @@ class Arranque {
 
   /// Nulo: «Actualizar» abre la APK en el navegador.
   final ActualizacionEnApp? actualizarEnApp;
+
+  /// Si cada sincronización baja el modelo del dueño. Solo en dev, que es donde
+  /// hay launcher.
+  final bool bajaModelo;
+
+  /// El de los dos motores, armado en un solo lugar: el worker es el que
+  /// sincroniza casi siempre, y que le falte algo que la app sí tiene no da error.
+  Sincronizador sincronizador({
+    required BaseLocal base,
+    required CapturaNativa captura,
+    required PublicadorEventos publicador,
+    required Future<Catalogo> Function() descargarCatalogo,
+    required Simulacros simulacros,
+    Future<void> Function()? prepararSesion,
+    ModeloRemoto? modeloRemoto,
+  }) => Sincronizador(
+    base: base,
+    captura: captura,
+    publicador: publicador,
+    descargarCatalogo: descargarCatalogo,
+    entorno: entorno,
+    prepararSesion: prepararSesion,
+    simulacros: simulacros,
+    modeloDueno: bajaModelo
+        ? () => ModeloDueno(base: base, remoto: modeloRemoto ?? ModeloSupabase()).alDia()
+        : null,
+  );
 
   /// La app con su interfaz (`app.dart`).
   factory Arranque.pantalla(Entorno entorno) => Arranque._para(entorno, conPantalla: true);
@@ -50,12 +93,14 @@ class Arranque {
   /// (el permiso de instalar solo está en `src/dev/AndroidManifest.xml`).
   /// El motor de segundo plano no muestra nada, así que no actualiza.
   factory Arranque._para(Entorno entorno, {required bool conPantalla}) {
-    if (entorno != Entorno.dev) return Arranque._(conPantalla: conPantalla);
+    if (entorno != Entorno.dev) return Arranque._(entorno: entorno, conPantalla: conPantalla);
     RegistroSesion.activar(conPantalla ? 'pantalla' : 'segundo plano');
     return Arranque._(
+      entorno: entorno,
       conPantalla: conPantalla,
       httpClient: ClienteConRegistro(),
       actualizarEnApp: conPantalla ? ActualizacionEnApp.nativa() : null,
+      bajaModelo: true,
     );
   }
 

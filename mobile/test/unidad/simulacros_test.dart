@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, AuthRetryableFetchException, PostgrestException;
 
 import 'package:contextapp/core/entorno.dart';
 import 'package:contextapp/datos/local/base_local.dart';
@@ -12,6 +16,7 @@ import 'package:contextapp/dominio/eventos/conversor.dart';
 import 'package:contextapp/dominio/modelos/catalogo.dart';
 import 'package:contextapp/dominio/modelos/simulacro.dart';
 import 'package:contextapp/servicios/simulacros.dart';
+import 'package:contextapp/ui/simulacro/seccion_simulacro.dart';
 
 class RemotoFalso implements SimulacrosRemoto {
   final abiertos = <String, String>{};
@@ -167,4 +172,64 @@ void main() {
       expect(leido.fin!.isAtSameMomentAs(periodo.fin!), isTrue);
     });
   });
+
+  test('si no se abre, dice por qué: internet solo cuando el servidor no contestó', () {
+    PostgrestException rechazo({String? hint, String? code}) =>
+        PostgrestException(message: 'x', hint: hint, code: code ?? 'P0001');
+
+    expect(porQueNoSeInicio(const SocketException('x')), contains('internet'));
+    expect(porQueNoSeInicio(TimeoutException('x')), contains('internet'));
+    // Sesión vencida y sin red: gotrue no pudo renovarla, no hay que volver a entrar.
+    expect(porQueNoSeInicio(AuthRetryableFetchException(message: 'x')), contains('internet'));
+    final delServidor = {
+      rechazo(hint: 'fuera_de_ventana_simulacros'): 'días de simulacros',
+      rechazo(hint: 'sin_consentimiento'): 'consentimiento',
+      rechazo(hint: 'participante_retirado'): 'se retiró',
+      rechazo(hint: 'sobre_invalido'): 'hora del celular',
+      rechazo(code: '23505'): 'ya hay un simulacro',
+      rechazo(): 'no lo aceptó',
+      const AuthException('x'): 'volver a entrar',
+    };
+    for (final MapEntry(key: error, value: texto) in delServidor.entries) {
+      expect(porQueNoSeInicio(error), allOf(contains(texto), isNot(contains('internet'))));
+    }
+  });
+
+  testWidgets('el motivo del rechazo llega a la pantalla', (tester) async {
+    final rechaza = _RemotoQueRechaza();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SeccionSimulacro(
+            simulacros: Simulacros(base: base, remoto: rechaza),
+            enCurso: null,
+            alCambiar: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('iniciar_simulacro')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('escenario_B')));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+
+    expect(rechaza.veces, 1);
+    expect(find.textContaining('días de simulacros'), findsOneWidget);
+    expect(find.textContaining('internet'), findsNothing);
+  });
+}
+
+class _RemotoQueRechaza implements SimulacrosRemoto {
+  var veces = 0;
+
+  @override
+  Future<String> abrir({required String escenario, required DateTime inicio}) async {
+    veces++;
+    throw const PostgrestException(message: 'x', hint: 'fuera_de_ventana_simulacros', code: 'P0001');
+  }
+
+  @override
+  Future<void> cerrar({required String id, required DateTime fin}) async {}
 }

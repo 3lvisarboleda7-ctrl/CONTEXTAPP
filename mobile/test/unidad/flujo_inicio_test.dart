@@ -83,6 +83,7 @@ Future<void> _flujo(
           publicador: PublicadorEventos(base: base, enviar: (_) async {}),
           descargarCatalogo: () async => const Catalogo(apps: {}),
           entorno: Entorno.dev,
+          modeloDueno: null,
         ),
         privacidad: Privacidad(participantes: participantes, captura: CapturaNativa(), base: base),
       ),

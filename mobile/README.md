@@ -186,6 +186,17 @@ El launcher pide **menos de lo que parece**: no bloquea ni modifica otras apps (
   - **«¿Fuiste tú?»:** después de un PIN correcto, si se envió la evaluación, la pantalla pregunta antes de abrir la app. «Fui yo» o «No fui yo» dejan un `riesgo.confirmado` con los segundos hasta responder. Si se cierra sin responder, no se envía nada.
   - **El modo** sale siempre `activo` por ahora. `sombra` (día 1) y `pausado` (los dos botones de la decisión L) llegan con el Paso 3.
 
+- **Estado al 25/11 (Paso 3, primera parte):** el modelo del dueño (#172). El launcher pasa a Elvis.
+  - **De dónde sale:** cada sincronización de dev (`ModeloDueno.alDia`, al final, después de enviar) lee la fila vigente de `modelos` y baja el ONNX y el perfil de su carpeta del bucket. Comprueba los dos `sha256` y los guarda en `ajustes`, en una transacción.
+    - Si algo no cuadra, se queda el anterior y se reintenta en la próxima sincronización.
+    - Una recalibración (mismos archivos, otros umbrales) no los vuelve a bajar.
+    - `BaseLocal.vaciar` se los lleva al retirarse o cerrar la sesión: el perfil son coordenadas.
+    - En la APK de recolección no se baja nada (`Arranque.sincronizador` deja `modeloDueno` nulo).
+  - **Cómo decide:** el launcher compara en cada apertura la ficha guardada con la cargada, así que un modelo o unos umbrales nuevos valen sin reiniciarlo. Kotlin (`ModeloDueno.kt`) vuelve a comprobar las huellas; un modelo T recibe las 39 primeras columnas, uno LT las 44 y uno LTM las 49.
+  - **Si el modelo no se puede usar** (archivo dañado, ONNX que no carga, recorrido que falla), una crítica **pide el PIN** y dice «No se pudo comprobar si este uso es del dueño». No se envía `riesgo.evaluado`, porque no hay puntaje. Un puntaje que no es número no es una falla: sigue siendo riesgo alto (M4).
+  - **Sin modelo publicado** todo sigue igual que antes: el de demostración, nivel normal y nada que enviar.
+  - **Falta:** probarlo en un celular con un modelo publicado en dev, la sombra del día 1 y los dos botones de pausa.
+
 **Prueba en el celular.** `connectedDevDebugAndroidTest` desinstala la app al terminar y borra la sesión y lo capturado. Para conservarlos, se instala encima (las dos APK firman con la clave de depuración si no hay `key.properties`) y se lanza a mano:
 
 ```bash

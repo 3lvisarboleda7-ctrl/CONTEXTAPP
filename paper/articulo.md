@@ -120,7 +120,9 @@ El mejor modelo de cada participante se exportó a ONNX y se ejecutó en el celu
 - **medio:** pide un PIN propio;
 - **alto:** oculta las apps críticas.
 
-La prueba de campo duró 5 días con voluntarios: el día 1 solo observa, y desde el día 2 actúa si la tasa de PIN del día 1 no pasó del 10 %.
+Si el modelo no se puede ejecutar, la app crítica pide el PIN.
+
+[PENDIENTE: confirmar al terminar.] La prueba de campo dura 7 días (29/11 al 05/12) con los tres integrantes del equipo: el día 1 solo observa, y cada uno se activa al día siguiente del primer día con 5 evaluaciones o más en que la tasa de PIN no pasó del 10 %. Como los participantes son los autores, el FRR se reporta por persona y no se generaliza.
 
 ## 4. Resultados
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../core/entorno.dart';
 import '../datos/local/base_local.dart';
@@ -9,6 +10,7 @@ import '../datos/nativo/captura_nativa.dart';
 import '../datos/remoto/publicador_eventos.dart';
 import '../dominio/eventos/conversor.dart';
 import '../dominio/modelos/catalogo.dart';
+import 'modelo_dueno.dart' show ModeloInvalido;
 import 'simulacros.dart';
 
 /// Buffer nativo → outbox → Supabase. Lo usan la app abierta y el worker de
@@ -23,6 +25,7 @@ class Sincronizador {
     required this.entorno,
     this.prepararSesion,
     this.simulacros,
+    required this.modeloDueno,
   });
 
   final BaseLocal base;
@@ -37,6 +40,11 @@ class Sincronizador {
   /// Para cerrar en Supabase el simulacro que llegó al tope aunque nadie abra
   /// la app. Sin él, los periodos se leen igual de la base local.
   final Simulacros? simulacros;
+
+  /// Baja el modelo del dueño para el launcher (`ModeloDueno.alDia`). Solo en
+  /// dev: nulo en la APK de los participantes, que no trae launcher. Obligatorio
+  /// a propósito: olvidarlo en uno de los dos motores no daría ningún error.
+  final Future<void> Function()? modeloDueno;
 
   static const claveSal = 'sal_hash';
   static const claveCatalogo = 'catalogo';
@@ -94,7 +102,19 @@ class Sincronizador {
     } else if (resultado.enviados > 0) {
       await base.escribirAjuste(claveUltimoEnvio, DateTime.now().toUtc().toIso8601String());
     }
+    // Al final: lo capturado ya salió, y una descarga lenta o fallida no lo frena.
+    if (!resultado.retirado) await _bajarModelo();
     return resultado;
+  }
+
+  Future<void> _bajarModelo() async {
+    try {
+      await modeloDueno?.call();
+    } catch (e) {
+      // Se queda el que había, y la próxima sincronización lo reintenta. Solo el
+      // tipo del error: el mensaje puede llevar la ruta con el id del participante.
+      debugPrint('No se pudo actualizar el modelo del dueño (${e is ModeloInvalido ? e : e.runtimeType})');
+    }
   }
 
   /// Pasa del buffer nativo al outbox, en lotes. Cada lote se guarda en una

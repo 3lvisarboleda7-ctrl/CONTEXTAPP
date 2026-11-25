@@ -98,6 +98,7 @@ void main() {
       apps: {'com.whatsapp': AppCatalogo(categoria: 'mensajeria', esCritica: false)},
     ),
     entorno: Entorno.recoleccion,
+    modeloDueno: null,
   );
 
   group('sincronizar', () {
@@ -112,6 +113,7 @@ void main() {
         ),
         descargarCatalogo: () async => const Catalogo(apps: {}),
         entorno: Entorno.recoleccion,
+        modeloDueno: null,
       );
       await base.escribirAjuste('prueba', 'se conserva');
 
@@ -121,6 +123,47 @@ void main() {
       expect(buffer.llamadas, containsAll(['pausar', 'vaciar']));
       expect(await base.select(base.outbox).get(), isEmpty);
       expect(await base.leerAjuste('prueba'), 'se conserva', reason: 'no es un retiro');
+    });
+
+    Sincronizador conModelo(Future<void> Function() alDia, {String? rechazo}) => Sincronizador(
+      base: base,
+      captura: CapturaNativa(),
+      publicador: PublicadorEventos(
+        base: base,
+        enviar: (s) async => rechazo == null ? recibidos.add(s) : throw _rechazo(rechazo),
+      ),
+      descargarCatalogo: () async => const Catalogo(apps: {}),
+      entorno: Entorno.dev,
+      modeloDueno: alDia,
+    );
+
+    test('baja el modelo del dueño después de enviar lo capturado', () async {
+      buffer.sesionCon(1);
+      int? enviadosAntes;
+
+      await conModelo(() async => enviadosAntes = recibidos.length).sincronizar(capturarAntes: false);
+
+      expect(enviadosAntes, isPositive);
+      expect(recibidos, hasLength(enviadosAntes!));
+    });
+
+    test('un fallo al bajar el modelo no cambia el resultado del envío', () async {
+      buffer.sesionCon(1);
+
+      final r = await conModelo(() async => throw Exception('sin red')).sincronizar(capturarAntes: false);
+
+      expect(r.enviados, recibidos.length);
+      expect(r.enviados, isPositive);
+    });
+
+    test('a quien se retiró no se le baja el modelo', () async {
+      buffer.sesionCon(1);
+      var veces = 0;
+
+      final r = await conModelo(() async => veces++, rechazo: 'participante_retirado').sincronizar(capturarAntes: false);
+
+      expect(r.retirado, isTrue);
+      expect(veces, 0);
     });
 
     test('lleva el buffer al servidor, en orden, y lo vacía', () async {
@@ -172,6 +215,7 @@ void main() {
           },
         ),
         entorno: Entorno.recoleccion,
+        modeloDueno: null,
       );
       await s.sincronizar(capturarAntes: false);
 
@@ -190,6 +234,7 @@ void main() {
         publicador: PublicadorEventos(base: base, enviar: (s) => enviar(s)),
         descargarCatalogo: () async => throw Exception('sin red'),
         entorno: Entorno.recoleccion,
+        modeloDueno: null,
       );
       await s.sincronizar(capturarAntes: false);
       expect(buffer.registros, hasLength(3), reason: 'se queda en el buffer nativo');
