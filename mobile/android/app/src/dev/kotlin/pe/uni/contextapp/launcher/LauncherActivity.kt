@@ -1,6 +1,7 @@
 package pe.uni.contextapp.launcher
 
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
 import io.flutter.embedding.engine.FlutterEngine
 import pe.uni.contextapp.canal.CapturaChannel
 
@@ -15,6 +16,9 @@ import pe.uni.contextapp.canal.CapturaChannel
 class LauncherActivity : FlutterActivity() {
 
     override fun getDartEntrypointFunctionName(): String = "principalLauncher"
+
+    /** Flutter no pinta su fondo: detrás se ve el del usuario (`LauncherTheme`). */
+    override fun getBackgroundMode(): BackgroundMode = BackgroundMode.transparent
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

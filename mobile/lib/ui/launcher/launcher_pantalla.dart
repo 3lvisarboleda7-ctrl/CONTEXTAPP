@@ -5,14 +5,22 @@ import '../../dominio/modelos/launcher.dart';
 import '../../servicios/launcher.dart';
 import '../../servicios/pin_launcher.dart';
 import '../../servicios/proteccion.dart';
+import '../comun/tema.dart';
 import 'pin_dialogos.dart';
+import 'reloj_launcher.dart';
 
 /// La pantalla de inicio del launcher v2 (solo en dev, PLAN §10). Muestra las
 /// apps, con las críticas aparte, y antes de abrir una pregunta a la política:
 /// con nivel medio pide el PIN del launcher; con nivel alto las críticas no se
 /// muestran hasta ingresarlo.
 class LauncherPantalla extends StatefulWidget {
-  const LauncherPantalla({super.key, required this.launcher, required this.pin, this.elegirInicio});
+  const LauncherPantalla({
+    super.key,
+    required this.launcher,
+    required this.pin,
+    this.elegirInicio,
+    this.reloj = DateTime.now,
+  });
 
   final Launcher launcher;
   final PinLauncher pin;
@@ -20,11 +28,20 @@ class LauncherPantalla extends StatefulWidget {
   /// Abre Ajustes → App de inicio. Nulo en las pruebas.
   final Future<void> Function()? elegirInicio;
 
+  /// El de la hora y la fecha de arriba.
+  final DateTime Function() reloj;
+
   @override
   State<LauncherPantalla> createState() => _LauncherPantallaState();
 }
 
-typedef _Datos = ({List<AppDelLauncher> apps, Set<String> ocultas, EstadoProteccion estado, bool conModelo});
+typedef _Datos = ({
+  List<AppDelLauncher> apps,
+  Set<String> ocultas,
+  EstadoProteccion estado,
+  bool conModelo,
+  List<String> favoritos,
+});
 
 class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBindingObserver {
   late Future<_Datos> _datos = _cargar();
@@ -51,7 +68,11 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     super.dispose();
   }
 
-  Future<_Datos> _cargar() async {
+  /// El error lo muestra la lista; `ignore` es porque puede llegar antes del cuadro
+  /// en que la lista lo escucha, y sería una excepción suelta.
+  Future<_Datos> _cargar() => _leer()..ignore();
+
+  Future<_Datos> _leer() async {
     final apps = await widget.launcher.apps();
     final estado = await widget.launcher.proteccion.ahora();
     _enPausa = estado.pausa != null;
@@ -60,6 +81,7 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
       ocultas: await widget.launcher.ocultas(apps),
       estado: estado,
       conModelo: await widget.launcher.tieneModelo(),
+      favoritos: await widget.launcher.favoritos(),
     );
   }
 
@@ -250,53 +272,176 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     // Una pantalla de inicio no se cierra con Atrás.
     return PopScope(
       canPop: false,
-      child: Scaffold(
-        body: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 4, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        key: const Key('buscar_app'),
-                        controller: _buscador,
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.search),
-                          hintText: 'Buscar una app',
-                        ),
-                        onChanged: (v) => setState(() => _filtro = v),
-                      ),
-                    ),
-                    PopupMenuButton<String>(
-                      key: const Key('menu_launcher'),
-                      icon: const Icon(Icons.more_vert),
-                      onSelected: _menu,
-                      itemBuilder: (_) => [
-                        if (!_desbloqueado)
-                          const PopupMenuItem(value: 'desbloquear', child: Text('Desbloquear con PIN')),
-                        if (_enPausa)
-                          const PopupMenuItem(value: 'reanudar', child: Text('Reanudar protección'))
-                        else ...const [
-                          PopupMenuItem(value: 'prestar', child: Text('Voy a prestar el celular')),
-                          PopupMenuItem(value: 'pausar', child: Text('Pausar protección')),
-                        ],
-                        const PopupMenuItem(value: 'cambiar_pin', child: Text('Cambiar el PIN')),
-                        const PopupMenuItem(value: 'forzar', child: Text('Pruebas: forzar nivel')),
-                        if (widget.elegirInicio != null)
-                          const PopupMenuItem(value: 'inicio', child: Text('Cambiar la pantalla de inicio')),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(child: _lista()),
-            ],
+      child: AnnotatedRegion(
+        value: barrasSobreAzul,
+        child: Scaffold(
+          // Detrás está el fondo del usuario; el velo lo oscurece para que los
+          // nombres se lean sobre cualquiera.
+          backgroundColor: veloLauncher,
+          body: SafeArea(
+            // Con la letra más grande no caben el reloj, el buscador y la lista.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: _contenido(escribiendo: MediaQuery.viewInsetsOf(context).bottom > 0),
+            ),
           ),
         ),
       ),
     );
+  }
+
+  /// Negro al 55 %: sobre un fondo blanco deja un gris donde el texto blanco
+  /// tiene contraste 4,7 a 1.
+  static const veloLauncher = Color(0x8C000000);
+
+  /// Con el teclado abierto, el lugar es para los resultados.
+  Widget _contenido({required bool escribiendo}) {
+    return Column(
+      children: [
+        // Cada fila con su clave: sin ella, al quitar el reloj Flutter tomaría su
+        // lugar por el del buscador y lo destruiría con el foco y el teclado.
+        if (!escribiendo)
+          Padding(
+            key: const ValueKey('fila_reloj'),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: RelojLauncher(reloj: widget.reloj),
+            ),
+          ),
+        Padding(
+          key: const ValueKey('fila_buscador'),
+          padding: const EdgeInsets.fromLTRB(16, 12, 4, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('buscar_app'),
+                  controller: _buscador,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'Buscar una app',
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                  onChanged: (v) => setState(() => _filtro = v),
+                ),
+              ),
+              PopupMenuButton<String>(
+                key: const Key('menu_launcher'),
+                icon: const Icon(Icons.more_vert, color: Colors.white, shadows: sombraTexto),
+                onSelected: _menu,
+                itemBuilder: (_) => [
+                  if (!_desbloqueado)
+                    const PopupMenuItem(value: 'desbloquear', child: Text('Desbloquear con PIN')),
+                  if (_enPausa)
+                    const PopupMenuItem(value: 'reanudar', child: Text('Reanudar protección'))
+                  else ...const [
+                    PopupMenuItem(value: 'prestar', child: Text('Voy a prestar el celular')),
+                    PopupMenuItem(value: 'pausar', child: Text('Pausar protección')),
+                  ],
+                  const PopupMenuItem(value: 'cambiar_pin', child: Text('Cambiar el PIN')),
+                  const PopupMenuItem(value: 'forzar', child: Text('Pruebas: forzar nivel')),
+                  if (widget.elegirInicio != null)
+                    const PopupMenuItem(value: 'inicio', child: Text('Cambiar la pantalla de inicio')),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(key: const ValueKey('fila_lista'), child: _lista()),
+        if (!escribiendo) _favoritos(),
+      ],
+    );
+  }
+
+  /// Abajo, siempre a la vista. Una crítica oculta tampoco aparece aquí, y al
+  /// tocarla pasa por la misma política que en la lista.
+  Widget _favoritos() => FutureBuilder(
+    future: _datos,
+    builder: (context, s) {
+      final datos = s.data;
+      if (datos == null) return const SizedBox.shrink();
+      final porPaquete = {for (final a in datos.apps) a.paquete: a};
+      final visibles = [
+        for (final paquete in datos.favoritos)
+          if (porPaquete[paquete] case final app? when _desbloqueado || !datos.ocultas.contains(paquete)) app,
+      ];
+      if (visibles.isEmpty) return const SizedBox.shrink();
+      return Container(
+        margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        // Un panel: sin él, la fila parece una más de la lista. Oscuro, para no
+        // quitarle contraste a los nombres.
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.25),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            for (final app in visibles)
+              Expanded(
+                child: _Icono(
+                  key: Key('favorito_${app.paquete}'),
+                  clave: 'fav',
+                  app: app,
+                  alTocar: () => _abrir(app),
+                  alMantener: () => _opciones(app, datos),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+
+  /// Mantener presionado: agregar o quitar de favoritos.
+  Future<void> _opciones(AppDelLauncher app, _Datos datos) async {
+    final es = datos.favoritos.contains(app.paquete);
+    final si = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListTile(
+          key: const Key('alternar_favorito'),
+          leading: Icon(es ? Icons.star : Icons.star_border),
+          title: Text(es ? 'Quitar de favoritos' : 'Agregar a favoritos'),
+          subtitle: Text(app.nombre),
+          onTap: () => Navigator.pop(context, true),
+        ),
+      ),
+    );
+    if (si != true) return;
+    final cabe = await widget.launcher.alternarFavorito(app.paquete, datos.apps);
+    if (!mounted) return;
+    if (!cabe) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ya hay ${Launcher.maximoFavoritos} favoritos. Quita uno primero.'),
+        ),
+      );
+      return;
+    }
+    final favoritos = await widget.launcher.favoritos();
+    if (!mounted) return;
+    // Solo cambia la fila: no se vuelve a evaluar ni termina el desbloqueo. Sobre
+    // lo último que se cargó: al volver al inicio con la hoja abierta, lo que se
+    // veía antes podría mostrar una crítica que ahora está oculta.
+    final nuevo = _datos.then(
+      (d) => (
+        apps: d.apps,
+        ocultas: d.ocultas,
+        estado: d.estado,
+        conModelo: d.conModelo,
+        favoritos: favoritos,
+      ),
+    );
+    // Si lo último que se cargó falló, ya lo muestra la lista.
+    nuevo.ignore();
+    setState(() {
+      _datos = nuevo;
+    });
   }
 
   Widget _lista() {
@@ -305,11 +450,14 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
       builder: (context, s) {
         if (s.hasError) {
           return Center(
-            child: Padding(padding: const EdgeInsets.all(24), child: Text(mensajeDeError(s.error!))),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(mensajeDeError(s.error!), style: _sobreFondo(context)),
+            ),
           );
         }
         final datos = s.data;
-        if (datos == null) return const Center(child: CircularProgressIndicator());
+        if (datos == null) return const Center(child: CircularProgressIndicator(color: Colors.white));
         final filtro = _filtro.trim().toLowerCase();
         // Ocultas quiere decir ocultas: tampoco aparecen al buscarlas.
         final visibles = datos.apps
@@ -317,7 +465,9 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
             .where((a) => filtro.isEmpty || a.nombre.toLowerCase().contains(filtro))
             .toList();
         if (visibles.isEmpty) {
-          return const Center(child: Text('Ninguna app coincide.', textAlign: TextAlign.center));
+          return Center(
+            child: Text('Ninguna app coincide.', textAlign: TextAlign.center, style: _sobreFondo(context)),
+          );
         }
         final criticas = visibles.where((a) => a.critica).toList();
         final resto = visibles.where((a) => !a.critica).toList();
@@ -328,16 +478,16 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 sliver: SliverToBoxAdapter(
-                  child: Text(aviso, key: const Key('aviso_proteccion'), style: Theme.of(context).textTheme.bodyMedium),
+                  child: Text(aviso, key: const Key('aviso_proteccion'), style: _sobreFondo(context)),
                 ),
               ),
             if (criticas.isNotEmpty) ...[
               _titulo(_desbloqueado ? 'Apps críticas (desbloqueadas)' : 'Apps críticas'),
-              _cuadricula(criticas),
+              _cuadricula(criticas, datos),
             ],
             if (resto.isNotEmpty) ...[
               _titulo(criticas.isEmpty ? 'Apps' : 'Otras apps'),
-              _cuadricula(resto),
+              _cuadricula(resto, datos),
             ],
           ],
         );
@@ -347,10 +497,17 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
 
   Widget _titulo(String texto) => SliverPadding(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-    sliver: SliverToBoxAdapter(child: Text(texto, style: Theme.of(context).textTheme.titleMedium)),
+    sliver: SliverToBoxAdapter(
+      child: Text(
+        texto,
+        style: Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(color: Colors.white, shadows: sombraTexto),
+      ),
+    ),
   );
 
-  Widget _cuadricula(List<AppDelLauncher> apps) => SliverPadding(
+  Widget _cuadricula(List<AppDelLauncher> apps, _Datos datos) => SliverPadding(
     padding: const EdgeInsets.symmetric(horizontal: 8),
     sliver: SliverGrid.builder(
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -358,23 +515,41 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
         mainAxisExtent: 96,
       ),
       itemCount: apps.length,
-      itemBuilder: (context, i) => _Icono(app: apps[i], alTocar: () => _abrir(apps[i])),
+      itemBuilder: (context, i) => _Icono(
+        app: apps[i],
+        alTocar: () => _abrir(apps[i]),
+        alMantener: () => _opciones(apps[i], datos),
+      ),
     ),
   );
 }
 
+TextStyle? _sobreFondo(BuildContext context) =>
+    Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, shadows: sombraTexto);
+
 class _Icono extends StatelessWidget {
-  const _Icono({required this.app, required this.alTocar});
+  const _Icono({
+    super.key,
+    required this.app,
+    required this.alTocar,
+    required this.alMantener,
+    this.clave = 'app',
+  });
 
   final AppDelLauncher app;
   final VoidCallback alTocar;
+  final VoidCallback alMantener;
+
+  /// `app` en la lista y `fav` en la fila de favoritos.
+  final String clave;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      key: Key('app_${app.paquete}'),
+      key: Key('${clave}_${app.paquete}'),
       borderRadius: BorderRadius.circular(12),
       onTap: alTocar,
+      onLongPress: alMantener,
       child: Padding(
         padding: const EdgeInsets.all(6),
         child: Column(
@@ -382,7 +557,7 @@ class _Icono extends StatelessWidget {
             SizedBox.square(
               dimension: 48,
               child: app.icono.isEmpty
-                  ? const Icon(Icons.apps, size: 40)
+                  ? const Icon(Icons.apps, size: 40, color: Colors.white)
                   : Image.memory(app.icono, gaplessPlayback: true),
             ),
             const SizedBox(height: 6),
@@ -391,7 +566,9 @@ class _Icono extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: Colors.white, shadows: sombraTexto),
             ),
           ],
         ),

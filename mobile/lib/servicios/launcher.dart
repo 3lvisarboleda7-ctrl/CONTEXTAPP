@@ -257,6 +257,35 @@ class Launcher {
     };
   }
 
+  /// La fila de abajo, en orden. Solo en este celular: no va a Supabase ni al
+  /// modelo, y se borra al retirarse. Se abren como cualquier otra, con [abrir].
+  Future<List<String>> favoritos() async {
+    final texto = await base.leerAjuste(claveFavoritos);
+    if (texto == null) return const [];
+    try {
+      return [...{...(jsonDecode(texto) as List<Object?>).cast<String>()}.take(maximoFavoritos)];
+    } catch (_) {
+      // Una lista ilegible no puede dejar sin pantalla de inicio.
+      return const [];
+    }
+  }
+
+  /// La agrega al final o la quita. Falso si ya hay [maximoFavoritos]. Las que
+  /// se desinstalaron ([apps] son las del celular) no ocupan lugar.
+  Future<bool> alternarFavorito(String paquete, List<AppDelLauncher> apps) => base.transaction(() async {
+    final instaladas = {for (final a in apps) a.paquete};
+    final actuales = [...(await favoritos()).where(instaladas.contains)];
+    if (!actuales.remove(paquete)) {
+      if (actuales.length >= maximoFavoritos) return false;
+      actuales.add(paquete);
+    }
+    await base.escribirAjuste(claveFavoritos, jsonEncode(actuales));
+    return true;
+  });
+
+  static const claveFavoritos = 'launcher_favoritos';
+  static const maximoFavoritos = 4;
+
   /// Si hay un modelo del dueño guardado: sin él no hay protección que anunciar.
   Future<bool> tieneModelo() async => await _modeloGuardado() != null;
 
