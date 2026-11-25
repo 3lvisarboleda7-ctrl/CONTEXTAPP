@@ -17,6 +17,7 @@ ml/
 │   ├── geo.py             # distancia haversine (Python puro, Kotlin la replica)
 │   ├── extraccion.py      # Supabase + PC → parquet (un archivo por participante)
 │   ├── limpieza.py        # puntos atípicos del GPS, saneamiento de sesiones
+│   ├── exclusiones.py     # uso inducido y simulacros técnicos, con su motivo (25/11)
 │   ├── paridad_features.py # eventos sintéticos → variables para Features.kt (#95)
 │   ├── paradas.py         # paradas (65 m, ≥ 5 min), DBSCAN, casa y trabajo
 │   ├── features.py        # variables T, L, M — NUNCA la identidad de la app
