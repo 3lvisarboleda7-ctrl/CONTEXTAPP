@@ -149,6 +149,8 @@ Si el modelo no se puede ejecutar, la app crítica pide el PIN.
 
 Conocidas desde la recolección, a confirmar con los datos finales:
 
+- **Exclusiones declaradas.** Se quitó un tramo de 6 minutos de un participante del equipo, que abrió apps críticas solo para probar la app (25/11, 5 aperturas), y un simulacro de 73 segundos abierto para comprobar un fallo, sin otra persona. Ningún otro uso se excluyó por parecer raro.
+
 - **Captura espaciada por Android.** La captura periódica de cada 15 min se ejecutó, en la práctica, de 4 a 76 veces al día por participante (M15). Entre el 10 % y el 92 % de las aperturas críticas no tuvieron una ubicación de los 15 min previos, lo que reduce la potencia de H1. Corregirlo habría exigido un servicio en primer plano y un permiso nuevo, y los permisos se congelaron antes de reclutar.
 - **Muestra:** n ≈ 20 de una sola facultad y una sola ciudad, sin aleatorizar. H2 es solo descriptiva.
 - **Escenario B:** se declara de antemano como de detección baja (PLAN §3.1).

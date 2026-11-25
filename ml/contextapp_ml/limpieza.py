@@ -9,6 +9,7 @@ las variables de tiempo.
 import numpy as np
 import pandas as pd
 
+from contextapp_ml.exclusiones import excluir
 from contextapp_ml.geo import distancia_m
 
 PRECISION_MAX_M = 100.0
@@ -119,7 +120,7 @@ def recortar_al_inicio(tablas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFram
 
 
 def limpiar(tablas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
-    tablas = recortar_al_inicio(tablas)
+    tablas = excluir(recortar_al_inicio(tablas))
     funciones = {
         "ubicaciones": limpiar_ubicaciones,
         "sesiones": limpiar_sesiones,

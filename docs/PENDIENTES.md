@@ -245,6 +245,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
   - [x] El launcher baja `ruta_perfil` de la fila vigente de `modelos`, comprueba `sha256_perfil` y se lo pasa a `Features.kt` (25/11, Elvis).
   - [ ] Probarlo en dev con un paquete LT o LTM publicado y un celular (lo pidió Juan en #172). El modelo de P02 se publica con el identificador de P05 de dev: anotar la equivalencia.
 - [ ] **Antes de publicar los modelos de la prueba de campo, medir la tasa de PIN en las aperturas críticas de validación** (Juan y Elvis). M2 vio un FRR de 14 % a 33 %: con más de 10 % de PIN, nadie sale de la sombra.
+- [x] Excluir del modelo el uso inducido de P02 (25/11, 08:43:28 a 08:49:34, el simulacro de prueba en dev) y el simulacro técnico de P04 (00:32): `ml/contextapp_ml/exclusiones.py`, dentro de `limpiar` (25/11). No se borra nada de las bases. Juan lo toma al actualizar `main`.
 - [x] Resumen de resultados de la prueba de campo: `python -m adaptacion_svc.resultados` (25/11), con el outbox de dev y solo lectura. Falta correrlo con datos: todavía no hay modelo publicado en dev.
 - [ ] Batería de la prueba de campo: medirla **del 03 al 05/12**. La decisión J suponía la app de recolección ya apagada, pero con la `0024` las dos conviven hasta el 02/12.
 - [x] Día 1 de la cuenta de dev para probar un simulacro, puesto y quitado el 25/11 (P05). Si se repite, **quitarlo al terminar**: con día 1, dev se da por terminada el 02/12 y la app deja de ofrecer la captura en plena prueba de campo.
