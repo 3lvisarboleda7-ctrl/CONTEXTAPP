@@ -6,8 +6,11 @@ import '../datos/local/base_local.dart';
 import '../datos/nativo/launcher_nativo.dart';
 import '../dominio/modelos/catalogo.dart';
 import '../dominio/modelos/launcher.dart';
+import '../dominio/modelos/simulacro.dart';
 import 'modelo_dueno.dart';
+import 'proteccion.dart';
 import 'registro_riesgo.dart';
+import 'simulacros.dart';
 import 'sincronizador.dart';
 
 /// El launcher v2 (PLAN §10): lista las apps, agrupa las críticas y pregunta a
@@ -23,8 +26,10 @@ class Launcher {
     this.nativo = const LauncherNativo(),
     RegistroRiesgo? registro,
     ModeloDueno? modelo,
+    Proteccion? proteccion,
   }) : registro = registro ?? RegistroRiesgo(base: base),
-       modelo = modelo ?? ModeloDueno(base: base);
+       modelo = modelo ?? ModeloDueno(base: base),
+       proteccion = proteccion ?? Proteccion(base: base);
 
   final BaseLocal base;
   final LauncherNativo nativo;
@@ -34,6 +39,9 @@ class Launcher {
 
   /// El que bajó la última sincronización: aquí solo se lee.
   final ModeloDueno modelo;
+
+  /// Si actúa, solo observa o está en pausa.
+  final Proteccion proteccion;
 
   /// El `id` del modelo que tiene cargado Android, o nulo.
   String? _cargado;
@@ -57,6 +65,12 @@ class Launcher {
     _fallido = null;
     if (_recargar) _cargado = null;
     _recargar = false;
+    try {
+      await proteccion.alDia();
+    } catch (e) {
+      // La captura no volvió a arrancar: se reintenta al volver al inicio.
+      debugPrint('No se pudo cerrar la pausa (${e.runtimeType})');
+    }
     final catalogo = await _catalogo();
     final apps = [
       for (final a in await nativo.apps())
@@ -84,15 +98,12 @@ class Launcher {
     return [...apps.where((a) => a.critica), ...apps.where((a) => !a.critica)];
   }
 
-  /// Lo que la política decide para [app] ahora, sin registrar nada: lo usa
-  /// también [ocultas], que no es una apertura.
-  Future<NivelProteccion> evaluar(AppDelLauncher app) async => (await _evaluacion(app)).nivel;
+  /// Lo que la política decide para [app] ahora, sin registrar nada ni mirar el
+  /// modo. Un nivel forzado para pruebas vale para las críticas.
+  Future<NivelProteccion> evaluar(AppDelLauncher app) async =>
+      (app.critica ? await nivelForzado() : null) ?? (await _evaluacion(app)).nivel;
 
-  /// Si hay un nivel forzado para pruebas, vale para las críticas (las demás
-  /// se abren siempre) y no lleva versión de modelo: no se envía.
   Future<EvaluacionLauncher> _evaluacion(AppDelLauncher app) async {
-    final forzado = app.critica ? await nivelForzado() : null;
-    if (forzado != null) return EvaluacionLauncher(nivel: forzado);
     // Una no crítica se abre siempre: ni siquiera hace falta el modelo.
     final id = app.critica ? await _modeloGuardado() : null;
     try {
@@ -157,24 +168,53 @@ class Launcher {
   /// Una apertura: se evalúa, se registra (`riesgo.evaluado`, solo si hay
   /// modelo del dueño) y se abre si la política lo permite. Con otro nivel no
   /// la abre: la pantalla pide el PIN y llama a [abrirConPin].
+  ///
+  /// En sombra o en pausa se evalúa y se registra igual, y se abre siempre.
+  /// Prestado no se evalúa nada.
   Future<Apertura> abrir(AppDelLauncher app) async {
-    final evaluacion = await _evaluacion(app);
+    final estado = await proteccion.ahora();
+    final forzado = app.critica ? await nivelForzado() : null;
+    if (estado.pausa == TipoPausa.prestado) {
+      await nativo.abrir(app.paquete);
+      return const Apertura(NivelProteccion.normal);
+    }
+    // El nivel forzado actúa en cualquier modo: es para probar y para la demo.
+    // No lleva versión de modelo, así que no se envía ni cuenta.
+    final evaluacion = forzado == null ? await _evaluacion(app) : EvaluacionLauncher(nivel: forzado);
     final evaluadaEn = DateTime.now();
-    final id = app.critica ? await _registrar(evaluacion) : null;
-    if (evaluacion.nivel == NivelProteccion.normal) await nativo.abrir(app.paquete);
+    final id = app.critica ? await _registrar(evaluacion, estado.modo) : null;
+    final contada = app.critica && await _contar(evaluacion, evaluadaEn);
+    final actua = forzado != null || estado.modo == ModoProteccion.activo;
+    final nivel = actua ? evaluacion.nivel : NivelProteccion.normal;
+    if (nivel == NivelProteccion.normal) await nativo.abrir(app.paquete);
     return Apertura(
-      evaluacion.nivel,
+      nivel,
       eventoRiesgoId: id,
       evaluadaEn: evaluadaEn,
-      falla: evaluacion.falla,
+      falla: actua && evaluacion.falla,
+      contada: contada,
     );
+  }
+
+  /// En la tasa de PIN del dueño (decisión L: también en pausa). No la de un
+  /// simulacro, que es de otra persona.
+  Future<bool> _contar(EvaluacionLauncher evaluacion, DateTime instante) async {
+    if (evaluacion.modeloVersion == null) return false;
+    try {
+      if (simulacroEn(await Simulacros.leer(base), instante) != null) return false;
+      await proteccion.anotar(evaluacion.nivel, instante);
+      return true;
+    } catch (e) {
+      debugPrint('No se pudo contar la evaluación (${e.runtimeType})');
+      return false;
+    }
   }
 
   /// Un fallo al guardar el evento (outbox, disco) no puede dejar sin abrir la
   /// app: se pierde el registro de esa apertura, no la apertura.
-  Future<String?> _registrar(EvaluacionLauncher evaluacion) async {
+  Future<String?> _registrar(EvaluacionLauncher evaluacion, ModoProteccion modo) async {
     try {
-      return await registro.evaluado(evaluacion);
+      return await registro.evaluado(evaluacion, modo: modo);
     } catch (e) {
       // Solo el tipo: un error de SQLite trae el sobre entero, coordenadas incluidas.
       debugPrint('No se pudo registrar la evaluación (${e.runtimeType})');
@@ -190,6 +230,11 @@ class Launcher {
     final desde = apertura.evaluadaEn ?? DateTime.now();
     // Igual que al evaluar: un fallo al guardar no deja la app sin abrir.
     try {
+      if (!fuiYo && apertura.contada) await proteccion.descontar(apertura.nivel, desde);
+    } catch (e) {
+      debugPrint('No se pudo descontar la evaluación (${e.runtimeType})');
+    }
+    try {
       await registro.confirmado(id, fuiYo: fuiYo, espera: DateTime.now().difference(desde), evaluadaEn: desde);
     } catch (e) {
       debugPrint('No se pudo registrar la respuesta (${e.runtimeType})');
@@ -199,11 +244,21 @@ class Launcher {
   /// Después de un PIN correcto: sin volver a preguntar a la política.
   Future<bool> abrirConPin(AppDelLauncher app) => nativo.abrir(app.paquete);
 
-  /// Los paquetes que hay que esconder ahora (nivel alto).
-  Future<Set<String>> ocultas(List<AppDelLauncher> apps) async => {
-    for (final app in apps.where((a) => a.critica))
-      if (await evaluar(app) == NivelProteccion.oculta) app.paquete,
-  };
+  /// Los paquetes que hay que esconder ahora (nivel alto), sin registrar nada:
+  /// no es una apertura. Fuera de activo no se esconde ninguna.
+  Future<Set<String>> ocultas(List<AppDelLauncher> apps) async {
+    final estado = await proteccion.ahora();
+    if (estado.pausa == TipoPausa.prestado) return const {};
+    final forzado = await nivelForzado();
+    if (forzado == null && estado.modo != ModoProteccion.activo) return const {};
+    return {
+      for (final app in apps.where((a) => a.critica))
+        if (await evaluar(app) == NivelProteccion.oculta) app.paquete,
+    };
+  }
+
+  /// Si hay un modelo del dueño guardado: sin él no hay protección que anunciar.
+  Future<bool> tieneModelo() async => await _modeloGuardado() != null;
 
   /// Solo para probar el PIN y el ocultamiento mientras `PoliticaProteccion`
   /// no tenga modelo (S8): fuerza el nivel de todas las críticas. Nulo vuelve

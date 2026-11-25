@@ -15,6 +15,18 @@ enum NivelProteccion {
   static NivelProteccion desdeNombre(String nombre) => values.byName(nombre);
 }
 
+/// Qué hace el launcher con lo que decide (`riesgo.evaluado.v1`, #66).
+enum ModoProteccion {
+  /// El launcher actúa: pide el PIN u oculta.
+  activo,
+
+  /// Solo registra lo que habría hecho (día 1 de la prueba de campo).
+  sombra,
+
+  /// El dueño pausó la protección (decisión L).
+  pausado,
+}
+
 /// Lo que devolvió el motor al evaluar una apertura
 /// (`MotorLauncher.Evaluacion.aMapa`): lo que necesita `riesgo.evaluado.v1`.
 class EvaluacionLauncher {
@@ -69,7 +81,13 @@ class EvaluacionLauncher {
 /// Una apertura ya decidida. [eventoRiesgoId] es el del `riesgo.evaluado` que
 /// se envió, o nulo si no se envió nada: sin él no hay «fui yo» que responder.
 class Apertura {
-  const Apertura(this.nivel, {this.eventoRiesgoId, this.evaluadaEn, this.falla = false});
+  const Apertura(
+    this.nivel, {
+    this.eventoRiesgoId,
+    this.evaluadaEn,
+    this.falla = false,
+    this.contada = false,
+  });
 
   final NivelProteccion nivel;
   final String? eventoRiesgoId;
@@ -77,6 +95,9 @@ class Apertura {
 
   /// Se pide el PIN porque el modelo falló, no porque el uso parezca ajeno.
   final bool falla;
+
+  /// Entró en la tasa de PIN del día: un «no fui yo» la descuenta.
+  final bool contada;
 }
 
 /// Una app en la pantalla del launcher.

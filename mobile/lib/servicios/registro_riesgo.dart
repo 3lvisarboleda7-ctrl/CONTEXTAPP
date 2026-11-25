@@ -9,18 +9,6 @@ import '../dominio/modelos/launcher.dart';
 import '../dominio/modelos/simulacro.dart';
 import 'simulacros.dart';
 
-/// Qué hace el launcher con lo que decide (`riesgo.evaluado.v1`, #66).
-enum ModoProteccion {
-  /// El launcher actúa: pide el PIN u oculta.
-  activo,
-
-  /// Solo registra lo que habría hecho (día 1 de la prueba de campo).
-  sombra,
-
-  /// El dueño pausó la protección (decisión L).
-  pausado,
-}
-
 /// Deja en el outbox lo que decidió el launcher (`riesgo.evaluado`) y la
 /// respuesta del dueño después del PIN (`riesgo.confirmado`). Los envía el
 /// sincronizador, como todo lo demás: el celular nunca escribe directo en
