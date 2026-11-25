@@ -123,7 +123,7 @@ Celular ◀── ONNX + umbrales ── Supabase Storage (bucket privado `model
 
 [PENDIENTE: completar al cerrar la recolección.]
 
-- Resultados de la prueba de campo (29/11 al 05/12, los tres del equipo): FRR real **por persona y con intervalo**, porque P04 aporta unas tres de cada cuatro aperturas críticas (medido en 14 días: 23,2 al día, contra 5,9 de P02 y 1,9 de P11); latencia, y batería del 03 al 05/12, cuando la app de recolección ya no captura.
+- Resultados de la prueba de campo (29/11 al 05/12, los tres del equipo): FRR real **por persona y con intervalo**, porque P04 aporta unas tres de cada cuatro aperturas críticas (medido en 14 días: 23,2 al día, contra 5,9 de P02 y 1,9 de P11); latencia, y batería del 03 al 05/12, cuando la app de recolección ya no captura. Salen de `python -m adaptacion_svc.resultados`, que cuenta como FRR todo nivel medio o alto del dueño, también en sombra y en pausa; las fallas del modelo piden el PIN sin enviar evaluación y no se ven ahí.
 - Capacidad usada al final.
 - Incidentes de operación.
 - Qué quedó para la Fase 2.

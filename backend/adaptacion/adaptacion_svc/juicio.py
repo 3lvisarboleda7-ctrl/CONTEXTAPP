@@ -307,8 +307,10 @@ def _como_pct(tasas: Iterable[float]) -> str:
 # --- Sin la PC: la prueba de campo, desde el outbox de dev ----------------------
 
 
-def desde_sobres(sobres: Iterable[sb.Sobre]) -> dict[str, list[Evaluacion]]:
-    """Las evaluaciones de cada participante a partir de los sobres, en orden de llegada.
+def emparejar(sobres: Iterable[sb.Sobre]) -> list[tuple[sb.Sobre, date, bool | None]]:
+    """Cada evaluación con su día de Lima y la respuesta de su dueño, en orden de llegada.
+
+    Incluye las de simulacros, que el juicio no usa y los resultados sí.
 
     Las mismas reglas que el consumidor (`consumidor.procesar`), paso por paso.
     Hay dos lugares por `eventoRiesgoId`, los dos únicos sin importar de quién:
@@ -326,14 +328,17 @@ def desde_sobres(sobres: Iterable[sb.Sobre]) -> dict[str, list[Evaluacion]]:
     respuesta que la tabla acepta manda: una con hora anterior a la evaluación
     (otro reloj) la rechaza 0009 y no tapa a la siguiente.
     """
-    en_supabase: dict[str, tuple[str, datetime]] = {}
-    en_la_pc: dict[str, tuple[sb.Sobre, date, float | None]] = {}
+    en_supabase: dict[str, tuple[sb.Sobre, date]] = {}
+    en_la_pc: dict[str, tuple[sb.Sobre, date]] = {}
     respuestas: dict[str, bool] = {}
     pendientes: dict[tuple[str, str], tuple[bool, datetime]] = {}
 
     def responder(participante: str, rid: str, fui_yo: bool, cuando: datetime) -> None:
         fila = en_supabase.get(rid)
-        if fila and fila[0] == participante and rid not in respuestas and cuando >= fila[1]:
+        if (
+            fila and fila[0].participante == participante and rid not in respuestas
+            and cuando >= fila[0].ocurrido_en
+        ):
             respuestas[rid] = fui_yo
 
     for s in sobres:
@@ -342,27 +347,42 @@ def desde_sobres(sobres: Iterable[sb.Sobre]) -> dict[str, list[Evaluacion]]:
             if (posible := _dia_y_puntaje(s)) is None:
                 continue
             pendiente = pendientes.pop((s.participante, rid), None)
-            en_supabase.setdefault(rid, (s.participante, s.ocurrido_en))
+            en_supabase.setdefault(rid, (s, posible[0]))
             if pendiente is not None:
                 responder(s.participante, rid, *pendiente)
             if not s.es_simulacro:
-                en_la_pc.setdefault(rid, (s, *posible))
+                en_la_pc.setdefault(rid, (s, posible[0]))
         elif s.routing_key == "riesgo.confirmado":
-            if (fila := en_supabase.get(rid)) is not None and fila[0] == s.participante:
+            fila = en_supabase.get(rid)
+            if fila is not None and fila[0].participante == s.participante:
                 responder(s.participante, rid, s.campo("fuiYo"), s.ocurrido_en)
             else:
                 pendientes.setdefault((s.participante, rid), (s.campo("fuiYo"), s.ocurrido_en))
 
+    # Como `_no_fui_yo`: cuenta la respuesta de la fila de Supabase, si es suya.
+    pares = []
+    for rid, (s, dia) in en_la_pc.items():
+        suya = en_supabase[rid][0].participante == s.participante
+        pares.append((s, dia, respuestas.get(rid) if suya else None))
+    pares += [
+        (s, dia, respuestas.get(rid)) for rid, (s, dia) in en_supabase.items() if s.es_simulacro
+    ]
+    return pares
+
+
+def desde_sobres(sobres: Iterable[sb.Sobre]) -> dict[str, list[Evaluacion]]:
+    """Lo que cuenta para el juicio, por participante: sin los simulacros."""
     por_participante: dict[str, list[Evaluacion]] = defaultdict(list)
-    for rid, (s, dia, puntaje) in en_la_pc.items():
-        # Como `_no_fui_yo`: cuenta la respuesta de la fila de Supabase, si es suya.
-        suya = en_supabase[rid][0] == s.participante
+    for s, dia, fui_yo in emparejar(sobres):
+        if s.es_simulacro:
+            continue
+        puntaje = s.campo("puntaje")
         por_participante[s.participante].append(Evaluacion(
             dia=dia,
             con_pin=s.campo("nivel") in (MEDIO, ALTO),
             modo=s.campo("modo"),
-            puntaje=puntaje,
-            fui_yo=respuestas.get(rid) if suya else None,
+            puntaje=None if puntaje is None else float(puntaje),
+            fui_yo=fui_yo,
         ))
     return por_participante
 
@@ -381,10 +401,10 @@ def _dia_y_puntaje(s: sb.Sobre) -> tuple[date, float | None] | None:
     return dia, puntaje
 
 
-async def juzgar_el_outbox(
-    datos: psycopg.AsyncConnection, hoy: date, log: logging.Logger
-) -> dict[str, Juicio]:
-    """El juicio de cada participante activo con lo que hay en el outbox, por código.
+async def leer_outbox(
+    datos: psycopg.AsyncConnection, log: logging.Logger
+) -> tuple[list[sb.Sobre], dict[str, str]]:
+    """Lo del launcher en el outbox, de los participantes activos, y el código de cada uno.
 
     Solo para dev: en real el outbox guarda 3 días y el histórico está en la PC.
     Lo que no se puede leer se salta y se cuenta, como en `rellenar`.
@@ -409,6 +429,14 @@ async def juzgar_el_outbox(
         sobres.append(s)
     if invalidos:
         log.warning("%d sobres inválidos saltados", invalidos)
+    return sobres, codigos
+
+
+async def juzgar_el_outbox(
+    datos: psycopg.AsyncConnection, hoy: date, log: logging.Logger
+) -> dict[str, Juicio]:
+    """El juicio de cada participante activo con lo que hay en el outbox, por código."""
+    sobres, codigos = await leer_outbox(datos, log)
     corte = corte_de(hoy)
     juicios = {}
     for participante, evaluaciones in desde_sobres(sobres).items():
