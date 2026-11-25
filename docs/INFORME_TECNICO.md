@@ -34,9 +34,9 @@ Celular ◀── ONNX + umbrales ── Supabase Storage (bucket privado `model
 | Calidad | Cobertura por participante, que decide la validez, y alertas | `backend/calidad/` |
 | Paradas | Paradas y lugares habituales diarios, para vigilar la recolección | `backend/paradas/` |
 | Registro de modelos | Publica los modelos de `ml/` y borra del bucket los de quien se retira | `backend/registro_modelos/` |
-| Adaptación | Motor de política (niveles, sombra, cambio de hábitos, recalibración). [PENDIENTE: consumidor] | `backend/adaptacion/` |
+| Adaptación | Motor de política (niveles, sombra, cambio de hábitos, recalibración). Su consumidor guarda cada `riesgo.evaluado` y las respuestas «fui yo», y un juicio diario busca cambios de hábitos | `backend/adaptacion/` |
 | `ml/` | Limpieza, paradas, variables, 7 algoritmos, evaluación, exportación ONNX y paridad | [ml/](../ml/README.md) |
-| Launcher (v2) | Inferencia ONNX en el celular y política de protección | `mobile/.../launcher/`, `inferencia/` |
+| Launcher (v2) | Baja el modelo y el perfil del dueño, comprueba sus huellas, corre la inferencia ONNX en el celular y aplica la política de protección. Si el modelo no se puede usar, pide el PIN | `mobile/.../launcher/`, `inferencia/` |
 | Infraestructura | RabbitMQ, Postgres, Prometheus y Grafana en Docker Compose en la PC del equipo | [infra/](../infra/README.md) |
 
 ### 2.1 El pipeline del curso
@@ -112,16 +112,18 @@ Celular ◀── ONNX + umbrales ── Supabase Storage (bucket privado `model
 ## 8. Decisiones
 
 - **ADR 0001–0005:** Supabase y RabbitMQ, CloudEvents, ubicación como hipótesis, coordenadas en el servidor, identificador sin IMEI.
-- **Decisiones A–K** de [PENDIENTES](PENDIENTES.md#decisiones). Las más recientes:
+- **Decisiones A–L** de [PENDIENTES](PENDIENTES.md#decisiones). Las más recientes:
   - H, entrega de modelos;
   - J, prueba de campo en dev;
-  - K, degradación sin ubicación con el mismo modelo.
+  - K, degradación sin ubicación con el mismo modelo;
+  - L, qué cuenta de la pausa.
+- **Falla segura del launcher (25/11):** con un modelo publicado que no se puede usar, una app crítica pide el PIN. Abrirla dejaría pasar a cualquiera justo cuando algo falla; ocultarla castigaría al dueño por un error técnico. Un puntaje que no es número sigue siendo riesgo alto (M4).
 
 ## 9. Pendientes del informe
 
 [PENDIENTE: completar al cerrar la recolección.]
 
-- Resultados de la prueba de campo: FRR real, latencia y batería.
+- Resultados de la prueba de campo (29/11 al 05/12, los tres del equipo): FRR real **por persona y con intervalo**, porque P04 aporta unas tres de cada cuatro aperturas críticas (medido en 14 días: 23,2 al día, contra 5,9 de P02 y 1,9 de P11); latencia, y batería del 03 al 05/12, cuando la app de recolección ya no captura.
 - Capacidad usada al final.
 - Incidentes de operación.
 - Qué quedó para la Fase 2.

@@ -1,3 +1,5 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -5,8 +7,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:contextapp/app/arranque.dart';
 import 'package:contextapp/core/entorno.dart';
+import 'package:contextapp/datos/local/base_local.dart';
+import 'package:contextapp/datos/nativo/captura_nativa.dart';
+import 'package:contextapp/datos/remoto/modelo_remoto.dart';
+import 'package:contextapp/datos/remoto/publicador_eventos.dart';
 import 'package:contextapp/datos/remoto/registro_sesion.dart';
 import 'package:contextapp/datos/remoto/sesion_compartida.dart';
+import 'package:contextapp/datos/remoto/simulacros_remoto.dart';
+import 'package:contextapp/dominio/modelos/catalogo.dart';
+import 'package:contextapp/dominio/modelos/modelo_dueno.dart';
+import 'package:contextapp/servicios/simulacros.dart';
+import 'package:contextapp/servicios/sincronizador.dart';
 
 /// Lo que recibió `Supabase.initialize`.
 class _Inicio {
@@ -30,7 +41,34 @@ class _Inicio {
   }
 }
 
+class _SimulacrosVacios implements SimulacrosRemoto {
+  @override
+  Future<String> abrir({required String escenario, required DateTime inicio}) => throw UnimplementedError();
+
+  @override
+  Future<void> cerrar({required String id, required DateTime fin}) => throw UnimplementedError();
+}
+
+class _RemotoVacio implements ModeloRemoto {
+  var consultas = 0;
+
+  @override
+  Future<FichaModelo?> vigente() async {
+    consultas++;
+    return null;
+  }
+
+  @override
+  Future<Uint8List> bajar(String ruta) => throw UnimplementedError();
+
+  @override
+  Future<bool> sigueSiendo(String participanteId) => throw UnimplementedError();
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
   late List<String?> impresas;
   late DebugPrintCallback original;
 
@@ -47,6 +85,19 @@ void main() {
     RegistroSesion.desactivar();
   });
 
+  Sincronizador sincronizador(Arranque a, ModeloRemoto remoto) {
+    final base = BaseLocal(NativeDatabase.memory());
+    addTearDown(base.close);
+    return a.sincronizador(
+      base: base,
+      captura: CapturaNativa(),
+      publicador: PublicadorEventos(base: base, enviar: (_) async {}),
+      descargarCatalogo: () async => const Catalogo(apps: {}),
+      simulacros: Simulacros(base: base, remoto: _SimulacrosVacios()),
+      modeloRemoto: remoto,
+    );
+  }
+
   Future<_Inicio> iniciar(Arranque a) async {
     final inicio = _Inicio();
     await a.iniciarSupabase(url: 'https://ref.supabase.co', clave: 'sb_publishable_x', inicializar: inicio.call);
@@ -62,6 +113,11 @@ void main() {
         final a = crear(Entorno.recoleccion);
         expect(a.httpClient, isNull, reason: 'el cliente HTTP de siempre');
         expect(a.actualizarEnApp, isNull, reason: 'Actualizar abre el navegador');
+        final remoto = _RemotoVacio();
+        final s = sincronizador(a, remoto);
+        expect(s.modeloDueno, isNull, reason: 'no hay launcher');
+        expect(s.entorno, Entorno.recoleccion);
+        expect(s.simulacros, isNotNull);
         expect(RegistroSesion.activo, isFalse, reason: 'sin registro de la sesión');
         RegistroSesion.anotar('no debe salir');
         expect(impresas, isEmpty);
@@ -96,6 +152,19 @@ void main() {
       expect(inicio.httpClient, same(a.httpClient));
     });
   });
+
+  for (final (nombre, crear) in [
+    ('pantalla', Arranque.pantalla),
+    ('segundo plano', Arranque.segundoPlano),
+  ]) {
+    test('dev baja el modelo del dueño ($nombre)', () async {
+      final remoto = _RemotoVacio();
+      final s = sincronizador(crear(Entorno.dev), remoto);
+      await s.modeloDueno!();
+      expect(remoto.consultas, 1);
+      expect(s.entorno, Entorno.dev);
+    });
+  }
 
   group('opciones de Supabase, iguales en los dos flavors', () {
     for (final entorno in Entorno.values) {

@@ -15,7 +15,6 @@ import '../servicios/onboarding.dart';
 import '../servicios/privacidad.dart';
 import 'arranque.dart';
 import '../servicios/simulacros.dart';
-import '../servicios/sincronizador.dart';
 import '../ui/comun/con_aviso_actualizacion.dart';
 import '../ui/comun/tema.dart';
 import '../ui/onboarding/flujo_inicio.dart';
@@ -35,7 +34,7 @@ Future<void> arrancar(Entorno entorno) async {
   runApp(
     ContextApp(
       entorno: entorno,
-      inicio: Config.tieneSupabase ? _flujo(entorno) : null,
+      inicio: Config.tieneSupabase ? _flujo(entorno, arranque) : null,
       comprobarActualizacion: Config.tieneSupabase ? Actualizaciones().comprobar : null,
       actualizarEnApp: arranque.actualizarEnApp,
     ),
@@ -43,7 +42,7 @@ Future<void> arrancar(Entorno entorno) async {
 }
 
 /// Se arma una sola vez: la base local no debe abrirse dos veces.
-Widget _flujo(Entorno entorno) {
+Widget _flujo(Entorno entorno, Arranque arranque) {
   final captura = CapturaNativa();
   final base = BaseLocal();
   final participantes = ParticipantesSupabase();
@@ -54,12 +53,11 @@ Widget _flujo(Entorno entorno) {
       entorno: entorno,
       base: base,
     ),
-    sincronizador: Sincronizador(
+    sincronizador: arranque.sincronizador(
       base: base,
       captura: captura,
       publicador: PublicadorEventos.supabase(base),
       descargarCatalogo: descargarCatalogo,
-      entorno: entorno,
       prepararSesion: SesionCompartida().alDia,
       simulacros: Simulacros(base: base, remoto: SimulacrosSupabase()),
     ),

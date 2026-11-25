@@ -14,7 +14,6 @@ import '../datos/remoto/publicador_eventos.dart';
 import '../datos/remoto/sesion_compartida.dart';
 import '../datos/remoto/simulacros_remoto.dart';
 import 'simulacros.dart';
-import 'sincronizador.dart';
 
 /// Canal por el que el worker sabe que Dart terminó. El otro lado es
 /// `trabajo/SincronizacionDart.kt`.
@@ -40,7 +39,8 @@ Future<void> sincronizarEnSegundoPlano() async {
     // Solo dev: cada renovación de la sesión queda en el registro de Android.
     // Sin pantalla no hay enlaces que abrir ni ciclo de vida que seguir, y la
     // sesión la renueva SesionCompartida (ver ahí por qué).
-    await Arranque.segundoPlano(entorno).iniciarSupabase();
+    final arranque = Arranque.segundoPlano(entorno);
+    await arranque.iniciarSupabase();
     try {
       await SesionCompartida().alDia();
     } catch (e) {
@@ -53,12 +53,11 @@ Future<void> sincronizarEnSegundoPlano() async {
 
     final base = BaseLocal();
     try {
-      final resultado = await Sincronizador(
+      final resultado = await arranque.sincronizador(
         base: base,
         captura: captura,
         publicador: PublicadorEventos.supabase(base),
         descargarCatalogo: descargarCatalogo,
-        entorno: entorno,
         // Cierra en Supabase el simulacro olvidado aunque nadie abra la app.
         simulacros: Simulacros(base: base, remoto: SimulacrosSupabase()),
         // El worker ya capturó justo antes de despertar a Dart.

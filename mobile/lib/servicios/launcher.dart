@@ -6,6 +6,7 @@ import '../datos/local/base_local.dart';
 import '../datos/nativo/launcher_nativo.dart';
 import '../dominio/modelos/catalogo.dart';
 import '../dominio/modelos/launcher.dart';
+import 'modelo_dueno.dart';
 import 'registro_riesgo.dart';
 import 'sincronizador.dart';
 
@@ -17,8 +18,13 @@ import 'sincronizador.dart';
 /// sincronización y de las marcadas solo en este celular. Una pantalla de
 /// inicio no puede esperar a Supabase.
 class Launcher {
-  Launcher({required this.base, this.nativo = const LauncherNativo(), RegistroRiesgo? registro})
-    : registro = registro ?? RegistroRiesgo(base: base);
+  Launcher({
+    required this.base,
+    this.nativo = const LauncherNativo(),
+    RegistroRiesgo? registro,
+    ModeloDueno? modelo,
+  }) : registro = registro ?? RegistroRiesgo(base: base),
+       modelo = modelo ?? ModeloDueno(base: base);
 
   final BaseLocal base;
   final LauncherNativo nativo;
@@ -26,12 +32,31 @@ class Launcher {
   /// Deja en el outbox lo que decidió el launcher al tocar una app.
   final RegistroRiesgo registro;
 
+  /// El que bajó la última sincronización: aquí solo se lee.
+  final ModeloDueno modelo;
+
+  /// El `id` del modelo que tiene cargado Android, o nulo.
+  String? _cargado;
+
+  /// El que no se pudo cargar: no se reintenta en cada toque (son megas), sino
+  /// al volver al inicio, en [apps].
+  String? _fallido;
+
+  /// El motor falló al evaluar: se vuelve a cargar al volver al inicio.
+  bool _recargar = false;
+
+  /// Una carga a la vez.
+  Future<void> _carga = Future.value();
+
   /// Las de la última lista: el motor las usa también para las apps anteriores de la sesión.
   Map<String, String> _categorias = const {};
   Set<String> _paquetesCriticos = const {};
 
   /// Primero las críticas, después el resto; cada grupo por nombre.
   Future<List<AppDelLauncher>> apps() async {
+    _fallido = null;
+    if (_recargar) _cargado = null;
+    _recargar = false;
     final catalogo = await _catalogo();
     final apps = [
       for (final a in await nativo.apps())
@@ -68,12 +93,65 @@ class Launcher {
   Future<EvaluacionLauncher> _evaluacion(AppDelLauncher app) async {
     final forzado = app.critica ? await nivelForzado() : null;
     if (forzado != null) return EvaluacionLauncher(nivel: forzado);
-    return nativo.evaluar(
-      app.paquete,
-      critica: app.critica,
-      categorias: _categorias,
-      criticas: _paquetesCriticos,
-    );
+    // Una no crítica se abre siempre: ni siquiera hace falta el modelo.
+    final id = app.critica ? await _modeloGuardado() : null;
+    try {
+      if (app.critica) await _cargar(id);
+      final evaluacion = await nativo.evaluar(
+        app.paquete,
+        critica: app.critica,
+        categorias: _categorias,
+        criticas: _paquetesCriticos,
+        modeloId: id,
+      );
+      if (evaluacion.falla) _recargar = true;
+      return evaluacion;
+    } catch (e) {
+      if (id == null) rethrow;
+      // Solo el tipo: el mensaje podría llevar parte del perfil.
+      debugPrint('No se pudo evaluar con el modelo del dueño (${e.runtimeType})');
+      return EvaluacionLauncher.conFalla;
+    }
+  }
+
+  /// Una ficha que no se entiende también es un modelo que no se puede usar:
+  /// devuelve un id que no carga, y la apertura pide el PIN.
+  Future<String?> _modeloGuardado() async {
+    try {
+      return (await modelo.fichaGuardada())?.id;
+    } catch (_) {
+      return 'ilegible';
+    }
+  }
+
+  /// Deja en Android el modelo [id] (nulo: ninguno). Se compara en cada
+  /// apertura porque la sincronización puede cambiarlo con el launcher abierto.
+  Future<void> _cargar(String? id) => _carga = _carga.catchError((_) {}).then((_) async {
+    if (id == _cargado) return;
+    if (id == null) return _quitar();
+    if (id == _fallido) throw ModeloInvalido('no se pudo cargar');
+    try {
+      final bajado = await modelo.leer();
+      if (bajado?.ficha.id != id) throw ModeloInvalido('cambió mientras se cargaba');
+      // Si la carga falla, Android queda sin ninguno.
+      _cargado = null;
+      await nativo.cargarModelo(bajado);
+      _cargado = id;
+    } catch (_) {
+      _fallido = id;
+      rethrow;
+    }
+  });
+
+  /// Sin modelo guardado el motor usa el de demostración, aunque este aviso no
+  /// llegue: quitarlo es para no dejar el perfil en la memoria.
+  Future<void> _quitar() async {
+    _cargado = null;
+    try {
+      await nativo.cargarModelo(null);
+    } catch (e) {
+      debugPrint('No se pudo quitar el modelo del dueño (${e.runtimeType})');
+    }
   }
 
   /// Una apertura: se evalúa, se registra (`riesgo.evaluado`, solo si hay
@@ -84,7 +162,12 @@ class Launcher {
     final evaluadaEn = DateTime.now();
     final id = app.critica ? await _registrar(evaluacion) : null;
     if (evaluacion.nivel == NivelProteccion.normal) await nativo.abrir(app.paquete);
-    return Apertura(evaluacion.nivel, eventoRiesgoId: id, evaluadaEn: evaluadaEn);
+    return Apertura(
+      evaluacion.nivel,
+      eventoRiesgoId: id,
+      evaluadaEn: evaluadaEn,
+      falla: evaluacion.falla,
+    );
   }
 
   /// Un fallo al guardar el evento (outbox, disco) no puede dejar sin abrir la

@@ -25,8 +25,8 @@ data class Umbrales(val p95: Double, val p99: Double) {
 }
 
 /**
- * La especificación es la de `backend/adaptacion/` (todavía en esqueleto);
- * mientras tanto sigue al PLAN §9.7 y §10.
+ * La especificación es la de `backend/adaptacion/` (PLAN §9.7 y §10), comprobada
+ * con `politica_vectores.json` en `PoliticaVectoresTest`.
  */
 object PoliticaProteccion {
 

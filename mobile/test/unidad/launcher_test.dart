@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -12,7 +13,9 @@ import 'package:contextapp/datos/local/base_local.dart';
 import 'package:contextapp/datos/nativo/launcher_nativo.dart';
 import 'package:contextapp/dominio/modelos/catalogo.dart';
 import 'package:contextapp/dominio/modelos/launcher.dart';
+import 'package:contextapp/dominio/modelos/modelo_dueno.dart';
 import 'package:contextapp/servicios/launcher.dart';
+import 'package:contextapp/servicios/modelo_dueno.dart';
 import 'package:contextapp/servicios/pin_launcher.dart';
 import 'package:contextapp/servicios/registro_riesgo.dart';
 import 'package:contextapp/servicios/sincronizador.dart';
@@ -22,6 +25,21 @@ const _yape = 'com.bcp.innovacxion.yapeapp';
 const _whatsapp = 'com.whatsapp';
 const _citas = 'org.ejemplo.citas';
 const _notas = 'org.ejemplo.notas';
+
+/// Entre leer la ficha y leer los archivos, la sincronización publica otro.
+class _ModeloQueCambia extends ModeloDueno {
+  _ModeloQueCambia(BaseLocal base, this.cambiar) : super(base: base);
+
+  Future<void> Function()? cambiar;
+
+  @override
+  Future<ModeloBajado?> leer() async {
+    final hacer = cambiar;
+    cambiar = null;
+    await hacer?.call();
+    return super.leer();
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -33,6 +51,10 @@ void main() {
   String? version;
   double? latitud;
   double? longitud;
+  late bool falla;
+  Object? errorAlCargar;
+  Future<void> Function()? alCargar;
+  Object? errorAlEvaluar;
 
   setUp(() {
     base = BaseLocal(NativeDatabase.memory());
@@ -41,10 +63,17 @@ void main() {
     version = null;
     latitud = null;
     longitud = null;
+    falla = false;
+    errorAlCargar = null;
+    alCargar = null;
+    errorAlEvaluar = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel(LauncherNativo.nombreCanal),
       (llamada) async {
         llamadas.add(llamada);
+        if (llamada.method == 'cargarModelo') await alCargar?.call();
+        if (llamada.method == 'cargarModelo' && errorAlCargar != null) throw errorAlCargar!;
+        if (llamada.method == 'evaluar' && errorAlEvaluar != null) throw errorAlEvaluar!;
         return switch (llamada.method) {
           // Como las ordena Android: por nombre.
           'apps' => [
@@ -63,6 +92,7 @@ void main() {
             'latitud': latitud,
             'longitud': longitud,
             'latenciaMs': 4,
+            'falla': falla,
           },
           'abrir' => true,
           _ => null,
@@ -88,6 +118,237 @@ void main() {
     );
     await base.escribirAjuste(Sincronizador.claveCriticasLocales, jsonEncode(locales));
   }
+
+  /// Lo que deja `ModeloDueno.alDia` en la base.
+  Future<FichaModelo> guardarModelo({String version = 'v1', double medio = 1}) async {
+    final ficha = FichaModelo(
+      participanteId: 'p1',
+      version: version,
+      grupo: 'LT',
+      umbralMedio: medio,
+      umbralAlto: 2,
+      rutaOnnx: 'p1/$version.onnx',
+      sha256: 'a' * 64,
+      rutaPerfil: 'p1/$version.perfil.json',
+      sha256Perfil: 'b' * 64,
+    );
+    await base.escribirAjuste(ModeloDueno.claveOnnx, base64Encode([1, 2]));
+    await base.escribirAjuste(ModeloDueno.clavePerfil, base64Encode([3]));
+    await base.escribirAjuste(ModeloDueno.claveFicha, ficha.aJson());
+    return ficha;
+  }
+
+  group('modelo del dueño', () {
+    late Launcher launcher;
+    late AppDelLauncher yape;
+    late AppDelLauncher notas;
+
+    setUp(() async {
+      await guardarCriticas();
+      launcher = Launcher(base: base);
+      final apps = await launcher.apps();
+      yape = apps.firstWhere((a) => a.paquete == _yape);
+      notas = apps.firstWhere((a) => a.paquete == _notas);
+    });
+
+    Iterable<MethodCall> cargas() => llamadas.where((l) => l.method == 'cargarModelo');
+    Map<Object?, Object?> ultima(String metodo) =>
+        llamadas.lastWhere((l) => l.method == metodo).arguments as Map<Object?, Object?>;
+
+    test('sin uno guardado evalúa sin modeloId y no carga nada', () async {
+      await launcher.abrir(yape);
+
+      expect(cargas(), isEmpty);
+      expect(ultima('evaluar').containsKey('modeloId'), isFalse);
+    });
+
+    test('lo carga una vez y evalúa con su id', () async {
+      final ficha = await guardarModelo();
+
+      await launcher.abrir(yape);
+      await launcher.abrir(yape);
+
+      expect(cargas(), hasLength(1));
+      expect(ultima('cargarModelo'), {
+        'id': ficha.id,
+        'version': 'v1',
+        'grupo': 'LT',
+        'umbralMedio': 1.0,
+        'umbralAlto': 2.0,
+        'onnx': [1, 2],
+        'sha256': 'a' * 64,
+        'perfil': [3],
+        'sha256Perfil': 'b' * 64,
+      });
+      expect(ultima('evaluar')['modeloId'], ficha.id);
+    });
+
+    test('una no crítica se abre sin tocar el modelo', () async {
+      await guardarModelo();
+      errorAlCargar = PlatformException(code: 'modelo');
+
+      final apertura = await launcher.abrir(notas);
+
+      expect(apertura.nivel, NivelProteccion.normal);
+      expect(cargas(), isEmpty);
+      expect(ultima('evaluar').containsKey('modeloId'), isFalse);
+    });
+
+    test('una recalibración con el launcher abierto se usa en la siguiente apertura', () async {
+      await guardarModelo();
+      await launcher.abrir(yape);
+      final nueva = await guardarModelo(medio: 1.5);
+
+      await launcher.abrir(yape);
+
+      expect(cargas(), hasLength(2));
+      expect(ultima('evaluar')['modeloId'], nueva.id);
+    });
+
+    test('si el dueño se queda sin modelo, se quita de Android', () async {
+      await guardarModelo();
+      await launcher.abrir(yape);
+      await base.vaciar();
+
+      await launcher.abrir(yape);
+
+      expect(cargas().last.arguments, isNull);
+      expect(ultima('evaluar').containsKey('modeloId'), isFalse);
+    });
+
+    test('si vuelve el mismo modelo después de quitarlo, se carga otra vez', () async {
+      final ficha = await guardarModelo();
+      await launcher.abrir(yape);
+      await base.vaciar();
+      await launcher.abrir(yape);
+      await guardarModelo();
+
+      await launcher.abrir(yape);
+
+      expect(cargas().map((l) => (l.arguments as Map?)?['id']), [ficha.id, null, ficha.id]);
+    });
+
+    test('si no carga pide el PIN, no abre ni envía, y no insiste en cada toque', () async {
+      await guardarModelo();
+      errorAlCargar = PlatformException(code: 'modelo');
+
+      for (var i = 0; i < 2; i++) {
+        final apertura = await launcher.abrir(yape);
+        expect((apertura.nivel, apertura.falla, apertura.eventoRiesgoId), (NivelProteccion.pin, true, null));
+      }
+
+      expect(cargas(), hasLength(1));
+      expect(llamadas.map((l) => l.method), isNot(contains('abrir')));
+      expect(await base.select(base.outbox).get(), isEmpty);
+
+      // Al volver al inicio lo intenta otra vez.
+      errorAlCargar = null;
+      await launcher.apps();
+      expect((await launcher.abrir(yape)).nivel, NivelProteccion.normal);
+      expect(cargas(), hasLength(2));
+    });
+
+    test('una ficha ilegible o un modelo a medias piden el PIN', () async {
+      await base.escribirAjuste(ModeloDueno.claveFicha, 'no es json');
+      expect((await launcher.abrir(yape)).falla, isTrue);
+
+      await guardarModelo();
+      await base.borrarAjuste(ModeloDueno.claveOnnx);
+      await launcher.apps();
+      expect((await launcher.abrir(yape)).falla, isTrue);
+      expect(cargas(), isEmpty);
+    });
+
+    test('si el motor falla al evaluar, pide el PIN y vuelve a cargar desde el inicio', () async {
+      await guardarModelo();
+      falla = true;
+      nivel = 'pin';
+      expect((await launcher.abrir(yape)).falla, isTrue);
+      falla = false;
+      nivel = 'normal';
+
+      await launcher.apps();
+      await launcher.abrir(yape);
+
+      expect(cargas(), hasLength(2));
+    });
+
+    test('si el canal falla con modelo, pide el PIN; sin modelo, el error sube como antes', () async {
+      errorAlEvaluar = PlatformException(code: 'x');
+      await expectLater(launcher.abrir(yape), throwsA(isA<PlatformException>()));
+
+      await guardarModelo();
+      expect((await launcher.abrir(yape)).falla, isTrue);
+    });
+
+    test('una falla no esconde las críticas', () async {
+      await guardarModelo();
+      errorAlCargar = PlatformException(code: 'modelo');
+
+      expect(await launcher.ocultas(await launcher.apps()), isEmpty);
+      expect(cargas(), hasLength(1), reason: 'una sola carga para todas');
+    });
+
+    test('dos aperturas a la vez cargan una sola vez', () async {
+      await guardarModelo();
+      final puerta = Completer<void>();
+      alCargar = () => puerta.future;
+
+      final abiertas = Future.wait([launcher.abrir(yape), launcher.abrir(yape)]);
+      // Las dos llegan a la carga antes de que la primera responda.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(cargas(), hasLength(1));
+      puerta.complete();
+      await abiertas;
+
+      expect(cargas(), hasLength(1));
+    });
+
+    test('v1 carga, v2 no, y vuelve v1: se carga otra vez', () async {
+      final v1 = await guardarModelo();
+      await launcher.abrir(yape);
+      await guardarModelo(version: 'v2');
+      errorAlCargar = PlatformException(code: 'modelo');
+      expect((await launcher.abrir(yape)).falla, isTrue);
+      errorAlCargar = null;
+      await guardarModelo();
+
+      expect((await launcher.abrir(yape)).falla, isFalse);
+
+      // Android se quedó sin ninguno al fallar v2.
+      expect(cargas(), hasLength(3));
+      expect((cargas().last.arguments as Map)['id'], v1.id);
+    });
+
+    test('si el modelo cambia mientras se lee, no se carga uno con el id de otro', () async {
+      await guardarModelo();
+      final cambiante = Launcher(base: base, modelo: _ModeloQueCambia(base, () => guardarModelo(version: 'v2')));
+      final yape2 = (await cambiante.apps()).firstWhere((a) => a.paquete == _yape);
+
+      expect((await cambiante.abrir(yape2)).falla, isTrue);
+      expect(cargas(), isEmpty);
+
+      expect((await cambiante.abrir(yape2)).falla, isFalse);
+      expect((cargas().single.arguments as Map)['version'], 'v2');
+    });
+
+    test('si no se puede avisar que ya no hay modelo, la app se abre igual', () async {
+      await guardarModelo();
+      await launcher.abrir(yape);
+      await base.vaciar();
+      errorAlCargar = PlatformException(code: 'modelo');
+
+      expect((await launcher.abrir(yape)).nivel, NivelProteccion.normal);
+    });
+
+    test('el nivel forzado de pruebas no carga el modelo', () async {
+      await guardarModelo();
+      await launcher.forzarNivel(NivelProteccion.pin);
+
+      expect((await launcher.abrir(yape)).nivel, NivelProteccion.pin);
+      expect(cargas(), isEmpty);
+    });
+  });
 
   group('Launcher', () {
     test('pone primero las críticas: del catálogo, propias y marcadas solo aquí', () async {
@@ -438,6 +699,25 @@ void main() {
 
       await escribirPin(tester, '1234');
       expect(find.text('Abrir Yape'), findsNothing);
+      expect(abiertas(), [_yape]);
+    });
+
+    testWidgets('si el modelo falla, el PIN dice que no se pudo comprobar y no acusa a nadie', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await guardarModelo();
+      });
+      errorAlCargar = PlatformException(code: 'modelo');
+      await mostrar(tester);
+
+      await tester.tap(find.byKey(const Key('app_$_yape')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No se pudo comprobar'), findsOneWidget);
+      expect(find.textContaining('no se parece al habitual'), findsNothing);
+      expect(abiertas(), isEmpty);
+
+      await escribirPin(tester, '1234');
+      expect(find.text('¿Fuiste tú?'), findsNothing);
       expect(abiertas(), [_yape]);
     });
 

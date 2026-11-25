@@ -13,14 +13,15 @@ import java.security.MessageDigest
  * inferencia nunca corre en el servidor. Solo en dev, como el launcher.
  *
  * El contrato es el de `ml/paridad/README.md`: entrada `entrada` float32
- * [N, 49] (grupo LTM, en el orden de `nombres`), salida `puntaje` float64 [N],
+ * [N, 49] (grupo LTM, en el orden de `nombres`; [N, 39] en T y [N, 44] en LT, que
+ * son las primeras columnas de LTM), salida `puntaje` float64 [N],
  * y mayor puntaje es más anomalía. El puntaje se lee como Double: pasarlo a
  * Float rompe la tolerancia de 1e-4 con kNN.
  *
  * Antes de cargar un modelo se comprueba su SHA-256: un archivo cambiado o
  * corrupto no llega a ejecutarse.
  */
-class Inferencia(modelo: ByteArray, shaEsperado: String) : AutoCloseable {
+class Inferencia(modelo: ByteArray, shaEsperado: String, private val dimension: Int) : AutoCloseable {
 
     private val entorno = OrtEnvironment.getEnvironment()
     private val sesion: OrtSession
@@ -37,12 +38,10 @@ class Inferencia(modelo: ByteArray, shaEsperado: String) : AutoCloseable {
         }
     }
 
-    /** El puntaje de cada fila de [filas] (cada una con [VARIABLES] valores). */
+    /** El puntaje de cada fila de [filas] (cada una con [dimension] valores). */
     fun puntajes(filas: List<FloatArray>): DoubleArray {
-        require(filas.all { it.size == VARIABLES }) { "Cada fila lleva $VARIABLES variables" }
-        val datos = FloatArray(filas.size * VARIABLES)
-        filas.forEachIndexed { i, fila -> fila.copyInto(datos, i * VARIABLES) }
-        OnnxTensor.createTensor(entorno, FloatBuffer.wrap(datos), longArrayOf(filas.size.toLong(), VARIABLES.toLong()))
+        val (datos, forma) = tensor(filas, dimension)
+        OnnxTensor.createTensor(entorno, FloatBuffer.wrap(datos), forma)
             .use { entrada ->
                 sesion.run(mapOf(ENTRADA to entrada)).use { resultados ->
                     val salida = resultados.get(SALIDA).get() as OnnxTensor
@@ -72,10 +71,18 @@ class Inferencia(modelo: ByteArray, shaEsperado: String) : AutoCloseable {
             val manifiesto = context.assets.open(MANIFIESTO_DEMO).bufferedReader().use { JSONObject(it.readText()) }
             val referencia = manifiesto.getJSONObject("modelos").getJSONObject(algoritmo)
             val modelo = context.assets.open(referencia.getString("archivo")).use { it.readBytes() }
-            return Inferencia(modelo, referencia.getString("sha256"))
+            return Inferencia(modelo, referencia.getString("sha256"), VARIABLES)
         }
 
-        private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
+        /** Las filas seguidas y la forma [N, dimension] que espera el modelo. */
+        fun tensor(filas: List<FloatArray>, dimension: Int): Pair<FloatArray, LongArray> {
+            require(filas.all { it.size == dimension }) { "Cada fila lleva $dimension variables" }
+            val datos = FloatArray(filas.size * dimension)
+            filas.forEachIndexed { i, fila -> fila.copyInto(datos, i * dimension) }
+            return Pair(datos, longArrayOf(filas.size.toLong(), dimension.toLong()))
+        }
+
+        fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 }

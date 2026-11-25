@@ -79,7 +79,7 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     }
     final apertura = await widget.launcher.abrir(app);
     if (apertura.nivel == NivelProteccion.normal || !mounted) return;
-    if (!await _pedir('Abrir ${app.nombre}')) return;
+    if (!await _pedir('Abrir ${app.nombre}', falla: apertura.falla)) return;
     // Solo si se envió la evaluación: sin ella no hay nada que responder.
     if (apertura.eventoRiesgoId != null && mounted) {
       final fuiYo = await _preguntarFuiYo();
@@ -113,7 +113,7 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     ),
   );
 
-  Future<bool> _pedir(String titulo) async {
+  Future<bool> _pedir(String titulo, {bool falla = false}) async {
     final forzado = await widget.launcher.nivelForzado() != null;
     if (!mounted) return false;
     return pedirPin(
@@ -121,7 +121,7 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
       pin: widget.pin,
       titulo: titulo,
       explicacion:
-          'Este uso no se parece al habitual del dueño: el lugar o la hora son poco comunes. '
+          '${falla ? 'No se pudo comprobar si este uso es del dueño. ' : 'Este uso no se parece al habitual del dueño: el lugar o la hora son poco comunes. '}'
           'Ingresa el PIN del launcher para continuar.'
           '${forzado ? '\n\nNivel forzado para pruebas.' : ''}',
     );

@@ -152,6 +152,7 @@ void main() {
       publicador: PublicadorEventos(base: base, enviar: (s) async => recibidos.add(s)),
       descargarCatalogo: remoto.catalogo,
       entorno: Entorno.recoleccion,
+      modeloDueno: null,
     ).sincronizar(capturarAntes: false);
 
     final data = recibidos.single['data']! as Map<String, Object?>;
