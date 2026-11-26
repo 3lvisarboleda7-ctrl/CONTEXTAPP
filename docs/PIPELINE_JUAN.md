@@ -22,6 +22,13 @@ FRR medio de validación, en ese orden. Empate restante: orden fijo T, LT, LTM
 y orden de `ALGORITMOS`. La accuracy se reporta y no elige. Este criterio
 operativo nuevo debe revisarse en el PR antes del primer corte.
 
+**Modelos de la prueba de campo (25/11, M18, acordado por Elvis con Juan):** `--criterio criticas`
+elige por el AUC en las aperturas **críticas** de validación, las únicas que evalúa el launcher;
+con un empate decide el criterio de arriba. Los umbrales no cambian: salen de todas las aperturas
+del dueño. La versión lleva `criticas` y el manifiesto agrega `validacion_criticas`. Sin críticas
+en validación no se exporta nada (`eleccion_criticas` en `incidencias.csv`). El criterio del
+estudio y del artículo sigue siendo el de por defecto (`todas`), y se informan los dos.
+
 Los percentiles 95/99 se fijan únicamente con los puntajes del **dueño** en
 validación. El escalado y el perfil de lugares/historial solo usan entrenamiento.
 La prueba no reajusta el modelo, sus umbrales ni la selección.
