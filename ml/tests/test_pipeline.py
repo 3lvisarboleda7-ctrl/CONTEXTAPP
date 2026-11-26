@@ -31,8 +31,9 @@ def tablas(dias=30, cobertura=True):
     return t
 
 
-def candidato(algoritmo="knn", grupo="LTM", auc=.8, eer=.2, far=.1, frr=.1):
+def candidato(algoritmo="knn", grupo="LTM", auc=.8, eer=.2, far=.1, frr=.1, criticas=.5):
     return {"algoritmo": algoritmo, "grupo": grupo,
+            "validacion_criticas": {"auc_roc": criticas, "n_dueno": 50, "n_otros": 200},
             "validacion": {"auc_roc": auc, "eer": eer, "far_medio": far, "frr_medio": frr}}
 
 
@@ -301,3 +302,160 @@ def test_sin_dias_de_entrenamiento_queda_como_incidencia_y_no_rompe(tmp_path):
     assert s.empty and registro["modelos_exportados"] == 0
     etapas = pd.read_csv(tmp_path / "tarde/incidencias.csv")["etapa"].tolist()
     assert etapas == ["ajuste_validacion", "sin_candidatos"]
+
+
+# --- Elegir por las aperturas críticas (M18): los modelos de la prueba de campo.
+
+
+def test_criticas_manda_el_auc_de_las_criticas_y_todas_lo_ignora():
+    a, b = candidato(auc=.9, criticas=.6), candidato("arbol", auc=.7, criticas=.95)
+    assert pipeline.elegir([a, b], "criticas") is b
+    assert pipeline.elegir([a, b], "todas") is a
+    assert pipeline.elegir([a, b]) is a, "por defecto, el criterio del estudio"
+
+
+def test_criticas_empatadas_las_decide_el_criterio_del_estudio():
+    a, b = candidato(auc=.9, criticas=.8), candidato("arbol", auc=.7, criticas=.8)
+    assert pipeline.elegir([b, a], "criticas") is a
+
+
+def test_criticas_descarta_a_quien_no_tiene_auc_en_ellas():
+    a, b = candidato(auc=.9, criticas=np.nan), candidato("arbol", auc=.7, criticas=.6)
+    assert pipeline.elegir([a, b], "criticas") is b
+    assert pipeline.elegir([a, b]) is a, "para el estudio, las críticas no descartan"
+    with pytest.raises(ValueError, match="sin candidatos"):
+        pipeline.elegir([a], "criticas")
+
+
+def test_un_criterio_desconocido_se_rechaza_antes_de_escribir(tmp_path):
+    with pytest.raises(ValueError, match="criterio"):
+        pipeline.elegir([candidato()], "prueba")
+    with pytest.raises(ValueError, match="criterio"):
+        ejecutar(tablas(), tmp_path / "no_creada", criterio="prueba")
+    assert not (tmp_path / "no_creada").exists()
+
+
+def test_las_criticas_se_miden_solo_con_ellas_y_con_los_umbrales_de_todas():
+    t = pipeline._datos_al_corte(tablas(), CORTE)
+    preparados = pipeline.preparar_dueno(t, PARTICIPANTES[0][0], "T")
+    c = pipeline.entrenar_candidato("T", "knn", preparados)
+    x, y = c["matrices"]["validacion"]
+    m = preparados[0]["validacion"]["es_critica"].to_numpy(dtype=bool)
+    assert 0 < m.sum() < len(m)
+    esperado = pipeline.metricas(y[m], c["modelo"].puntaje(x[m]), c["medio"], c["alto"])
+    assert c["validacion_criticas"] == pytest.approx(esperado, nan_ok=True)
+    assert c["validacion_criticas"]["n_dueno"] == (m & (y == 0)).sum()
+
+
+def test_corrida_por_criticas_exporta_su_ganador_y_lo_declara(tmp_path):
+    salida = tmp_path / "campo"
+    r, s, registro = pipeline.ejecutar(tablas(), salida, corte=CORTE, commit=COMMIT,
+        codigos=["P01"], algoritmos=("knn", "arbol", "regresion_logistica"), grupos=("T", "LT"),
+        criterio="criticas", analizar=True, repeticiones_importancia=2)
+    ganador = s.iloc[0]
+    assert ganador["version"] == f"2026-12-02-criticas-{ganador['grupo'].lower()}-{COMMIT[:7]}"
+    assert len(f"ensayo-{ganador['version']}") <= 40
+    assert ganador["criterio"] == registro["criterio"] == pipeline.CRITERIOS["criticas"]
+    seg = pd.read_csv(salida / "segmentos.csv")
+    seg = seg[(seg["conjunto"] == "validacion") & (seg["segmento"] == "criticas")]
+    assert ganador["auc_roc_criticas"] == pytest.approx(seg["auc_roc"].max())
+    suyo = seg[(seg["grupo"] == ganador["grupo"]) & (seg["algoritmo"] == ganador["algoritmo"])].iloc[0]
+    for k in ("n_dueno", "far_medio", "frr_medio"):
+        assert ganador[f"{k}_criticas"] == pytest.approx(suyo[k])
+    m = json.loads((salida / "modelos/P01/manifiesto.json").read_text(encoding="utf8"))
+    assert m["grupoVariables"] == ganador["grupo"] and m["version"] == ganador["version"]
+    assert m["metricas"]["validacion_criticas"]["n_dueno"] == ganador["n_dueno_criticas"]
+    assert set(r["conjunto"]) >= {"validacion", "prueba_cruzados"}
+
+
+def test_sin_criticas_en_validacion_no_se_exporta_y_se_mide_igual(tmp_path):
+    t = tablas()
+    t["usos"]["es_critica"] = False
+    r, s, registro = ejecutar(t, tmp_path / "campo", criterio="criticas")
+    assert s.empty and registro["modelos_exportados"] == 0
+    assert pd.read_csv(tmp_path / "campo/incidencias.csv")["etapa"].tolist() == ["eleccion_criticas"]
+    assert "prueba_cruzados" in set(r["conjunto"])
+    _, s, _ = ejecutar(t, tmp_path / "estudio")
+    assert s["exportado"].all()
+
+
+@pytest.mark.parametrize("extras,esperado", [([], "todas"), (["--criterio", "criticas"], "criticas")])
+def test_la_cli_pasa_el_criterio(tmp_path, monkeypatch, extras, esperado):
+    args = cli(tmp_path, monkeypatch)
+    vistos = {}
+
+    def falso(tablas_, salida, **kw):
+        vistos.update(kw)
+        salida.mkdir()
+        return None, None, {"estado_muestra": "x", "modelos_exportados": 1, "incidencias": 0}
+
+    monkeypatch.setattr(pipeline, "leer", lambda r: {})
+    monkeypatch.setattr(pipeline, "ejecutar", falso)
+    assert pipeline.main([*args, "--exploratorio", *extras]) == 0
+    assert vistos["criterio"] == esperado
+
+
+def test_un_empate_exacto_en_criticas_no_lo_rompe_el_ruido_decimal():
+    """El mismo AUC (43/60) sale como 0.7166666666666666 y 0.7166666666666667."""
+    y = np.array([0] * 5 + [1] * 6)
+    sa = np.array([2, 3, 4, 4, 0, 5, 2, 5, 4, 5, 1], dtype=float)
+    sb = np.array([4, 0, 2, 4, 0, 5, 5, 2, 4, 3, 1], dtype=float)
+    a, b = candidato(auc=.95), candidato("arbol", auc=.6)
+    a["validacion_criticas"] = pipeline._metricas_criticas(y, sa, .5, .9)
+    b["validacion_criticas"] = pipeline._metricas_criticas(y, sb, .5, .9)
+    assert a["validacion_criticas"]["auc_roc"] != b["validacion_criticas"]["auc_roc"]
+    assert pipeline.elegir([b, a], "criticas") is a
+
+
+def test_las_criticas_llevan_cada_umbral_en_su_lugar_y_vacias_no_tienen_tasas():
+    m = pipeline._metricas_criticas(np.array([0, 0, 1, 1]), np.array([.1, .6, .6, .95]), .5, .9)
+    assert (m["frr_medio"], m["frr_alto"], m["far_medio"], m["far_alto"]) == (.5, 0, 0, .5)
+    vacias = pipeline._metricas_criticas(np.array([]), np.array([]), .5, .9)
+    assert vacias.pop("n_dueno") == vacias.pop("n_otros") == 0
+    assert all(np.isnan(v) for v in vacias.values())
+
+
+def test_sin_pedir_criterio_todo_queda_como_el_del_estudio(corrida):
+    _, _, s, registro = corrida
+    ganador = s.iloc[0]
+    assert ganador["version"] == f"2026-12-02-{ganador['grupo'].lower()}-{COMMIT[:7]}"
+    assert ganador["criterio"] == registro["criterio"] == pipeline.CRITERIO
+
+
+# 27 críticas del dueño y 123 de otros con el mismo 2U = 3428 (de 2·27·123):
+# roc_auc_score da 0.5161096055404998 y 0.5161096055405, a cada lado del
+# redondeo a 12 decimales. Los encontró el probador el 25/11.
+EMPATE_A = [
+    3, 7, 8, 7, 29, 31, 19, 5, 4, 15, 15, 20, 17, 12, 6, 24, 25, 2, 5, 17, 15, 30, 20, 15, 15,
+    23, 21, 5, 23, 19, 30, 25, 7, 9, 21, 15, 21, 28, 8, 28, -1, 0, 31, 31, 6, 0, 9, -1, 28,
+    20, 18, 4, 11, 6, 24, 11, 1, 7, 18, 16, 10, 6, -1, 20, 20, 17, 28, 29, 5, 17, 19, 7, 5,
+    13, 20, 9, 21, 19, 6, 11, 22, 26, 17, -2, 17, 4, 27, 29, 11, 31, 25, 10, 23, 11, 0, 19,
+    25, 21, 11, 26, 9, 11, 0, 6, 23, 22, 8, 19, 27, 2, 8, 14, 17, 13, 12, 2, 19, 28, 5, 26, 3,
+    0, 22, 4, 23, 8, 17, 28, 27, 13, 2, 6, 25, 19, 5, 29, 30, 30, 18, 29, 16, 15, 31, 18, 22,
+    10, 26, 31, 0, 16]
+EMPATE_B = [
+    0, 12, 2, 5, 5, 16, 14, 3, 2, 10, 16, 7, 9, 11, 4, 16, 14, 17, 6, 6, 12, 5, 0, 17, 12, 1,
+    14, 3, 11, 17, 3, 0, 4, 6, 9, 1, 4, 10, 4, 12, 5, 8, 16, 13, 14, 18, 17, 6, 8, 12, 15, 3,
+    16, 15, 17, 1, 12, 13, 9, 8, 19, 15, 9, 10, 9, 8, 7, 0, 5, 0, 14, 7, 7, 14, 5, 9, 17, 3,
+    5, 14, 13, 9, 10, 9, 6, 1, 0, 10, 5, 14, 8, 4, 4, 5, 13, 11, 13, 15, 5, 3, 4, 6, 8, 1, 15,
+    4, 8, 0, 1, 10, 8, 12, 14, 4, 11, 15, 15, 14, 6, 9, 18, 12, 1, 12, 17, 13, 17, 9, 17, 4,
+    16, 10, 16, 7, 5, 17, 9, 8, 9, 15, 15, 7, 12, 1, 10, 0, 10, 3, 1, 15]
+
+
+def test_ningun_ruido_decimal_rompe_un_empate_exacto_en_criticas():
+    y = np.array([0] * 27 + [1] * 123)
+    sa, sb = np.array(EMPATE_A) + .5, np.array(EMPATE_B, dtype=float)
+    a, b = candidato(auc=.95), candidato("arbol", auc=.6)
+    a["validacion_criticas"] = pipeline._metricas_criticas(y, sa, .5, .9)
+    b["validacion_criticas"] = pipeline._metricas_criticas(y, sb, .5, .9)
+    auc_a, auc_b = a["validacion_criticas"]["auc_roc"], b["validacion_criticas"]["auc_roc"]
+    assert round(auc_a, 12) != round(auc_b, 12)
+    assert pipeline.elegir([a, b], "criticas") is a
+    assert pipeline.elegir([b, a], "criticas") is a
+
+
+def test_una_diferencia_minima_en_criticas_manda_sobre_el_criterio_del_estudio():
+    a = candidato(auc=.9, criticas=.8001)
+    b = candidato("arbol", auc=.95, criticas=.8)
+    assert pipeline.elegir([a, b], "criticas") is a
+    assert pipeline.elegir([b, a], "criticas") is a

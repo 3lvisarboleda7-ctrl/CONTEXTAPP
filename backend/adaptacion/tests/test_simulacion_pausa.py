@@ -170,19 +170,20 @@ def test_recalibra_solo_si_lo_del_dueno_junta_los_100():
 
 
 def test_por_defecto_la_ventana_es_la_del_juicio():
-    """7 días: 15 por día juntan 105 puntajes, 14 por día solo 98 (y el juicio tampoco)."""
-    assert Simulacion([15], n=1).contaminacion(0, veces=20)["recalibran"] == 100.0
-    assert Simulacion([14], n=1).contaminacion(0, veces=20) == {
+    """30 días: 4 por día juntan 120 puntajes, 3 por día solo 90 (y el juicio tampoco)."""
+    assert Simulacion([4], n=1).contaminacion(0, veces=20)["recalibran"] == 100.0
+    assert Simulacion([3], n=1).contaminacion(0, veces=20) == {
         "cuenta": None, "no_cuenta": None, "recalibran": 0.0}
     corte = date(2026, 12, 20)
-    semana = [juicio.Evaluacion(corte - timedelta(days=d), False, "activo", 0.5)
-              for d in range(1, 8) for _ in range(14)]
-    assert juicio.juzgar(semana, corte).umbrales is None
+    for por_dia, recalibra in ((3, False), (4, True)):
+        mes = [juicio.Evaluacion(corte - timedelta(days=d), False, "activo", 0.5)
+               for d in range(1, 31) for _ in range(por_dia)]
+        assert (juicio.juzgar(mes, corte).umbrales is not None) is recalibra
 
 
 def test_cuenta_que_parte_de_las_ventanas_recalibra():
-    r = Simulacion([10, 20], n=1).contaminacion(0, veces=400)
-    assert 30 < r["recalibran"] < 100  # 7 días: hace falta sumar 100 o más
+    r = Simulacion([2, 4, 4], n=1).contaminacion(0, veces=400)
+    assert 30 < r["recalibran"] < 70  # 30 días: en promedio suman justo 100
 
 
 # --- El informe y la línea de comandos -------------------------------------------
@@ -198,8 +199,8 @@ def test_el_informe_con_datos_suficientes_para_30_dias_y_no_para_7():
     lineas = sim.informe([10, 12, 4, 6], n=50, veces=20)
     assert lineas[0] == "4 días completos; mediana 8.0 aperturas críticas; 75 % con 5 o más"
     assert sum("falsa alarma" in linea for linea in lineas) == 4
-    siete = lineas.index("\nRecalibración con 7 días (la del juicio); sin préstamo, 52 %:")
-    treinta = lineas.index("\nRecalibración con 30 días (si fuera más larga); sin préstamo, 52 %:")
+    siete = lineas.index("\nRecalibración con 7 días (la de antes del 25/11); sin préstamo, 52 %:")
+    treinta = lineas.index("\nRecalibración con 30 días (la del juicio); sin préstamo, 52 %:")
     assert all("no alcanza" in linea for linea in lineas[siete + 1:treinta])
     assert not any("no alcanza" in linea for linea in lineas[treinta + 1:])
     assert len(lineas) == treinta + 3
@@ -207,12 +208,12 @@ def test_el_informe_con_datos_suficientes_para_30_dias_y_no_para_7():
 
 def test_el_informe_mide_los_casos_que_cita_hallazgos():
     """M16 y la decisión L citan estos: 5 % y 15 % de PIN; 1 y 2 días prestados
-    en la semana del juicio; 2 y 5 en 30 días."""
+    en una semana; 2 y 5 en los 30 días del juicio."""
     lineas = sim.informe([30], n=10, veces=2)
     assert "\nDueño con PIN en el 5% de sus aperturas, 5 días:" in lineas
     assert "\nDueño con PIN en el 15% de sus aperturas, 5 días:" in lineas
-    siete = lineas.index("\nRecalibración con 7 días (la del juicio); sin préstamo, 52 %:")
-    treinta = lineas.index("\nRecalibración con 30 días (si fuera más larga); sin préstamo, 52 %:")
+    siete = lineas.index("\nRecalibración con 7 días (la de antes del 25/11); sin préstamo, 52 %:")
+    treinta = lineas.index("\nRecalibración con 30 días (la del juicio); sin préstamo, 52 %:")
     prestados = [linea.split(" prestado")[0].strip() for linea in lineas[siete + 1:]
                  if linea != lineas[treinta]]
     assert prestados == ["1", "2", "2", "5"]

@@ -31,20 +31,41 @@ from contextapp_ml.paridad import vectores_demo
 from contextapp_ml.validez import participantes, seleccionar
 
 CRITERIO = "auc_validacion_desc_eer_asc_far_asc_frr_asc_desempate_fijo"
+# El del estudio y el de la prueba de campo (M18): el launcher solo evalúa las críticas.
+CRITERIOS = {"todas": CRITERIO, "criticas": f"auc_validacion_criticas_desc_luego_{CRITERIO}"}
 CLAVES = ["codigo", "grupo", "algoritmo", "familia", "conjunto"]
 
 
-def elegir(candidatos):
-    """Nunca recibe métricas de prueba. Desempate fijo: grupo y algoritmo."""
+def elegir(candidatos, criterio="todas"):
+    """Nunca recibe métricas de prueba. Desempate fijo: grupo y algoritmo.
+
+    Con "criticas" va primero el AUC en las aperturas críticas de validación, las
+    únicas que evalúa el launcher; con un empate, decide el criterio del estudio.
+    """
+    if criterio not in CRITERIOS:
+        raise ValueError(f"criterio desconocido: {criterio}")
+    criticas = criterio == "criticas"
     elegibles = [c for c in candidatos if all(np.isfinite(c["validacion"][k])
-                  for k in ("auc_roc", "eer", "far_medio", "frr_medio"))]
+                  for k in ("auc_roc", "eer", "far_medio", "frr_medio"))
+                 and (not criticas or np.isfinite(c["validacion_criticas"]["auc_roc"]))]
     if not elegibles:
         raise ValueError("sin candidatos con dueño e impostores en validación")
     return min(elegibles, key=lambda c: (
+        -_doble_u(c["validacion_criticas"]) if criticas else 0,
         -c["validacion"]["auc_roc"], c["validacion"]["eer"],
         c["validacion"]["far_medio"], c["validacion"]["frr_medio"],
         tuple(features.GRUPOS).index(c["grupo"]), ALGORITMOS.index(c["algoritmo"]),
     ))
+
+
+def _doble_u(m):
+    """El AUC como el entero 2U (los empates valen medio par).
+
+    Con pocas críticas los empates son comunes, y el mismo AUC exacto sale con un
+    ruido de 1e-16 que ningún redondeo a decimales evita siempre. Todos los
+    candidatos de una persona comparten la validación, así que los n son iguales.
+    """
+    return round(m["auc_roc"] * 2 * m["n_dueno"] * m["n_otros"])
 
 
 def _puntajes(modelo, x):
@@ -78,6 +99,14 @@ def _datos_al_corte(tablas, corte):
     return limpiar(salida)
 
 
+def _metricas_criticas(y, puntajes, medio, alto):
+    """Como `metricas`, con todo ausente si el dueño no abrió ninguna crítica."""
+    if not len(y):
+        vacias = metricas(np.array([0, 1]), np.array([0., 1.]), .5, .9)
+        return {k: 0 if k.startswith("n_") else float("nan") for k in vacias}
+    return metricas(y, puntajes, medio, alto)
+
+
 def entrenar_candidato(grupo, algoritmo, preparados):
     conjuntos, matrices = preparados
     # El celular entrega float32. Entrenamiento, calibración y medida usan esa
@@ -90,15 +119,18 @@ def entrenar_candidato(grupo, algoritmo, preparados):
     modelo = crear(algoritmo).ajustar(x_ent, y_ent)
     puntajes = _puntajes(modelo, x_val)
     medio, alto = umbrales(puntajes[y_val == 0])
+    criticas = conjuntos["validacion"]["es_critica"].to_numpy(dtype=bool)
     return {"grupo": grupo, "algoritmo": algoritmo, "familia": modelo.familia,
             "modelo": modelo, "matrices": matrices, "conjuntos": conjuntos,
             "medio": medio, "alto": alto,
-            "validacion": metricas(y_val, puntajes, medio, alto)}
+            "validacion": metricas(y_val, puntajes, medio, alto),
+            "validacion_criticas": _metricas_criticas(
+                y_val[criticas], puntajes[criticas], medio, alto)}
 
 
 def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
              algoritmos=ALGORITMOS, grupos=tuple(features.GRUPOS), analizar=False,
-             con_shap=False, perfiles=None, repeticiones_importancia=5):
+             con_shap=False, perfiles=None, repeticiones_importancia=5, criterio="todas"):
     """Corre 7 × 3 por dueño válido; un ensayo corto requiere exploratorio=True.
 
     La salida contiene solo agregados por Pxx, salvo el manifiesto privado que
@@ -113,6 +145,8 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
         raise ValueError("Algoritmos vacíos, duplicados o desconocidos")
     if not grupos or len(set(grupos)) != len(grupos) or set(grupos) - set(features.GRUPOS):
         raise ValueError("Grupos vacíos, duplicados o desconocidos")
+    if criterio not in CRITERIOS:
+        raise ValueError(f"criterio desconocido: {criterio}")
     if con_shap and not analizar:
         raise ValueError("SHAP requiere activar el análisis")
     tablas = _datos_al_corte(tablas, corte)
@@ -149,7 +183,13 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
         if not candidatos:
             errores.append({"codigo": persona.codigo, "etapa": "sin_candidatos"})
             continue
-        ganador = elegir(candidatos)
+        try:
+            ganador = elegir(candidatos, criterio)
+        except ValueError:
+            # Sin aperturas críticas en validación no hay con qué elegir: se miden
+            # todos, pero no se exporta ninguno.
+            errores.append({"codigo": persona.codigo, "etapa": f"eleccion_{criterio}"})
+            ganador = None
         if analizar:
             from contextapp_ml.analisis_s7 import segmentos
             from contextapp_ml.interpretabilidad import permutacion, shap_arboles
@@ -178,10 +218,16 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                               "umbral_alto": c["alto"], **m})
                 if c is ganador:
                     pruebas_ganador[nombre] = m
-        version = f"{'ensayo-' if exploratorio else ''}{corte}-{ganador['grupo'].lower()}-{commit[:7]}"
+        if ganador is None:
+            continue
+        marca = "" if criterio == "todas" else f"{criterio}-"
+        version = (f"{'ensayo-' if exploratorio else ''}{corte}-{marca}"
+                   f"{ganador['grupo'].lower()}-{commit[:7]}")
         seleccion = {"codigo": persona.codigo, "grupo": ganador["grupo"],
-                     "algoritmo": ganador["algoritmo"], "criterio": CRITERIO,
+                     "algoritmo": ganador["algoritmo"], "criterio": CRITERIOS[criterio],
                      "auc_validacion": ganador["validacion"]["auc_roc"],
+                     **{f"{k}_criticas": ganador["validacion_criticas"][k] for k in
+                        ("n_dueno", "auc_roc", "far_medio", "frr_medio")},
                      "version": version, "exportado": False}
         try:
             d = len(features.nombres(ganador["grupo"]))
@@ -193,7 +239,9 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                 participante_id=persona.participante_id, version=version,
                 grupo=ganador["grupo"], umbral_medio=ganador["medio"],
                 umbral_alto=ganador["alto"],
-                metricas={"validacion": ganador["validacion"], **pruebas_ganador,
+                metricas={"validacion": ganador["validacion"],
+                          "validacion_criticas": ganador["validacion_criticas"],
+                          **pruebas_ganador,
                           "paridad_validacion": control_validacion},
                 corte=corte, commit=commit,
                 perfil=perfil_de(tablas, persona.participante_id),
@@ -217,12 +265,13 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                 pd.concat(partes, ignore_index=True).to_csv(salida / f"{nombre}.csv", index=False)
         generar(resultados, salida / "analisis", perfiles=perfiles)
     seleccionados = pd.DataFrame(selecciones, columns=["codigo", "grupo", "algoritmo",
-                 "criterio", "auc_validacion", "version", "exportado"])
+                 "criterio", "auc_validacion", "n_dueno_criticas", "auc_roc_criticas",
+                 "far_medio_criticas", "frr_medio_criticas", "version", "exportado"])
     seleccionados.to_csv(salida / "seleccion.csv", index=False)
     pd.DataFrame(errores, columns=["codigo", "grupo", "algoritmo", "etapa"]).to_csv(
         salida / "incidencias.csv", index=False)
     registro = {"corte": corte.isoformat(), "commit": commit, "estado_muestra": estado,
-                "criterio": CRITERIO, "algoritmos": list(algoritmos), "grupos": list(grupos),
+                "criterio": CRITERIOS[criterio], "algoritmos": list(algoritmos), "grupos": list(grupos),
                 "duenos_candidatos": len(informe), "duenos_evaluados": len(permitidos),
                 "modelos_exportados": sum(s["exportado"] for s in selecciones),
                 "incidencias": len(errores), "publicado": False,
@@ -244,6 +293,9 @@ def main(argv=None):
     parser.add_argument("--analisis", action="store_true",
                         help="Permutación sobre AUC, M14/M15, H1 y figuras")
     parser.add_argument("--shap", action="store_true", help="Requiere --analisis y extra interpretabilidad")
+    parser.add_argument("--criterio", choices=tuple(CRITERIOS), default="todas",
+                        help="Con qué aperturas de validación se elige: todas (el del estudio)"
+                             " o criticas (los modelos de la prueba de campo, M18)")
     parser.add_argument("--perfiles", type=Path, help="CSV privado autorizado para H2")
     args = parser.parse_args(argv)
     if args.shap and not args.analisis:
@@ -279,7 +331,7 @@ def main(argv=None):
     _, _, r = ejecutar(tablas, args.salida, corte=args.corte,
                        commit=procedencia["commit"], codigos=args.codigos,
                        exploratorio=args.exploratorio, analizar=args.analisis,
-                       con_shap=args.shap,
+                       con_shap=args.shap, criterio=args.criterio,
                        perfiles=pd.read_csv(args.perfiles) if args.perfiles else None)
     (args.salida / "procedencia.json").write_text(
         json.dumps(procedencia, indent=2), encoding="utf-8")

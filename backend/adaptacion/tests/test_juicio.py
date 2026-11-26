@@ -151,24 +151,74 @@ def test_no_fui_yo_no_cuenta_en_nada():
                + un_dia(dia(1), total=10, con_pin=10, fui_yo=False), HOY)
     assert not j.cambio  # con ellas, el día 1 tendría 50 %
     assert j.ultimas_tasas == (0.3, 0.3, 0.0)
-    assert j.puntajes == 30
+    # Los 6 PIN sin respuesta no entran a la recalibración; los negados ni se cuentan.
+    assert (j.puntajes, j.sin_confirmar) == (24, 6)
 
 
 def test_fui_yo_si_cuenta():
     j = juzgar(alto(dia(3), fui_yo=True) + alto(dia(2)) + alto(dia(1)), HOY)
     assert j.cambio
-    assert j.puntajes == 30
+    assert (j.puntajes, j.sin_confirmar) == (24, 6)  # 10 confirmados, 7 y 7
 
 
-def test_la_recalibracion_usa_solo_la_ultima_semana():
-    vieja = [Evaluacion(dia(8), False, "activo", 1000.0) for _ in range(100)]
-    j = juzgar(vieja + [Evaluacion(dia(7), False, "activo", 1.0) for _ in range(99)], HOY)
-    assert j.puntajes == 99  # el día 8 queda fuera; el 7 entra
+# --- M17 (#169): 30 días, y lo que pidió PIN solo con «Fui yo» ---------------------
+
+
+def test_lo_que_pidio_pin_entra_a_la_recalibracion_solo_con_fui_yo():
+    propios = [Evaluacion(dia(1), False, "activo", float(i)) for i in range(99)]
+    for fui_yo, entra in ((True, True), (None, False), (False, False)):
+        j = juzgar([*propios, Evaluacion(dia(1), True, "activo", 1000.0, fui_yo)], HOY)
+        assert j.puntajes == (100 if entra else 99)
+        assert j.sin_confirmar == (1 if fui_yo is None else 0)
+        assert (j.umbrales is not None) is entra
+        if entra:
+            assert j.umbrales[1] > 98  # el puntaje alto del dueño sube el P99
+
+
+def test_sin_pin_el_puntaje_entra_aunque_nadie_responda():
+    j = juzgar([Evaluacion(dia(1), False, "activo", 1.0) for _ in range(100)], HOY)
+    assert (j.puntajes, j.sin_confirmar) == (100, 0)
+
+
+def test_en_sombra_no_se_pide_el_pin_y_el_puntaje_entra_sin_fui_yo():
+    j = juzgar([Evaluacion(dia(1), True, "sombra", 1.0) for _ in range(100)], HOY)
+    assert (j.puntajes, j.sin_confirmar) == (100, 0)
+
+
+def test_con_pin_y_sin_modo_anotado_necesita_el_fui_yo():
+    j = juzgar([Evaluacion(dia(1), True, None, 1.0, f) for f in (None, True)], HOY)
+    assert (j.puntajes, j.sin_confirmar) == (1, 1)
+
+
+def test_lo_de_la_pausa_queda_fuera_aunque_diga_fui_yo_y_no_se_cuenta_como_sin_confirmar():
+    j = juzgar([Evaluacion(dia(1), True, "pausado", 1.0, f) for f in (None, True)], HOY)
+    assert (j.puntajes, j.sin_confirmar) == (0, 0)
+
+
+def test_sin_confirmar_cuenta_solo_lo_que_habria_entrado():
+    fuera = [
+        Evaluacion(dia(31), True, "activo", 1.0),       # fuera de la ventana
+        Evaluacion(HOY, True, "activo", 1.0),           # el día del corte
+        Evaluacion(dia(1), True, "activo", None),       # sin puntaje
+        Evaluacion(dia(1), True, "activo", math.inf),   # no finito
+    ]
+    assert juzgar([*fuera, Evaluacion(dia(30), True, "activo", 1.0)], HOY).sin_confirmar == 1
+
+
+def test_lo_sin_confirmar_sigue_contando_en_la_tasa_de_pin():
+    j = juzgar(alto(dia(3)) + alto(dia(2)) + alto(dia(1)), HOY)
+    assert j.cambio and j.ultimas_tasas == (0.3, 0.3, 0.3)
+
+
+def test_la_recalibracion_usa_los_ultimos_30_dias():
+    vieja = [Evaluacion(dia(31), False, "activo", 1000.0) for _ in range(100)]
+    j = juzgar(vieja + [Evaluacion(dia(30), False, "activo", 1.0) for _ in range(99)], HOY)
+    assert j.puntajes == 99  # el día 31 queda fuera; el 30 entra
     assert j.umbrales is None  # con 99 no se recalibra
 
 
-def test_con_100_puntajes_de_la_semana_se_recalibra():
-    j = juzgar([Evaluacion(dia(7), False, "activo", 1.0) for _ in range(100)], HOY)
+def test_con_100_puntajes_de_la_ventana_se_recalibra():
+    j = juzgar([Evaluacion(dia(30), False, "activo", 1.0) for _ in range(100)], HOY)
     assert j.umbrales == (1.0, 1.0)
 
 
@@ -211,8 +261,8 @@ def test_hoy_a_mano_solo_va_con_el_outbox(monkeypatch):
     assert e.value.code == 2
 
 
-@pytest.mark.parametrize("hoy", ["0001-01-01", "0001-01-08", "2026-13-01"])
-def test_hoy_a_mano_necesita_la_espera_y_una_semana_antes(monkeypatch, hoy):
+@pytest.mark.parametrize("hoy", ["0001-01-01", "0001-01-31", "2026-13-01"])
+def test_hoy_a_mano_necesita_la_espera_y_los_dias_de_la_recalibracion(monkeypatch, hoy):
     monkeypatch.delenv("SUPABASE_DB_URL", raising=False)
     with pytest.raises(SystemExit) as e:
         bucle.ejecutar(juicio.main(["--outbox", "--hoy", hoy]))
@@ -222,7 +272,7 @@ def test_hoy_a_mano_necesita_la_espera_y_una_semana_antes(monkeypatch, hoy):
 def test_hoy_a_mano_con_justo_lo_necesario_vale(monkeypatch):
     monkeypatch.delenv("SUPABASE_DB_URL", raising=False)
     with pytest.raises(SystemExit) as e:  # pasa la fecha y se detiene en la URL
-        bucle.ejecutar(juicio.main(["--outbox", "--hoy", "0001-01-09"]))
+        bucle.ejecutar(juicio.main(["--outbox", "--hoy", "0001-02-01"]))
     assert "SUPABASE_DB_URL" in str(e.value.code)
 
 
@@ -245,6 +295,13 @@ def test_imprime_el_juicio_de_cada_uno(capsys):
         "P02  al 2026-12-19  2 días con datos  últimas tasas: 30.0%, 0.0%"
         "  sin cambio  sin recalibrar (40 de 100 puntajes)\n"
     )
+
+
+def test_imprime_cuantos_puntajes_quedaron_sin_confirmar(capsys):
+    for umbrales in (None, (1.0, 2.0)):
+        juicio._imprimir({"P01": juicio.Juicio(date(2026, 12, 19), 2, (0.3, 0.0), False, 40,
+                                               umbrales, sin_confirmar=7)})
+        assert capsys.readouterr().out.endswith("; 7 con PIN y sin «Fui yo», fuera\n")
 
 
 def test_una_tasa_apenas_sobre_el_limite_no_se_lee_como_el_limite(capsys):

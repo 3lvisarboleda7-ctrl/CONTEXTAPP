@@ -46,6 +46,7 @@ from .recalibracion import recalibrar
 P_IMPOSTOR = 0.52
 PARTE_AJENA = 0.5  # de las aperturas del día del préstamo
 LIMA = ZoneInfo("America/Lima")
+DIAS_DE_ANTES = 7  # la ventana de la recalibración hasta el 25/11 (M17)
 # Los de infra/reporte/participantes.py (plan 2.3): 30 días desde el primer envío,
 # con tope el 15/12 para todos.
 DIAS_RECOLECCION = 30
@@ -215,8 +216,8 @@ def informe(conteos: list[int], n: int = 20000, veces: int = 2000) -> list[str]:
         lineas.append(f"  cambio real a 30 %, pausa la mitad de los días:"
                       f" {s.molestia(p_dueno, 0.30, 0.5)}")
         lineas.append(f"  cambio real a 30 %, nunca pausa: {s.molestia(p_dueno, 0.30, 0.0)}")
-    for total, prestados in ((DIAS_RECALIBRACION, (1, 2)), (30, (2, 5))):
-        cual = "la del juicio" if total == DIAS_RECALIBRACION else "si fuera más larga"
+    for total, cual, prestados in ((DIAS_DE_ANTES, "la de antes del 25/11", (1, 2)),
+                                   (DIAS_RECALIBRACION, "la del juicio", (2, 5))):
         lineas.append(f"\nRecalibración con {total} días ({cual}); sin préstamo, 52 %:")
         for d in prestados:
             r = s.contaminacion(d, total=total, veces=veces)

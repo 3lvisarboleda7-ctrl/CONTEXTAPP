@@ -26,12 +26,20 @@ aprendería sus puntajes como si fueran del dueño. Lo que el dueño marcó como
 «no fui yo» no cuenta en nada, y los simulacros tampoco (son otra persona: el
 consumidor ni siquiera los guarda en la PC).
 
+**La recalibración (M17, acordada con Juan en el #169, 25/11)** usa los últimos
+30 días y 100 puntajes como mínimo. Si se pidió el PIN, el puntaje entra solo con
+un «Fui yo»: sin él no se sabe quién era. En sombra no se pide nada, así que no
+hay a quién preguntarle y entra. Lo que cuesta: si el dueño no responde, se
+recorta la cola alta y los umbrales bajarían con el tiempo. Por eso el juicio
+dice cuántos puntajes dejó fuera (`sin_confirmar`). La PC no guarda la versión del
+modelo: si se publica otro, los 30 días mezclan dos escalas hasta que pasen.
+
 Simulación con las aperturas críticas reales de los días completos
 (`simulacion_pausa.py`, docs/HALLAZGOS.md, 22/11): si la pausa entrara a esta
-recalibración, 1 y 2 días prestados en la semana bajarían la detección del
-impostor de 53 % a 44 % y 37 %; si no contara en la tasa, de los dueños con 5 %
+recalibración (entonces de una semana), 1 y 2 días prestados bajarían la detección
+del impostor de 53 % a 44 % y 37 %; si no contara en la tasa, de los dueños con 5 %
 de PIN que cambian a 30 % y pausan la mitad de los días se vería el 8,5 % en vez
-del 40 %. Solo un tercio de las semanas junta los 100 puntajes de `recalibrar`
+del 40 %. Solo un tercio de las semanas juntaba los 100 puntajes de `recalibrar`
 (M17).
 
 El juicio no publica umbrales nuevos al celular: los deja propuestos en
@@ -66,14 +74,14 @@ from contextapp_comun import sobre as sb
 from .cambio_habitos import DIAS_SOSTENIDOS, cambio_de_habitos, tasa_pin
 from .metricas import CAMBIOS  # aparte: con `-m`, este archivo se carga dos veces
 from .recalibracion import recalibrar
-from .umbrales import ALTO, BAJO, MEDIO, PAUSADO
+from .umbrales import ALTO, BAJO, MEDIO, PAUSADO, SOMBRA
 
 # El mismo esquema que `consumidor` (una prueba lo comprueba): este módulo no lo
 # importa porque el consumidor lo importa a él.
 ESQUEMA = "adaptacion"
 LIMA = ZoneInfo("America/Lima")
-# PLAN §10, «Recalibración semanal: con los datos de la última semana».
-DIAS_RECALIBRACION = 7
+# PLAN §10. Hasta el 25/11 era la última semana, que casi nunca juntaba 100 (M17).
+DIAS_RECALIBRACION = 30
 # Como `calidad_svc.cobertura.DIAS_DE_ESPERA_ALERTA`: al 08/11, el 10 % de los
 # eventos llegaba más de 13 h tarde y el 1 %, más de 23,6 h. Juzgar ayer a
 # medianoche daría avisos falsos con un día a medias; el juicio de hoy llega
@@ -103,7 +111,11 @@ create table if not exists {ESQUEMA}.juicios (
     primary key (participante, dia),
     check ((umbral_medio is null) = (umbral_alto is null)),
     check (umbral_medio <= umbral_alto)
-)
+);
+-- Los puntajes con PIN pedido y sin «Fui yo», que no entraron (M17, 25/11).
+alter table {ESQUEMA}.juicios
+    add column if not exists sin_confirmar integer not null default 0
+        check (sin_confirmar >= 0)
 """
 
 
@@ -126,6 +138,7 @@ class Juicio:
     cambio: bool
     puntajes: int
     umbrales: tuple[float, float] | None
+    sin_confirmar: int = 0  # con PIN pedido y sin «Fui yo»: fuera de los puntajes
 
 
 def corte_de(hoy: date) -> date:
@@ -133,10 +146,17 @@ def corte_de(hoy: date) -> date:
     return hoy - timedelta(days=DIAS_DE_ESPERA - 1)
 
 
+def _falta_confirmar(e: Evaluacion) -> bool:
+    """Se pidió el PIN y nadie dijo «Fui yo». En sombra no se pide nada; sin modo
+    anotado, cuenta como activo."""
+    return e.con_pin and e.modo != SOMBRA and e.fui_yo is not True
+
+
 def juzgar(evaluaciones: Iterable[Evaluacion], corte: date) -> Juicio | None:
     """El juicio de un participante con lo anterior a `corte`, o None si no hay nada."""
     pins_por_dia: dict[date, list[bool]] = defaultdict(list)
     puntajes: list[float] = []
+    sin_confirmar = 0
     desde = corte - timedelta(days=DIAS_RECALIBRACION)
     for e in evaluaciones:
         if e.dia >= corte or e.fui_yo is False:
@@ -148,7 +168,10 @@ def juzgar(evaluaciones: Iterable[Evaluacion], corte: date) -> Juicio | None:
             and e.puntaje is not None
             and math.isfinite(e.puntaje)
         ):
-            puntajes.append(e.puntaje)
+            if _falta_confirmar(e):
+                sin_confirmar += 1
+            else:
+                puntajes.append(e.puntaje)
     if not pins_por_dia:
         return None
     tasas = [
@@ -162,6 +185,7 @@ def juzgar(evaluaciones: Iterable[Evaluacion], corte: date) -> Juicio | None:
         cambio=cambio_de_habitos(tasas),
         puntajes=len(puntajes),
         umbrales=recalibrar(puntajes),
+        sin_confirmar=sin_confirmar,
     )
 
 
@@ -214,14 +238,14 @@ async def juzgar_lo_cerrado(
     return juicios
 
 
-async def _no_fui_yo(datos: psycopg.AsyncConnection, participante: str) -> set[str]:
+async def _respuestas(datos: psycopg.AsyncConnection, participante: str) -> dict[str, bool]:
     async with datos.cursor() as cur:
         await cur.execute(
-            "select evento_id::text from public.eventos_riesgo"
-            " where participante_id = %s and fui_yo is false",
+            "select evento_id::text, fui_yo from public.eventos_riesgo"
+            " where participante_id = %s and fui_yo is not null",
             (participante,),
         )
-        return {e for (e,) in await cur.fetchall()}
+        return dict(await cur.fetchall())
 
 
 async def _juzgar_uno(
@@ -255,9 +279,9 @@ async def _juzgar_uno(
             (participante, corte),
         )
         (ultimo,) = await cur.fetchone()
-        negadas = await _no_fui_yo(datos, participante)
+        respuestas = await _respuestas(datos, participante)
         evaluaciones = [
-            Evaluacion(dia, con_pin, modo, puntaje, False if rid in negadas else None)
+            Evaluacion(dia, con_pin, modo, puntaje, respuestas.get(rid))
             for rid, dia, con_pin, modo, puntaje in filas
         ]
         dia = max(
@@ -291,10 +315,10 @@ async def _guardar(cur: psycopg.AsyncCursor, participante: str, j: Juicio) -> bo
     medio, alto = j.umbrales or (None, None)
     await cur.execute(
         f"insert into {ESQUEMA}.juicios (participante, dia, dias_con_datos,"
-        " ultimas_tasas, cambio, puntajes, umbral_medio, umbral_alto)"
-        " values (%s, %s, %s, %s, %s, %s, %s, %s) on conflict do nothing",
+        " ultimas_tasas, cambio, puntajes, umbral_medio, umbral_alto, sin_confirmar)"
+        " values (%s, %s, %s, %s, %s, %s, %s, %s, %s) on conflict do nothing",
         (participante, j.dia, j.dias_con_datos, list(j.ultimas_tasas), j.cambio,
-         j.puntajes, medio, alto),
+         j.puntajes, medio, alto, j.sin_confirmar),
     )
     return cur.rowcount == 1 and j.cambio and not (antes and antes[0])
 
@@ -359,7 +383,7 @@ def emparejar(sobres: Iterable[sb.Sobre]) -> list[tuple[sb.Sobre, date, bool | N
             else:
                 pendientes.setdefault((s.participante, rid), (s.campo("fuiYo"), s.ocurrido_en))
 
-    # Como `_no_fui_yo`: cuenta la respuesta de la fila de Supabase, si es suya.
+    # Como `_respuestas`: cuenta la respuesta de la fila de Supabase, si es suya.
     pares = []
     for rid, (s, dia) in en_la_pc.items():
         suya = en_supabase[rid][0].participante == s.participante
@@ -457,6 +481,8 @@ def _imprimir(juicios: dict[str, Juicio]) -> None:
             f"P95 {j.umbrales[0]:.6g}, P99 {j.umbrales[1]:.6g}" if j.umbrales
             else f"sin recalibrar ({j.puntajes} de 100 puntajes)"
         )
+        if j.sin_confirmar:
+            umbrales += f"; {j.sin_confirmar} con PIN y sin «Fui yo», fuera"
         print(
             f"{quien[:8]}  al {j.dia}  {j.dias_con_datos} días con datos"
             f"  últimas tasas: {_como_pct(j.ultimas_tasas) or '—'}"
@@ -471,12 +497,13 @@ def _url(nombre: str) -> str:
 
 
 def _dia_del_juicio(texto: str) -> date:
-    """`--hoy`: una fecha AAAA-MM-DD con lugar para la espera y la semana de recalibración."""
+    """`--hoy`: una fecha AAAA-MM-DD con lugar para la espera y los días de recalibración."""
     hoy = date.fromisoformat(texto)
     try:
         corte_de(hoy) - timedelta(days=DIAS_RECALIBRACION)
     except OverflowError:
-        raise argparse.ArgumentTypeError(f"{texto} no tiene una semana antes") from None
+        raise argparse.ArgumentTypeError(f"{texto} no tiene {DIAS_RECALIBRACION} días antes"
+        ) from None
     return hoy
 
 

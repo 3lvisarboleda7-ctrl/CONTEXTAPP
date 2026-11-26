@@ -114,6 +114,13 @@ async def juicios_de(base, p) -> list[tuple]:
         return await cur.fetchall()
 
 
+async def sin_confirmar_de(base, p) -> list[int]:
+    async with base.cursor() as cur:
+        await cur.execute("select sin_confirmar from adaptacion.juicios where participante = %s"
+                          " order by dia", (p,))
+        return [n for (n,) in await cur.fetchall()]
+
+
 async def test_la_pc_guarda_el_modo_y_el_puntaje(base, datos, alta):
     await atender(base, datos, evaluado(alta, momento=hace(1), modo="pausado", puntaje=0.25))
     await atender(base, datos, evaluado(alta, momento=hace(1), modo="sombra", puntaje=None,
@@ -133,9 +140,10 @@ async def test_juzga_lo_cerrado_una_sola_vez_por_dia(base, datos, alta, log):
     assert hechos[alta].cambio
     # Su primer juicio: desde su primer día, como si la PC lo hubiera juzgado cada día.
     assert await juicios_de(base, alta) == [
-        (HOY - timedelta(days=3), 1, [0.3], False, 10, None, None),
-        (HOY - timedelta(days=2), 2, [0.3, 0.3], False, 20, None, None),
-        (HOY - timedelta(days=1), 3, [0.3, 0.3, 0.3], True, 30, None, None)]
+        (HOY - timedelta(days=3), 1, [0.3], False, 7, None, None),
+        (HOY - timedelta(days=2), 2, [0.3, 0.3], False, 14, None, None),
+        (HOY - timedelta(days=1), 3, [0.3, 0.3, 0.3], True, 21, None, None)]
+    assert await sin_confirmar_de(base, alta) == [3, 6, 9]
     assert len(log.avisos) == 1
 
     # Otra vez el mismo día (la hora siguiente, o tras un reinicio): nada nuevo.
@@ -321,7 +329,7 @@ async def test_no_fui_yo_se_lee_de_supabase_y_no_cuenta(base, datos, alta, log):
     j = (await juicio.juzgar_lo_cerrado(base, datos, log, CORRE))[alta]
     assert j.ultimas_tasas == (0.3, 0.3, 0.0)
     assert not j.cambio
-    assert j.puntajes == 27
+    assert (j.puntajes, j.sin_confirmar) == (21, 6)  # las 3 negadas no cuentan en nada
     assert log.avisos == []
 
 
@@ -514,7 +522,40 @@ async def test_fui_yo_si_cuenta(base, datos, alta, log):
     j = (await juicio.juzgar_lo_cerrado(base, datos, log, CORRE))[alta]
     assert j.ultimas_tasas == (0.3, 0.3, 0.3)
     assert j.cambio
-    assert j.puntajes == 30
+    assert (j.puntajes, j.sin_confirmar) == (24, 6)  # las 3 con «fui yo» sí entran
+    assert (await sin_confirmar_de(base, alta))[-1] == 6
+    async with base.cursor() as cur:  # volver a arrancar no borra lo guardado
+        await consumidor.preparar(cur)
+    assert (await sin_confirmar_de(base, alta))[-1] == 6
+
+
+async def test_en_sombra_el_pin_no_pedido_no_espera_fui_yo(base, datos, alta, log):
+    for n in (3, 2, 1):
+        await un_dia(base, datos, alta, n, con_pin=3, modo="sombra")
+    j = (await juicio.juzgar_lo_cerrado(base, datos, log, CORRE))[alta]
+    assert j.ultimas_tasas == (0.3, 0.3, 0.3)
+    assert (j.puntajes, j.sin_confirmar) == (30, 0)
+    assert await sin_confirmar_de(base, alta) == [0, 0, 0]
+
+
+async def test_una_pc_con_los_juicios_de_antes_los_conserva(datos):
+    """La tabla del 22/11, sin `sin_confirmar`: al desplegar se agrega y no pierde nada."""
+    async with (_base_nueva("juicios_de_antes_") as url,
+                await psycopg.AsyncConnection.connect(url, autocommit=True) as con):
+        vieja = juicio.DDL.split(";")[0]
+        assert "sin_confirmar" not in vieja
+        await con.execute("create schema adaptacion")
+        await con.execute(vieja)
+        await con.execute("insert into adaptacion.juicios (participante, dia, dias_con_datos,"
+                          " ultimas_tasas, cambio, puntajes)"
+                          " values (%s, %s, 1, '{0.3}', false, 10)",
+                          (str(uuid.uuid4()), HOY))
+        for _ in range(2):  # y volver a arrancar no falla
+            async with con.cursor() as cur:
+                await consumidor.preparar(cur)
+        filas = await (await con.execute(
+            "select puntajes, sin_confirmar from adaptacion.juicios")).fetchall()
+        assert filas == [(10, 0)]
 
 
 async def test_la_pausa_cuenta_en_la_tasa_y_no_en_la_recalibracion(base, datos, alta, log):
@@ -558,14 +599,14 @@ async def test_un_retiro_a_mitad_del_juicio_se_lleva_tambien_el_juicio(
     for n in (3, 2, 1):
         await un_dia(base, datos, alta, n, con_pin=3)
     entro, soltar = asyncio.Event(), asyncio.Event()
-    leer = juicio._no_fui_yo
+    leer = juicio._respuestas
 
     async def lento(con, p):  # el juicio se detiene con las evaluaciones ya leídas
         entro.set()
         await soltar.wait()
         return await leer(con, p)
 
-    monkeypatch.setattr(juicio, "_no_fui_yo", lento)
+    monkeypatch.setattr(juicio, "_respuestas", lento)
     async with (await conectar("SERVICIOS_DB_URL") as local,
                 await conectar("SUPABASE_DB_URL") as otra,
                 await conectar("SERVICIOS_DB_URL") as vigia):
@@ -685,7 +726,26 @@ async def test_el_outbox_de_dev_se_juzga_igual(datos, alta, log):
     j = (await juicio.juzgar_el_outbox(datos, CORRE, log))[await codigo_de(datos, alta)]
     assert j.cambio
     assert j.ultimas_tasas == (0.3, 0.3, 0.3)
-    assert j.puntajes == 30
+    assert (j.puntajes, j.sin_confirmar) == (21, 9)
+
+
+async def test_en_el_outbox_un_fui_yo_mete_el_puntaje_en_la_recalibracion(datos, alta, log):
+    sobres = tres_dias_de_prueba(alta)
+    for s in sobres[20:22]:  # dos de los tres PIN del día 1
+        sobres.append(confirmado(alta, s["data"]["eventoRiesgoId"], True, momento=hace(1, 12)))
+    await al_outbox(datos, sobres)
+    j = (await juicio.juzgar_el_outbox(datos, CORRE, log))[await codigo_de(datos, alta)]
+    assert (j.puntajes, j.sin_confirmar) == (23, 7)
+
+
+async def test_en_el_outbox_la_sombra_no_espera_fui_yo(datos, alta, log):
+    sobres = [evaluado(alta, momento=hace(n) + timedelta(minutes=i), modo="sombra",
+                       nivel="medio" if i < 3 else "bajo", origen="prueba")
+              for n in (3, 2, 1) for i in range(10)]
+    await al_outbox(datos, sobres)
+    j = (await juicio.juzgar_el_outbox(datos, CORRE, log))[await codigo_de(datos, alta)]
+    assert j.ultimas_tasas == (0.3, 0.3, 0.3)
+    assert (j.puntajes, j.sin_confirmar) == (30, 0)
 
 
 async def test_el_outbox_tambien_llega_hasta_anteayer(datos, alta, log):
@@ -705,7 +765,7 @@ async def test_el_outbox_lee_el_no_fui_yo(datos, alta, log):
     j = (await juicio.juzgar_el_outbox(datos, CORRE, log))[await codigo_de(datos, alta)]
     assert j.ultimas_tasas == (0.3, 0.3, 0.0)
     assert not j.cambio
-    assert j.puntajes == 27
+    assert (j.puntajes, j.sin_confirmar) == (21, 6)
 
 
 async def test_en_el_outbox_la_primera_evaluacion_que_llego_manda(datos, alta, log):
