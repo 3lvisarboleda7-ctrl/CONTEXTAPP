@@ -69,4 +69,7 @@ class LauncherNativo {
 
   /// Ajustes → App de inicio: para volver a la pantalla de inicio de siempre.
   Future<void> elegirInicio() => _canal.invokeMethod<void>('elegirInicio');
+
+  /// Abre la pantalla principal de ContextApp desde Ajustes.
+  Future<void> abrirContextApp() => _canal.invokeMethod<void>('abrirContextApp');
 }

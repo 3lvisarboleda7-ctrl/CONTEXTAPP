@@ -1025,7 +1025,7 @@ void main() {
 
     /// Abre Ajustes con el PIN correcto.
     Future<void> ajustes(WidgetTester tester) async {
-      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.longPress(find.byKey(const Key('inicio_launcher')));
       await tester.pumpAndSettle();
       await escribirPin(tester, '1234');
     }
@@ -1424,7 +1424,7 @@ void main() {
       await tester.runAsync(guardarCriticas);
       nivel = 'oculta';
       await mostrar(tester);
-      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.longPress(find.byKey(const Key('inicio_launcher')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('pin_campo')), '1234');
 
@@ -1433,7 +1433,7 @@ void main() {
 
       expect(find.byKey(const Key('pin_campo')), findsNothing);
       expect(find.byKey(const Key('estado_proteccion')), findsNothing);
-      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.longPress(find.byKey(const Key('inicio_launcher')));
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(find.byKey(const Key('pin_campo'))).controller!.text, isEmpty);
     });
@@ -1489,7 +1489,7 @@ void main() {
       final lento = _LauncherQueSaleAlLeer(base: base);
       await tester.pumpWidget(MaterialApp(home: LauncherPantalla(launcher: lento, pin: pin)));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.longPress(find.byKey(const Key('inicio_launcher')));
       await tester.pumpAndSettle();
       lento.alLeer = () async => salirYVolver(tester);
       await escribirPin(tester, '1234');
@@ -1498,7 +1498,7 @@ void main() {
       expect(find.byKey(const Key('estado_proteccion')), findsNothing);
 
       // Sin salir, se abre.
-      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.longPress(find.byKey(const Key('inicio_launcher')));
       await tester.pumpAndSettle();
       await escribirPin(tester, '1234');
       expect(find.byKey(const Key('estado_proteccion')), findsOneWidget);
@@ -1654,7 +1654,7 @@ void main() {
     testWidgets('el cuadro del PIN: pista sin etiqueta, «Continuar», y se vacía al fallar', (tester) async {
       await tester.runAsync(guardarCriticas);
       await mostrar(tester);
-      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.longPress(find.byKey(const Key('inicio_launcher')));
       await tester.pumpAndSettle();
 
       final campo = tester.widget<TextField>(find.byKey(const Key('pin_campo')));
@@ -1673,7 +1673,7 @@ void main() {
       nivel = 'pin';
       await mostrar(tester);
       for (final abrir in [
-        () => tester.tap(find.byKey(const Key('menu_launcher'))),
+        () => tester.longPress(find.byKey(const Key('inicio_launcher'))),
         () => tester.tap(find.byKey(const Key('app_$_yape'))),
       ]) {
         await abrir();
@@ -1755,7 +1755,7 @@ void main() {
       OverflowBarAlignment? botones() =>
           tester.widget<AlertDialog>(find.byType(AlertDialog)).actionsOverflowAlignment;
 
-      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.longPress(find.byKey(const Key('inicio_launcher')));
       await tester.pumpAndSettle();
       expect(botones(), OverflowBarAlignment.center, reason: 'PIN');
       final campo = tester.widget<TextField>(find.byKey(const Key('pin_campo')));
@@ -1781,6 +1781,40 @@ void main() {
       expect(botones(), OverflowBarAlignment.center, reason: '¿Fuiste tú?');
     });
 
+    testWidgets('ContextApp se abre desde Ajustes, con el PIN, y no está en el cajón', (
+      tester,
+    ) async {
+      await tester.runAsync(guardarCriticas);
+      pin = PinLauncher(base: base, iteraciones: 10);
+      await tester.runAsync(() => pin.definir('1234'));
+      var vecesApp = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LauncherPantalla(
+            launcher: Launcher(base: base),
+            pin: pin,
+            abrirApp: () async => vecesApp++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Que ContextApp no esté en el cajón lo decide Kotlin (`AppsLanzables`, que
+      // omite el paquete propio): esta lista simulada nunca la trae.
+      await abrirCajon(tester);
+      await tester.longPress(find.byKey(const Key('inicio_launcher')));
+      await tester.pumpAndSettle();
+      final opcion = find.byKey(const Key('ajuste_app'));
+      expect(opcion, findsNothing);
+      expect(vecesApp, 0);
+
+      await escribirPin(tester, '1234');
+      await tester.ensureVisible(opcion);
+      await tester.tap(opcion);
+      await tester.pumpAndSettle();
+      expect(vecesApp, 1);
+    });
+
     testWidgets('el PIN no se ve al escribirlo, ni al crearlo ni al pedirlo', (tester) async {
       await mostrar(tester, conPin: false);
       for (final clave in ['pin_nuevo', 'pin_repetir']) {
@@ -1791,7 +1825,7 @@ void main() {
       await tester.tap(find.byKey(const Key('pin_guardar')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.longPress(find.byKey(const Key('inicio_launcher')));
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(find.byKey(const Key('pin_campo'))).obscureText, isTrue);
     });
@@ -1799,7 +1833,7 @@ void main() {
     testWidgets('sin el PIN correcto, Ajustes no muestra nada', (tester) async {
       await tester.runAsync(() => guardarCriticas());
       await mostrar(tester);
-      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.longPress(find.byKey(const Key('inicio_launcher')));
       await tester.pumpAndSettle();
       expect(find.text('Ajustes'), findsOneWidget, reason: 'el título del PIN');
       expect(find.byKey(const Key('estado_proteccion')), findsNothing);
@@ -1868,7 +1902,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       // Para reanudar hace falta el PIN: cancelarlo no reanuda.
-      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.longPress(find.byKey(const Key('inicio_launcher')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('pin_cancelar')));
       await tester.pumpAndSettle();
@@ -2102,7 +2136,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.runAsync(guardarCriticas);
       await mostrar(tester);
-      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.longPress(find.byKey(const Key('inicio_launcher')));
       await tester.pumpAndSettle();
       tester.view.viewInsets = FakeViewPadding.zero;
       await tester.pumpAndSettle();
@@ -2408,7 +2442,7 @@ void main() {
       await tester.runAsync(guardarCriticas);
       nivel = 'oculta';
       await mostrar(tester, cajon: false);
-      await tester.tap(find.byKey(const Key('menu_launcher')));
+      await tester.longPress(find.byKey(const Key('inicio_launcher')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
@@ -2427,27 +2461,66 @@ void main() {
       expect(find.byKey(const Key('ajuste_desbloquear')), findsNothing);
     });
 
-    testWidgets('el botón de Ajustes es el mismo en pausa, en sombra o activo', (tester) async {
+    testWidgets('ningún botón de Ajustes a la vista: ni en sombra, ni en pausa, ni desbloqueado', (tester) async {
       await tester.runAsync(() async {
         await guardarCriticas(activa: false);
         await guardarModelo();
       });
       await mostrar(tester, cajon: false);
-      final antes = tester.widget<IconButton>(find.byKey(const Key('menu_launcher')));
+      // Los únicos botones son los del cajón: abrirlo y, adentro, volver al inicio.
+      List<String?> botones() => [
+        for (final b in tester.widgetList<IconButton>(find.byType(IconButton))) b.tooltip,
+      ]..sort((a, b) => '$a'.compareTo('$b'));
+      expect(botones(), ['Todas las apps'], reason: 'inicio');
+      await abrirCajon(tester);
+      expect(botones(), ['Volver al inicio'], reason: 'cajón');
+      expect(find.byIcon(Icons.settings_outlined), findsNothing);
+      expect(find.byType(PopupMenuButton<String>), findsNothing);
+
       await ajuste(tester, 'pausar');
       await tester.tap(find.byKey(const Key('confirmar_pausa')));
       await tester.pumpAndSettle();
-      final despues = tester.widget<IconButton>(find.byKey(const Key('menu_launcher')));
-
-      expect((despues.tooltip, (despues.icon as Icon).icon), (antes.tooltip, (antes.icon as Icon).icon));
-      expect(find.byType(PopupMenuButton<String>), findsNothing);
-
+      expect(botones(), ['Volver al inicio'], reason: 'en pausa, en el cajón');
+      await tester.tap(find.byKey(const Key('cerrar_cajon')));
+      await tester.pumpAndSettle();
+      expect(botones(), ['Todas las apps'], reason: 'en pausa, en el inicio');
       await desbloquear(tester);
-      final desbloqueado = tester.widget<IconButton>(find.byKey(const Key('menu_launcher')));
-      expect(
-        (desbloqueado.tooltip, (desbloqueado.icon as Icon).icon),
-        (antes.tooltip, (antes.icon as Icon).icon),
+      expect(botones(), ['Volver al inicio'], reason: 'desbloqueado');
+      expect(find.byIcon(Icons.settings_outlined), findsNothing);
+    });
+
+    testWidgets('mantener presionado el fondo abre Ajustes con el PIN; un ícono, sus favoritos', (tester) async {
+      await tester.runAsync(() async {
+        await guardarCriticas();
+        await base.escribirAjuste(Launcher.claveFavoritos, jsonEncode([_notas]));
+      });
+      await mostrar(tester, cajon: false);
+
+      await tester.longPress(find.byKey(const Key('fav_$_notas')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('alternar_favorito')), findsOneWidget);
+      expect(find.byKey(const Key('pin_campo')), findsNothing);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      // El fondo del cajón, debajo de la última fila de íconos, también.
+      await abrirCajon(tester);
+      final ultima = tester.getBottomLeft(find.byKey(const Key('app_$_yape')));
+      await tester.longPressAt(Offset(ultima.dx + 10, ultima.dy + 100));
+      await tester.pumpAndSettle();
+      expect(find.text('Ajustes'), findsOneWidget, reason: 'el título del PIN');
+      await escribirPin(tester, '1234');
+      expect(find.byKey(const Key('estado_proteccion')), findsOneWidget);
+    });
+
+    testWidgets('la barra de los botones de abajo es transparente, sin el velo de contraste', (tester) async {
+      await mostrar(tester, cajon: false);
+      final barras = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+        find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
       );
+      expect(barras.value.systemNavigationBarColor, Colors.transparent);
+      expect(barras.value.systemNavigationBarContrastEnforced, isFalse);
+      expect(barras.value.systemNavigationBarIconBrightness, Brightness.light);
     });
 
     testWidgets('con críticas ocultas, el inicio y el cajón no dicen nada distinto', (tester) async {

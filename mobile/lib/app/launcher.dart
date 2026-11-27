@@ -12,8 +12,6 @@ import '../ui/launcher/launcher_pantalla.dart';
 /// con la app y con el worker (`shareAcrossIsolates`).
 void arrancarLauncher() {
   WidgetsFlutterBinding.ensureInitialized();
-  const nativo = LauncherNativo();
-  final base = BaseLocal();
   runApp(
     MaterialApp(
       title: 'ContextApp',
@@ -21,11 +19,20 @@ void arrancarLauncher() {
       theme: temaContextApp(),
       builder: (context, child) =>
           Banner(message: 'DEV', location: BannerLocation.topEnd, child: child!),
-      home: LauncherPantalla(
-        launcher: Launcher(base: base, nativo: nativo),
-        pin: PinLauncher(base: base),
-        elegirInicio: nativo.elegirInicio,
-      ),
+      home: pantallaLauncher(BaseLocal()),
     ),
+  );
+}
+
+/// La pantalla con sus conexiones a Android: cada opción de Ajustes, con la
+/// orden del canal que le toca. Aparte para probarla con una base en memoria
+/// ([pin] solo para abaratar el PIN en las pruebas).
+LauncherPantalla pantallaLauncher(BaseLocal base, {PinLauncher? pin}) {
+  const nativo = LauncherNativo();
+  return LauncherPantalla(
+    launcher: Launcher(base: base, nativo: nativo),
+    pin: pin ?? PinLauncher(base: base),
+    elegirInicio: nativo.elegirInicio,
+    abrirApp: nativo.abrirContextApp,
   );
 }
