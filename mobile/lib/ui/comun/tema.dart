@@ -30,6 +30,19 @@ const barrasSobreAzul = SystemUiOverlayStyle(
   statusBarIconBrightness: Brightness.light,
   statusBarBrightness: Brightness.dark,
 );
+/// El launcher, sobre el fondo del usuario: también la barra de navegación (los
+/// botones de abajo) es transparente. Sin `systemNavigationBarContrastEnforced`,
+/// Android le pone un velo gris con la navegación de tres botones (visto en un
+/// Xiaomi, 27/11).
+const barrasLauncher = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.light,
+  statusBarBrightness: Brightness.dark,
+  systemNavigationBarColor: Colors.transparent,
+  systemNavigationBarDividerColor: Colors.transparent,
+  systemNavigationBarIconBrightness: Brightness.light,
+  systemNavigationBarContrastEnforced: false,
+);
 const barrasSobreBlanco = SystemUiOverlayStyle(
   statusBarColor: Colors.transparent,
   statusBarIconBrightness: Brightness.dark,

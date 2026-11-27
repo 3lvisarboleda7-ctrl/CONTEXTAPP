@@ -18,6 +18,28 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
 /**
+ * El paquete que abre cada orden de Dart: el que se tocó o, con
+ * `abrirContextApp`, la app misma, que no está en el cajón porque muestra las
+ * críticas (se abre desde Ajustes, con el PIN). Nulo si la orden no abre nada.
+ */
+internal fun paqueteParaAbrir(metodo: String, argumento: String?, propio: String): String? =
+    when (metodo) {
+        "abrir" -> argumento
+        "abrirContextApp" -> propio
+        else -> null
+    }
+
+/**
+ * Abre [intent] si lo hay y da la respuesta para Dart: falso si no, por ejemplo
+ * si la app se desinstaló entre que se listó y se tocó.
+ */
+internal fun <T : Any> abrirSiHay(intent: T?, iniciar: (T) -> Unit): Boolean {
+    if (intent == null) return false
+    iniciar(intent)
+    return true
+}
+
+/**
  * Lo que la pantalla del launcher le pide a Android. El otro lado es
  * `lib/datos/nativo/launcher_nativo.dart`; los nombres de los métodos tienen
  * que coincidir en los dos archivos.
@@ -40,16 +62,14 @@ class LauncherChannel(private val activity: Activity, messenger: BinaryMessenger
 
     private fun atender(llamada: MethodCall, resultado: MethodChannel.Result) {
         when (llamada.method) {
-            "abrir" -> {
-                val paquete = llamada.argument<String>("paquete")!!
+            "abrir", "abrirContextApp" -> {
+                val paquete = paqueteParaAbrir(
+                    llamada.method, llamada.argument<String>("paquete"), activity.packageName,
+                )!!
                 val intent = activity.packageManager.getLaunchIntentForPackage(paquete)
-                if (intent == null) {
-                    // Se desinstaló entre que se listó y se tocó.
-                    resultado.success(false)
-                } else {
-                    activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    resultado.success(true)
-                }
+                resultado.success(
+                    abrirSiHay(intent) { activity.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+                )
             }
             // La salida de emergencia: volver a la pantalla de inicio de siempre.
             "elegirInicio" -> {

@@ -15,13 +15,16 @@ import 'reloj_launcher.dart';
 ///
 /// Quien tenga el celular en la mano no debe poder saber cuáles son las críticas
 /// ni si la protección está en pausa o en observación: no hay secciones ni avisos
-/// a la vista, y el estado y los controles están en Ajustes, detrás del PIN.
+/// a la vista, y el estado y los controles están en Ajustes, detrás del PIN. A
+/// Ajustes se entra manteniendo presionado el fondo, como en las pantallas de
+/// inicio de siempre: no hay un botón a la vista.
 class LauncherPantalla extends StatefulWidget {
   const LauncherPantalla({
     super.key,
     required this.launcher,
     required this.pin,
     this.elegirInicio,
+    this.abrirApp,
     this.reloj = DateTime.now,
   });
 
@@ -30,6 +33,9 @@ class LauncherPantalla extends StatefulWidget {
 
   /// Abre Ajustes → App de inicio. Nulo en las pruebas.
   final Future<void> Function()? elegirInicio;
+
+  /// Abre ContextApp. Nulo en las pruebas que no lo usan.
+  final Future<void> Function()? abrirApp;
 
   /// El de la hora y la fecha de arriba.
   final DateTime Function() reloj;
@@ -239,6 +245,14 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
                   'Hasta la medianoche no pide el PIN',
                 ),
               ],
+              if (widget.abrirApp != null)
+                _opcion(
+                  context,
+                  'app',
+                  Icons.person_outline,
+                  'Abrir ContextApp',
+                  'Tu participación, la captura y tus apps críticas',
+                ),
               _opcion(context, 'cambiar_pin', Icons.password, 'Cambiar el PIN'),
               _opcion(context, 'forzar', Icons.science_outlined, 'Pruebas: forzar nivel'),
               if (widget.elegirInicio != null)
@@ -262,6 +276,8 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
         await _forzarNivel();
       case 'inicio':
         await widget.elegirInicio?.call();
+      case 'app':
+        await widget.abrirApp?.call();
       case 'prestar':
         await _pausar(
           TipoPausa.prestado,
@@ -420,7 +436,7 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
         if (_cajon) _cerrarCajon();
       },
       child: AnnotatedRegion(
-        value: barrasSobreAzul,
+        value: barrasLauncher,
         child: Scaffold(
           // Detrás está el fondo del usuario; el velo lo oscurece para que los
           // nombres se lean sobre cualquiera.
@@ -431,9 +447,12 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
               maxScaleFactor: 1.3,
               // Deslizar hacia arriba desde cualquier parte, también desde los
               // favoritos, donde cae el pulgar. En el cajón no estorba a la lista.
+              // Mantener presionado el fondo (no un ícono, que tiene lo suyo) abre
+              // Ajustes, con el PIN.
               child: GestureDetector(
                 key: const Key('inicio_launcher'),
                 behavior: HitTestBehavior.opaque,
+                onLongPress: _ajustes,
                 onVerticalDragEnd: _cajon
                     ? null
                     : (d) {
@@ -462,7 +481,7 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
         // de otra y destruiría el buscador con el foco y el teclado.
         Padding(
           key: const ValueKey('fila_buscador'),
-          padding: EdgeInsets.fromLTRB(_cajon ? 0 : 16, 12, 4, 8),
+          padding: EdgeInsets.fromLTRB(_cajon ? 0 : 16, 12, 16, 8),
           child: Row(
             children: [
               if (_cajon)
@@ -501,13 +520,6 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
                         onChanged: (v) => setState(() => _filtro = v),
                       )
                     : const SizedBox.shrink(),
-              ),
-              // Un solo botón, igual siempre: lo que hay dentro no se ve sin el PIN.
-              IconButton(
-                key: const Key('menu_launcher'),
-                tooltip: 'Ajustes',
-                icon: const Icon(Icons.settings_outlined, color: Colors.white, shadows: sombraTexto),
-                onPressed: _ajustes,
               ),
             ],
           ),
