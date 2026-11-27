@@ -118,12 +118,12 @@ Ruta <crítica / no crítica>. No corrijas nada: entrega la tabla y RESULTADO.
 | # | Rama o archivo | Estado | Qué falta |
 |---|---|---|---|
 | 1 | `elvis/onnx-r8` en `D:\3lvix\CONTEXTAPP` | Regla de R8 para ONNX Runtime + `.github/r8/onnx.sh` y `probar.sh` en el CI. Arregla que el launcher se cerrara al abrir una app crítica (HALLAZGOS O3) | Si no tiene PR: revisión del paso 6 (ruta crítica), commit, PR. **Es lo más urgente para la demo** |
-| 2 | `elvis/pruebas-ml-reporte` en el worktree `D:\3lvix\CONTEXTAPP-reporte` | Todo en el índice: pruebas de ML (medio par, `trazabilidad()`, `congelar --preliminar`), fechas 2.4, pruebas del reporte y `leer_avance` estricto. Revisor: 0 fallos, 38 de 40 | Cuando se fusione el 1: `git -C D:/3lvix/CONTEXTAPP-reporte rebase origin/main` (o rehacer la rama aplicando su diff si `PENDIENTES.md` choca), commit, PR |
-| 3 | Launcher robusto y rápido: `D:\3lvix\CONTEXTAPP\.git\rama_launcher_robusto.diff` (también `stash@{0}` del clon, rama `gpt/launcher-robusto`) | Kotlin enruta las órdenes de abrir desde `paqueteParaAbrir`; prueba de que ContextApp no sale en el cajón; aviso «No se pudo abrir.»; caché de íconos y el cajón sin círculo en cargas cortas (sin mostrar la lista vieja: delataría las críticas). Medido: 8/8 y 7/7 mutaciones, 470 pruebas Dart | Rama desde `origin/main`, `git apply` del diff, actualizar `mobile/README.md` y `PENDIENTES.md`, revisión (ruta crítica), PR |
+| 2 | `elvis/pruebas-ml-reporte` (en GitHub, commit `7160b3b`, sin PR) | Pruebas de ML (medio par, `trazabilidad()`, `congelar --preliminar`), fechas 2.4, pruebas del reporte y `leer_avance` estricto. Revisor: 0 fallos, 38 de 40 | Cuando se fusione el 1: `git fetch; git checkout elvis/pruebas-ml-reporte; git rebase origin/main` (si `PENDIENTES.md` choca, conservar lo de `main` y volver a marcar las casillas de esta rama), `git push --force-with-lease`, PR |
+| 3 | `elvis/launcher-robusto` (en GitHub, commit `a43fb71`, sin PR): launcher robusto y rápido | Kotlin enruta las órdenes de abrir desde `paqueteParaAbrir`; prueba de que ContextApp no sale en el cajón; aviso «No se pudo abrir.»; caché de íconos y el cajón sin círculo en cargas cortas (sin mostrar la lista vieja: delataría las críticas). Medido: 8/8 y 7/7 mutaciones, 470 pruebas Dart | Después del 2: rebase sobre `origin/main`, actualizar `mobile/README.md` y `PENDIENTES.md` (marcar lo del cajón lento y lo que dejó anotado el probador), revisión (ruta crítica), PR |
 | 4 | Demo del launcher, **martes 01/12** | Ver la sección 8 | — |
 | 5 | El resto de `docs/PENDIENTES.md` | — | En orden de camino crítico: lo que pide la demo y la prueba de campo primero |
 
-Los otros stash del clon (`launcher-abrir-app`, `pruebas ML`, `pruebas del reporte`) ya están fusionados o en la fila 2: se pueden borrar.
+Los stash del clon `D:\3lvix\contextapp-gpt` ya están en las ramas de las filas 2 y 3 o fusionados: se pueden borrar.
 
 ## 8. La demo del martes 01/12
 
