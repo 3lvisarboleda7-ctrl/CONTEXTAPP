@@ -16,11 +16,18 @@ object AppsLanzables {
     fun listar(context: Context): List<Map<String, String>> {
         val pm = context.packageManager
         val lanzables = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return pm.queryIntentActivities(lanzables, 0)
+        val apps = pm.queryIntentActivities(lanzables, 0)
             .map { it.activityInfo.applicationInfo }
-            .filter { it.packageName != context.packageName }
-            .distinctBy { it.packageName }
-            .map { mapOf("paquete" to it.packageName, "nombre" to pm.getApplicationLabel(it).toString()) }
-            .sortedBy { it.getValue("nombre").lowercase() }
+            .map { it.packageName to pm.getApplicationLabel(it).toString() }
+        return ordenar(apps, context.packageName)
     }
+
+    internal fun ordenar(
+        apps: List<Pair<String, String>>,
+        propio: String,
+    ): List<Map<String, String>> =
+        apps.filter { it.first != propio }
+            .distinctBy { it.first }
+            .sortedBy { it.second.lowercase() }
+            .map { (paquete, nombre) -> mapOf("paquete" to paquete, "nombre" to nombre) }
 }

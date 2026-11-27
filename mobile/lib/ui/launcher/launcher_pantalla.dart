@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/errores.dart';
@@ -35,7 +37,7 @@ class LauncherPantalla extends StatefulWidget {
   final Future<void> Function()? elegirInicio;
 
   /// Abre ContextApp. Nulo en las pruebas que no lo usan.
-  final Future<void> Function()? abrirApp;
+  final Future<bool> Function()? abrirApp;
 
   /// El de la hora y la fecha de arriba.
   final DateTime Function() reloj;
@@ -48,6 +50,8 @@ typedef _Datos = ({List<AppDelLauncher> apps, Set<String> ocultas, List<String> 
 
 class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBindingObserver {
   late Future<_Datos> _datos = _cargar();
+  Timer? _espera;
+  bool _cargaLenta = false;
   final _buscador = TextEditingController();
   String _filtro = '';
 
@@ -79,12 +83,23 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _buscador.dispose();
+    _espera?.cancel();
     super.dispose();
   }
 
   /// El error lo muestra la lista; `ignore` es porque puede llegar antes del cuadro
   /// en que la lista lo escucha, y sería una excepción suelta.
-  Future<_Datos> _cargar() => _leer()..ignore();
+  Future<_Datos> _cargar() {
+    _espera?.cancel();
+    _cargaLenta = false;
+    // Una carga corta no muestra nada: ni el círculo ni la lista anterior, que
+    // delataría las críticas que esta vez se ocultan.
+    final espera = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => _cargaLenta = true);
+    });
+    _espera = espera;
+    return _leer().whenComplete(espera.cancel)..ignore();
+  }
 
   Future<_Datos> _leer() async {
     final apps = await widget.launcher.apps();
@@ -275,9 +290,12 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
       case 'forzar':
         await _forzarNivel();
       case 'inicio':
-        await widget.elegirInicio?.call();
+        await _abrirOAvisar(() async {
+          await widget.elegirInicio?.call();
+          return true;
+        });
       case 'app':
-        await widget.abrirApp?.call();
+        await _abrirOAvisar(() async => await widget.abrirApp?.call() ?? true);
       case 'prestar':
         await _pausar(
           TipoPausa.prestado,
@@ -298,6 +316,19 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
       case 'reanudar':
         await _cambiarPausa('Reanudar protección', widget.launcher.proteccion.reanudar);
     }
+  }
+
+  /// Si Android no pudo abrir la pantalla (lanzó o respondió falso), lo dice: el launcher
+  /// sigue en pie y se puede volver a intentar.
+  Future<void> _abrirOAvisar(Future<bool> Function() abrir) async {
+    var abrio = false;
+    try {
+      abrio = await abrir();
+    } catch (e) {
+      debugPrint('No se pudo abrir desde Ajustes (${e.runtimeType})');
+    }
+    if (abrio || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo abrir.')));
   }
 
   /// El tema quita el margen de las filas; en Ajustes van con el del título.
@@ -594,7 +625,9 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     future: _datos,
     builder: (context, s) {
       final datos = s.data;
-      if (datos == null) return const SizedBox.shrink();
+      if (s.connectionState != ConnectionState.done || datos == null) {
+        return const SizedBox.shrink();
+      }
       final porPaquete = {for (final a in datos.apps) a.paquete: a};
       final visibles = [
         for (final paquete in datos.favoritos)
@@ -673,6 +706,11 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     return FutureBuilder(
       future: _datos,
       builder: (context, s) {
+        if (s.connectionState != ConnectionState.done) {
+          return _cargaLenta
+              ? const Center(child: CircularProgressIndicator(color: Colors.white))
+              : const SizedBox.shrink();
+        }
         if (s.hasError) {
           return Center(
             child: Padding(
@@ -681,8 +719,7 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
             ),
           );
         }
-        final datos = s.data;
-        if (datos == null) return const Center(child: CircularProgressIndicator(color: Colors.white));
+        final datos = s.requireData;
         final filtro = _filtro.trim().toLowerCase();
         // Ocultas quiere decir ocultas: tampoco aparecen al buscarlas.
         final visibles = datos.apps

@@ -71,5 +71,6 @@ class LauncherNativo {
   Future<void> elegirInicio() => _canal.invokeMethod<void>('elegirInicio');
 
   /// Abre la pantalla principal de ContextApp desde Ajustes.
-  Future<void> abrirContextApp() => _canal.invokeMethod<void>('abrirContextApp');
+  Future<bool> abrirContextApp() async =>
+      await _canal.invokeMethod<bool>('abrirContextApp') ?? true;
 }

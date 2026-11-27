@@ -18,19 +18,34 @@ class AbrirDesdeLauncherTest {
 
     @Test
     fun abrirContextAppAbreLaAppMismaYNoLaQueSeTocoAntes() {
-        assertEquals(propio, paqueteParaAbrir("abrirContextApp", null, propio))
-        assertEquals(propio, paqueteParaAbrir("abrirContextApp", "org.ejemplo.banco", propio))
+        assertEquals(Apertura(propio), paqueteParaAbrir("abrirContextApp", null, propio))
+        val conArgumento = paqueteParaAbrir("abrirContextApp", "org.ejemplo.banco", propio)
+        assertEquals(Apertura(propio), conArgumento)
     }
 
     @Test
     fun abrirAbreElPaqueteQueSeToco() {
-        assertEquals("org.ejemplo.banco", paqueteParaAbrir("abrir", "org.ejemplo.banco", propio))
+        val banco = "org.ejemplo.banco"
+        assertEquals(Apertura(banco), paqueteParaAbrir("abrir", banco, propio))
     }
 
     @Test
     fun lasOtrasOrdenesNoAbrenNingunPaquete() {
         for (metodo in listOf("elegirInicio", "apps", "cargarModelo", "")) {
             assertNull(metodo, paqueteParaAbrir(metodo, "org.ejemplo.banco", propio))
+        }
+    }
+
+    @Test
+    fun abrirSinPaqueteReconoceLaOrden() {
+        assertEquals(Apertura(null), paqueteParaAbrir("abrir", null, propio))
+    }
+
+    @Test
+    fun reconoceLasOrdenesDeAperturaDeDart() {
+        for (metodo in listOf("abrir", "abrirContextApp", "elegirInicio")) {
+            val apertura = paqueteParaAbrir(metodo, "org.ejemplo.banco", propio)
+            assertEquals(metodo, metodo != "elegirInicio", apertura != null)
         }
     }
 
