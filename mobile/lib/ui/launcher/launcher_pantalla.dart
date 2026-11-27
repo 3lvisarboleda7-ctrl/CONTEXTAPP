@@ -10,9 +10,12 @@ import 'pin_dialogos.dart';
 import 'reloj_launcher.dart';
 
 /// La pantalla de inicio del launcher v2 (solo en dev, PLAN §10). Muestra las
-/// apps, con las críticas aparte, y antes de abrir una pregunta a la política:
-/// con nivel medio pide el PIN del launcher; con nivel alto las críticas no se
-/// muestran hasta ingresarlo.
+/// apps por nombre y antes de abrir una pregunta a la política: con nivel medio
+/// pide el PIN; con nivel alto las críticas no se muestran hasta ingresarlo.
+///
+/// Quien tenga el celular en la mano no debe poder saber cuáles son las críticas
+/// ni si la protección está en pausa o en observación: no hay secciones ni avisos
+/// a la vista, y el estado y los controles están en Ajustes, detrás del PIN.
 class LauncherPantalla extends StatefulWidget {
   const LauncherPantalla({
     super.key,
@@ -35,13 +38,7 @@ class LauncherPantalla extends StatefulWidget {
   State<LauncherPantalla> createState() => _LauncherPantallaState();
 }
 
-typedef _Datos = ({
-  List<AppDelLauncher> apps,
-  Set<String> ocultas,
-  EstadoProteccion estado,
-  bool conModelo,
-  List<String> favoritos,
-});
+typedef _Datos = ({List<AppDelLauncher> apps, Set<String> ocultas, List<String> favoritos});
 
 class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBindingObserver {
   late Future<_Datos> _datos = _cargar();
@@ -51,11 +48,19 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
   /// Todas las apps a la vista. Al volver al inicio se cierra, como en cualquier celular.
   bool _cajon = false;
 
-  /// Lo que ofrece el menú; el aviso de la lista lo dice.
-  bool _enPausa = false;
-
   /// Tras el PIN se ven y se abren las críticas, hasta salir del launcher.
   bool _desbloqueado = false;
+
+  /// Cuántas veces se volvió al launcher. Lo que se empezó antes de salir no
+  /// sigue al volver, aunque estuviera esperando a la base: Ajustes no se abre,
+  /// el nivel no se fuerza y una app no se abre sola.
+  int _vuelta = 0;
+
+  /// Falso si se salió del launcher (o se cerró) desde [vuelta].
+  bool _sigue(int vuelta) => mounted && vuelta == _vuelta;
+
+  /// El cuadro del primer PIN está abierto o por abrirse: uno solo a la vez.
+  bool _creandoPin = false;
 
   @override
   void initState() {
@@ -77,13 +82,9 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
 
   Future<_Datos> _leer() async {
     final apps = await widget.launcher.apps();
-    final estado = await widget.launcher.proteccion.ahora();
-    _enPausa = estado.pausa != null;
     return (
       apps: apps,
       ocultas: await widget.launcher.ocultas(apps),
-      estado: estado,
-      conModelo: await widget.launcher.tieneModelo(),
       favoritos: await widget.launcher.favoritos(),
     );
   }
@@ -91,15 +92,27 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
   /// Sin PIN no hay protección posible: se crea antes de usar el launcher, y
   /// no a mitad de una apertura, donde lo crearía quien tenga el celular.
   Future<void> _exigirPin() async {
-    if (await widget.pin.tienePin() || !mounted) return;
-    await crearPin(context, pin: widget.pin, cancelable: false);
+    if (_creandoPin) return;
+    _creandoPin = true;
+    try {
+      if (await widget.pin.tienePin() || !mounted) return;
+      await crearPin(context, pin: widget.pin, cancelable: false);
+    } finally {
+      _creandoPin = false;
+    }
   }
 
   /// Al volver al inicio: pudo instalar o quitar apps, o marcar críticas, y el
-  /// desbloqueo termina.
+  /// desbloqueo termina. Se cierra todo lo que quedó abierto: Ajustes ya no pide
+  /// el PIN para sus opciones, y un cuadro de PIN pudo quedar con el PIN escrito.
+  /// Cada cuadro cerrado así devuelve nulo o falso: no se aplica nada.
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
     if (estado != AppLifecycleState.resumed) return;
+    _vuelta++;
+    Navigator.of(context).popUntil((ruta) => ruta.isFirst);
+    // Si se cerró el de crear el primer PIN, se vuelve a pedir.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _exigirPin());
     _buscador.clear();
     setState(() {
       _filtro = '';
@@ -114,13 +127,19 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
       await widget.launcher.abrirConPin(app);
       return;
     }
+    final vuelta = _vuelta;
     final apertura = await widget.launcher.abrir(app);
-    if (apertura.nivel == NivelProteccion.normal || !mounted) return;
-    if (!await _pedir('Abrir ${app.nombre}', falla: apertura.falla)) return;
+    // Un toque de antes de salir no pide el PIN al volver.
+    if (apertura.nivel == NivelProteccion.normal || !_sigue(vuelta)) return;
+    if (!await _pedir('Abrir ${app.nombre}', falla: apertura.falla) || !_sigue(vuelta)) return;
     // Solo si se envió la evaluación: sin ella no hay nada que responder.
-    if (apertura.eventoRiesgoId != null && mounted) {
+    if (apertura.eventoRiesgoId != null) {
       final fuiYo = await _preguntarFuiYo();
+      // Se salió del launcher con la pregunta abierta: no se abre sola al volver.
+      if (!_sigue(vuelta)) return;
       if (fuiYo != null) await widget.launcher.confirmar(apertura, fuiYo: fuiYo);
+      // Ni si se salió mientras se guardaba la respuesta.
+      if (!_sigue(vuelta)) return;
     }
     await widget.launcher.abrirConPin(app);
   }
@@ -132,9 +151,11 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     builder: (context) => AlertDialog(
       title: const Text('¿Fuiste tú?'),
       content: const Text(
-        'El launcher pidió el PIN porque este uso no se parecía al habitual. '
-        'Si eras tú, el modelo aprende que se equivocó.',
+        'Te pedimos el PIN porque este uso no se parecía al habitual. Tu respuesta ayuda a '
+        'que se equivoque menos contigo.',
       ),
+      // Con el tema, el botón principal ocupa todo el ancho: la otra opción va centrada arriba.
+      actionsOverflowAlignment: OverflowBarAlignment.center,
       actions: [
         TextButton(
           key: const Key('no_fui_yo'),
@@ -144,39 +165,99 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
         FilledButton(
           key: const Key('fui_yo'),
           onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Fui yo'),
+          child: const Text('Sí, fui yo'),
         ),
       ],
     ),
   );
 
-  Future<bool> _pedir(String titulo, {bool falla = false, String? explicacion}) async {
-    final forzado = await widget.launcher.nivelForzado() != null;
-    if (!mounted) return false;
-    return pedirPin(
-      context,
-      pin: widget.pin,
-      titulo: titulo,
-      explicacion:
-          explicacion ??
-          '${falla ? 'No se pudo comprobar si este uso es del dueño. ' : 'Este uso no se parece al habitual del dueño: el lugar o la hora son poco comunes. '}'
-          'Ingresa el PIN del launcher para continuar.'
-          '${forzado ? '\n\nNivel forzado para pruebas.' : ''}',
-    );
-  }
+  /// Lo que lee quien tenga el celular: no dice si el nivel está forzado, ni
+  /// nada más que el motivo.
+  Future<bool> _pedir(String titulo, {bool falla = false, String? explicacion}) => pedirPin(
+    context,
+    pin: widget.pin,
+    titulo: titulo,
+    explicacion:
+        explicacion ??
+        (falla
+            ? 'No pudimos comprobar que seas tú. Ingresa tu PIN para continuar.'
+            : 'Confirma que eres tú: el lugar o la hora no se parecen a tu uso habitual.'),
+  );
 
-  Future<void> _menu(String opcion) async {
+  /// Ajustes, detrás del PIN: el estado de la protección y lo que la cambia.
+  /// Quien no lo sepa no ve ni si está en pausa ni qué apps protege.
+  Future<void> _ajustes() async {
+    if (!await _pedir('Ajustes', explicacion: 'Ingresa tu PIN para ver y cambiar la protección.') ||
+        !mounted) {
+      return;
+    }
+    final vuelta = _vuelta;
+    final estado = await _estadoActual();
+    // Se salió del launcher mientras se leía: al volver no se abre.
+    if (!mounted || vuelta != _vuelta) return;
+    final enPausa = estado?.proteccion.pausa != null;
+    final opcion = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text('Ajustes', style: Theme.of(context).textTheme.titleLarge),
+              ),
+              ListTile(
+                contentPadding: _margenAjustes,
+                leading: const Icon(Icons.shield_outlined, color: azulContextApp),
+                title: Text(
+                  estado == null ? 'No se pudo leer el estado de la protección.' : textoEstado(estado),
+                  key: const Key('estado_proteccion'),
+                ),
+              ),
+              const Divider(),
+              if (!_desbloqueado)
+                _opcion(context, 'desbloquear', Icons.visibility_outlined, 'Mostrar las apps ocultas'),
+              // Sin estado legible se ofrece todo: también reanudar un préstamo.
+              if (estado == null || enPausa)
+                _opcion(context, 'reanudar', Icons.play_circle_outline, 'Reanudar protección'),
+              if (!enPausa) ...[
+                _opcion(
+                  context,
+                  'prestar',
+                  Icons.people_outline,
+                  'Voy a prestar el celular',
+                  'Hasta la medianoche no calcula ni anota nada',
+                ),
+                _opcion(
+                  context,
+                  'pausar',
+                  Icons.pause_circle_outline,
+                  'Pausar protección',
+                  'Hasta la medianoche no pide el PIN',
+                ),
+              ],
+              _opcion(context, 'cambiar_pin', Icons.password, 'Cambiar el PIN'),
+              _opcion(context, 'forzar', Icons.science_outlined, 'Pruebas: forzar nivel'),
+              if (widget.elegirInicio != null)
+                _opcion(context, 'inicio', Icons.home_outlined, 'Cambiar la pantalla de inicio'),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (opcion == null || !mounted) return;
     switch (opcion) {
       case 'desbloquear':
-        if (await _pedir('Mostrar las apps protegidas')) {
-          setState(() {
-            _desbloqueado = true;
-            // Lo que se acaba de desbloquear está en el cajón.
-            _cajon = true;
-          });
-        }
+        setState(() {
+          _desbloqueado = true;
+          // Lo que se acaba de desbloquear está en el cajón.
+          _cajon = true;
+        });
       case 'cambiar_pin':
-        if (await _pedir('Cambiar el PIN') && mounted) await crearPin(context, pin: widget.pin);
+        await crearPin(context, pin: widget.pin);
       case 'forzar':
         await _forzarNivel();
       case 'inicio':
@@ -199,21 +280,82 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
               'habría hecho.',
         );
       case 'reanudar':
-        await _cambiarPausa(
-          'Reanudar protección',
-          'Vuelve a proteger desde ahora.',
-          widget.launcher.proteccion.reanudar,
-        );
+        await _cambiarPausa('Reanudar protección', widget.launcher.proteccion.reanudar);
     }
   }
 
-  Future<void> _pausar(TipoPausa tipo, {required String titulo, required String explicacion}) =>
-      _cambiarPausa(titulo, explicacion, () => widget.launcher.proteccion.pausar(tipo));
+  /// El tema quita el margen de las filas; en Ajustes van con el del título.
+  static const _margenAjustes = EdgeInsets.symmetric(horizontal: 24);
 
-  /// Con PIN también para reanudar: quien recibió el celular prestado no puede
-  /// volver a encender lo que anota.
-  Future<void> _cambiarPausa(String titulo, String explicacion, Future<void> Function() hacer) async {
-    if (!await _pedir(titulo, explicacion: '$explicacion\n\nIngresa el PIN del launcher.')) return;
+  Widget _opcion(BuildContext context, String valor, IconData icono, String texto, [String? detalle]) =>
+      ListTile(
+        key: Key('ajuste_$valor'),
+        contentPadding: _margenAjustes,
+        leading: Icon(icono),
+        title: Text(texto),
+        subtitle: detalle == null ? null : Text(detalle),
+        onTap: () => Navigator.of(context).pop(valor),
+      );
+
+  /// Nulo si no se pudo leer: Ajustes se abre igual, para poder reanudar o cambiar el PIN.
+  Future<({EstadoProteccion proteccion, bool conModelo, NivelProteccion? forzado})?> _estadoActual() async {
+    try {
+      return (
+        proteccion: await widget.launcher.proteccion.ahora(),
+        conModelo: await widget.launcher.tieneModelo(),
+        forzado: await widget.launcher.nivelForzado(),
+      );
+    } catch (e) {
+      debugPrint('No se pudo leer el estado de la protección (${e.runtimeType})');
+      return null;
+    }
+  }
+
+  /// Lo que hace la protección ahora, para el dueño (solo en Ajustes).
+  static String textoEstado(({EstadoProteccion proteccion, bool conModelo, NivelProteccion? forzado}) e) {
+    final estado = switch ((e.proteccion.pausa, e.proteccion.modo)) {
+      (TipoPausa.prestado, _) => 'Celular prestado hasta la medianoche: no se calcula ni se anota nada.',
+      (TipoPausa.pausado, _) => 'Protección pausada hasta la medianoche.',
+      _ when !e.conModelo => 'Todavía sin tu modelo: no pide el PIN.',
+      (null, ModoProteccion.sombra) => 'En observación (día ${e.proteccion.dia}): todavía no pide el PIN.',
+      _ => 'Protección activa (día ${e.proteccion.dia}).',
+    };
+    // Prestado no evalúa nada, ni el nivel forzado (`Launcher.abrir`): no se menciona.
+    final forzado = switch (e.proteccion.pausa == TipoPausa.prestado ? null : e.forzado) {
+      null => '',
+      // Manda sobre el modo (también en observación o en pausa): que no se contradiga.
+      NivelProteccion.normal => '\nPero manda el nivel forzado para pruebas: abrir.',
+      NivelProteccion.pin => '\nPero manda el nivel forzado para pruebas: pedir el PIN.',
+      NivelProteccion.oculta => '\nPero manda el nivel forzado para pruebas: ocultar.',
+    };
+    return '$estado$forzado';
+  }
+
+  /// Ya se ingresó el PIN para entrar a Ajustes: aquí solo se confirma.
+  Future<void> _pausar(TipoPausa tipo, {required String titulo, required String explicacion}) async {
+    final si = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(titulo),
+        content: Text(explicacion),
+        actionsOverflowAlignment: OverflowBarAlignment.center,
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
+          FilledButton(
+            key: const Key('confirmar_pausa'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Confirmar'),
+          ),
+        ],
+      ),
+    );
+    if (si != true || !mounted) return;
+    await _cambiarPausa(titulo, () => widget.launcher.proteccion.pausar(tipo));
+  }
+
+  /// Solo desde Ajustes, con PIN también para reanudar: quien recibió el celular
+  /// prestado no puede volver a encender lo que anota.
+  Future<void> _cambiarPausa(String titulo, Future<void> Function() hacer) async {
     try {
       await hacer();
     } catch (_) {
@@ -229,21 +371,12 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     });
   }
 
-  /// Qué está haciendo la protección, si no es lo normal. Sin modelo del dueño
-  /// solo se avisa la pausa.
-  static String? _aviso(_Datos d) => switch ((d.estado.pausa, d.estado.modo)) {
-    (TipoPausa.prestado, _) => 'Celular prestado hasta la medianoche: no se calcula ni se anota nada.',
-    (TipoPausa.pausado, _) => 'Protección pausada hasta la medianoche.',
-    (null, ModoProteccion.sombra) when d.conModelo =>
-      'En observación (día ${d.estado.dia}): todavía no pide el PIN.',
-    _ => null,
-  };
-
-  /// Pide el PIN: sin él, forzar «normal» sería saltarse la protección.
+  /// Solo desde Ajustes, detrás del PIN: sin él, forzar «normal» sería saltarse la protección.
   Future<void> _forzarNivel() async {
-    if (!await _pedir('Forzar el nivel') || !mounted) return;
+    final vuelta = _vuelta;
     final actual = await widget.launcher.nivelForzado();
-    if (!mounted) return;
+    // Se salió del launcher mientras se leía: al volver no se ofrece.
+    if (!mounted || vuelta != _vuelta) return;
     final elegido = await showDialog<(NivelProteccion?,)>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -271,6 +404,7 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     );
     if (elegido == null) return;
     await widget.launcher.forzarNivel(elegido.$1);
+    if (!mounted) return;
     setState(() {
       _desbloqueado = false;
       _datos = _cargar();
@@ -344,34 +478,36 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
                     ? TextField(
                         key: const Key('buscar_app'),
                         controller: _buscador,
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.search),
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search),
                           hintText: 'Buscar una app',
                           filled: true,
                           fillColor: Colors.white,
+                          isDense: true,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(28),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(28),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(28),
+                            borderSide: const BorderSide(color: azulContextApp, width: 2),
+                          ),
                         ),
                         onChanged: (v) => setState(() => _filtro = v),
                       )
                     : const SizedBox.shrink(),
               ),
-              PopupMenuButton<String>(
+              // Un solo botón, igual siempre: lo que hay dentro no se ve sin el PIN.
+              IconButton(
                 key: const Key('menu_launcher'),
-                icon: const Icon(Icons.more_vert, color: Colors.white, shadows: sombraTexto),
-                onSelected: _menu,
-                itemBuilder: (_) => [
-                  if (!_desbloqueado)
-                    const PopupMenuItem(value: 'desbloquear', child: Text('Desbloquear con PIN')),
-                  if (_enPausa)
-                    const PopupMenuItem(value: 'reanudar', child: Text('Reanudar protección'))
-                  else ...const [
-                    PopupMenuItem(value: 'prestar', child: Text('Voy a prestar el celular')),
-                    PopupMenuItem(value: 'pausar', child: Text('Pausar protección')),
-                  ],
-                  const PopupMenuItem(value: 'cambiar_pin', child: Text('Cambiar el PIN')),
-                  const PopupMenuItem(value: 'forzar', child: Text('Pruebas: forzar nivel')),
-                  if (widget.elegirInicio != null)
-                    const PopupMenuItem(value: 'inicio', child: Text('Cambiar la pantalla de inicio')),
-                ],
+                tooltip: 'Ajustes',
+                icon: const Icon(Icons.settings_outlined, color: Colors.white, shadows: sombraTexto),
+                onPressed: _ajustes,
               ),
             ],
           ),
@@ -410,15 +546,12 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     future: _datos,
     builder: (context, s) {
       final datos = s.data;
-      final aviso = datos == null ? null : _aviso(datos);
       return ListView(
         // No compite con el gesto que abre el cajón.
         physics: const NeverScrollableScrollPhysics(),
         padding: EdgeInsets.zero,
         children: [
           if (s.hasError) Text(mensajeDeError(s.error!), style: _sobreFondo(context)),
-          if (aviso != null)
-            Text(aviso, key: const Key('aviso_proteccion'), style: _sobreFondo(context)),
           if (datos != null && datos.favoritos.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -516,15 +649,7 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     // Solo cambia la fila: no se vuelve a evaluar ni termina el desbloqueo. Sobre
     // lo último que se cargó: al volver al inicio con la hoja abierta, lo que se
     // veía antes podría mostrar una crítica que ahora está oculta.
-    final nuevo = _datos.then(
-      (d) => (
-        apps: d.apps,
-        ocultas: d.ocultas,
-        estado: d.estado,
-        conModelo: d.conModelo,
-        favoritos: favoritos,
-      ),
-    );
+    final nuevo = _datos.then((d) => (apps: d.apps, ocultas: d.ocultas, favoritos: favoritos));
     // Si lo último que se cargó falló, ya lo muestra la lista.
     nuevo.ignore();
     setState(() {
@@ -557,46 +682,15 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
             child: Text('Ninguna app coincide.', textAlign: TextAlign.center, style: _sobreFondo(context)),
           );
         }
-        final criticas = visibles.where((a) => a.critica).toList();
-        final resto = visibles.where((a) => !a.critica).toList();
-        final aviso = _aviso(datos);
-        return CustomScrollView(
-          slivers: [
-            if (aviso != null)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Text(aviso, key: const Key('aviso_proteccion'), style: _sobreFondo(context)),
-                ),
-              ),
-            if (criticas.isNotEmpty) ...[
-              _titulo(_desbloqueado ? 'Apps críticas (desbloqueadas)' : 'Apps críticas'),
-              _cuadricula(criticas, datos),
-            ],
-            if (resto.isNotEmpty) ...[
-              _titulo(criticas.isEmpty ? 'Apps' : 'Otras apps'),
-              _cuadricula(resto, datos),
-            ],
-          ],
-        );
+        // Una sola cuadrícula por nombre, con las críticas mezcladas: separarlas
+        // le diría a quien tenga el celular cuáles protege.
+        return CustomScrollView(slivers: [_cuadricula(visibles, datos)]);
       },
     );
   }
 
-  Widget _titulo(String texto) => SliverPadding(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-    sliver: SliverToBoxAdapter(
-      child: Text(
-        texto,
-        style: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(color: Colors.white, shadows: sombraTexto),
-      ),
-    ),
-  );
-
   Widget _cuadricula(List<AppDelLauncher> apps, _Datos datos) => SliverPadding(
-    padding: const EdgeInsets.symmetric(horizontal: 8),
+    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
     sliver: SliverGrid.builder(
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 4,

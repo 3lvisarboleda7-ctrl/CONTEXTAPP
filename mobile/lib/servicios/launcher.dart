@@ -60,7 +60,8 @@ class Launcher {
   Map<String, String> _categorias = const {};
   Set<String> _paquetesCriticos = const {};
 
-  /// Primero las críticas, después el resto; cada grupo por nombre.
+  /// Todas por nombre, en el orden en que las da Android, sin separar las
+  /// críticas: quien tenga el celular en la mano no debe poder saber cuáles son.
   Future<List<AppDelLauncher>> apps() async {
     _fallido = null;
     if (_recargar) _cargado = null;
@@ -95,7 +96,7 @@ class Launcher {
       ...catalogo.criticasPropias,
       for (final a in apps.where((a) => a.critica)) a.paquete,
     };
-    return [...apps.where((a) => a.critica), ...apps.where((a) => !a.critica)];
+    return apps;
   }
 
   /// Lo que la política decide para [app] ahora, sin registrar nada ni mirar el
