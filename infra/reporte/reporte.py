@@ -135,6 +135,10 @@ def sin_movilidad(codigos: list[str]) -> str:
     return f"; {lista(codigos)} no tiene{'n' if len(codigos) > 1 else ''} ninguno todavía"
 
 
+def estado_validos(n: int) -> str:
+    return "Cumple" if n >= 18 else "En riesgo"
+
+
 def texto_validez(vigentes: int, originales: int) -> str:
     return (f"Participantes válidos al corte según la regla vigente: {vigentes}. "
             f"Según la regla original: {originales}.")
@@ -310,6 +314,24 @@ def contar_pruebas(raiz: Path) -> dict[str, int]:
     return {"backend": backend, "ml": ml, "sql": sql, "ejemplos": ejemplos, "app": app}
 
 
+def inicio_semana(nombre: str, fechas: str) -> dt.date:
+    """El primer día de una fila de «Por semana»: «11–12/10», «27/10–02/11», «29/12 →».
+
+    Una fila mal escrita termina en un aviso que la nombra, no en un error de Python: el 27/11
+    una edición quitó las fechas de S8 a S12 y el PDF del CI se caía sin decir por qué.
+    """
+    m = re.match(r"(\d{1,2})(?:/(\d{1,2}))?\s*[–-]\s*\d{1,2}/(\d{1,2})", fechas)
+    dia, mes = (m[1], m[2] or m[3]) if m else (None, None)
+    if not m:
+        m = re.match(r"(\d{1,2})/(\d{1,2})(?!\d)", fechas)
+        dia, mes = (m[1], m[2]) if m else (None, None)
+    try:
+        return dt.date(2026, int(mes), int(dia))
+    except (TypeError, ValueError):
+        raise SystemExit(f"PENDIENTES.md: la fila {nombre} de «Por semana» no trae fechas que se "
+                         f"puedan leer («{fechas}»; se esperan como «01–07/12»); revisar leer_avance().")
+
+
 def leer_avance(raiz: Path, hoy: dt.date) -> dict:
     """Lee «Avance frente al plan» de docs/PENDIENTES.md (la fuente del equipo)."""
     texto = (raiz / "docs" / "PENDIENTES.md").read_text(encoding="utf-8")
@@ -320,18 +342,40 @@ def leer_avance(raiz: Path, hoy: dt.date) -> dict:
     if not m:
         raise SystemExit("PENDIENTES.md: no encontré «Última actualización» del avance.")
     revision = dt.date(int(m[3]), int(m[2]), int(m[1]))
+    # La tabla entera, de su encabezado a la primera línea que no es tabla: cada fila tiene que
+    # ser una semana bien escrita (o el total), así ninguna se pierde sin aviso.
+    tabla = re.search(r"^\| Semana \|.*\n\|[-:| ]+\|[ \t]*\n((?:\|.*(?:\n|$))+)", texto, re.MULTILINE)
+    if not tabla:
+        raise SystemExit("PENDIENTES.md: no encontré la tabla «Por semana» (encabezado «| Semana |»); "
+                         "revisar leer_avance().")
     semanas, pct, inicios = [], [], []
-    for fila in re.finditer(r"^\| \*\*(S\d+)\*\* ([^|]*)\|(.*)\|\s*$", texto, re.MULTILINE):
-        nombre, fechas, resto = fila[1], fila[2], fila[3]
+    for linea in tabla[1].splitlines():
+        if linea.startswith("| **📊 Total** |"):
+            continue
+        fila = re.match(r"^\| \*\*(S\d+)\*\*([^|]*)\|(.*)\|\s*$", linea)
+        if not fila:
+            raise SystemExit(f"PENDIENTES.md: una fila de «Por semana» no tiene la forma «| **S8** 01–07/12 | … |» "
+                             f"(«{linea[:30]}…»); revisar leer_avance().")
+        nombre, fechas, resto = fila[1], fila[2].strip(), fila[3]
         ultima = resto.split("|")[-1]
         v = re.search(r"\*\*(\d+(?:,\d+)?) %\*\*", ultima)
         semanas.append(nombre)
         pct.append(nro(v[1]) if v else None)
-        f = re.search(r"(\d{1,2})(?:/(\d{1,2}))?[–-]", fechas) or re.search(r"(\d{1,2})/(\d{1,2})", fechas)
-        mes = int(f[2]) if f[2] else int(re.search(r"[–-]\d{1,2}/(\d{1,2})", fechas)[1])
-        inicios.append(dt.date(2026, mes, int(f[1])))
-    if len(semanas) < 10:
-        raise SystemExit("PENDIENTES.md: la tabla «Por semana» cambió de forma; revisar leer_avance().")
+        inicios.append(inicio_semana(nombre, fechas))
+    # Una línea que no es de tabla (en blanco, un comentario) corta el bloque: lo que quedó
+    # después tiene que avisar, no perderse.
+    sueltas = len(re.findall(r"^\|\s*\*\*S\d+\*\*", texto, re.MULTILINE)) - len(semanas)
+    if sueltas:
+        raise SystemExit(f"PENDIENTES.md: {sueltas} fila(s) de semana quedaron fuera de la tabla «Por semana» "
+                         "(¿una línea en blanco o un comentario en medio?); revisar leer_avance().")
+    if len(semanas) < 10 or semanas != [f"S{i}" for i in range(len(semanas))]:
+        raise SystemExit("PENDIENTES.md: la tabla «Por semana» cambió de forma (se esperan las filas "
+                         f"S0, S1, S2… seguidas; están {', '.join(semanas)}); revisar leer_avance().")
+    # Una fecha mal escrita que igual se lee («30–06/12» como el 30/12) desordena las semanas.
+    for antes, despues, nombre in zip(inicios, inicios[1:], semanas[1:]):
+        if despues <= antes:
+            raise SystemExit(f"PENDIENTES.md: la fila {nombre} de «Por semana» empieza el {despues:%d/%m}, "
+                             f"no después de la anterior ({antes:%d/%m}); revisar sus fechas.")
     actual = [s for s, i in zip(semanas, inicios) if i <= hoy][-1]
     total = re.search(r"^\| \*\*📊 Total\*\* \|(.*)\|\s*$", texto, re.MULTILINE)
     celdas = re.findall(r"(\d+(?:,\d+)?)/(\d+) · (\d+) %", total[1])
@@ -1198,7 +1242,7 @@ def main() -> None:
     doc.p(texto_validez(validos, originales))
     doc.tabla("Criterios de éxito medibles y su estado actual", [
         ["Criterio", "Meta", f"Al {fecha(hoy)}", "Estado"],
-        ["Participantes válidos", "≥ 18", str(validos), "Cumple" if validos >= 18 else "En riesgo"],
+        ["Participantes válidos", "≥ 18", str(validos), estado_validos(validos)],
         ["Diversidad de edades", "3 rangos con ≥ 2 personas", f"{rangos_edad} rangos", "En riesgo"],
         ["Cobertura media de captura", "≥ 70 %", pct(cob_media), cumple_cob],
         ["Batería atribuible a la app", "≤ 3 % al día", "Sin medir", "Pendiente"],

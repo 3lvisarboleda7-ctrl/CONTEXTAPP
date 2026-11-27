@@ -32,6 +32,9 @@ ESPERADO = {
     "empate": (["es de 6,0 km (P01 y P02)", "el tiempo en casa es del 67 % (P01)",
                 "el 80 % ocurre en un lugar habitual del dueño (P01 y P02)"],
                ["Esa diferencia, como la del uso", "a 6,0 km", "al 67 %", "y el 80 %"]),
+    # Mutación: intercambiar las cuentas o anunciar que nadie alcanza la validez.
+    "difieren": (["Participantes válidos al corte según la regla vigente: 1.",
+                  "Según la regla original: 0."], ["Ningún participante llega aún"]),
 }
 
 

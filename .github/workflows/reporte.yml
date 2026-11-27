@@ -11,9 +11,9 @@ name: Reporte y cuadernos
 # 3. El cuaderno participantes.ipynb se ejecuta de punta a punta con esos datos
 #    sintéticos, para que no se rompa sin que nadie lo note hasta el día del
 #    reporte.
-# 4. reporte.py arma el PDF completo en siete escenarios (normal, todos en su
+# 4. reporte.py arma el PDF completo en ocho escenarios (normal, todos en su
 #    día 1, alguien que terminó, nadie con día 1, después del tope del 02/12, y
-#    movilidad con varios participantes o con un empate),
+#    movilidad con varios participantes o con un empate, y reglas de validez que difieren),
 #    y revisar_pdf.py comprueba frases que deben estar y que no.
 #
 # No usa secretos ni lee ninguna base: los datos son inventados.
@@ -107,11 +107,11 @@ jobs:
       # todos en su día 1 y con listas vacías.
       # normal; dia1: todos en su día 1; termino: alguien cumplió sus 30 días;
       # nadie: ninguno con día 1; tope: el 04/12, con el corte del 02/12.
-      - name: Armar el PDF en siete escenarios y revisar su texto
+      - name: Armar el PDF en ocho escenarios y revisar su texto
         working-directory: infra/reporte
         run: |
           mkdir -p salida
-          for e in normal dia1 termino nadie tope varios empate; do
+          for e in normal dia1 termino nadie tope varios empate difieren; do
             uv run --no-project --python 3.12 --with "numpy==2.5.4" --with pytest \
               python test_participantes.py escribir "salida/sint_$e.json" "$e"
             uv run --no-project --python 3.12 --with "matplotlib==3.11.2" --with "numpy==2.5.4" \

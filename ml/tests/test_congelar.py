@@ -2,6 +2,8 @@
 
 import csv
 import json
+import shutil
+import subprocess
 from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
@@ -224,6 +226,35 @@ def test_la_trazabilidad_trae_commit_y_versiones():
     assert len(traza["uv_lock_sha256"]) == 64
 
 
+def test_trazabilidad_detecta_cambios_en_un_repositorio_temporal(tmp_path):
+    """Un archivo nuevo sin seguimiento también cuenta como cambio en el árbol."""
+    if shutil.which("git") is None:
+        pytest.skip("Git no está disponible")
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=tmp_path, check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    git("init")
+    git("config", "--local", "user.name", "Prueba")
+    git("config", "--local", "user.email", "prueba@example.invalid")
+    (tmp_path / "ml").mkdir()
+    lock = tmp_path / "ml" / "uv.lock"
+    lock.write_text("original", encoding="utf-8")
+    git("add", "-f", "ml/uv.lock")
+    git("-c", "commit.gpgSign=false", "commit", "-m", "Inicial")
+
+    traza = mod.trazabilidad(tmp_path)
+    assert traza["arbol_limpio"] is True
+    assert traza["commit"] == git("rev-parse", "HEAD")
+    assert {"versiones", "uv_lock_sha256"} <= traza.keys()
+    lock.write_text("modificado", encoding="utf-8")
+    assert mod.trazabilidad(tmp_path)["arbol_limpio"] is False
+    git("checkout", "--", "ml/uv.lock")
+    (tmp_path / "nuevo.txt").write_text("nuevo", encoding="utf-8")
+    assert mod.trazabilidad(tmp_path)["arbol_limpio"] is False
+
+
 def test_las_filas_sin_participante_no_se_congelan_y_se_cuentan(tmp_path):
     """Una cuenta borrada en Supabase deja sus filas en la PC sin código."""
     datos = tablas()
@@ -323,6 +354,30 @@ def test_un_corte_preliminar_acepta_a_quien_sigue_y_deja_solo_lo_de_antes(tmp_pa
     assert sorted(datos["ubicaciones"]["evento_id"]) == ["antes", "e1", "e2", "e3"]
     assert list(pd.to_datetime(datos["cobertura"]["dia"]).dt.date) == [date(2026, 11, 24)]
     assert verificar(destino) == []
+
+
+def test_preliminar_respeta_el_dia_local_y_el_corte_al_correr_un_dia_despues(tmp_path):
+    """Con la misma extracción, ambas corridas incluyen solo lo anterior a medianoche en Lima."""
+    corte = date(2026, 11, 25)
+    datos = _con_datos_en_el_borde(corte)
+    participantes = datos["participantes"]
+    # A las 22:00 del 24/11 en Lima ya es 25/11 en UTC.
+    participantes.loc[participantes["codigo"] == "P03", "inicio_recoleccion"] = _utc("2026-11-25T03:00")
+    datos["simulacros"] = pd.DataFrame({
+        "participante_id": [IDS["P03"]] * 2,
+        "simulacro_id": ["antes", "medianoche"],
+        "iniciado_en": [_utc("2026-11-25T04:59"), _utc("2026-11-25T05:00")],
+        "terminado_en": [_utc("2026-11-25T05:05")] * 2,
+    })
+    for dias in (0, 1):
+        ahora = _utc("2026-11-25T13:00") + timedelta(days=dias)
+        destino = tmp_path / f"corrida_{dias}"
+        registro = congelar(datos, destino, corte, ["P03"], ahora=ahora, trazabilidad=TRAZA, preliminar=True)
+        assert registro["grupo"] == {"P03": "2026-11-24"}
+        guardadas = leer(destino)
+        assert guardadas["simulacros"]["simulacro_id"].tolist() == ["antes"]
+        assert sorted(guardadas["ubicaciones"]["evento_id"]) == ["antes", "e1", "e2", "e3"]
+        assert pd.to_datetime(guardadas["cobertura"]["dia"]).dt.date.tolist() == [date(2026, 11, 24)]
 
 
 def test_sin_preliminar_el_mismo_corte_rechaza_a_quien_sigue():

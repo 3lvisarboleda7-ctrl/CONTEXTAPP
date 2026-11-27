@@ -169,7 +169,11 @@ def congelar(tablas: dict[str, pd.DataFrame], destino: Path, corte: date, codigo
 
 
 def antes_del_corte(tablas: dict[str, pd.DataFrame], corte: date) -> dict[str, pd.DataFrame]:
-    """Solo lo de antes de las 00:00 de Lima del día del corte, por la hora del celular."""
+    """Solo lo de antes de las 00:00 de Lima del día del corte, por la hora del celular.
+
+    La inclusión de lo capturado antes del corte que llega tarde (3 días de gracia de la
+    migración 0019) depende de la hora a la que se corre la extracción.
+    """
     limite = pd.Timestamp(corte).tz_localize(LIMA)
     salida = {}
     for nombre, df in tablas.items():

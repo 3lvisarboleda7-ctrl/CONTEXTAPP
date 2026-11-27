@@ -47,7 +47,7 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 
 De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compartida se reparte en partes iguales); los «Fuera del plan» de cada uno; las casillas `[x]` de su sección (las de «Lo que hace Claude» llevan la autoría de Elvis); y `gh pr list` y `git log` sobre `main`. Las operaciones que no dejan commit (aplicar migraciones, desplegar, crear cuentas, escribir a los participantes) solo aparecen en las casillas.
 
-**Por semana** (hechas / tareas del plan; ◐ cuenta 0,5). Las tablas por integrante, abajo, dicen qué falta y quién lo hizo. Desde el 08/11 se adelanta todo lo que no depende de los datos reales ni de fechas fijas: qué se adelanta y a qué semana está en [PLAN §13.2](PLAN.md#132-detalle-semanal).
+**Por semana** (hechas / tareas del plan; ◐ cuenta 0,5). Las tablas por integrante, abajo, dicen qué falta y quién lo hizo. Desde el 08/11 se adelanta todo lo que no depende de los datos reales ni de fechas fijas: qué se adelanta y a qué semana está en [PLAN §13.2](PLAN.md#132-detalle-semanal). Las filas conservan la semana y el avance del recuento original. Desde S7, las fechas junto a cada tarea siguen el §13.4.
 
 | Semana | 👤 Elvis | 👤 Steven | 👤 Juan | 🏁 Hito | 📊 Semana |
 |---|---|---|---|---|:---:|
@@ -57,13 +57,13 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | **S3** 27/10–02/11 | ✅ Consumidor de paradas<br>✅ Parquet<br>✅ Alertas | ✅ APK v1 *(Elvis)* | ✅ Variables T, L y M<br>✅ Conjuntos *(Elvis)* | ❌ ≥ 20 instalaciones (hay 8) | 🟩 **100 %** |
 | **S4** 03–09/11 | ✅ Histórico en la PC<br>🟨 Carta (falta la firma) | ✅ Publicar la v1 *(Elvis)*<br>✅ Permisos y copia | ✅ Extracción *(Elvis)*<br>✅ Hoja informativa *(Elvis)*<br>✅ 3 algoritmos *(Elvis)* | ✅ Pipeline completo<br>⏳ Profesor (martes) | 🟩 **93 %** |
 | **S5** 10–16/11 ⏳ | ✅⏩ Registro de modelos<br>✅⏩ Motor de política | ✅⏩ Esqueleto del launcher | ✅⏩ 7 algoritmos<br>✅⏩ Protocolo de simulacros | ⚠️ 16/11: cierre de la instalación | 🟩 **100 %** |
-| **S6** 17–23/11 | ⬜ Consumidor de adaptación | ✅⏩ ONNX en el celular | ✅⏩ ONNX y paridad | ⬜ Preliminares al profesor | 🟨 **67 %** |
-| **S7** 24–30/11 | ✅⏩ Informe de calidad y lista | 🟨⏩ PIN y ocultamiento | ⬜ Pipeline final | ⬜ Simulacros desde el 26/11 | 🟨 **50 %** |
-| **S8** 01–07/12 | ⬜ Congelar 03/12 y 07/12, publicar modelos | ⬜ Modelos reales | ⬜ Evaluación preliminar y H1 | ⬜ Fin de la tanda 1 | ⬜ **0 %** |
-| **S9** 08–14/12 | ⬜ Modelos de la tanda 2 y voluntarios | ⬜ Launcher v2 (14/12) | ⬜ Selección y figuras | ⬜ Preliminares al profesor | ⬜ **0 %** |
-| **S10** 15–21/12 | ⬜ Congelar a todos y vigilar la prueba de campo | ⬜ Prueba de campo | ⬜ Evaluación definitiva y H2 | ⬜ Fin de la recolección y borrador del artículo | ⬜ **0 %** |
-| **S11** 22–28/12 | ⬜ Informe técnico *(borrador listo)* | ⬜ Demo en el aula | ⬜ Discusión | ⬜ Ensayo general | ⬜ **0 %** |
-| **S12** 29/12 → | ⬜ Reducir coordenadas *(comando listo)* | — | — | ⬜ Presentación final | ⬜ **0 %** |
+| **S6** 17–23/11 | ⬜ Consumidor de adaptación | ✅⏩ ONNX en el celular | ✅⏩ ONNX y paridad | ⬜ Preliminares al profesor (26/11) | 🟨 **67 %** |
+| **S7** 24–30/11 | ✅⏩ Informe de calidad y lista | 🟨⏩ PIN y ocultamiento (26/11) | ⬜ Ensayo del pipeline, reparto de días y regla de dueño válido (23–24/11); pipeline final (03/12) | ⬜ Simulacros desde el 24/11 | 🟨 **50 %** |
+| **S8** 01–07/12 | ⬜ Congelar la tanda 1 y publicar sus modelos (25/11); congelar la tanda 2 (27/11) | ⬜ Modelos reales en el launcher (27/11) | ⬜ Evaluación preliminar y H1 (26/11) | ⬜ Corte preliminar de la tanda 1 (25/11) | ⬜ **0 %** |
+| **S9** 08–14/12 | ⬜ Modelos de la tanda 2 y del equipo (28/11) | ⬜ Launcher v2 para el equipo (28/11) | ⬜ Selección y figuras (28/11) | ⬜ Preliminares al profesor (01/12) | ⬜ **0 %** |
+| **S10** 15–21/12 | ⬜ Vigilar la prueba de campo (29/11–05/12), congelar a todos (03/12) y publicar los modelos finales (04/12) | ⬜ Prueba de campo con el equipo (29/11–05/12) y resultados (06/12) | ⬜ Evaluación definitiva de H1 (04/12) y H2 (06/12) | ⬜ Fin de la recolección (02/12) y borrador del artículo (06/12) | ⬜ **0 %** |
+| **S11** 22–28/12 | ⬜ Informe técnico (06/12) *(borrador listo)* | ⬜ Demo en el aula (07/12) | ⬜ Discusión (06/12) | ⬜ Ensayo general (07/12) | ⬜ **0 %** |
+| **S12** 29/12 → | ⬜ Reducir coordenadas (31/12) *(comando listo)* | — | — | ⬜ Presentación final (08/12) | ⬜ **0 %** |
 | **📊 Total** | 🟩 **12,5/19 · 66 %** | 🟩 **8/14 · 57 %** | 🟩 **12/17 · 71 %** | | 🟩 **32,5/50 · 65 %** |
 
 **Leyenda:** ✅ hecho · 🟨 a medias · ⬜ falta · ⏩ adelantado · ⏳ en curso · ❌ hito no cumplido. *(Elvis)* = la tarea es de otro integrante, pero la hizo Elvis. Las semanas 🟩 tienen 90 % o más; las 🟨 están por debajo.
@@ -87,7 +87,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | S5 | Motor de política | ☑ | ✅ ⏩ con 42 casos para `PoliticaProteccion.kt` | Elvis |
 | S6 | Consumidor de adaptación | ☐ | ✅ ⏩ escrito y probado (16/11); falta desplegarlo | Elvis |
 | S7 | Informe de calidad y lista de quién termina | ☐ | ✅ ⏩ la lista (consulta en el protocolo de congelamiento) y el informe: el reporte visual con la cobertura por participante, que se regenera con `bash infra/reporte/generar.sh` (10/11) | Elvis |
-| S8–S12 | Congelar, microservicios, informe y reducir coordenadas (5) | ☐ | ☐ | — |
+| S8–S12 | Cortes (25/11, 27/11 y 03/12), modelos (25/11, 28/11 y 04/12), vigilancia de campo (29/11–05/12), microservicios, informe (06/12), juicio en dev (06 y 07/12) y reducción de coordenadas (31/12) | ☐ | ☐ | — |
 
 **Fuera del plan:** corte a los 30 días (#97); retirarse borra todo y copia completa (#75); el servidor controla simulacros y retirados (#76); recuperación sola ante cortes y consumidor cancelado (#69, #70, #91); bus de a uno y reposición de lo perdido (#57, #59); límite de 5000 eventos al día (#52); batería y conexión en la captura (#58); capacidad para 80 (#51); apps comunes en el catálogo (#93); seguridad (#46, puntos de #90); interfaz de la app y autoencendido de Xiaomi (#37, #38, #48); guía en PDF con QR (#68); controles de los modelos (#77); pendientes y hallazgos (#78, #100); publicación de las APK; script para prender y apagar la PC (#104); revisión de #103 con su CI y mutaciones; pruebas Kotlin en el CI (#111); carrera entre un envío y el retiro (#112, `0020` aplicada el 07/11); comando de reducción de coordenadas del 31/12 (#122); simulacros solo en los días 24 a 30 (`0021`, #124, aplicada en dev y real); colas v1 borradas tras comparar sus 18 032 mensajes con la PC (S4); mediciones de actividad, apps críticas y movimiento que decidieron #96, #66 y H (M13, M14); sesiones revocadas y actualización dentro de la app en dev (S16, 14/11); operación diaria de la PC, cuentas y soporte a participantes.
 
@@ -107,8 +107,8 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | S4 | Paso de permisos y botón de copia | ☑ | ✅ | Steven (#62) y Elvis (#75) |
 | S5 | Esqueleto del launcher | ☑ | ✅ ⏩ | Steven (#65) |
 | S6 | ONNX Runtime con un modelo de prueba | ☐ | ✅ ⏩ solo en dev | Steven (#85) |
-| S7 | PIN y ocultamiento | ☐ | ◐ ⏩ política provisional | Steven (#92) |
-| S8–S11 | Modelos reales, launcher v2, prueba de campo y demo (4) | ☐ | ☐ | — |
+| S7 | PIN y ocultamiento (26/11) | ☐ | ◐ ⏩ política provisional | Steven (#92) |
+| S8–S11 | Modelos reales (27/11), launcher v2 (28/11), prueba de campo con el equipo (29/11–05/12), resultados (06/12) y demo (07/12) | ☐ | ☐ | — |
 
 **Fuera del plan:** `Features.kt` con paridad contra `features.py`, solo en dev (M7, #107); diagrama de arquitectura (#82, #83); ícono de ContextApp (#80); app en vertical y apps críticas al instante (#86); guía completa hasta dejar la app recolectando (#88); versiones del 05 y 06/11 (#84, #87); la pantalla de estado no espera al servidor y abre sin internet (#105, #108); aspecto del launcher en la hoja de ruta (#67); `NaN` del modelo como riesgo alto (M4).
 
@@ -131,7 +131,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | S5 | Los 6 algoritmos | ☑ | ✅ ⏩ son 7 | Elvis (#36) y Juan (#45) |
 | S5 | Protocolo de simulacros | ☑ | ✅ ⏩ coordina Elvis (08/11), y la `0021` impone la semana de cada uno | Juan y Elvis (#72, #124) |
 | S6 | Exportación ONNX y vectores de paridad | ☐ | ✅ ⏩ | Juan (#8, #79, #102) |
-| S7–S11 | Pipeline final, evaluaciones, figuras y redacción (5) | ☐ | ☐ | — |
+| S7–S11 | Ensayo del pipeline, reparto de días y regla de dueño válido (23–24/11), preliminar de H1 (26/11), selección y figuras (28/11), pipeline final (03/12), H1 definitiva (04/12), H2, discusión y borrador (06/12) | ☐ | ☐ | — |
 
 **Fuera del plan:** piloto interno con ONNX y prueba en el emulador Android (#8, #64); hipótesis H1 y H2 (`HIPOTESIS_JUAN.md`); paridad del bosque en float32 (#79); vectores para `Features.kt` (#95, #102); inicio oficial en conjuntos y perfil (#103); filtro de dueños válidos y protocolo de congelamiento (M3, #109).
 
@@ -176,12 +176,13 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
   - Cancelar o volver mientras se guarda un PIN nuevo deja el PIN cambiado (se tocó Guardar), aunque el cuadro devuelva falso.
   - En `pin_dialogos.dart`, `_alFrente` quedó en medio del comentario de `pedirPin`: moverlo.
 - [ ] **Demostración del launcher, martes 01/12.** El día de sombra lo cuenta el celular desde la primera crítica evaluada con el modelo del dueño, y se activa tras un día con 5 evaluaciones o más y 10 % o menos de PIN: el launcher tiene que estar en uso con el modelo publicado **a más tardar el lunes 30/11**, mejor desde el sábado. Plan B: «Pruebas: forzar nivel» en Ajustes, que actúa también en sombra.
-- [ ] Prueba que falta en `test_pipeline` (probador, 25/11): dos AUC de críticas que se separan en un solo medio par, con `n_otros` mucho mayor que `n_dueno` (sin el `* 2` de `_doble_u`, o con `n_dueno * n_dueno`, hoy todo pasa). No cambia ninguna elección real.
+- [x] Prueba que falta en `test_pipeline` (probador, 25/11): dos AUC de críticas que se separan en un solo medio par, con `n_otros` mucho mayor que `n_dueno` (sin el `* 2` de `_doble_u`, o con `n_dueno * n_dueno`, hoy todo pasa). No cambia ninguna elección real. (27/11, Codex)
 - [ ] El sustento de decisiones (`paper/sustento/`, PDF de `docs/entrega/`) sigue citando el reparto 16/7/7 y los 28 días: pasarlo a las reglas del #169. El reporte y su cuaderno ya usan las del #169 desde el 27/11 (los 28 días quedan solo como «regla original», de referencia).
-- [ ] Pruebas del reporte que señaló el probador (27/11: 0 fallos, 11 de 25 mutaciones, ruta no crítica), con el caso de cada una en su informe: los simulacros de quien empieza después del 24/11 (`barra_gantt`), el denominador fijo de 30 días de la regla original, un día con 0 ventanas, los días vacíos en el denominador, el rayado del Gantt, la ficha y la división temporal, un escenario donde la regla vigente y la original difieran (en el PDF), la meta de 18 válidos en el borde y lo que reciben las figuras de validez. Además, `vistas_validez` no topa las ventanas en 96 como la cobertura de días completos (hoy no pasa: `calidad.ventanas_vistas` no las repite).
+- [x] Pruebas del reporte que señaló el probador (27/11: 0 fallos, 11 de 25 mutaciones, ruta no crítica), con el caso de cada una en su informe: los simulacros de quien empieza después del 24/11 (`barra_gantt`), el denominador fijo de 30 días de la regla original, un día con 0 ventanas, los días vacíos en el denominador, el rayado del Gantt, la ficha y la división temporal, un escenario donde la regla vigente y la original difieran (en el PDF), la meta de 18 válidos en el borde y lo que reciben las figuras de validez. Además, `vistas_validez` no topa las ventanas en 96 como la cobertura de días completos (hoy no pasa: `calidad.ventanas_vistas` no las repite). (27/11, Codex)
+- [ ] Lo que dejó el probador en `leer_avance` (27/11, 6.ª pasada: 0 fallos, 38 de 40): `test_el_avance_se_lee_del_pendientes_real` lee este archivo y exige el avance de S0 a S2 (100 %, 75 % y sin tareas); si se edita esa parte de la tabla «Por semana», hay que actualizar la prueba. Falta un escenario con 18 válidos o más por la regla vigente y menos por la original, para fijar que la tabla de criterios use `estado_validos(validos)`. No están en el camino crítico.
 - [x] El reporte (`infra/reporte/participantes.py`, `TOPE`) sigue con el tope del 15/12, y sus escenarios de prueba y `revisar_pdf.py` también: pasarlos al 02/12 antes de generar el reporte de los preliminares (26/11). No está en el camino crítico. Hecho el 27/11: tope 02/12 y regla de validez del #169 en el reporte.
-- [ ] Fechas del plan 2.3 que siguen en `ml/README.md` (líneas de la hoja de ruta de Juan) y en las tablas de avance de esta lista (S7 a S10): pasarlas al cronograma de PLAN §13.4. Tampoco está en el camino crítico.
-- [ ] Pruebas opcionales de `congelar --preliminar` que señaló el probador (22/11), para casos que hoy no se pueden dar porque la instalación cerró: un día 1 a las 22:00 de Lima (en UTC ya es el día siguiente), correrlo un día después del corte, y un simulacro que empieza justo a las 00:00 del corte. Y aclarar en su docstring que lo capturado antes del corte que llega tarde (3 días de gracia, `0019`) sí depende de la hora a la que se corre.
+- [x] Fechas del plan 2.3 que siguen en `ml/README.md` (líneas de la hoja de ruta de Juan) y en las tablas de avance de esta lista (S7 a S10): pasarlas al cronograma de PLAN §13.4. Tampoco está en el camino crítico. (27/11, Codex)
+- [x] Pruebas opcionales de `congelar --preliminar` que señaló el probador (22/11), para casos que hoy no se pueden dar porque la instalación cerró: un día 1 a las 22:00 de Lima (en UTC ya es el día siguiente), correrlo un día después del corte, y un simulacro que empieza justo a las 00:00 del corte. Y aclarar en su docstring que lo capturado antes del corte que llega tarde (3 días de gracia, `0019`) sí depende de la hora a la que se corre. (27/11, Codex)
 
 ### Antes del 24/11, cuando empiezan los simulacros
 
@@ -351,7 +352,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [x] Script de congelamiento, ensayado sobre una copia (adelantado de S8 a S7). (15/11, Claude: `contextapp_ml.congelar`, ensayado con tablas sintéticas en `test_congelar.py`: rechaza a quien sigue en recolección, nunca pisa un corte, deja huellas y registro, y `--verificar` detecta cualquier cambio. Cómo usarlo: [protocolo](PROTOCOLO_CONGELAMIENTO_JUAN.md#extracción-y-trazabilidad)).
   - [ ] Ensayo con las bases reales cuando la PC esté prendida, con un `--destino` dentro de `ml/datos/` que se borre después: confirma la conexión y los conteos. Antes del 02/12 el grupo de la tanda 1 se rechaza a propósito (P02 sigue en recolección hasta el 01/12).
   - [ ] **Decidir (Elvis y Juan) si un corte espera la gracia de 3 días de la `0019`.** El servidor acepta eventos atrasados hasta 3 días después del fin; congelar la tanda 1 el 03/12 puede dejar fuera los días 29 y 30 de un celular que subió tarde. Opciones: exigir en `congelar` que el corte sea al menos 4 días después del último día (la tanda 1 pasaría al 06/12 y la 2 al 10/12), o mantener las fechas y declararlo como limitación. Lo señaló el probador el 15/11.
-  - [ ] Prueba de `trazabilidad()` con un repositorio git temporal: limpio da `arbol_limpio` verdadero y con un archivo sin commitear, falso (2.ª pasada del probador, 15/11: 15 de 16 mutaciones, 0 fallos).
+  - [x] Prueba de `trazabilidad()` con un repositorio git temporal: limpio da `arbol_limpio` verdadero y con un archivo sin commitear, falso (2.ª pasada del probador, 15/11: 15 de 16 mutaciones, 0 fallos). (27/11, Codex)
 - [x] **Sesiones revocadas (S16)**, 14/11: diagnóstico con una base desechable de GoTrue y el celular de P02; en dev, el intervalo de 300 s en `supabase/config.toml`, el aviso de sesiones caídas en `proyecto.ps1`, que mira la sesión más reciente de cada uno (probado en real con el estado del 13/11: «P02 desde 12/11 19:44», y con `infra/test_sesiones_caidas.sh`), el registro de cada renovación en la APK dev y la búsqueda de actualizaciones por REST sin el cliente de Supabase.
 - [x] **Comprobada en un celular** (15/11, Xiaomi de P05 en dev, versión `3464bf7`): oferta, descarga con barra, permiso «Instalar apps desconocidas» la primera vez e instalador de Android, con la sesión conservada. Después, rediseño: hojas que suben desde abajo con el panel azul de la pantalla de estado, fecha de publicación, MB descargados, estado «Lista» y la franja oculta mientras hay una hoja abierta.
 - [x] **Actualización dentro de la app, solo en dev** (14/11), al estilo de la de Luxxito: diálogo «Hay una versión nueva», descarga con barra de progreso y el instalador de Android, que conserva la sesión porque la firma es la misma. Sin el plugin `ota_update`, que habría metido 5 permisos en la APK de recolección.
