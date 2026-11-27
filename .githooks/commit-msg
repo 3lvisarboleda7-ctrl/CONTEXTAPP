@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Los commits de ContextApp van a nombre de Elvis, sin coautor y sin firma de
+# ninguna herramienta (Claude, Codex, Gemini…), los haga quien los haga.
+# Se activa una vez por clon: git config core.hooksPath .githooks
+set -eu
+msg="$1"
+if grep -qiE '^[[:space:]]*co-authored-by:|generated with|noreply@anthropic\.com|🤖' "$msg"; then
+  echo "commit-msg: el mensaje trae una línea de coautor o de herramienta:" >&2
+  grep -niE '^[[:space:]]*co-authored-by:|generated with|noreply@anthropic\.com|🤖' "$msg" >&2
+  echo "Quítala: los commits van sin coautor (AGENTS.md, regla 2)." >&2
+  exit 1
+fi

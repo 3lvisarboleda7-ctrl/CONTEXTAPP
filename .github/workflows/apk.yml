@@ -28,6 +28,7 @@ on:
       - "mobile/**"
       - "contracts/**"
       - ".github/workflows/apk.yml"
+      - ".github/r8/**"
       # Si cambia como se publica, hay que volver a probarlo publicando.
       - "supabase/publicar_apk.sh"
   pull_request:
@@ -35,6 +36,7 @@ on:
       - "mobile/**"
       - "contracts/**"
       - ".github/workflows/apk.yml"
+      - ".github/r8/**"
       # Si cambia como se publica, hay que volver a probarlo publicando.
       - "supabase/publicar_apk.sh"
   workflow_dispatch:
@@ -63,6 +65,9 @@ jobs:
     steps:
       - name: Descargar el repositorio
         uses: actions/checkout@v6
+
+      - name: Probar la comprobación de R8
+        run: bash ../.github/r8/probar.sh
 
       # La versión se fija a propósito: una APK compilada con otro Flutter que
       # el del equipo puede fallar de formas que no se reproducen en local.
@@ -225,6 +230,14 @@ jobs:
             --dart-define-from-file=env.json \
             --build-number=${{ github.run_number }} \
             -Pforce-version-code-ignoring-abi=true
+
+      # El código nativo de ONNX Runtime busca sus clases Java por nombre: si R8 las
+      # renombra, la app se cierra al evaluar una app crítica (27/11, HALLAZGOS O3).
+      # Solo el flavor dev trae ONNX. Sin esta comprobación no se ve en ninguna
+      # prueba: la versión de depuración no usa R8.
+      - name: Comprobar que R8 no renombró ONNX Runtime
+        if: steps.destino.outputs.flavor == 'dev'
+        run: bash ../.github/r8/onnx.sh build/app/outputs/mapping/devRelease/mapping.txt
 
       - name: Preparar archivos de descarga
         env:
