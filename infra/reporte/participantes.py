@@ -39,12 +39,13 @@ PARAMETROS: dict[str, tuple[str, object]] = {
 FUERA = "Fuera del catálogo"
 
 # El corte de la migración 0019 (fn_fin_recoleccion): el último día es el 30
-# (día 1 = el de inicio en hora de Lima), con tope el 15/12 para todos. Después,
+# (día 1 = el de inicio en hora de Lima), con tope el 02/12 para todos. Después,
 # el servidor rechaza lo que llega: esos días no son «vacíos» ni falta de envío.
-# Es la misma fecha que fn_tope_recoleccion(); no va en el .env porque tiene que
+# Es la misma fecha que fn_tope_recoleccion() en la migración 0024; no va en el .env porque tiene que
 # coincidir con la base.
 DIAS_RECOLECCION = 30
-TOPE = dt.date(2026, 12, 15)
+TOPE = dt.date(2026, 12, 2)
+SIMULACROS = dt.date(2026, 11, 24)
 
 # ---- Movilidad (pedido del 12/11) ---------------------------------------------
 # Un día entra en las métricas de movilidad si es completo y tiene GPS en al
@@ -241,7 +242,8 @@ def barra_gantt(inicio: dt.date, hoy: dt.date) -> dict:
     fin = fin_de(inicio)
     total = (fin - inicio).days + 1
     hecho = max(0, min(total, (hoy - inicio).days + 1))
-    return {"fin": fin, "total": total, "hecho": hecho, "simulacro": max(0, total - 23),
+    primero = max(inicio, SIMULACROS)
+    return {"fin": fin, "total": total, "hecho": hecho, "simulacro": max(0, (fin - primero).days + 1),
             "etiqueta": f"día {hecho} de {total}"}
 
 
@@ -390,7 +392,17 @@ def cobertura(D: dict, codigos: list[str], inicio: dict[str, dt.date], ahora: dt
             if inicio[c] < dia <= min(ultimo_completo, fin):
                 esperadas += 96
                 vistas += min(96, r["ventanas"]) if r else 0
+        # Para validez entra el día 1 y se cierra en la víspera del corte (hora de Lima).
+        hasta = min(fin, hoy - dt.timedelta(days=1))
+        dias_plazo = max(0, (hasta - inicio[c]).days + 1)
+        ventanas = [r["ventanas"] for dia, r in cob[c].items() if inicio[c] <= dia <= hasta]
+        dias_validez = sum(v > 0 for v in ventanas)
+        vistas_validez = sum(ventanas)
         resumen[c] = {"cobertura": vistas / esperadas if esperadas else None,
+                      "dias_validez": dias_validez,
+                      "cobertura_validez": vistas_validez / (96 * dias_plazo) if dias_plazo else None,
+                      "cumple": dias_validez >= 20 and vistas_validez * 10 >= 7 * 96 * dias_plazo,
+                      "cumple_original": dias_validez >= 28 and vistas_validez * 10 >= 7 * 96 * 30,
                       "completos": esperadas // 96, "dias_con": dias_con, "dias_vacios": vacios,
                       "dia": (min(hoy, fin) - inicio[c]).days + 1, "fin": fin, "terminado": hoy > fin}
     return {"cob": cob, "dia0": dia0, "dias": dias, "matriz": matriz, "resumen": resumen,
@@ -557,7 +569,7 @@ def calcular(D: dict, ahora: dt.datetime) -> dict:
             "codigo": c,
             "inicio": inicio[c],
             "fin": fin[c],
-            "dias_total": (fin[c] - inicio[c]).days + 1,  # 30, o menos si el tope del 15/12 corta antes
+            "dias_total": (fin[c] - inicio[c]).days + 1,  # 30, o menos si el tope del 02/12 corta antes
             "terminado": R["terminado"],
             "dia": R["dia"],
             "dias_con": R["dias_con"],

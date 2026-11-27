@@ -232,19 +232,21 @@ def escenario(nombre: str = "normal") -> dict:
                   "ubicaciones_dia", "celular", "paradas_dia", "ultimo_envio", "gps_en_aperturas",
                   "movilidad_dia", "estado_hora", "aperturas_lugar"):
             D[k] = []
-    elif nombre == "tope":  # el 17/12: P01 terminó su día 30 y P02, que empezó el 20/11, se cortó el 15/12
-        D["extraido_en"] = dt.datetime(2026, 12, 17, 19, 0, tzinfo=pa.LIMA).isoformat()
+    elif nombre == "tope":  # P01 terminó su día 30 y P02, que empezó el 20/11, se cortó el 02/12
+        D["extraido_en"] = dt.datetime(2026, 12, 4, 19, 0, tzinfo=pa.LIMA).isoformat()
         for q in D["participantes"]:
-            if q["codigo"] == "P02":
+            if q["codigo"] == "P01":
+                q["inicio"] = "2026-11-02"
+            elif q["codigo"] == "P02":
                 q["inicio"] = "2026-11-20"
-        dias_p02 = [dt.date(2026, 11, 20) + dt.timedelta(days=i) for i in range(26)]
+        dias_p02 = [dt.date(2026, 11, 20) + dt.timedelta(days=i) for i in range(13)]
         D["cobertura"] = [r for r in D["cobertura"] if r["codigo"] != "P02"] + [
             {"codigo": "P02", "dia": x.isoformat(), "ventanas": 96, "eventos": 300} for x in dias_p02]
         D["usos_dia_part"] = [r for r in D["usos_dia_part"] if r["codigo"] != "P02"] + [
             {"codigo": "P02", "dia": x.isoformat(), "n": 50, "criticas": 2, "segundos": 3000} for x in dias_p02]
         for r in D["ultimo_envio"]:
             if r["codigo"] == "P02":
-                r["recibido"] = r["ocurrido"] = dt.datetime(2026, 12, 15, 21, 0, tzinfo=pa.LIMA).isoformat()
+                r["recibido"] = r["ocurrido"] = dt.datetime(2026, 12, 2, 21, 0, tzinfo=pa.LIMA).isoformat()
     elif nombre != "normal":
         raise ValueError(nombre)
     return para_reporte(D)
@@ -374,7 +376,8 @@ def test_hoy_incompleto_no_entra_en_los_promedios():
 def test_dia_fin_y_dias_vacios():
     F = pa.calcular(datos_sinteticos(), AHORA)["filas"]
     assert F["P01"]["dia"] == 6 and F["P02"]["dia"] == 2
-    assert F["P01"]["fin"] == dt.date.fromisoformat(_dia(5)) + dt.timedelta(days=29)
+    # Empezó el 06/11: su día 30 sería el 05/12, pero el tope del 02/12 llega antes.
+    assert F["P01"]["fin"] == dt.date(2026, 12, 2)
     assert F["P02"]["dias_vacios"] == 0  # hoy no cuenta como vacío
 
 
@@ -437,8 +440,29 @@ def test_quien_termino_sus_30_dias():
     assert M["filas"]["P01"]["estado"] == "al día"
 
 
-def test_tope_del_15_12():
-    assert pa.fin_de(dt.date(2026, 11, 30)) == dt.date(2026, 12, 15)
+@pytest.mark.parametrize("inicio, corte, dias, ventanas, vigente, original", [
+    (dt.date(2026, 11, 8), dt.date(2026, 12, 4), 20, 1680, True, False),  # 70 % de 25 días
+    (dt.date(2026, 11, 8), dt.date(2026, 12, 4), 20, 1679, False, False),
+    (dt.date(2026, 11, 8), dt.date(2026, 12, 4), 19, 1680, False, False),
+    (dt.date(2026, 11, 1), dt.date(2026, 12, 4), 28, 2016, True, True),
+    (dt.date(2026, 11, 1), dt.date(2026, 12, 4), 28, 2015, False, False),
+    (dt.date(2026, 11, 1), dt.date(2026, 12, 4), 27, 2016, True, False),
+    (dt.date(2026, 11, 1), dt.date(2026, 11, 21), 20, 1344, True, False),  # preliminar
+])
+def test_validez_al_corte(inicio, corte, dias, ventanas, vigente, original):
+    base, resto = divmod(ventanas, dias)
+    filas = [{"codigo": "P01", "dia": (inicio + dt.timedelta(days=i)).isoformat(),
+              "ventanas": base + (i < resto)} for i in range(dias)]
+    for fuera in (inicio - dt.timedelta(days=1), min(pa.fin_de(inicio) + dt.timedelta(days=1), corte)):
+        filas.append({"codigo": "P01", "dia": fuera.isoformat(), "ventanas": 96})
+    ahora = dt.datetime.combine(corte, dt.time(12), tzinfo=pa.LIMA)
+    r = pa.cobertura({"cobertura": filas}, ["P01"], {"P01": inicio}, ahora)["resumen"]["P01"]
+    assert r["dias_validez"] == dias
+    assert (r["cumple"], r["cumple_original"]) == (vigente, original)
+
+
+def test_tope_del_02_12():
+    assert pa.fin_de(dt.date(2026, 11, 30)) == dt.date(2026, 12, 2)
     assert pa.fin_de(dt.date(2026, 11, 1)) == dt.date(2026, 11, 30)
 
 
@@ -664,9 +688,10 @@ def test_tope_en_la_fila_y_en_la_ficha():
     M = pa.calcular(D, ahora_de(D))
     r = M["filas"]["P02"]
     assert (r["fin"], r["dia"], r["estado"], r["cobertura"], r["dias_vacios"]) == (
-        dt.date(2026, 12, 15), 26, "terminó", 1.0, 0)
-    assert len(pa.datos_ficha(M, "P02")["dias"]) == 26
-    assert M["filas"]["P01"]["estado"] == "terminó"
+        dt.date(2026, 12, 2), 13, "terminó", 1.0, 0)
+    assert len(pa.datos_ficha(M, "P02")["dias"]) == 13
+    p01 = M["filas"]["P01"]
+    assert (p01["fin"], p01["dia"], p01["estado"]) == (dt.date(2026, 12, 1), 30, "terminó")
 
 
 def test_el_dia_30_todavia_recolecta():
@@ -771,10 +796,10 @@ def test_catalogo_de_hoy_es_valido():
 
 
 @pytest.mark.parametrize("inicio, hoy, esperado", [
-    (dt.date(2026, 11, 20), dt.date(2026, 12, 17), (26, 26, 3, "día 26 de 26")),  # el tope corta
-    (dt.date(2026, 11, 6), dt.date(2026, 11, 11), (30, 6, 7, "día 6 de 30")),
-    (dt.date(2026, 11, 12), dt.date(2026, 11, 11), (30, 0, 7, "día 0 de 30")),  # empieza mañana
-    (dt.date(2026, 12, 10), dt.date(2026, 12, 11), (6, 2, 0, "día 2 de 6")),  # sin días de simulacro
+    (dt.date(2026, 11, 20), dt.date(2026, 12, 4), (13, 13, 9, "día 13 de 13")),  # el tope corta
+    (dt.date(2026, 11, 6), dt.date(2026, 11, 11), (27, 6, 9, "día 6 de 27")),
+    (dt.date(2026, 11, 12), dt.date(2026, 11, 11), (21, 0, 9, "día 0 de 21")),  # empieza mañana
+    (dt.date(2026, 10, 20), dt.date(2026, 10, 21), (30, 2, 0, "día 2 de 30")),  # sin días de simulacro
 ])
 def test_barra_del_gantt(inicio, hoy, esperado):
     b = pa.barra_gantt(inicio, hoy)
@@ -785,7 +810,7 @@ def test_barra_del_gantt(inicio, hoy, esperado):
 def test_dias_totales_con_el_tope():
     D = escenario("tope")
     F = pa.calcular(D, ahora_de(D))["filas"]
-    assert F["P02"]["dias_total"] == 26 and F["P01"]["dias_total"] == 30
+    assert F["P02"]["dias_total"] == 13 and F["P01"]["dias_total"] == 30
 
 
 def test_revisar_pdf_falla_con_un_texto_malo(monkeypatch, tmp_path):

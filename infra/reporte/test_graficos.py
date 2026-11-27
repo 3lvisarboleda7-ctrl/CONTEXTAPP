@@ -22,6 +22,18 @@ import matplotlib.pyplot as plt  # noqa: E402
 import participantes as pa  # noqa: E402
 
 
+def test_barras_de_validez(monkeypatch, tmp_path):
+    monkeypatch.setattr(g, "_guardar", lambda fig, carpeta, nombre: fig)
+    fig = g.barras_cobertura(["P01"], [0.7], [20], tmp_path)
+    try:
+        cobertura, dias = fig.axes
+        assert list(cobertura.lines[0].get_xdata()) == [70, 70]
+        assert list(dias.lines[0].get_xdata()) == [20, 20]
+        assert "meta 20 días" in textos(fig)
+    finally:
+        plt.close(fig)
+
+
 def textos(fig) -> list[str]:
     return [t.get_text() for ax in fig.axes for t in ax.texts]
 

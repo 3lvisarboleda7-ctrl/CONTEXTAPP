@@ -14,6 +14,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import reporte as rp  # noqa: E402
 
 
+def test_texto_validez_informa_las_dos_cuentas():
+    texto = rp.texto_validez(3, 1)
+    assert "regla vigente: 3." in texto
+    assert "regla original: 1." in texto
+
+
 def km(v: float) -> str:
     return f"{rp.num(v)} km"
 
