@@ -107,12 +107,12 @@ def gantt(participantes: list[dict], hoy: dt.date, hitos: list[tuple[dt.date, st
     fig, ax = plt.subplots(figsize=(ANCHO, alto))
     for i, p in enumerate(ps):
         ini = p["inicio"]
-        b = pa.barra_gantt(ini, hoy)  # el día 30, o el 15/12 si llega antes
+        b = pa.barra_gantt(ini, hoy)  # el día 30, o el 02/12 si llega antes
         ax.barh(i, b["total"], left=mdates.date2num(ini), color=GRIS_CLARO, height=0.62, zorder=2)
         ax.barh(i, b["hecho"], left=mdates.date2num(ini), color=S[0], height=0.62, zorder=3)
-        # Días 24 a 30: ventana de simulacros (recortada por el tope).
+        # Ventana común de simulacros, dentro del plazo de cada participante.
         if b["simulacro"]:
-            ax.barh(i, b["simulacro"], left=mdates.date2num(ini + dt.timedelta(days=23)), height=0.62,
+            ax.barh(i, b["simulacro"], left=mdates.date2num(max(ini, pa.SIMULACROS)), height=0.62,
                     facecolor="none", edgecolor=S[1], hatch="////", linewidth=0, zorder=4)
         ax.text(mdates.date2num(b["fin"]) + 1.2, i, b["etiqueta"], va="center", fontsize=11)
     for fecha, nombre in hitos:
@@ -133,7 +133,7 @@ def gantt(participantes: list[dict], hoy: dt.date, hitos: list[tuple[dt.date, st
     ax.tick_params(axis="y", length=0)
     leyenda = [Patch(color=S[0], label="Días transcurridos"),
                Patch(color=GRIS_CLARO, label="Días por recolectar"),
-               Patch(facecolor="white", edgecolor=S[1], hatch="////", label="Ventana de simulacros (días 24–30)"),
+               Patch(facecolor="white", edgecolor=S[1], hatch="////", label="Simulacros (24/11–02/12)"),
                matplotlib.lines.Line2D([], [], color=S[7], linewidth=1.6, label=f"Hoy ({fecha_corta(hoy)})")]
     ax.legend(handles=leyenda, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2, fontsize=10)
     return _guardar(fig, carpeta, "gantt")
@@ -206,12 +206,12 @@ def barras_cobertura(codigos: list[str], cobertura: list[float], dias: list[int]
     for yi, c in zip(y, cobertura):
         a1.text(c * 100 + 1.5, yi, f"{c*100:.0f} %", va="center", fontsize=10.5, bbox=caja, zorder=5)
     a1.set_xlim(0, 112)
-    a1.set_xlabel("Cobertura en días completos (%)")
+    a1.set_xlabel("Cobertura para la validez (%)")
     a1.set_yticks(y, codigos)
     _grid_x(a1)
     a2.barh(y, dias, color=S[2], height=0.6, zorder=3)
-    a2.axvline(28, color=S[7], linewidth=1.6, zorder=4)
-    a2.text(27, len(codigos) - 0.4, "meta 28 días", fontsize=10.5, va="bottom", ha="right")
+    a2.axvline(20, color=S[7], linewidth=1.6, zorder=4)
+    a2.text(19, len(codigos) - 0.4, "meta 20 días", fontsize=10.5, va="bottom", ha="right")
     for yi, d in zip(y, dias):
         a2.text(d + 0.5, yi, f"{d}", va="center", fontsize=10.5)
     a2.set_xlim(0, 31)
@@ -440,18 +440,20 @@ def avance_integrantes(nombres: list[str], hechas: list[float], total: list[int]
 
 def division_temporal(carpeta: Path) -> Path:
     fig, ax = plt.subplots(figsize=(ANCHO, 2.3))
-    tramos = [(1, 16, "Entrenamiento\n16 días", S[0]), (17, 7, "Validación\ny umbrales\n7 días", S[2]),
-              (24, 7, "Prueba\n7 días", S[1])]
+    tramos = [(3, 14, "Entrenamiento\nhasta el 16/11", S[0]),
+              (17, 7, "Validación\ny umbrales\n7 días", S[2]),
+              (24, 9, "Prueba\nhasta el fin autorizado", S[1])]
     for ini, largo, nombre, color in tramos:
         ax.barh(0, largo, left=ini - 0.5, color=color, height=0.62, edgecolor="white", linewidth=2, zorder=3)
         ax.text(ini - 0.5 + largo / 2, 0, nombre, ha="center", va="center", color="white",
                 fontsize=11, fontweight="bold", linespacing=1.05)
-    ax.barh(-0.62, 7, left=23.5, height=0.22, facecolor="none", edgecolor=S[7], hatch="////", linewidth=0, zorder=3)
-    ax.text(23.2, -0.62, "Simulacros A y B (días 24 a 30) →", ha="right", va="center", fontsize=10.5)
-    ax.set_xlim(0.5, 30.5)
+    ax.barh(-0.62, 9, left=23.5, height=0.22, facecolor="none", edgecolor=S[7],
+            hatch="////", linewidth=0, zorder=3)
+    ax.text(23.2, -0.62, "Simulacros A y B (24/11 al 02/12) →", ha="right", va="center", fontsize=10.5)
+    ax.set_xlim(2.5, 32.5)
     ax.set_ylim(-0.9, 0.45)
-    ax.set_xticks([1, 16, 23, 30], ["día 1", "día 16", "día 23", "día 30"])
-    ax.set_xlabel("Día de recolección de cada participante")
+    ax.set_xticks([3, 16, 23, 32], ["03/11", "16/11", "23/11", "02/12"])
+    ax.set_xlabel("Fecha de Lima")
     ax.set_yticks([])
     ax.spines["left"].set_visible(False)
     return _guardar(fig, carpeta, "division")
@@ -684,20 +686,23 @@ def ficha(codigo: str, dias: list[dt.date], aperturas: list[int], criticas: list
     """Ficha de un participante: aperturas por día, uso por hora, uso por app y app × hora."""
     fig = plt.figure(figsize=(ANCHO, 8.4))
     gs = fig.add_gridspec(3, 2, height_ratios=[1, 1.15, 1.05], hspace=0.62, wspace=0.42)
-    # a) aperturas por día: siempre los 30 días, para que se vea cuánto le falta.
+    # a) aperturas por día: hasta el último día autorizado, incluidos los que faltan.
     a = fig.add_subplot(gs[0, :])
-    dias = [dia1 + dt.timedelta(days=i) for i in range(30)]
-    aperturas = (list(aperturas) + [0] * 30)[:30]
-    criticas = (list(criticas) + [0] * 30)[:30]
-    x = np.arange(30)
+    total = (pa.fin_de(dia1) - dia1).days + 1
+    dias = [dia1 + dt.timedelta(days=i) for i in range(total)]
+    aperturas = (list(aperturas) + [0] * total)[:total]
+    criticas = (list(criticas) + [0] * total)[:total]
+    x = np.arange(total)
     no_crit = np.array(aperturas) - np.array(criticas)
-    a.axvspan(22.5, 29.5, color=GRIS_CLARO, alpha=0.6, zorder=1, linewidth=0)
+    primero = max(0, (pa.SIMULACROS - dia1).days)
+    if primero < total:
+        a.axvspan(primero - 0.5, total - 0.5, color=GRIS_CLARO, alpha=0.6, zorder=1, linewidth=0)
+        a.text((primero + total - 1) / 2, 0.96, "simulacros", ha="center", va="top", fontsize=9,
+               color=TINTA_2, transform=a.get_xaxis_transform())
     a.bar(x, no_crit, color=S[0], width=0.75, zorder=3, label="App no crítica")
     a.bar(x, criticas, bottom=no_crit, color=S[1], width=0.75, zorder=3, label="App crítica")
-    a.text(26, 0.96, "simulacros", ha="center", va="top", fontsize=9, color=TINTA_2,
-           transform=a.get_xaxis_transform())
     a.set_xticks(x[::3], [f"{fecha_corta(d)}\nd{i + 1}" for i, d in zip(x[::3], dias[::3])], fontsize=9)
-    a.set_xlim(-0.6, 29.6)
+    a.set_xlim(-0.6, total - 0.4)
     a.set_ylabel("Aperturas")
     a.set_title("a) Aperturas por día (naranja: apps críticas; hoy va incompleto)", fontsize=11, loc="left")
     _grid_y(a)

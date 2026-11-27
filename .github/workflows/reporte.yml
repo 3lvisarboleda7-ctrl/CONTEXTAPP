@@ -12,7 +12,7 @@ name: Reporte y cuadernos
 #    sintéticos, para que no se rompa sin que nadie lo note hasta el día del
 #    reporte.
 # 4. reporte.py arma el PDF completo en siete escenarios (normal, todos en su
-#    día 1, alguien que terminó, nadie con día 1, después del tope del 15/12, y
+#    día 1, alguien que terminó, nadie con día 1, después del tope del 02/12, y
 #    movilidad con varios participantes o con un empate),
 #    y revisar_pdf.py comprueba frases que deben estar y que no.
 #
@@ -106,7 +106,7 @@ jobs:
       # El PDF completo, que antes no corría en ningún lado: el 11/11 se caía con
       # todos en su día 1 y con listas vacías.
       # normal; dia1: todos en su día 1; termino: alguien cumplió sus 30 días;
-      # nadie: ninguno con día 1; tope: el 17/12, con el corte del 15/12.
+      # nadie: ninguno con día 1; tope: el 04/12, con el corte del 02/12.
       - name: Armar el PDF en siete escenarios y revisar su texto
         working-directory: infra/reporte
         run: |

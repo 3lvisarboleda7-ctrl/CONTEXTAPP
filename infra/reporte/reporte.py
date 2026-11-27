@@ -135,6 +135,11 @@ def sin_movilidad(codigos: list[str]) -> str:
     return f"; {lista(codigos)} no tiene{'n' if len(codigos) > 1 else ''} ninguno todavía"
 
 
+def texto_validez(vigentes: int, originales: int) -> str:
+    return (f"Participantes válidos al corte según la regla vigente: {vigentes}. "
+            f"Según la regla original: {originales}.")
+
+
 def fecha(d: dt.date) -> str:
     return f"{d.day:02d}/{d.month:02d}"
 
@@ -362,8 +367,7 @@ def main() -> None:
     total_pruebas = pruebas["backend"] + pruebas["ml"] + pruebas["sql"]
     av = leer_avance(args.raiz, hoy)
     CIERRE = dt.date(2026, 11, 16)
-    SIMULACROS = dt.date(2026, 11, 26)
-    CONGELA = dt.date(2026, 12, 3)
+    CONGELA = dt.date(2026, 11, 25)
 
     # ---------------------------------------------------- participantes
     P = D["participantes"]
@@ -491,8 +495,8 @@ def main() -> None:
 
     # ---------------------------------------------------- figuras
     hitos = [(dt.date(2026, 11, 16), "16/11\ncierre de\ninstalación"),
-             (dt.date(2026, 11, 26), "26/11\ninicio de\nsimulacros"),
-             (dt.date(2026, 12, 15), "15/12\ntope")]
+             (pa.SIMULACROS, "24/11\ninicio de\nsimulacros"),
+             (pa.TOPE, "02/12\ntope")]
     f_embudo = g.embudo([("Cuentas creadas", cuentas), ("Instalaron la app", len(instalaron)),
                          ("Con consentimiento vigente", len(con_consent)),
                          ("Completaron el perfil", len(con_perfil)),
@@ -500,8 +504,8 @@ def main() -> None:
     f_gantt = g.gantt(activos, hoy, hitos, figs)
     f_eventos = g.eventos_por_dia(dias, series, figs)
     f_mapa = g.mapa_cobertura(codigos, dias, matriz, inicio, figs)
-    f_barras = g.barras_cobertura(codigos, [resumen[c]["cobertura"] or 0 for c in codigos],
-                                  [resumen[c]["dias_con"] for c in codigos], figs)
+    f_barras = g.barras_cobertura(codigos, [resumen[c]["cobertura_validez"] or 0 for c in codigos],
+                                  [resumen[c]["dias_validez"] for c in codigos], figs)
     f_muestreo = g.muestreo(codigos, gps_dia, cel_dia, 96, figs)
     f_hora = g.mapa_horario(hora_prom, figs, "Aperturas por participante\ny día (promedio)")
     f_cat = g.categorias([CATEGORIAS.get(k, k) for k in orden], [cats[k][0] for k in orden],
@@ -556,7 +560,8 @@ def main() -> None:
            f"hipótesis H1. " if med_gps_c else
            "Todavía no hay un día completo de recolección, así que el muestreo de GPS no se puede comparar. ")
         + ("El modelo, con siete algoritmos ya implementados y validados con datos sintéticos, se entrenará "
-           "con los datos reales congelados a partir del 03/12." if hoy < CONGELA else
+           "con los cortes preliminares del 25/11 y del 27/11 y el definitivo del 03/12."
+           if hoy < CONGELA else
            "Los resultados del modelo con los datos congelados se presentan por separado."), cuerpo_sin)
     doc.p("<i>Palabras clave:</i> autenticación continua, detección de impostores, contexto móvil, "
           "ubicación, inferencia en el dispositivo", cuerpo)
@@ -607,9 +612,11 @@ def main() -> None:
     doc.h2("Diseño del estudio y muestra")
     doc.p("Es un estudio de campo con participantes voluntarios de Lima que instalan la aplicación de "
           "recolección en su propio celular Android (versión 10 o superior). Cada participante aporta "
-          "30 días de datos contados desde su primer envío; la instalación cierra el 16/11 y la recolección "
-          "termina, a más tardar, el 15/12. Un participante es <b>válido</b> si reúne al menos 28 días con "
-          "datos y al menos el 70 % de las ventanas de 15 minutos esperadas. Antes de instalar, cada persona "
+          "hasta 30 días desde su primer envío. La instalación cierra el 16/11 y la recolección "
+          "termina, a más tardar, el 02/12. Un participante es <b>válido</b> si reúne al menos 20 días con "
+          "datos y al menos el 70 % de las ventanas de 15 minutos desde su día 1 hasta su último día "
+          "autorizado. Como referencia, la regla original exige 28 días con datos y el 70 % de las "
+          "2.880 ventanas de 30 días. Antes de instalar, cada persona "
           "firma un consentimiento informado y completa un perfil de control (edad, estado civil, ingresos "
           "y ocupación) que nunca entra al modelo.")
     doc.h2("Datos que se capturan y variables del modelo")
@@ -681,10 +688,10 @@ def main() -> None:
           "(Cheng et al., 2026; Thivaios et al., 2026). Como referencia realista, los mejores sistemas de "
           "una competencia internacional en condiciones reales lograron un AUC de 0,58 a 0,66 (Stragapede "
           "et al., 2022); la meta del proyecto es un AUC de al menos 0,75 en impostores cruzados.")
-    doc.figura(f_div, "División temporal de los 30 días de cada participante",
-               "Los umbrales se fijan con los días de validación: debajo del percentil 95 de los puntajes del "
-               "dueño, uso normal; entre el 95 y el 99, se pide PIN; sobre el 99, se ocultan las apps críticas. "
-               "Así, el rechazo del dueño queda acotado por diseño a cerca del 5 %.")
+    doc.figura(f_div, "División temporal por fechas de Lima",
+               "Cada tramo se limita a los días autorizados. En validación se fijan los umbrales: bajo el "
+               "percentil 95 del dueño, uso normal; entre el 95 y el 99, se pide PIN; sobre el 99, se "
+               "ocultan las apps críticas. El rechazo del dueño queda cerca del 5 % por diseño.")
 
     doc.h2("Privacidad y aspectos éticos")
     doc.p("El estudio se rige por la Ley N.° 29733 de Protección de Datos Personales y su reglamento "
@@ -720,18 +727,18 @@ def main() -> None:
                "fijado su día 1 de recolección.")
     fines = [pa.fin_de(x) for x in inicio.values()]
     if inicio:
-        doc.p("La Figura 4 ubica a cada participante en su ventana de 30 días, que se corta el 15/12 si llega "
-              f"antes. Como todos empezaron entre el {fecha(min(inicio.values()))} y el "
+        doc.p("La Figura 4 muestra hasta 30 días por participante, con tope el 02/12. "
+              f"Como todos empezaron entre el {fecha(min(inicio.values()))} y el "
               f"{fecha(max(inicio.values()))}, termina{'n' if max(fines) >= hoy else 'ron'} entre el "
-              f"{fecha(min(fines))} y el {fecha(max(fines))}. Los días 24 a 30 de cada uno forman la "
-              "ventana de simulacros, en la que otra persona usa el celular bajo un protocolo controlado para "
+              f"{fecha(min(fines))} y el {fecha(max(fines))}. Del 24/11 al 02/12 se abre la "
+              "ventana de simulacros: otra persona usa el celular bajo un protocolo controlado para "
               "obtener ejemplos reales de uso ajeno.")
     else:
         doc.p("Todavía nadie tiene fijado su día 1, así que la Figura 4 no tiene barras.")
     doc.figura(f_gantt, "Avance de cada participante en sus 30 días de recolección",
-               "Cada barra va del día 1 al día 30 del participante, o hasta el 15/12 si llega antes. El tramo azul son los días ya "
-               "transcurridos, y el rayado naranja, la ventana de simulacros. La línea roja es la fecha de este "
-               "reporte.")
+               "Cada barra va del día 1 al día 30 del participante, o hasta el 02/12 si llega antes. "
+               "El tramo azul muestra los días transcurridos y el rayado naranja, la ventana de simulacros. "
+               "La línea roja indica la fecha de este reporte.")
 
     doc.h2("Volumen de datos")
     reparto = lista(f"{n[0].lower() + n[1:]} ({pct(total_tipo[n] / total_eventos)})" for n in nombres_series
@@ -754,18 +761,18 @@ def main() -> None:
           f"({lista(bajo) if bajo else 'ninguno'}). El sistema envió {alertas.get('cobertura_baja', 0)} "
           f"alertas de cobertura baja y {alertas.get('sin_datos', 0)} de días sin datos, que el equipo usa "
           f"para contactar al participante en menos de 48 horas."
-          + (" Ningún participante llega aún a los 28 días porque la recolección comenzó hace poco: lo que "
+          + (" Ningún participante llega aún a los 20 días porque la recolección comenzó hace poco: lo que "
              "importa en esta etapa es que no se acumulen días vacíos."
-             if codigos and max(resumen[c]["dias_con"] for c in codigos) < 28
+             if codigos and max(resumen[c]["dias_validez"] for c in codigos) < 20
              and not any(resumen[c]["terminado"] for c in codigos) else ""))
     doc.figura(f_mapa, "Cobertura diaria de captura por participante",
                "Cada celda es un día. Las celdas en blanco son días anteriores al día 1 del participante (o sin "
                "datos durante la prueba piloto); una celda clara después del día 1 indica un día con poca "
                "captura. El día de hoy se compara solo con las ventanas ya transcurridas.")
     doc.figura(f_barras, "Cobertura acumulada y días con datos frente a las metas de validez",
-               f"Un participante es válido al final si cumple ambas metas: al menos 70 % de cobertura y al "
-               f"menos 28 días con datos. La cobertura cuenta los días completos hasta el {fecha(ultimo_completo)}; "
-               f"los días con datos, todos hasta hoy.")
+               "La regla vigente exige 20 días con datos y el 70 % de las ventanas desde el día 1 hasta el "
+               "último día autorizado. Si la recolección sigue abierta, se cuenta hasta ayer. Los días "
+               "sin datos también entran en el denominador.")
     cob_bajo = lista(f"{c} ({pct(resumen[c]['cobertura'])})" for c in gps_bajo)
     peores = set(sorted(con_cob, key=lambda c: resumen[c]["cobertura"])[:len(gps_bajo)])
     coincide = (f", y son también los de menor cobertura: {cob_bajo}" if peores == set(gps_bajo)
@@ -906,16 +913,15 @@ def main() -> None:
           + (f"{lista(atencion)} no envía{'n' if len(atencion) > 1 else ''} hace más de {h_atencion} horas, "
              f"algo normal de noche porque el celular manda en tandas. " if atencion else "")
           + (f"{lista(terminaron)} ya termin{'aron' if len(terminaron) > 1 else 'ó'} su recolección (el día 30, o el "
-             "15/12 si llegó antes): el servidor deja de aceptar sus datos y no hace falta contactarl"
+             "02/12 si llegó antes): el servidor deja de aceptar sus datos y no hace falta contactarl"
              + ("os. " if len(terminaron) > 1 else "o. ") if terminaron else "")
-          + "Los días vacíos son días ya cerrados, del día 1 al 30, sin ningún evento: cada uno es un día que no "
-          "se recupera.")
+          + "Los días vacíos son días ya cerrados, dentro del plazo autorizado, sin ningún evento.")
     doc.tabla(f"Estado de la captura de cada participante al {fecha(hoy)}, {hora_txt}", filas_cap,
               [0.09, 0.11, 0.1, 0.1, 0.1, 0.1, 0.11, 0.14, 0.15],
               "La cobertura cuenta los días completos (sin el día 1 ni los dos últimos). GPS y celular son la mediana "
               "de muestras por día completo; se esperan 96. «Último envío» es la llegada del último evento a la "
               f"plataforma: «atención» desde {h_atencion} h, «sin enviar» desde {h_sin_envio} h y «terminó» "
-              "pasado su día 30 (o el 15/12).")
+              "pasado su día 30 (o el 02/12).")
 
     doc.h2("Uso del celular")
     filas_uso = [["Código", "Aper\u00adturas por día", "Minu\u00adtos por día", "Críti\u00adcas",
@@ -957,7 +963,7 @@ def main() -> None:
     doc.p(f"La Tabla {doc.ntab + 1} muestra con qué contexto cuenta el modelo en cada caso. "
           + (f"Todavía no se identificó la casa de {lista(sin_casa)}, porque hacen falta varias noches de datos "
              "en el mismo lugar. " if sin_casa else "Ya se identificó la casa de todos. ")
-          + "Los simulacros registrados hasta ahora son ensayos del protocolo; los reales van en los días 24 a 30.")
+          + "Los simulacros del estudio van del 24/11 al 02/12.")
     doc.tabla("Contexto disponible para el modelo en cada participante", filas_ctx,
               [0.09, 0.09, 0.12, 0.07, 0.1, 0.1, 0.15, 0.1, 0.18],
               "«Con GPS»: aperturas con un punto de ubicación en los 15 minutos previos. «Otros lugares»: lugares "
@@ -1037,7 +1043,7 @@ def main() -> None:
         doc.figura(f_ap_lugar, "Dónde abre las apps cada participante",
                    "Lugar del último punto de GPS en los 15 minutos previos a cada apertura, la misma regla con que "
                    "se entrena el modelo, con los puntos ya sin saltos; sin ese punto, «sin ubicación». Todas las "
-                   "aperturas del día 1 al 30 (o hasta hoy). Cada "
+                   "aperturas del día 1 al último autorizado (o hasta hoy). Cada "
                    "barra suma 100 %.")
 
     doc.h2("Uso por app")
@@ -1164,7 +1170,7 @@ def main() -> None:
           f"salida conserva solo los últimos tres días. El diseño admite hasta 80 participantes sin pagar. "
           + (f"Se ensayaron {sum(simulacros.values())} simulacros de prueba ({simulacros.get('A', 0)} del "
              f"escenario A y {simulacros.get('B', 0)} del B) para comprobar el protocolo antes de la ventana real."
-             if hoy < SIMULACROS else
+             if hoy < pa.SIMULACROS else
              f"Hay {sum(simulacros.values())} simulacros registrados ({simulacros.get('A', 0)} del escenario A "
              f"y {simulacros.get('B', 0)} del B)."))
 
@@ -1187,18 +1193,21 @@ def main() -> None:
                "La marca roja indica cuántas tareas debían estar terminadas a la fecha según el cronograma; "
                "pasarla significa que el integrante va adelantado.")
     cumple_cob = "Cumple" if cob_media >= 0.7 else "Por debajo"
+    validos = sum(r["cumple"] for r in resumen.values())
+    originales = sum(r["cumple_original"] for r in resumen.values())
+    doc.p(texto_validez(validos, originales))
     doc.tabla("Criterios de éxito medibles y su estado actual", [
         ["Criterio", "Meta", f"Al {fecha(hoy)}", "Estado"],
-        ["Participantes válidos", "≥ 18", f"{len(activos)} recolectando", "En riesgo"],
+        ["Participantes válidos", "≥ 18", str(validos), "Cumple" if validos >= 18 else "En riesgo"],
         ["Diversidad de edades", "3 rangos con ≥ 2 personas", f"{rangos_edad} rangos", "En riesgo"],
         ["Cobertura media de captura", "≥ 70 %", pct(cob_media), cumple_cob],
         ["Batería atribuible a la app", "≤ 3 % al día", "Sin medir", "Pendiente"],
         ["AUC-ROC en impostores cruzados", "≥ 0,75", "Desde el 03/12", "Pendiente"],
         ["FRR en el nivel medio", "≈ 5 %", "Desde el 03/12", "Pendiente"],
-        ["H1: diferencia de AUC (LT − T)", "Reportada con IC 95 %", "Desde el 08/12", "Pendiente"],
+        ["H1: diferencia de AUC (LT − T)", "Reportada con IC 95 %", "Definitiva el 04/12", "Pendiente"],
         ["Latencia de la inferencia", "< 100 ms", "Prueba de campo", "Pendiente"],
         ["Paridad Python–Kotlin", "< 0,0001", "Cumple en CI", "Cumple"],
-        ["Borrador del artículo", "Completo al 22/12", "Introducción y métodos", "En curso"],
+        ["Borrador del artículo", "Completo al 06/12", "Introducción y métodos", "En curso"],
     ], [0.34, 0.24, 0.24, 0.18])
 
     # Riesgos
@@ -1219,14 +1228,18 @@ def main() -> None:
     ], [0.3, 0.32, 0.38])
     doc.tabla("Próximos hitos", [
         ["Fecha", "Hito"],
-        ["16/11", "Cierre de la instalación (último día para completar 30 días)"],
+        ["16/11", "Cierre de la instalación"],
         ["17/11", "Demostración de la arquitectura de eventos y modelos preliminares"],
-        ["26/11", "Comienza la ventana de simulacros (días 24 a 30 de cada participante)"],
-        ["03/12", "Se congela la primera tanda (P02, P04 y P11) y se publican sus modelos"],
-        ["07/12", "Se congela la segunda tanda: evaluación preliminar y H1"],
-        ["14/12", "Launcher con PIN y ocultamiento para el equipo y voluntarios"],
-        ["15/12 al 16/12", "Fin de la recolección y congelamiento de todos los datos"],
-        ["22/12", "Resultados definitivos (H1 y H2), launcher funcionando y borrador del artículo"],
+        ["24/11", "Comienza la ventana de simulacros para todos"],
+        ["25/11 al 26/11", "Congelamiento preliminar de la tanda 1 y preliminares al profesor"],
+        ["27/11 al 28/11", "Congelamiento preliminar de la tanda 2 y launcher v2 para el equipo"],
+        ["29/11 al 05/12", "Prueba de campo con el equipo"],
+        ["01/12", "Preliminares al profesor"],
+        ["02/12", "Fin de la recolección y de los simulacros"],
+        ["03/12 al 04/12", "Congelamiento de todos los datos, modelos finales y evaluación definitiva de H1"],
+        ["06/12", "Informe técnico, resultados de la prueba de campo, H2 y borrador del artículo"],
+        ["07/12", "Ensayo general"],
+        ["08/12", "Presentación final"],
     ], [0.2, 0.8])
     doc.p("En síntesis, la plataforma de recolección está completa y validada, y los datos que llegan ya "
           "muestran patrones de uso diferenciados por hora, categoría y lugar, que son la materia prima del "
