@@ -2,7 +2,7 @@
 
     uv run --no-project --with numpy --with pytest pytest infra/reporte
     uv run --no-project --with numpy --with pytest python infra/reporte/test_participantes.py \
-        escribir <datos.json> [normal|dia1|termino|nadie|tope|varios|empate]   # para el cuaderno y reporte.py en el CI
+        escribir <datos.json> [normal|dia1|termino|nadie|tope|varios|empate|difieren]
 
 Nada de esto lee datos reales: datos_sinteticos() arma un datos.json con
 participantes inventados, con la misma forma que el de extraer.py, y
@@ -247,6 +247,20 @@ def escenario(nombre: str = "normal") -> dict:
         for r in D["ultimo_envio"]:
             if r["codigo"] == "P02":
                 r["recibido"] = r["ocurrido"] = dt.datetime(2026, 12, 2, 21, 0, tzinfo=pa.LIMA).isoformat()
+    elif nombre == "difieren":
+        D["extraido_en"] = AHORA.replace(day=27).isoformat()
+        D["cobertura"] = []
+        for q in D["participantes"]:
+            if q["inicio"]:
+                inicio = dt.date(2026, 11, 2 if q["codigo"] == "P01" else 26)
+                q["inicio"] = inicio.isoformat()
+                for i in range(27 - inicio.day):
+                    dia = (inicio + dt.timedelta(days=i)).isoformat()
+                    D["cobertura"].append({"codigo": q["codigo"], "dia": dia,
+                                           "ventanas": 96, "eventos": 300})
+                # El corte sigue abierto. Solo dias_con incluye sus ventanas.
+                D["cobertura"].append(dict(codigo=q["codigo"], dia="2026-11-27",
+                                           ventanas=1, eventos=3))
     elif nombre != "normal":
         raise ValueError(nombre)
     return para_reporte(D)
@@ -448,6 +462,8 @@ def test_quien_termino_sus_30_dias():
     (dt.date(2026, 11, 1), dt.date(2026, 12, 4), 28, 2015, False, False),
     (dt.date(2026, 11, 1), dt.date(2026, 12, 4), 27, 2016, True, False),
     (dt.date(2026, 11, 1), dt.date(2026, 11, 21), 20, 1344, True, False),  # preliminar
+    # Mutación: usar dias_plazo (29) como denominador de la regla original.
+    (dt.date(2026, 11, 1), dt.date(2026, 11, 30), 28, 1990, True, False),
 ])
 def test_validez_al_corte(inicio, corte, dias, ventanas, vigente, original):
     base, resto = divmod(ventanas, dias)
@@ -459,6 +475,27 @@ def test_validez_al_corte(inicio, corte, dias, ventanas, vigente, original):
     r = pa.cobertura({"cobertura": filas}, ["P01"], {"P01": inicio}, ahora)["resumen"]["P01"]
     assert r["dias_validez"] == dias
     assert (r["cumple"], r["cumple_original"]) == (vigente, original)
+
+
+def resumen_desde_el_08_11(corte, ventanas):
+    inicio = dt.date(2026, 11, 8)
+    filas = [{"codigo": "P01", "dia": (inicio + dt.timedelta(days=i)).isoformat(), "ventanas": v}
+             for i, v in enumerate(ventanas)]
+    ahora = dt.datetime.combine(corte, dt.time(12), tzinfo=pa.LIMA)
+    return pa.cobertura({"cobertura": filas}, ["P01"], {"P01": inicio}, ahora)["resumen"]["P01"]
+
+
+def test_validez_ignora_el_dia_sin_ventanas():
+    # Mutación: contar filas, incluida la de cero ventanas.
+    r = resumen_desde_el_08_11(dt.date(2026, 11, 28), [96] * 19 + [0])
+    assert r["dias_validez"] == 19
+    assert not r["cumple"]
+
+
+def test_cobertura_validez_usa_el_plazo():
+    # Mutación: dividir por los 20 días con datos en lugar de los 25 autorizados.
+    r = resumen_desde_el_08_11(dt.date(2026, 12, 4), [96] * 20)
+    assert r["cobertura_validez"] == 0.8
 
 
 def test_tope_del_02_12():
@@ -799,6 +836,8 @@ def test_catalogo_de_hoy_es_valido():
     (dt.date(2026, 11, 20), dt.date(2026, 12, 4), (13, 13, 9, "día 13 de 13")),  # el tope corta
     (dt.date(2026, 11, 6), dt.date(2026, 11, 11), (27, 6, 9, "día 6 de 27")),
     (dt.date(2026, 11, 12), dt.date(2026, 11, 11), (21, 0, 9, "día 0 de 21")),  # empieza mañana
+    # Mutación: tomar SIMULACROS como primer día aunque aún no haya empezado.
+    (dt.date(2026, 11, 26), dt.date(2026, 11, 27), (7, 2, 7, "día 2 de 7")),
     (dt.date(2026, 10, 20), dt.date(2026, 10, 21), (30, 2, 0, "día 2 de 30")),  # sin días de simulacro
 ])
 def test_barra_del_gantt(inicio, hoy, esperado):
@@ -932,7 +971,7 @@ def test_parametros_con_forma_esperada(parametros):
         pa.revisar_privacidad({"participantes": [], "parametros": parametros})
 
 
-ESCENARIOS = ["normal", "dia1", "termino", "nadie", "tope", "varios", "empate"]
+ESCENARIOS = ["normal", "dia1", "termino", "nadie", "tope", "varios", "empate", "difieren"]
 
 
 @pytest.mark.parametrize("nombre", ESCENARIOS)

@@ -67,7 +67,7 @@ volver a extraer para incluirla; sin evidencia no se declara validez.
 `--exploratorio` conserva los ensayos técnicos y los identifica en archivos
 separados. `--codigos` selecciona los dueños de un corte, manteniendo al resto
 como impostores. [Criterios y límites](../docs/VALIDEZ_PARTICIPANTES_JUAN.md).
-[Preparación de los cortes del 03/12 y 16/12](../docs/PROTOCOLO_CONGELAMIENTO_JUAN.md).
+[Preparación de los cortes del 25/11, 27/11 y 03/12](../docs/PROTOCOLO_CONGELAMIENTO_JUAN.md).
 
 ### Entrenar y medir
 
@@ -117,7 +117,7 @@ Estado y limitaciones locales: [ENTREGA_JUAN.md](../docs/apoyo/ENTREGA_JUAN.md#e
 - **Los datos reales nunca entran a git.** Van en `ml/datos/`. Con 20+ participantes y coordenadas, un parquet subido por error es una brecha de datos personales (Ley 29733), no un descuido.
 - **Ninguna variable usa la identidad de la app** (paquete ni *hash*). Si se usara, un impostor cruzado se delataría solo por tener apps distintas y el modelo aprendería a reconocer *otro celular*, no *otra persona* ([PLAN §9.2](../docs/PLAN.md#92-variables)).
 - **División temporal, nunca aleatoria:** por fechas de Lima, iguales para todos (#169, 25/11): entrena hasta el 16/11, valida y fija umbrales del 17 al 23/11, y prueba del 24/11 al último día de cada uno (el 30 o el 02/12). Lo anterior al día 1 de cada participante se quita al limpiar (`recortar_al_inicio`). La escala de variables y el remuestreo se ajustan **solo** con los datos de entrenamiento.
-- Los eventos con `origen: prueba` se excluyen. Los de `origen: simulacro` **no**: son los conjuntos de prueba A y B, pero solo los de un simulacro válido (`simulacros_validos` en `conjuntos.py`): cerrado, de hasta 60 min (el tope de la app) y empezado entre el día 24 y el 30 de su dueño, la ventana que exige la `0021`. No es idéntica: la `0021` mira la hora del servidor y `ml/` la de `iniciado_en`, que es la del celular (el servidor le tolera hasta 1 h de diferencia). Un reloj atrasado cerca de la medianoche puede dejar fuera un simulacro bueno, nunca meter uno inválido. Los que se abrieron antes, probando la app (S13), quedan fuera.
+- Los eventos con `origen: prueba` se excluyen. Los de `origen: simulacro` **no**: son los conjuntos de prueba A y B, pero solo los de un simulacro válido (`simulacros_validos` en `conjuntos.py`): cerrado, de hasta 60 min (el tope de la app) y empezado dentro de la ventana habilitada. La `0021` exigía los días 24 a 30 del dueño. Con la `0024`, los simulacros se abren para todos desde el 24/11 hasta el fin de su recolección (tope 02/12). El servidor usa su propio reloj y `ml/` la de `iniciado_en`, que es la del celular (el servidor le tolera hasta 1 h de diferencia). Un reloj atrasado cerca de la medianoche puede dejar fuera un simulacro bueno, nunca meter uno inválido. Los que se abrieron antes, probando la app (S13), quedan fuera.
 - Todo resultado se reporta **por participante y por escenario**, con media ± desviación entre participantes. Nunca solo el promedio.
 - La *accuracy* se reporta porque la pide el profesor, pero **no elige el modelo** ([PLAN §9.6](../docs/PLAN.md#96-métricas)).
 
@@ -125,7 +125,7 @@ Estado y limitaciones locales: [ENTREGA_JUAN.md](../docs/apoyo/ENTREGA_JUAN.md#e
 
 ## Hoja de ruta (Juan)
 
-Sigue el cronograma del [PLAN §13.2](../docs/PLAN.md#132-detalle-semanal). Además de `ml/`, incluye `backend/paradas/` y los documentos que te tocan, para que tengas todo en un lugar.
+Sigue el cronograma del [PLAN §13.2](../docs/PLAN.md#132-detalle-semanal) y, desde el 22/11, el [PLAN §13.4](../docs/PLAN.md#134-cronograma-desde-el-2211-presentación-final-el-0812). Además de `ml/`, incluye `backend/paradas/` y los documentos que te tocan, para que tengas todo en un lugar.
 
 **Cómo trabajar.** Una rama por tema (`juan/<tema>`) y *pull request* a `main` ([README → Ramas](../README.md#ramas-y-flujo-de-trabajo)). Para preparar el entorno: `uv sync` en `ml/` y en `backend/`.
 
@@ -172,7 +172,7 @@ cambiadas: no se espera que todos corran en un PR solo de documentación.
 
 > **Entrega de modelos (decisión H, 08/11):** cada modelo va en su carpeta, con `modelo.onnx` y `manifiesto.json` según [`contracts/archivos/manifiesto_modelo.v1.json`](../contracts/archivos/manifiesto_modelo.v1.json). El manifiesto lleva el `sha256`, el tamaño, un solo par de umbrales en la escala del modelo, la paridad (error máximo ≤ 1e-4 en los vectores) y la trazabilidad (corte y commit). Elvis lo publica con `python -m registro_svc.publicar <carpeta>` (backend/README.md), que rechaza la carpeta si algo no cuadra.
 
-> **Fechas del plan 2.3 (06/11):** cada participante recolecta 30 días desde su primer envío (instalación hasta el 16/11, tope 15/12). El dataset se congela en tres cortes (ajuste del 08/11): el 03/12 la tanda 1 (estrena la cadena del modelo), el 07/12 la tanda 2 (evaluación preliminar con las dos) y el 16/12 todos (evaluación definitiva, 16–18/12). El histórico de uso vive en la PC: `extraccion.py` lee de las dos bases. Desde el 27/10, Elvis lleva esta hoja de ruta; S1 y S2 (limpieza, paradas, variables y conjuntos) quedaron hechas el 27/10 con datos inventados y falta validarlas con datos reales.
+> **Plan 2.4 (22/11):** la migración `0024` fija el 02/12 como tope de recolección para todos y abre los simulacros desde el 24/11. Los cortes preliminares son el 25/11 (tanda 1) y el 27/11 (tanda 2). El corte definitivo de todos es el 03/12. Como antecedente, el plan 2.3 (06/11, ajustado el 08/11) fijaba el tope en el 15/12, las tandas en el 03/12 y el 07/12 y el corte de todos en el 16/12. El histórico de uso vive en la PC: `extraccion.py` lee de las dos bases. Desde el 27/10, Elvis lleva esta hoja de ruta; S1 y S2 (limpieza, paradas, variables y conjuntos) quedaron hechas el 27/10 con datos inventados y falta validarlas con datos reales.
 
 **Lo que ya existe:**
 - En RabbitMQ ([infra/rabbitmq/definitions.json](../infra/rabbitmq/definitions.json)) está tu cola `paradas.q` con su DLQ, suscrita a `ubicacion.muestreada` (más `consentimiento.cambiado` y `participante.retirado`).
@@ -228,7 +228,7 @@ No estás en el camino crítico, pero sí tienes tres entregables ([PLAN §14.1]
 |---|---|---|
 | S4 | Con 1 semana de datos: regresión logística, árbol de decisión y *k* vecinos. Primeras métricas, aunque sean malas | `modelos.py`, `evaluar.py` |
 | S5 | Los 6 completos con 2 semanas (preliminar): + Random Forest, MLP, Isolation Forest y autoencoder. Reportar la **brecha entre supervisados y de una clase**: es un hallazgo en sí | `modelos.py` |
-| S5 | Revisar con el equipo el protocolo de simulacros antes de que empiecen el 26/11 | `docs/PROTOCOLO_SIMULACROS.md` |
+| S5 | Revisar con el equipo el protocolo de simulacros antes de que empiecen el 24/11 | `docs/PROTOCOLO_SIMULACROS.md` |
 
 **`evaluar.py` desde el primer día** calcula FAR, FRR, EER, AUC-ROC, AUC-PR y *accuracy*, por participante y por escenario, y guarda en `ml/reportes/`. No dejes las métricas para el final: si eliges mal la métrica, eliges mal el modelo.
 
@@ -236,24 +236,26 @@ No estás en el camino crítico, pero sí tienes tres entregables ([PLAN §14.1]
 
 1. **`exportar_onnx.py`**: implementado con `skl2onnx` para clasificadores e Isolation Forest y grafos ONNX equivalentes para kNN y la red Linear/ReLU/MSE del autoencoder, comprobados numéricamente contra Python.
 2. **Los 200 vectores de paridad** en `ml/paridad/`: entrada y puntaje esperado, en un formato que Kotlin pueda leer (JSON o CSV). Es el contrato con Steven ([PLAN §12.1](../docs/PLAN.md#121-interfaces-entre-integrantes)) y una prueba de `ml.yml`. Tolerancia < 1e-4.
-3. Pipeline final cerrado antes del **02/12**, para que la evaluación final no sea también depuración.
+3. El 23–24/11 se ensaya el pipeline con la extracción disponible y se definen el reparto de días y la regla de dueño válido. El pipeline final se corre el 03/12 con el corte de todos.
 
 ### S8 (01–07/12): evaluación final
 
-Es tu semana más importante. El 03/12 se congela la tanda 1 y se corre la cadena con datos reales; el 07/12, la tanda 2 y la **evaluación preliminar** con las dos. Para que eso sea solo correr, el pipeline final se adelanta a S6 y se ensaya con los datos reales a la fecha; la **definitiva**, con los que se instalaron después del 27/10, va del 16 al 18/12, cuando se congela el resto (plan 2.3).
+El 25/11 se congela la tanda 1 y se publican sus modelos. El 26/11 se entregan al profesor la evaluación preliminar y H1. El 27/11 se congela la tanda 2. La segunda entrega preliminar al profesor es el 01/12. Tras el fin de la recolección el 02/12, se congela a todos el 03/12. La evaluación definitiva de H1 y la publicación de los modelos finales son el 04/12.
 
 1. Los tres conjuntos de prueba, reportados **por separado**.
 2. **Ablación H1**: T vs. LT vs. LTM por participante, con la diferencia de AUC y su intervalo de confianza del 95 % por *bootstrap*. **Se reporta sea positiva o no**: un resultado negativo es un hallazgo válido ([ADR 0003](../docs/adr/0003-ubicacion-como-hipotesis.md)).
 3. **Análisis H2**: métricas por rango de edad, estado civil e ingresos. Solo descriptivo, sin afirmaciones causales: con n ≈ 20 no alcanza.
 4. Esperable: AUC de 0,58–0,66 en condiciones reales según MobileB2C; ≥ 0,75 en impostores cruzados sería buen resultado. Y detección baja en el escenario B, que se **declara como limitación**.
 
-### S9–S11 (08–28/12)
+### Selección, artículo y presentación (28/11–08/12)
 
-| Semana | Qué | Dónde |
+| Fecha | Qué | Dónde |
 |---|---|---|
-| S9 | Selección del modelo (por FAR, FRR y AUC, no por *accuracy*), interpretabilidad (importancia de variables del Random Forest) y figuras | `reportes/`, `paper/` |
-| S10 | Redacción de métodos y resultados del artículo | `paper/` |
-| S11 | Discusión y limitaciones: muestreo por conveniencia, n pequeño, escenario B, impostores cruzados como aproximación | `paper/` |
+| 28/11 | Selección del modelo (por FAR, FRR y AUC, no por *accuracy*) y figuras | `reportes/`, `paper/` |
+| 06/12 | Borrador del artículo con métodos y resultados | `paper/` |
+| 06/12 | H2 y discusión y limitaciones: muestreo por conveniencia, n pequeño, escenario B, impostores cruzados como aproximación | `paper/` |
+
+La interpretabilidad (importancia de variables del Random Forest) sigue en la hoja de ruta; el §13.4 no le asigna un día propio. Ensayo general el 07/12 y presentación final el 08/12.
 
 ## Exportación ONNX y referencia para Android
 

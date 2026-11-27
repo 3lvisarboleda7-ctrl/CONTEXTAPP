@@ -8,6 +8,7 @@ En el CI (reporte.yml) corren siempre: una prueba saltada hace fallar el paso.
 
 from __future__ import annotations
 
+import datetime as dt
 import sys
 from pathlib import Path
 
@@ -18,6 +19,7 @@ pytest.importorskip("matplotlib")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import graficos as g  # noqa: E402
+import matplotlib.dates as mdates  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import participantes as pa  # noqa: E402
 
@@ -30,6 +32,65 @@ def test_barras_de_validez(monkeypatch, tmp_path):
         assert list(cobertura.lines[0].get_xdata()) == [70, 70]
         assert list(dias.lines[0].get_xdata()) == [20, 20]
         assert "meta 20 días" in textos(fig)
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("inicio, primero", [(2, 24), (26, 26)])
+def test_gantt_inicio_del_rayado(inicio, primero, monkeypatch, tmp_path):
+    # Mutación: iniciar el rayado siempre el 24/11 o siempre el día 1.
+    monkeypatch.setattr(g, "_guardar", lambda fig, carpeta, nombre: fig)
+    ps = [{"codigo": "P01", "inicio": dt.date(2026, 11, inicio)}]
+    fig = g.gantt(ps, dt.date(2026, 11, 27), [(pa.TOPE, "tope")], tmp_path)
+    try:
+        barra, = [b for b in fig.axes[0].patches if b.get_hatch()]
+        assert barra.get_x() == mdates.date2num(dt.date(2026, 11, primero))
+    finally:
+        plt.close(fig)
+
+
+def ficha_de_noviembre(inicio, monkeypatch, tmp_path):
+    monkeypatch.setattr(g, "_guardar", lambda fig, carpeta, nombre: fig)
+    dia = dt.date(2026, 11, inicio)
+    return g.ficha("P01", [dia], [2], [1], dia, np.zeros(24), np.zeros(24),
+                   [], ([], np.empty((0, 24))), tmp_path)
+
+
+def test_ficha_siete_barras(monkeypatch, tmp_path):
+    # Mutación: dibujar 30 días o extender el eje más allá del 02/12.
+    fig = ficha_de_noviembre(26, monkeypatch, tmp_path)
+    try:
+        ax = fig.axes[0]
+        assert [len(serie) for serie in ax.containers] == [7, 7]
+        assert ax.get_xlim() == pytest.approx((-0.6, 6.6))
+    finally:
+        plt.close(fig)
+
+
+def test_ficha_inicio_de_simulacros(monkeypatch, tmp_path):
+    # Mutación: iniciar la franja en el centro del día en vez del borde izquierdo.
+    fig = ficha_de_noviembre(2, monkeypatch, tmp_path)
+    try:
+        ax = fig.axes[0]
+        barras = {barra for serie in ax.containers for barra in serie}
+        franja, = [p for p in ax.patches if p not in barras]
+        assert franja.get_x() == 21.5
+    finally:
+        plt.close(fig)
+
+
+def test_division_temporal_hasta_el_02_12(monkeypatch, tmp_path):
+    # Mutación: acortar el tramo de prueba o cambiar la última fecha.
+    monkeypatch.setattr(g, "_guardar", lambda fig, carpeta, nombre: fig)
+    fig = g.division_temporal(tmp_path)
+    try:
+        ax = fig.axes[0]
+        prueba, = [b for b in ax.patches if b.get_x() == 23.5 and not b.get_hatch()]
+        assert prueba.get_width() == 9
+        assert ax.get_xticklabels()[-1].get_text() == "02/12"
+        # Los simulacros A y B, del 24/11 al 02/12. Mutación: acortar la franja rayada.
+        rayada, = [b for b in ax.patches if b.get_hatch()]
+        assert (rayada.get_x(), rayada.get_width()) == (23.5, 9)
     finally:
         plt.close(fig)
 

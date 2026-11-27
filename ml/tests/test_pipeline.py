@@ -319,6 +319,19 @@ def test_criticas_empatadas_las_decide_el_criterio_del_estudio():
     assert pipeline.elegir([b, a], "criticas") is a
 
 
+def test_criticas_medio_par_decide_en_ambos_ordenes():
+    """Una victoria frente a un empate basta para decidir entre veinte pares."""
+    empate = candidato(auc=.9, criticas=9.5 / 20)
+    victoria = candidato("arbol", auc=.7, criticas=10 / 20)
+    for c in (empate, victoria):
+        c["validacion_criticas"].update(n_dueno=1, n_otros=20)
+    # Nueve victorias y un empate frente a diez victorias: 2U vale 19 y 20.
+    # Sin el * 2, round(9.5) y round(10) dan 10. Con n_dueno al cuadrado,
+    # round(0.95) y round(1) dan 1. Ambos empates favorecen al peor por su AUC general.
+    assert pipeline.elegir([empate, victoria], "criticas") is victoria
+    assert pipeline.elegir([victoria, empate], "criticas") is victoria
+
+
 def test_criticas_descarta_a_quien_no_tiene_auc_en_ellas():
     a, b = candidato(auc=.9, criticas=np.nan), candidato("arbol", auc=.7, criticas=.6)
     assert pipeline.elegir([a, b], "criticas") is b
