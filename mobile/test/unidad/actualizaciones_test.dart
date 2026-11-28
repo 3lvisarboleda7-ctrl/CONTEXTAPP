@@ -647,6 +647,70 @@ void main() {
     });
   });
 
+  testWidgets('una comprobación pendiente no abre oferta si ya empezó la descarga', (tester) async {
+    const version = ActualizacionDisponible(apkUrl: 'https://x/app.apk');
+    const nueva = ActualizacionDisponible(apkUrl: 'https://x/nueva.apk');
+    final siguiente = Completer<ActualizacionDisponible?>();
+    final descarga = StreamController<Avance>();
+    final instalador = ValueNotifier<ActualizacionEnApp?>(null);
+    final navegador = GlobalKey<NavigatorState>();
+    var comprobaciones = 0;
+    final descargas = <String>[];
+    addTearDown(instalador.dispose);
+    addTearDown(() => unawaited(descarga.close()));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navegador,
+        builder: (context, child) => ValueListenableBuilder(
+          valueListenable: instalador,
+          child: child,
+          builder: (context, enApp, child) => ConAvisoActualizacion(
+            comprobar: () async => ++comprobaciones == 1 ? version : await siguiente.future,
+            abrir: (_) async => fail('Dev descarga dentro de la app'),
+            enApp: enApp,
+            navegador: navegador,
+            child: child!,
+          ),
+        ),
+        home: const Scaffold(body: Text('pantalla')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BannerActualizacion), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    expect(comprobaciones, 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(comprobaciones, 2);
+    instalador.value = ActualizacionEnApp(
+      descargar: (url) {
+        descargas.add(url);
+        return descargas.length == 1 ? descarga.stream : const Stream<Avance>.empty();
+      },
+      instalar: () async => ResultadoInstalacion.abierto,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Actualizar'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    siguiente.complete(nueva);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('dialogo-ofrecer-actualizacion')), findsNothing);
+    expect(find.byKey(const Key('dialogo-descarga')), findsOneWidget);
+    expect(descargas, [version.apkUrl]);
+    expect(descarga.hasListener, isTrue);
+
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BannerActualizacion), findsOneWidget);
+    await tester.tap(find.text('Actualizar'));
+    await tester.pumpAndSettle();
+    expect(descargas, [version.apkUrl, nueva.apkUrl]);
+  });
+
   testWidgets('el contenido de la app conserva su estado cuando aparece o se oculta el banner', (tester) async {
     final navegador = GlobalKey<NavigatorState>();
     final llegada = Completer<ActualizacionDisponible?>();

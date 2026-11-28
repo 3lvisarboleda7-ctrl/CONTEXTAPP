@@ -39,6 +39,16 @@ String _sesion(String refreshToken, {bool vencida = false}) =>
 
 final _renovar = Uri.parse('http://localhost/auth/v1/token?grant_type=refresh_token');
 
+/// Devuelve exactamente la respuesta recibida, sin la copia que hace MockClient.
+class _ClienteDeRespuesta extends http.BaseClient {
+  _ClienteDeRespuesta(this.responder);
+
+  final http.StreamedResponse Function(http.BaseRequest) responder;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async => responder(request);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const clave = 'sb-localhost-auth-token';
@@ -111,6 +121,35 @@ void main() {
       expect(r.statusCode, 200);
       expect(llegaron, 1);
       expect(RegistroSesion.activo, isFalse);
+    });
+
+    test('desactivado: devuelve la respuesta original antes de consumir el cuerpo', () async {
+      var escuchado = false;
+      final cuerpo = Stream<List<int>>.multi((salida) {
+        escuchado = true;
+        salida.add([1, 2, 3]);
+        salida.add([255, 0]);
+        salida.close();
+      });
+      final pedido = http.Request('POST', _renovar);
+      final respuesta = http.StreamedResponse(
+        cuerpo,
+        503,
+        request: pedido,
+        headers: {'retry-after': '120'},
+      );
+      final cliente = ClienteConRegistro(
+        _ClienteDeRespuesta((recibido) {
+          expect(recibido, same(pedido));
+          return respuesta;
+        }),
+      );
+      addTearDown(cliente.close);
+
+      final devuelta = await cliente.send(pedido);
+      expect(devuelta, same(respuesta));
+      expect(escuchado, isFalse);
+      expect(await devuelta.stream.toBytes(), [1, 2, 3, 255, 0]);
     });
 
     test('anota la renovación con el token usado, el nuevo y el motor', () async {
