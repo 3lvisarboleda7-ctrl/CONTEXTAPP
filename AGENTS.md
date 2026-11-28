@@ -117,9 +117,9 @@ Ruta <crítica / no crítica>. No corrijas nada: entrega la tabla y RESULTADO.
 
 | # | Rama o archivo | Estado | Qué falta |
 |---|---|---|---|
-| 1 | `elvis/onnx-r8` en `D:\3lvix\CONTEXTAPP` | Regla de R8 para ONNX Runtime + `.github/r8/onnx.sh` y `probar.sh` en el CI. Arregla que el launcher se cerrara al abrir una app crítica (HALLAZGOS O3) | Si no tiene PR: revisión del paso 6 (ruta crítica), commit, PR. **Es lo más urgente para la demo** |
-| 2 | `elvis/pruebas-ml-reporte` (en GitHub, commit `7160b3b`, sin PR) | Pruebas de ML (medio par, `trazabilidad()`, `congelar --preliminar`), fechas 2.4, pruebas del reporte y `leer_avance` estricto. Revisor: 0 fallos, 38 de 40 | Cuando se fusione el 1: `git fetch; git checkout elvis/pruebas-ml-reporte; git rebase origin/main` (si `PENDIENTES.md` choca, conservar lo de `main` y volver a marcar las casillas de esta rama), `git push --force-with-lease`, PR |
-| 3 | `elvis/launcher-robusto` (en GitHub, commit `a43fb71`, sin PR): launcher robusto y rápido | Kotlin enruta las órdenes de abrir desde `paqueteParaAbrir`; prueba de que ContextApp no sale en el cajón; aviso «No se pudo abrir.»; caché de íconos y el cajón sin círculo en cargas cortas (sin mostrar la lista vieja: delataría las críticas). Medido: 8/8 y 7/7 mutaciones, 470 pruebas Dart | Después del 2: rebase sobre `origin/main`, actualizar `mobile/README.md` y `PENDIENTES.md` (marcar lo del cajón lento y lo que dejó anotado el probador), revisión (ruta crítica), PR |
+| 1 | `elvis/onnx-r8` | Fusionada en #191. El CI comprueba ONNX Runtime en la APK de release | Confirmar O3 en el celular con la APK Dev (sección 8) |
+| 2 | ML, reporte y sustento | Fusionados #194 (pruebas y fechas), #195 (meta de validez) y #196 (sustento del plan 2.4) | Completado |
+| 3 | `elvis/launcher-robusto` | Fusionada en #193. Incluye caché de íconos, enrutado de aperturas y aviso de error en Ajustes | Medir en el celular cuánto tarda el cajón al volver al inicio |
 | 4 | Demo del launcher, **martes 01/12** | Ver la sección 8 | — |
 | 5 | El resto de `docs/PENDIENTES.md` | — | En orden de camino crítico: lo que pide la demo y la prueba de campo primero |
 
@@ -127,7 +127,7 @@ Los stash del clon `D:\3lvix\contextapp-gpt` ya están en las ramas de las filas
 
 ## 8. La demo del martes 01/12
 
-1. **Con la APK del PR 1 instalada** (llega sola al fusionar; si no, ContextApp Dev → actualizar): en el launcher, mantener presionado el fondo → PIN → «Pruebas: forzar nivel» → **«Lo que diga el modelo»** (el 27/11 quedó en «Normal» para poder usar el celular).
+1. Con la APK Dev que incluye el #191 instalada, mantener presionado el fondo del launcher → PIN → «Pruebas: forzar nivel» → **«Lo que diga el modelo»**.
 2. Abrir una app crítica desde el launcher y comprobar en dev que llegan: `supabase db query --linked "select tipo, count(*) from public.eventos_entrada e join public.participantes p on p.id = e.participante_id where p.codigo = 'P05' and tipo like '%riesgo%' group by 1"` (solo lectura).
 3. **Día de sombra:** lo cuenta el celular desde la primera crítica evaluada con el modelo del dueño. Se activa tras un día con **5 evaluaciones o más** y **10 % o menos de PIN**: abrir las críticas (Gmail…) desde el launcher al menos 5 veces en un día.
 4. **Plan B** si no se activa a tiempo: «Pruebas: forzar nivel» → «PIN» u «Ocultar» para mostrar cada comportamiento.
