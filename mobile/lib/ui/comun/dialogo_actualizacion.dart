@@ -20,6 +20,7 @@ Future<bool> ofrecerActualizacion(BuildContext context, ActualizacionDisponible 
     context: context,
     backgroundColor: Colors.white,
     isScrollControlled: true,
+    useSafeArea: true,
     shape: _forma,
     clipBehavior: Clip.antiAlias,
     builder: (_) => _HojaOferta(key: const Key('dialogo-ofrecer-actualizacion'), disponible: disponible),
@@ -35,6 +36,7 @@ Future<void> mostrarDescarga(BuildContext context, ActualizacionEnApp enApp, Str
     context: context,
     backgroundColor: Colors.white,
     isScrollControlled: true,
+    useSafeArea: true,
     isDismissible: false,
     enableDrag: false,
     shape: _forma,
@@ -56,6 +58,45 @@ String fechaCorta(DateTime fecha) {
 /// «21,6 MB»: en megabytes, con un decimal y coma.
 String megas(int bytes) => '${(bytes / 1000000).toStringAsFixed(1).replaceAll('.', ',')} MB';
 
+/// Con letra grande, la hoja se desplaza para mantener las acciones al alcance.
+class _HojaDesplazable extends StatelessWidget {
+  const _HojaDesplazable({required this.child, this.asa = false});
+
+  final Widget child;
+  final bool asa;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Fuera de la zona que se desplaza: el gesto del asa cierra la oferta.
+        if (asa)
+          ColoredBox(
+            key: const Key('asa-oferta-actualizacion'),
+            color: azulContextApp,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 20),
+              child: Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0x40FFFFFF),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Flexible(child: SingleChildScrollView(child: child)),
+      ],
+    ),
+  );
+}
+
 class _HojaOferta extends StatelessWidget {
   const _HojaOferta({super.key, required this.disponible});
 
@@ -65,14 +106,14 @@ class _HojaOferta extends StatelessWidget {
   Widget build(BuildContext context) {
     final estilos = Theme.of(context).textTheme;
     final fecha = disponible.publicadaEn;
-    return SafeArea(
-      top: false,
+    return _HojaDesplazable(
+      asa: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Panel(
-            asa: true,
+            margenSuperior: 0,
             children: [
               const _Etiqueta('ACTUALIZACIÓN'),
               const SizedBox(height: 12),
@@ -242,8 +283,7 @@ class _DescargaDialogoState extends State<DescargaDialogo> {
       valor = null;
     }
 
-    return SafeArea(
-      top: false,
+    return _HojaDesplazable(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -258,11 +298,13 @@ class _DescargaDialogoState extends State<DescargaDialogo> {
                     const Icon(Icons.check_rounded, color: verdeSobreAzul, size: 34),
                     const SizedBox(width: 8),
                   ],
-                  Text(
-                    cifra,
-                    style: estilos.headlineLarge?.copyWith(
-                      color: Colors.white,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  Flexible(
+                    child: Text(
+                      cifra,
+                      style: estilos.headlineLarge?.copyWith(
+                        color: Colors.white,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                 ],
@@ -339,37 +381,22 @@ class _DescargaDialogoState extends State<DescargaDialogo> {
 
 const _blancoSuave = Color(0xCCFFFFFF);
 
-/// Panel azul noche de arriba, con la rayita para deslizar si [asa].
+/// Panel azul noche de arriba.
 class _Panel extends StatelessWidget {
-  const _Panel({required this.children, this.asa = false});
+  const _Panel({required this.children, this.margenSuperior = 28});
 
   final List<Widget> children;
-  final bool asa;
+  final double margenSuperior;
 
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
       color: azulContextApp,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(24, asa ? 12 : 28, 24, 24),
+        padding: EdgeInsets.fromLTRB(24, margenSuperior, 24, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (asa) ...[
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0x40FFFFFF),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-            ],
-            ...children,
-          ],
+          children: children,
         ),
       ),
     );

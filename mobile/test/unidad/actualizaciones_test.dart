@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +14,7 @@ import 'package:contextapp/servicios/actualizacion_en_app.dart';
 import 'package:contextapp/ui/comun/banner_actualizacion.dart';
 import 'package:contextapp/ui/comun/con_aviso_actualizacion.dart';
 import 'package:contextapp/ui/comun/dialogo_actualizacion.dart';
+import 'package:contextapp/ui/comun/tema.dart';
 
 void main() {
   // Los mismos casos que en Sistema-Inteligente-Ventas, de donde viene el servicio.
@@ -210,6 +212,7 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
+          theme: temaContextApp(),
           navigatorKey: navegador,
           builder: (context, child) => ConAvisoActualizacion(
             comprobar: () async {
@@ -224,7 +227,7 @@ void main() {
             navegador: navegador,
             child: child!,
           ),
-          home: const Scaffold(body: Text('pantalla')),
+          home: const Scaffold(body: SafeArea(child: Text('pantalla'))),
         ),
       );
       await tester.pumpAndSettle();
@@ -400,7 +403,7 @@ void main() {
       expect(descargadas, isEmpty);
     });
 
-    testWidgets('tocar fuera del diálogo de descarga no lo cierra', (tester) async {
+    testWidgets('tocar fuera, Atrás y deslizar conservan la descarga activa', (tester) async {
       await montar(tester);
       await tester.tap(find.text('Actualizar ahora'));
       await tester.pump();
@@ -409,8 +412,16 @@ void main() {
       await tester.pump();
 
       await tester.tapAt(const Offset(5, 5));
-      await tester.pump();
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(dialogoDescarga, findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(dialogoDescarga, findsOneWidget);
+      await tester.dragFrom(
+        tester.getTopLeft(dialogoDescarga) + const Offset(150, 40),
+        const Offset(0, 500),
+      );
+      await tester.pumpAndSettle();
       expect(dialogoDescarga, findsOneWidget);
       expect(descarga.hasListener, isTrue, reason: 'la descarga sigue');
       await tester.tap(find.text('Cancelar'));
@@ -455,6 +466,10 @@ void main() {
       await tester.tap(find.text('Actualizar ahora'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500)); // la hoja termina de subir
+      descarga.add(const Avance(0, null));
+      await tester.pump();
+      expect(find.text('Preparando la descarga…'), findsOneWidget);
+      expect(find.text('0,0 MB'), findsNothing);
       descarga.add(const Avance(3200000, null));
       await tester.pump();
       expect(find.text('3,2 MB'), findsOneWidget);
@@ -462,6 +477,118 @@ void main() {
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
       expect(find.byType(BannerActualizacion), findsOneWidget, reason: 'al cerrar vuelve el banner');
+    });
+
+    testWidgets('solo la franja visible ocupa el espacio de la barra de estado', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..padding = const FakeViewPadding(top: 35)
+        ..viewPadding = const FakeViewPadding(top: 35);
+      addTearDown(tester.view.reset);
+      await montar(tester);
+      final pantalla = find.text('pantalla');
+      final banner = find.byType(BannerActualizacion);
+      expect(banner, findsNothing);
+      expect(tester.getTopLeft(pantalla).dy, 35);
+
+      await tester.tap(find.text('Más tarde'));
+      await tester.pumpAndSettle();
+      final pieFranja = tester.getBottomLeft(banner).dy;
+      expect(pieFranja, greaterThan(35));
+      expect(tester.getTopLeft(pantalla).dy, pieFranja);
+      final icono = find.byIcon(Icons.system_update_alt_rounded);
+      final iconoConBarra = tester.getTopLeft(icono).dy;
+      tester.view
+        ..padding = FakeViewPadding.zero
+        ..viewPadding = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(iconoConBarra - tester.getTopLeft(icono).dy, 35);
+      tester.view
+        ..padding = const FakeViewPadding(top: 35)
+        ..viewPadding = const FakeViewPadding(top: 35);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Actualizar'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(banner, findsNothing);
+      expect(tester.getTopLeft(pantalla).dy, 35);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+    });
+
+    Future<void> prepararPantallaConLetraGrande(WidgetTester tester) async {
+      await tester.runAsync(() async {
+        final fuente = FontLoader('IBMPlexSans')
+          ..addFont(rootBundle.load('assets/fonts/IBMPlexSans-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/IBMPlexSans-Medium.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/IBMPlexSans-SemiBold.ttf'));
+        await fuente.load();
+      });
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(360, 640)
+        ..padding = const FakeViewPadding(top: 32, bottom: 24);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
+
+    testWidgets('el asa sigue cerrando la oferta cuando el contenido se desplaza', (tester) async {
+      await prepararPantallaConLetraGrande(tester);
+      await montar(tester);
+      expect(find.text('Actualizar ahora').hitTestable(), findsNothing);
+      final asa = find.byKey(const Key('asa-oferta-actualizacion'));
+      await tester.timedDragFrom(
+        tester.getCenter(asa),
+        const Offset(0, 500),
+        const Duration(milliseconds: 350),
+      );
+      await tester.pumpAndSettle();
+      expect(ofrecer, findsNothing);
+      expect(descargadas, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('la oferta y la descarga caben con letra grande en 360 × 640', (tester) async {
+      await prepararPantallaConLetraGrande(tester);
+      await montar(tester);
+      expect(tester.takeException(), isNull);
+      expect(tester.getTopLeft(ofrecer).dy, greaterThanOrEqualTo(32));
+      final actualizar = find.text('Actualizar ahora');
+      expect(actualizar.hitTestable(), findsNothing);
+      await tester.timedDragFrom(
+        tester.getCenter(ofrecer),
+        const Offset(0, -460),
+        const Duration(milliseconds: 400),
+      );
+      await tester.pumpAndSettle();
+      expect(actualizar.hitTestable(), findsOneWidget);
+      await tester.tap(actualizar);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(dialogoDescarga, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(tester.getTopLeft(dialogoDescarga).dy, greaterThanOrEqualTo(32));
+
+      // Una cifra larga mantiene todos sus dígitos, aunque ocupe más de una línea.
+      const bytes = 9223372036854775807;
+      descarga.add(const Avance(bytes, null));
+      await tester.pump();
+      final cifra = tester.renderObject<RenderParagraph>(find.text(megas(bytes)));
+      expect(cifra.didExceedMaxLines, isFalse);
+      expect(tester.takeException(), isNull);
+
+      descarga.addError(const HttpExceptionFalsa());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final cerrar = find.text('Cerrar');
+      await tester.ensureVisible(cerrar);
+      await tester.pumpAndSettle();
+      expect(cerrar.hitTestable(), findsOneWidget);
+      await tester.tap(cerrar);
+      await tester.pumpAndSettle();
+      expect(dialogoDescarga, findsNothing);
     });
 
     testWidgets('el banner también descarga dentro de la app', (tester) async {
