@@ -25,18 +25,23 @@ void main() {
   const nativo = LauncherNativo();
   late BaseLocal base;
   late List<String> acciones;
+  late Duration demoraApps;
+  late Uint8List iconoNotas;
 
   setUp(() {
     base = BaseLocal(NativeDatabase.memory());
     acciones = [];
+    demoraApps = Duration.zero;
+    iconoNotas = Uint8List(0);
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(const MethodChannel(CapturaNativa.nombreCanal),
         (call) async => call.method == 'estado' ? {'activa': true} : null);
     messenger.setMockMethodCallHandler(const MethodChannel(LauncherNativo.nombreCanal), (call) async {
       if (call.method == 'apps') {
+        if (demoraApps > Duration.zero) await Future<void>.delayed(demoraApps);
         return [
           {'paquete': banco, 'nombre': 'Banco', 'icono': Uint8List(0)},
-          {'paquete': notas, 'nombre': 'Notas', 'icono': Uint8List(0)},
+          {'paquete': notas, 'nombre': 'Notas', 'icono': Uint8List.fromList(iconoNotas)},
         ];
       }
       acciones.add(call.method);
@@ -69,6 +74,70 @@ void main() {
       await t.pumpAndSettle();
     }
   }
+
+  void volver(WidgetTester t) {
+    for (final estado in [
+      AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused,
+      AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(estado);
+    }
+  }
+
+  Future<void> volverAlCajon(WidgetTester t, Duration demora) async {
+    demoraApps = demora;
+    volver(t);
+    await t.pump();
+    expect(clave('fav_$notas'), findsNothing);
+    await t.tap(clave('abrir_cajon'));
+    await t.pump();
+    expect(clave('app_$banco'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  }
+
+  testWidgets('Volver con una carga de 100 ms evita el círculo', (t) async {
+    await montar(t, cajon: true);
+    await volverAlCajon(t, const Duration(milliseconds: 100));
+    await t.pump(const Duration(milliseconds: 99));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(clave('app_$banco'), findsNothing);
+    await t.pump(const Duration(milliseconds: 1));
+    await t.pump();
+    expect(clave('app_$banco'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('Volver con una carga de 1 s muestra el círculo a los 300 ms', (t) async {
+    await montar(t, cajon: true);
+    await volverAlCajon(t, const Duration(seconds: 1));
+    await t.pump(const Duration(milliseconds: 299));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await t.pump(const Duration(milliseconds: 1));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(clave('app_$banco'), findsNothing);
+    expect(clave('fav_$notas'), findsNothing);
+    await t.pump(const Duration(milliseconds: 700));
+    await t.pump();
+    expect(clave('app_$banco'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('Volver conserva los bytes del ícono sin cambios', (t) async {
+    iconoNotas = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEF'
+      'APr/AAAAAAAABQABZHiVOAAAAABJRU5ErkJggg==',
+    );
+    await montar(t);
+    Uint8List bytes() {
+      final imagen = find.descendant(of: clave('fav_$notas'), matching: find.byType(Image));
+      return (t.widget<Image>(imagen).image as MemoryImage).bytes;
+    }
+
+    final antes = bytes();
+    volver(t);
+    await t.pumpAndSettle();
+    expect(identical(bytes(), antes), isTrue);
+  });
 
   // El borde de la lista queda fuera de las celdas, incluso al cambiar el teclado.
   Offset fondo(WidgetTester t) => t.getRect(clave('fila_lista')).centerLeft + const Offset(2, 0);
@@ -185,6 +254,33 @@ void main() {
     expect(aperturas(), isEmpty);
   });
 
+  for (final (nombre, opcion, metodo, lanza) in [
+    ('abrirApp lanza PlatformException', 'app', 'abrirContextApp', true),
+    ('abrirApp devuelve false', 'app', 'abrirContextApp', false),
+    ('elegirInicio lanza PlatformException', 'inicio', 'elegirInicio', true),
+  ]) {
+    testWidgets('$nombre muestra el aviso y conserva el inicio', (t) async {
+      await montar(t);
+      await pedir(t);
+      await confirmar(t, '1234');
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(const MethodChannel(LauncherNativo.nombreCanal),
+          (call) async {
+        acciones.add(call.method);
+        if (lanza) throw PlatformException(code: 'fallo');
+        return false;
+      });
+      await t.ensureVisible(clave('ajuste_$opcion'));
+      await t.tap(clave('ajuste_$opcion'));
+      await t.pumpAndSettle();
+      expect(aperturas(), [metodo]);
+      expect(t.takeException(), isNull);
+      expect(find.widgetWithText(SnackBar, 'No se pudo abrir.'), findsOneWidget);
+      expect(clave('ajuste_$opcion'), findsNothing);
+      expect(clave('inicio_launcher'), findsOneWidget);
+    });
+  }
+
   testWidgets('Sin abrirApp, elegirInicio por sí solo no ofrece abrir ContextApp', (t) async {
     await montar(t, conApp: false);
     await pedir(t);
@@ -199,12 +295,7 @@ void main() {
     await pedir(t);
     await confirmar(t, '1234');
     await t.ensureVisible(clave('ajuste_app'));
-    for (final estado in [
-      AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused,
-      AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed,
-    ]) {
-      t.binding.handleAppLifecycleStateChanged(estado);
-    }
+    volver(t);
     await t.pumpAndSettle();
     expect(clave('abrir_cajon'), findsOneWidget);
     expect(clave('ajuste_app'), findsNothing);
@@ -216,6 +307,7 @@ void main() {
     await t.pumpAndSettle();
     expect(clave('ajuste_app'), findsNothing);
     expect(aperturas(), ['abrirContextApp']);
+    expect(find.text('No se pudo abrir.'), findsNothing);
   });
 
   testWidgets('El launcher real manda cada opción a su orden de Android', (t) async {

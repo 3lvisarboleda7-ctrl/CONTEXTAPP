@@ -1793,7 +1793,10 @@ void main() {
           home: LauncherPantalla(
             launcher: Launcher(base: base),
             pin: pin,
-            abrirApp: () async => vecesApp++,
+            abrirApp: () async {
+              vecesApp++;
+              return true;
+            },
           ),
         ),
       );

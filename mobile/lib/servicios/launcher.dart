@@ -1,6 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, listEquals;
 
 import '../datos/local/base_local.dart';
 import '../datos/nativo/launcher_nativo.dart';
@@ -59,6 +60,12 @@ class Launcher {
   /// Las de la última lista: el motor las usa también para las apps anteriores de la sesión.
   Map<String, String> _categorias = const {};
   Set<String> _paquetesCriticos = const {};
+  Map<String, Uint8List> _iconos = const {};
+
+  Uint8List _icono(String paquete, Uint8List nuevo) {
+    final anterior = _iconos[paquete];
+    return anterior != null && listEquals(anterior, nuevo) ? anterior : nuevo;
+  }
 
   /// Todas por nombre, en el orden en que las da Android, sin separar las
   /// críticas: quien tenga el celular en la mano no debe poder saber cuáles son.
@@ -78,12 +85,13 @@ class Launcher {
         AppDelLauncher(
           paquete: a.paquete,
           nombre: a.nombre,
-          icono: a.icono,
+          icono: _icono(a.paquete, a.icono),
           critica: _esCritica(catalogo, a.paquete),
           // Misma regla que la captura: el catálogo, o la categoría de Android.
           categoria: catalogo.apps[a.paquete]?.categoria ?? categoriaDesdeAndroid(a.categoriaAndroid),
         ),
     ];
+    _iconos = {for (final app in apps) app.paquete: app.icono};
     // Con todo el catálogo: una app anterior de la sesión puede no estar en el
     // cajón (sin ícono o instalada después) y la captura la resolvería igual.
     _categorias = {

@@ -17,15 +17,19 @@ import pe.uni.contextapp.canal.AppsLanzables
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
+/** Una orden que abre una app; [paquete] es nulo si Dart no mandó cuál («abrir» sin argumento). */
+internal data class Apertura(val paquete: String?)
+
 /**
  * El paquete que abre cada orden de Dart: el que se tocó o, con
  * `abrirContextApp`, la app misma, que no está en el cajón porque muestra las
- * críticas (se abre desde Ajustes, con el PIN). Nulo si la orden no abre nada.
+ * críticas (se abre desde Ajustes, con el PIN). Nulo si la orden no abre nada:
+ * `atender` pregunta aquí primero, así que una orden de abrir no puede quedar sin atender.
  */
-internal fun paqueteParaAbrir(metodo: String, argumento: String?, propio: String): String? =
+internal fun paqueteParaAbrir(metodo: String, argumento: String?, propio: String): Apertura? =
     when (metodo) {
-        "abrir" -> argumento
-        "abrirContextApp" -> propio
+        "abrir" -> Apertura(argumento)
+        "abrirContextApp" -> Apertura(propio)
         else -> null
     }
 
@@ -61,16 +65,21 @@ class LauncherChannel(private val activity: Activity, messenger: BinaryMessenger
     }
 
     private fun atender(llamada: MethodCall, resultado: MethodChannel.Result) {
-        when (llamada.method) {
-            "abrir", "abrirContextApp" -> {
-                val paquete = paqueteParaAbrir(
-                    llamada.method, llamada.argument<String>("paquete"), activity.packageName,
-                )!!
-                val intent = activity.packageManager.getLaunchIntentForPackage(paquete)
-                resultado.success(
-                    abrirSiHay(intent) { activity.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
-                )
+        val apertura = paqueteParaAbrir(
+            llamada.method, llamada.argument<String>("paquete"), activity.packageName,
+        )
+        if (apertura != null) {
+            val paquete = apertura.paquete
+            if (paquete == null) {
+                return resultado.error("sin_paquete", "Falta el paquete que se quiere abrir.", null)
             }
+            val intent = activity.packageManager.getLaunchIntentForPackage(paquete)
+            resultado.success(abrirSiHay(intent) {
+                activity.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            })
+            return
+        }
+        when (llamada.method) {
             // La salida de emergencia: volver a la pantalla de inicio de siempre.
             "elegirInicio" -> {
                 activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
@@ -102,9 +111,14 @@ class LauncherChannel(private val activity: Activity, messenger: BinaryMessenger
             "apps" -> hilo.execute {
                 try {
                     val pm = activity.packageManager
-                    val apps = AppsLanzables.listar(activity).map {
+                    val lanzables = AppsLanzables.listar(activity)
+                    cacheIconos.conservarSolo(lanzables.map { it.getValue("paquete") }.toSet())
+                    val apps = lanzables.map {
                         val paquete = it.getValue("paquete")
-                        it + mapOf("icono" to icono(pm.getApplicationIcon(paquete)), "categoriaAndroid" to categoriaAndroid(paquete))
+                        it + mapOf(
+                            "icono" to iconoDelPaquete(pm, paquete),
+                            "categoriaAndroid" to categoriaAndroid(paquete),
+                        )
                     }
                     principal.post { resultado.success(apps) }
                 } catch (e: Exception) {
@@ -123,6 +137,16 @@ class LauncherChannel(private val activity: Activity, messenger: BinaryMessenger
         ApplicationInfo.CATEGORY_UNDEFINED
     }
 
+    @Suppress("DEPRECATION")
+    private fun iconoDelPaquete(pm: PackageManager, paquete: String): ByteArray {
+        val version = try {
+            pm.getPackageInfo(paquete, 0).lastUpdateTime
+        } catch (_: Exception) {
+            return icono(pm.getApplicationIcon(paquete))
+        }
+        return cacheIconos.obtener(paquete, version) { icono(pm.getApplicationIcon(paquete)) }
+    }
+
     /** PNG de [LADO_ICONO] px: Flutter no sabe dibujar un Drawable. */
     private fun icono(dibujo: android.graphics.drawable.Drawable): ByteArray {
         val mapa = Bitmap.createBitmap(LADO_ICONO, LADO_ICONO, Bitmap.Config.ARGB_8888)
@@ -135,6 +159,7 @@ class LauncherChannel(private val activity: Activity, messenger: BinaryMessenger
     }
 
     companion object {
+        private val cacheIconos = CacheIconos<ByteArray>()
         const val NOMBRE = "pe.uni.contextapp/launcher"
         private const val LADO_ICONO = 144
     }
