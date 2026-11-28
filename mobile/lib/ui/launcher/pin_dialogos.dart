@@ -4,14 +4,13 @@ import 'package:flutter/services.dart';
 import '../../servicios/pin_launcher.dart';
 import '../comun/tema.dart';
 
-/// Pide el PIN del launcher. Verdadero solo si fue correcto; Cancelar o
-/// Atrás devuelven falso.
-///
 /// El launcher cierra los cuadros al volver al inicio. Uno que estaba esperando
 /// a la base sigue montado mientras se va: no se cierra de nuevo, porque se
 /// llevaría la pantalla de inicio.
 bool _alFrente(BuildContext context) => ModalRoute.of(context)?.isCurrent ?? false;
 
+/// Pide el PIN del launcher. Verdadero solo si fue correcto; Cancelar o
+/// Atrás devuelven falso.
 ///
 /// [explicacion] dice por qué se pide (PLAN §10, «Explicación»): que el
 /// dueño entienda que no es un fallo, sino que el uso no se pareció al suyo.

@@ -171,11 +171,11 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [x] Cubrir la exclusión del paquete propio, el enrutado de aperturas y el aviso al fallar una acción de Ajustes. Pruebas en `AppsLanzablesTest.kt`, `AbrirDesdeLauncherTest.kt` y `launcher_ajustes_test.dart` (#193, 27/11, Elvis).
 - [x] Que el launcher no delate las críticas ni el estado de la protección (26/11): sin secciones, sin avisos a la vista y Ajustes detrás del PIN (`mobile/README.md`, «Estado al 26/11»).
 - [ ] Lo que dejó el probador en el launcher confiable (5.ª pasada, 26/11: 52 de 56 mutaciones, 0 fallos), sin urgencia para la demostración:
-  - Pruebas que faltan: con solo `inactive` (la cortina, sin volver) el PIN a medio escribir sigue abierto; al volver se cierran **todos** los cuadros (también el primer PIN, que no se deja cerrar con Atrás); un envío del PIN verifica una sola vez y «Continuar» queda desactivado mientras verifica.
+  - [x] Pruebas del PIN: se conserva al quedar inactivo, se limpia al volver (también el primero) y se verifica una sola vez mientras «Continuar» está desactivado (28/11, Elvis).
   - Si `tienePin()` falla al volver, la excepción queda suelta y «Crea tu PIN» no reaparece hasta la vuelta siguiente (al arrancar ya pasaba en `main`).
   - [x] Un doble toque en una crítica registra una evaluación y pide el PIN una sola vez (28/11, Elvis).
   - Cancelar o volver mientras se guarda un PIN nuevo deja el PIN cambiado (se tocó Guardar), aunque el cuadro devuelva falso.
-  - En `pin_dialogos.dart`, `_alFrente` quedó en medio del comentario de `pedirPin`: moverlo.
+  - [x] En `pin_dialogos.dart`, separar el comentario de `_alFrente` del de `pedirPin` (28/11, Elvis).
 - [ ] **Demostración del launcher, martes 01/12.** El día de sombra lo cuenta el celular desde la primera crítica evaluada con el modelo del dueño, y se activa tras un día con 5 evaluaciones o más y 10 % o menos de PIN: el launcher tiene que estar en uso con el modelo publicado **a más tardar el lunes 30/11**, mejor desde el sábado. Plan B: «Pruebas: forzar nivel» en Ajustes, que actúa también en sombra.
 - [x] Prueba que falta en `test_pipeline` (probador, 25/11): dos AUC de críticas que se separan en un solo medio par, con `n_otros` mucho mayor que `n_dueno` (sin el `* 2` de `_doble_u`, o con `n_dueno * n_dueno`, hoy todo pasa). No cambia ninguna elección real. (27/11, Codex)
 - [x] Actualizar el sustento de decisiones al plan 2.4 (#169), con división por fechas de Lima, validez vigente y original, y cortes del 25/11, 27/11 y 03/12. PDF regenerado y texto comprobado (27/11, Codex).
