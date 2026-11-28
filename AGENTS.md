@@ -117,7 +117,7 @@ Ruta <crítica / no crítica>. No corrijas nada: entrega la tabla y RESULTADO.
 
 | # | Rama o archivo | Estado | Qué falta |
 |---|---|---|---|
-| 1 | `elvis/onnx-r8` | Fusionada en #191. El CI comprueba ONNX Runtime en la APK de release | Confirmar O3 en el celular con la APK Dev (sección 8) |
+| 1 | `elvis/onnx-r8` | Fusionada en #191. El CI comprueba ONNX Runtime en la APK de release | Verificado en el Xiaomi con Dev 137 el 27/11 (HALLAZGOS O3) |
 | 2 | ML, reporte y sustento | Fusionados #194 (pruebas y fechas), #195 (meta de validez) y #196 (sustento del plan 2.4) | Completado |
 | 3 | `elvis/launcher-robusto` | Fusionada en #193. Incluye caché de íconos, enrutado de aperturas y aviso de error en Ajustes | Medir en el celular cuánto tarda el cajón al volver al inicio |
 | 4 | Demo del launcher, **martes 01/12** | Ver la sección 8 | — |
