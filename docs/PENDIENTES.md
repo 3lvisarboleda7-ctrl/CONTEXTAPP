@@ -171,9 +171,9 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [x] Cubrir la exclusión del paquete propio, el enrutado de aperturas y el aviso al fallar una acción de Ajustes. Pruebas en `AppsLanzablesTest.kt`, `AbrirDesdeLauncherTest.kt` y `launcher_ajustes_test.dart` (#193, 27/11, Elvis).
 - [x] Que el launcher no delate las críticas ni el estado de la protección (26/11): sin secciones, sin avisos a la vista y Ajustes detrás del PIN (`mobile/README.md`, «Estado al 26/11»).
 - [ ] Lo que dejó el probador en el launcher confiable (5.ª pasada, 26/11: 52 de 56 mutaciones, 0 fallos), sin urgencia para la demostración:
-  - Pruebas que faltan: con solo `inactive` (la cortina, sin volver) el PIN a medio escribir sigue abierto; al volver se cierran **todos** los cuadros (también el primer PIN, que no se deja cerrar con Atrás, y dos PIN abiertos por un doble toque); un envío del PIN verifica una sola vez y «Continuar» queda desactivado mientras verifica.
+  - Pruebas que faltan: con solo `inactive` (la cortina, sin volver) el PIN a medio escribir sigue abierto; al volver se cierran **todos** los cuadros (también el primer PIN, que no se deja cerrar con Atrás); un envío del PIN verifica una sola vez y «Continuar» queda desactivado mientras verifica.
   - Si `tienePin()` falla al volver, la excepción queda suelta y «Crea tu PIN» no reaparece hasta la vuelta siguiente (al arrancar ya pasaba en `main`).
-  - Un doble toque en una crítica con nivel medio abre dos cuadros de PIN y cuenta dos evaluaciones (ya pasaba en `main`).
+  - [x] Un doble toque en una crítica registra una evaluación y pide el PIN una sola vez (28/11, Elvis).
   - Cancelar o volver mientras se guarda un PIN nuevo deja el PIN cambiado (se tocó Guardar), aunque el cuadro devuelva falso.
   - En `pin_dialogos.dart`, `_alFrente` quedó en medio del comentario de `pedirPin`: moverlo.
 - [ ] **Demostración del launcher, martes 01/12.** El día de sombra lo cuenta el celular desde la primera crítica evaluada con el modelo del dueño, y se activa tras un día con 5 evaluaciones o más y 10 % o menos de PIN: el launcher tiene que estar en uso con el modelo publicado **a más tardar el lunes 30/11**, mejor desde el sábado. Plan B: «Pruebas: forzar nivel» en Ajustes, que actúa también en sombra.
