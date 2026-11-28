@@ -25,6 +25,10 @@ import 'falsos.dart';
 void main() {
   testWidgets('del login a la pantalla de estado', (tester) => _flujo(tester));
 
+  testWidgets('Estado identifica la APK de recolección instalada', (tester) async {
+    await _flujo(tester, entorno: Entorno.recoleccion);
+  });
+
   testWidgets('si el servidor no responde, la pantalla de estado no lo espera', (tester) async {
     await _flujo(tester, servidorColgado: true);
   });
@@ -38,6 +42,7 @@ Future<void> _flujo(
   WidgetTester tester, {
   bool servidorColgado = false,
   bool reabrirSinRed = false,
+  Entorno entorno = Entorno.dev,
 }) async {
   {
     tester.view.physicalSize = const Size(1080, 4000);
@@ -74,7 +79,7 @@ Future<void> _flujo(
         onboarding: Onboarding(
           participantes: participantes,
           captura: CapturaNativa(),
-          entorno: Entorno.dev,
+          entorno: entorno,
           base: base,
         ),
         sincronizador: Sincronizador(
@@ -82,7 +87,7 @@ Future<void> _flujo(
           captura: CapturaNativa(),
           publicador: PublicadorEventos(base: base, enviar: (_) async {}),
           descargarCatalogo: () async => const Catalogo(apps: {}),
-          entorno: Entorno.dev,
+          entorno: entorno,
           modeloDueno: null,
         ),
         privacidad: Privacidad(participantes: participantes, captura: CapturaNativa(), base: base),
@@ -113,6 +118,13 @@ Future<void> _flujo(
     // Sin consentimiento de perfil y con el permiso concedido: directo al estado.
     expect(participantes.vigentes.keys, [TipoConsentimiento.usoApps]);
     expect(find.text('Participante P01'), findsOneWidget);
+    expect(appBuildName, isNotNull);
+    expect(appBuildNumber, isNotNull);
+    final esperado = entorno == Entorno.dev
+        ? 'Dev · Versión $appBuildName-dev'
+        : 'Recolección · Versión $appBuildName';
+    final version = find.text('$esperado · Compilación $appBuildNumber');
+    expect(version, findsOneWidget);
     expect(find.text('Todo en verde'), findsOneWidget);
     expect(
       find.byKey(const Key('recoleccion_ultimo_dia')),
@@ -130,6 +142,7 @@ Future<void> _flujo(
       expect(find.textContaining('Sin conexión'), findsNothing);
       expect(find.text('Todo en verde'), findsOneWidget);
       expect(find.text('Participante …'), findsOneWidget, reason: 'el código lo da el servidor');
+      expect(version, findsOneWidget);
 
       // Vuelve la señal y desliza para actualizar: aparece su código.
       participantes.sinRed = false;

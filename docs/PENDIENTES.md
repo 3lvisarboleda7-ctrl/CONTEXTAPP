@@ -247,6 +247,9 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 
 ## Steven
 
+- [x] Mostrar en Estado el canal, la versión y la compilación instalada para comprobar
+  manualmente la actualización en cada celular, incluso sin conexión (27/11, Elvis).
+
 - [x] Revisar `mobile/` de #97. Sin nada urgente. Se corrigió en `main` que la pantalla de estado y el inicio esperaban la respuesta del servidor sin límite: sale con la próxima APK, no antes.
 - [x] Probar los simulacros en dev con un celular (#42): Elvis, 25/11, P05. Inicio y fin llegaron, y lo usado dentro salió con `origen: simulacro`. Falta ver el rechazo fuera de fecha con el aviso nuevo.
 - [ ] Pasos de Samsung y Huawei en la guía, y los 8 paquetes del catálogo por ADB (#40). **Antes del 16/11**: después ya no sirven para esta recolección.
