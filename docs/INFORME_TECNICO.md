@@ -2,7 +2,7 @@
 
 **BORRADOR EDITABLE** · 08/11/2026 · Responsable: Elvis (con Steven y Juan en sus secciones)
 
-> **Para el equipo.** Es el entregable de S11 (PLAN §13.2), adelantado a S7 porque la arquitectura ya no cambia. Reemplaza al `ARQUITECTURA.md` que figuraba como pendiente en el índice. Describe **cómo está hecho y por qué**; el detalle vivo sigue en los README de cada carpeta y en el código, así que aquí se resume y se enlaza, no se copia. Lo marcado **[PENDIENTE]** se completa con los datos o las pruebas finales.
+> **Para el equipo.** Es el entregable del 06/12 (PLAN §13.4). El borrador de arquitectura se adelantó a S7. Reemplaza al `ARQUITECTURA.md` que figuraba como pendiente en el índice. Describe **cómo está hecho y por qué**; el detalle vivo sigue en los README de cada carpeta y en el código, así que aquí se resume y se enlaza, no se copia. Lo marcado **[PENDIENTE]** se completa con los datos o las pruebas finales.
 
 ## 1. Qué es
 
@@ -77,7 +77,9 @@ Celular ◀── ONNX + umbrales ── Supabase Storage (bucket privado `model
 - **Coordenadas a 4 decimales**, reducidas a 3 el 31/12 en Supabase y en la PC (`ingesta_svc.reduccion`, ADR 0004).
 - **Derechos del participante:** copia de sus datos, retiro con borrado en todas las bases y quitar un tipo de dato.
 - **Permisos de la APK congelados** desde el 13/10 (`permisos.yml`).
-- [PENDIENTE: resumen de las auditorías del 04/11 y del 06/11, y riesgos aceptados (HALLAZGOS).]
+- **Auditoría del 04/11.** Se revisaron el aislamiento entre cuentas, los permisos en la PC, el retiro, la copia del historial y los simulacros. Se restringió el acceso a archivos de configuración y respaldos. Las correcciones de retiro y copia se comprobaron de punta a punta, y las de simulacros se verificaron en dev y con mutaciones. [Hallazgos S1, S2, S3a y S6](HALLAZGOS.md#resueltos).
+- **Auditoría del 06/11.** Se detectó que un consumidor cancelado podía dejar la ingesta detenida con el contenedor sano. El servicio termina ante esa cancelación para que Docker lo reinicie. Se verificó la recuperación con dos pruebas de integración y se conciliaron los conteos entre el outbox y la PC. También se probaron con mutaciones el corte de captura y la exclusión de datos fuera del período en el entrenamiento. [O1 y registro](HALLAZGOS.md#registro).
+- **Riesgos aceptados.** Revocar un permiso detiene la captura de ese tipo y conserva lo anterior. El retiro activa el borrado. La publicación sigue el flujo por PR y depende de la disciplina del equipo. Tras un reinicio de la PC, la ingesta y el respaldo requieren iniciar la sesión de operación. El outbox retiene los eventos hasta que se confirme la copia local. [Riesgos S5, S7 y S8](HALLAZGOS.md#riesgos-aceptados).
 
 ## 5. Calidad de datos
 

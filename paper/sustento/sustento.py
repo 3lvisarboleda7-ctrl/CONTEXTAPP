@@ -391,11 +391,19 @@ def armar(doc: Doc, docente: str, hoy: dt.date) -> None:
     # --------------------------------------------------------------- evaluación
     doc.h1("Protocolo de evaluación")
     doc.p(
-        "<b>División temporal por participante.</b> De sus 30 días, 16 entrenan, 7 fijan los umbrales y 7 "
-        "prueban, nunca al azar. Fridman et al. (2017) usan el mismo esquema: 60 % para entrenar, 20 % para "
-        "caracterizar y 20 % para probar, en orden de tiempo. Dieciséis días alcanzan: Kayacık et al. (2014) "
-        "midieron que el perfil de un usuario se estabiliza entre 1 y 14 días, la mayoría en unos 9, y "
-        "Mahbub y Chellappa (2016) vieron que el error baja al pasar de 1 a 4 semanas.")
+        "<b>División temporal por calendario.</b> El plan 2.4 (#169) usa las mismas fechas de Lima para "
+        "todos. Se entrena hasta el 16/11, se valida y se fijan los umbrales del 17 al 23/11, y se prueba "
+        "desde el 24/11 hasta el último día autorizado de cada participante (día 30 o tope del 02/12). "
+        "Las fechas comunes conservan días de prueba para quienes empezaron tarde. Fridman et al. (2017) "
+        "también separan entrenamiento, caracterización y prueba en orden temporal. Los perfiles pueden "
+        "necesitar entre 1 y 14 días para estabilizarse (Kayacık et al., 2014), así que se informa por "
+        "separado a quienes entrenan con 6 o 7 días.")
+    doc.p(
+        "<b>Participantes válidos.</b> La regla vigente exige al menos 20 días con datos y cobertura de "
+        "al menos 70 % de las ventanas de 15 minutos entre el día 1 y el último día autorizado. En "
+        "un corte preliminar se cuentan las ventanas hasta el día anterior al corte. Se informa aparte "
+        "cuántos cumplen la regla original: al menos 28 días con datos y 70 % de las ventanas de 30 días "
+        "(PLAN §6.1 y §9.5).")
     doc.p(
         "<b>Umbrales del dueño.</b> Se fijan con sus propios puntajes de validación: debajo del percentil 95, "
         "uso normal; entre 95 y 99, PIN; sobre 99, apps críticas ocultas. Así se acepta al dueño en cerca del "
@@ -443,8 +451,8 @@ def armar(doc: Doc, docente: str, hoy: dt.date) -> None:
         "dependencias, se ejecuta completo desde cero antes de entregarse y separa los datos del código. Los "
         "notebooks importan el código de <i>contextapp_ml</i> en vez de copiarlo, para mostrar exactamente lo "
         "que se evalúa. Los datos siguen fuera de git y las salidas guardadas son agregados por código "
-        "<i>Pxx</i>. Con los datos de hoy, los resultados son preliminares; los definitivos salen al congelar "
-        "las tandas, el 3 y el 7 de diciembre de 2026.")
+        "<i>Pxx</i>. El plan 2.4 prevé dos cortes preliminares, el 25 y el 27 de noviembre, y un corte "
+        "definitivo para todos el 3 de diciembre de 2026, tras el cierre de la recolección el 02/12.")
 
     # --------------------------------------------------------------- launcher y APK
     doc.h1("Decisión en el celular y efecto en la APK")
@@ -501,7 +509,8 @@ def armar(doc: Doc, docente: str, hoy: dt.date) -> None:
           "Stragapede et al. (2022)"],
          ["¿Por qué no dividen al azar?", "El orden temporal evita usar el futuro para predecir el pasado",
           "Fridman et al. (2017)"],
-         ["¿Bastan 16 días?", "El perfil se estabiliza en unos 9 días", "Kayacık et al. (2014)"],
+         ["¿Por qué fechas comunes?", "Con el cierre del 02/12 conservan un tramo de prueba para quienes "
+          "empezaron tarde. Se informa por separado el entrenamiento corto", "PLAN §6.2 y §9.5 (#169)"],
          ["¿Qué AUC es bueno?", "En condiciones reales, de 0,58 a 0,66 es el estado del arte",
           "Stragapede et al. (2022)"],
          ["¿Por qué gráficas por participante?", "El promedio oculta errores sistemáticos",
