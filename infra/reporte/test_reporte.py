@@ -66,6 +66,39 @@ def test_main_pasa_dias_de_validez_e_hitos(tmp_path, monkeypatch):
     assert {rp.pa.TOPE, rp.pa.SIMULACROS} <= hitos
 
 
+def test_la_meta_del_reporte_usa_la_regla_vigente(tmp_path, monkeypatch):
+    D = escenario("difieren")
+    valido = next(q for q in D["participantes"] if q["codigo"] == "P01")
+    cobertura = [r for r in D["cobertura"] if r["codigo"] == "P01"]
+    # Cada copia cumple la regla vigente y queda por debajo de los 28 días de la original.
+    for numero in range(4, 21):
+        codigo = f"P{numero:02d}"
+        D["participantes"].append(dict(valido, codigo=codigo))
+        D["cobertura"].extend(dict(r, codigo=codigo) for r in cobertura)
+
+    datos = tmp_path / "datos.json"
+    datos.write_text(json.dumps(D), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["reporte", str(datos), str(RAIZ),
+                                     str(tmp_path / "reporte.pdf")])
+    monkeypatch.setattr(rp, "g", Mock())
+    doc = Mock(ntab=0, nfig=0)
+    monkeypatch.setattr(rp, "Doc", Mock(return_value=doc))
+
+    class CriteriosCapturados(Exception):
+        pass
+
+    def capturar_criterios(titulo, filas, *args):
+        if titulo == "Criterios de éxito medibles y su estado actual":
+            fila = next(fila for fila in filas if fila[0] == "Participantes válidos")
+            assert fila == ["Participantes válidos", "≥ 18", "18", "Cumple"]
+            raise CriteriosCapturados
+
+    doc.tabla.side_effect = capturar_criterios
+    with pytest.raises(CriteriosCapturados):
+        rp.main()
+    doc.p.assert_any_call(rp.texto_validez(18, 0))
+
+
 def km(v: float) -> str:
     return f"{rp.num(v)} km"
 
