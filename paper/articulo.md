@@ -2,7 +2,7 @@
 
 **BORRADOR EDITABLE** · Elvis Arboleda, Steven Cadillo, Juan Medina · FIIS–UNI · noviembre de 2026
 
-> **Para el equipo.** Este borrador sigue el cronograma del artículo en PLAN §13.2: esqueleto e introducción en S6, métodos en S7, resultados preliminares en S8 y S9, borrador completo en S10. Lo marcado **[PENDIENTE]** espera los datos congelados (03/12, 07/12 y 16/12). **No escribir ningún resultado hasta que exista**, y reportar H1 sea positiva o no (ADR 0003). Las cifras de los métodos están en PLAN §9 y en HALLAZGOS; si algo cambia allí, cambiarlo aquí también.
+> **Para el equipo.** El cronograma de PLAN §13.4 fija dos cortes preliminares (25/11 y 27/11), un corte definitivo (03/12) y el borrador completo para el 06/12. Lo marcado **[PENDIENTE]** se completa con la evidencia correspondiente. Reportar H1 sea positiva o no (ADR 0003). Las cifras de los métodos están en PLAN §9 y en HALLAZGOS, y se actualizan aquí cuando esas fuentes cambian.
 
 ## Resumen
 
@@ -18,7 +18,7 @@ La autenticación continua basada en comportamiento propone esa segunda capa (Po
 
 Este trabajo pregunta si un modelo que correlaciona **ubicación, tiempo y aplicación** puede distinguir el uso del dueño del uso de otra persona con tasas de error aceptables para proteger las aplicaciones críticas, y lo evalúa:
 
-- con datos de campo de [PENDIENTE: n] participantes en Lima, durante 30 días cada uno;
+- con datos de campo de [PENDIENTE: n] participantes en Lima, durante un máximo de 30 días por persona, con cierre el 02/12;
 - con simulacros de uso ajeno controlados, además de impostores cruzados;
 - con el modelo ejecutándose en el propio celular.
 
@@ -58,7 +58,7 @@ Este trabajo pregunta si un modelo que correlaciona **ubicación, tiempo y aplic
 
 ### 3.2 Captura
 
-Una aplicación Android (Flutter con captura nativa en Kotlin) registró en segundo plano, durante **30 días desde el primer envío de cada participante** (tope: 15/12/2026), lo siguiente:
+Una aplicación Android (Flutter con captura nativa en Kotlin) registró en segundo plano, desde el primer envío de cada participante **hasta su día 30 o el cierre del 02/12/2026**, lo siguiente:
 
 - **las aperturas de aplicaciones**, con `UsageStatsManager`;
 - **los desbloqueos y bloqueos**, que definen la sesión;
@@ -70,7 +70,7 @@ El nombre de la app solo se guardó si estaba en un catálogo público; el resto
 
 **Validez:**
 - Un participante fue válido con ≥ 20 días con datos y ≥ 70 % de las ventanas de 15 min entre su día 1 y su último día autorizado (el 30 o el 02/12). La regla original, 28 días y 70 % de 30, se informa aparte: al adelantarse el cierre al 02/12, solo la podía cumplir quien empezó hasta el 05/11. La ventana se cuenta por la hora del evento, no por la de llegada al servidor (§5).
-- Los datos se congelaron en tres cortes: el 25/11 y el 27/11, preliminares, y el 03/12, el definitivo.
+- El protocolo fija tres cortes: el 25/11 y el 27/11, preliminares, y el 03/12, el definitivo.
 
 ### 3.3 Variables
 
@@ -102,7 +102,7 @@ Un modelo por participante, con tres grupos de variables (T, LT, LTM).
 
 ### 3.5 Protocolo de evaluación
 
-- **División temporal por fechas, iguales para todos:** hasta el 16/11 para entrenar, del 17 al 23/11 para validar y fijar umbrales, y del 24/11 al 02/12 para probar. Nunca aleatoria.
+- **División temporal por fechas, iguales para todos:** hasta el 16/11 para entrenar, del 17 al 23/11 para validar y fijar umbrales, y desde el 24/11 hasta el último día autorizado de cada participante para probar (tope del 02/12). Nunca aleatoria.
 - **Umbrales por participante:** el percentil 95 (pedir PIN) y el 99 (ocultar) de los puntajes del dueño en validación. Así el FRR queda controlado por diseño.
 - **Tres conjuntos de prueba, reportados por separado:**
   - *impostores cruzados*: otros participantes en los mismos días, sin las categorías que el dueño nunca usa;
