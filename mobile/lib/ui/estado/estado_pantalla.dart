@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show appBuildName, appBuildNumber;
 
 import '../../core/entorno.dart';
 import '../../datos/nativo/captura_nativa.dart';
@@ -215,6 +216,9 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) {
+    final esDev = widget.entorno == Entorno.dev;
+    // Android añade este sufijo al versionName del flavor dev.
+    final version = esDev ? '$appBuildName-dev' : appBuildName;
     return FutureBuilder(
       future: _lectura,
       builder: (context, s) {
@@ -250,6 +254,12 @@ class _EstadoPantallaState extends State<EstadoPantalla> with WidgetsBindingObse
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Text(
+                        '${esDev ? 'Dev' : 'Recolección'} · '
+                        'Versión $version · Compilación $appBuildNumber',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 12),
                       if (_enviando) const LinearProgressIndicator(),
                       if (_recoleccion case final r?) ...[
                         _AvisoRecoleccion(r),
