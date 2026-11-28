@@ -48,6 +48,10 @@ powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 estado    # chequeo,
 | `apagar` | Respalda si hace falta y hace `stop` de todo: conserva datos y colas, y Postgres no arranca en recuperación la próxima vez |
 | `estado` | Contenedores, colas, DLQ, pendientes en Supabase, último guardado en la PC, conteos comparados, **quién quedó sin sesión** y edad del último respaldo |
 
+En el arranque del 28/11, pasaron 44 s entre la lectura de 1 063 pendientes en el outbox
+y la primera en cero. La primera lectura con ambas colas en cero llegó 7 min 20 s después.
+El tiempo total observado entre lecturas fue de 8 min 4 s. [Registro de la medición](../docs/HALLAZGOS.md#registro)
+
 `prender` y `estado` avisan, con su código y desde cuándo, a los participantes en recolección que se quedaron sin sesión: Supabase revocó todos sus tokens (S16 en [HALLAZGOS](../docs/HALLAZGOS.md)) y su celular captura sin enviar. Mira solo la sesión más reciente de cada uno (una vieja abandonada puede conservar tokens sin revocar). Solo lee Supabase real; no cuenta a quien se retiró, a quien terminó sus 30 días ni a quien nunca inició sesión. La consulta se prueba con `bash infra/test_sesiones_caidas.sh`, en un Postgres desechable con participantes inventados (necesita Docker), a mano y en el CI (`infra.yml`).
 
 `-ExecutionPolicy Bypass` hace falta porque Windows no deja correr scripts sin firmar por defecto. El archivo va en UTF-8 **con BOM**: sin él, PowerShell 5.1 rompe las tildes.
