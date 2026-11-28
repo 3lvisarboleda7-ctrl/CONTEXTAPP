@@ -23,6 +23,7 @@ import 'package:contextapp/servicios/proteccion.dart';
 import 'package:contextapp/servicios/registro_riesgo.dart';
 import 'package:contextapp/servicios/simulacros.dart';
 import 'package:contextapp/servicios/sincronizador.dart';
+import 'package:contextapp/ui/comun/tema.dart';
 import 'package:contextapp/ui/launcher/launcher_pantalla.dart';
 import 'package:contextapp/ui/launcher/pin_dialogos.dart' show tituloPrimerPin;
 import 'package:contextapp/ui/launcher/reloj_launcher.dart';
@@ -1749,6 +1750,130 @@ void main() {
       expect(find.text(tituloPrimerPin), findsOneWidget);
     });
 
+    Future<void> mostrarConLecturaDePin(WidgetTester tester, PinLauncher lector) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: temaContextApp(),
+          home: LauncherPantalla(launcher: Launcher(base: base), pin: lector),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('la lectura del PIN al iniciar se puede reintentar hasta que responda', (
+      tester,
+    ) async {
+      final lector = _PinConErrorDeLectura(base: base);
+      await mostrarConLecturaDePin(tester, lector);
+      final reintentar = find.byKey(const Key('pin_reintentar_lectura'));
+      expect(reintentar, findsOneWidget);
+      expect(find.text(tituloPrimerPin), findsNothing);
+      expect(lector.lecturas, 1);
+      expect(tester.takeException(), isNull);
+      final semantica = tester.ensureSemantics();
+      try {
+        await tester.pump();
+        expect(find.bySemanticsLabel('Dismiss'), findsNothing);
+      } finally {
+        semantica.dispose();
+      }
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(reintentar, findsOneWidget);
+      expect(lector.lecturas, 1);
+
+      final enviar = tester.widget<FilledButton>(reintentar).onPressed!;
+      enviar();
+      enviar();
+      await tester.pumpAndSettle();
+      expect(reintentar, findsOneWidget);
+      expect(lector.lecturas, 2);
+
+      lector.falla = false;
+      await tester.tap(reintentar);
+      await tester.pumpAndSettle();
+      expect(lector.lecturas, 3);
+      expect(reintentar, findsNothing);
+      expect(find.text(tituloPrimerPin, skipOffstage: false), findsOneWidget);
+      expect(find.byType(LauncherPantalla), findsOneWidget);
+    });
+
+    testWidgets('al volver se puede recuperar la lectura de un PIN ya guardado', (tester) async {
+      final lector = _PinConErrorDeLectura(base: base)..falla = false;
+      await tester.runAsync(() => lector.definir('1234'));
+      await mostrarConLecturaDePin(tester, lector);
+      lector.falla = true;
+      salirYVolver(tester);
+      await tester.pumpAndSettle();
+      final reintentar = find.byKey(const Key('pin_reintentar_lectura'));
+      expect(reintentar, findsOneWidget);
+      expect(find.text(tituloPrimerPin), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      lector.falla = false;
+      await tester.tap(reintentar);
+      await tester.pumpAndSettle();
+      expect(reintentar, findsNothing);
+      expect(find.text(tituloPrimerPin), findsNothing);
+      expect(await tester.runAsync(() => lector.verificar('1234')), isA<PinCorrecto>());
+    });
+
+    testWidgets('volver con el aviso del PIN inicia una única lectura nueva', (tester) async {
+      final lector = _PinConErrorDeLectura(base: base);
+      await mostrarConLecturaDePin(tester, lector);
+      final reintentar = find.byKey(const Key('pin_reintentar_lectura'), skipOffstage: false);
+      expect(reintentar, findsOneWidget);
+
+      salirYVolver(tester);
+      salirYVolver(tester);
+      await tester.pumpAndSettle();
+      expect(reintentar, findsOneWidget);
+      expect(lector.lecturas, 2);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('un reintento de lectura pendiente termina al desmontar el launcher', (
+      tester,
+    ) async {
+      final lector = _PinConErrorDeLectura(base: base);
+      await mostrarConLecturaDePin(tester, lector);
+      final puerta = Completer<void>();
+      lector.espera = puerta.future;
+      await tester.tap(find.byKey(const Key('pin_reintentar_lectura')));
+      await tester.pumpAndSettle();
+      expect(lector.lecturas, 2);
+
+      await tester.pumpWidget(const SizedBox());
+      puerta.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('pin_reintentar_lectura')), findsNothing);
+    });
+
+    testWidgets('Reintentar cabe con letra grande y teclado en una pantalla pequeña', (
+      tester,
+    ) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(320, 568)
+        ..padding = const FakeViewPadding(top: 24)
+        ..viewInsets = const FakeViewPadding(bottom: 330);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final lector = _PinConErrorDeLectura(base: base);
+      await mostrarConLecturaDePin(tester, lector);
+      final reintentar = find.byKey(const Key('pin_reintentar_lectura')).hitTestable();
+      expect(tester.takeException(), isNull);
+      expect(reintentar, findsOneWidget);
+      await tester.tap(reintentar);
+      await tester.pumpAndSettle();
+      expect(lector.lecturas, 2);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('sin PIN, volver mientras se comprueba al arrancar no abre dos cuadros', (tester) async {
       final puerta = Completer<void>();
       pin = _PinQueEspera(base: base, puerta: puerta.future);
@@ -2827,6 +2952,22 @@ class _PinQueEspera extends PinLauncher {
   @override
   Future<bool> tienePin() async {
     await puerta;
+    return super.tienePin();
+  }
+}
+
+class _PinConErrorDeLectura extends PinLauncher {
+  _PinConErrorDeLectura({required super.base}) : super(iteraciones: 10);
+
+  bool falla = true;
+  int lecturas = 0;
+  Future<void>? espera;
+
+  @override
+  Future<bool> tienePin() async {
+    lecturas++;
+    if (espera case final puerta?) await puerta;
+    if (falla) throw StateError('Lectura de prueba');
     return super.tienePin();
   }
 }

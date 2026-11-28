@@ -72,7 +72,7 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
   /// Falso si se salió del launcher (o se cerró) desde [vuelta].
   bool _sigue(int vuelta) => mounted && vuelta == _vuelta;
 
-  /// El cuadro del primer PIN está abierto o por abrirse: uno solo a la vez.
+  /// La comprobación del primer PIN y sus cuadros se atienden de uno en uno.
   bool _creandoPin = false;
 
   @override
@@ -119,12 +119,54 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
     if (_creandoPin) return;
     _creandoPin = true;
     try {
-      if (await widget.pin.tienePin() || !mounted) return;
-      await crearPin(context, pin: widget.pin, cancelable: false);
+      while (mounted) {
+        final tienePin = await _leerPin();
+        if (!mounted || tienePin == true) return;
+        if (tienePin == false) {
+          await crearPin(context, pin: widget.pin, cancelable: false);
+          return;
+        }
+        if (!await _reintentarLecturaPin()) return;
+      }
     } finally {
       _creandoPin = false;
     }
   }
+
+  /// Si falla la base, no sabemos si hay un PIN y no debemos ofrecer reemplazarlo.
+  Future<bool?> _leerPin() async {
+    try {
+      return await widget.pin.tienePin();
+    } catch (e) {
+      debugPrint('No se pudo comprobar el PIN (${e.runtimeType})');
+      return null;
+    }
+  }
+
+  Future<bool> _reintentarLecturaPin() async =>
+      await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            scrollable: true,
+            title: const Text('No se pudo comprobar el PIN'),
+            actions: [
+              FilledButton(
+                key: const Key('pin_reintentar_lectura'),
+                onPressed: () {
+                  if (ModalRoute.of(context)?.isCurrent == true) {
+                    Navigator.of(context).pop(true);
+                  }
+                },
+                child: const Text('Reintentar'),
+              ),
+            ],
+          ),
+        ),
+      ) ??
+      false;
 
   /// Al volver al inicio: pudo instalar o quitar apps, o marcar críticas, y el
   /// desbloqueo termina. Se cierra todo lo que quedó abierto: Ajustes ya no pide
