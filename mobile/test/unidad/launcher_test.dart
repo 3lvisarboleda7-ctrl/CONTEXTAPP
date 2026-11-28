@@ -1450,13 +1450,19 @@ void main() {
       expect(await tester.runAsync(() async => (await Proteccion(base: base).ahora()).pausa), isNull);
     });
 
-    testWidgets('un PIN escrito y sin confirmar no queda al volver al launcher', (tester) async {
+    testWidgets('un PIN sin confirmar se conserva en inactive y se borra al volver', (tester) async {
       await tester.runAsync(guardarCriticas);
       nivel = 'oculta';
       await mostrar(tester);
       await tester.longPress(find.byKey(const Key('inicio_launcher')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('pin_campo')), '1234');
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pumpAndSettle();
+      final campo = find.byKey(const Key('pin_campo'));
+      expect(tester.widget<TextField>(campo).controller!.text, '1234');
+      expect(abiertas(), isEmpty);
 
       salirYVolver(tester);
       await tester.pumpAndSettle();
@@ -1505,10 +1511,17 @@ void main() {
       await mostrar(tester, conPin: false);
       expect(find.text(tituloPrimerPin), findsOneWidget);
 
+      final nuevo = find.byKey(const Key('pin_nuevo'));
+      final repetir = find.byKey(const Key('pin_repetir'));
+      await tester.enterText(nuevo, '1234');
+      await tester.enterText(repetir, '123');
+
       salirYVolver(tester);
       await tester.pumpAndSettle();
 
-      expect(find.text(tituloPrimerPin), findsOneWidget);
+      expect(find.text(tituloPrimerPin, skipOffstage: false), findsOneWidget);
+      expect(tester.widget<TextField>(nuevo).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(repetir).controller!.text, isEmpty);
       expect(await tester.runAsync(() => pin.tienePin()), isFalse);
     });
 
@@ -1807,6 +1820,45 @@ void main() {
         expect(abiertas(), isEmpty);
         await abrirCajon(tester);
       }
+    });
+
+    testWidgets('Continuar y el teclado verifican el PIN una sola vez mientras espera', (
+      tester,
+    ) async {
+      await tester.runAsync(guardarCriticas);
+      nivel = 'pin';
+      final puerta = Completer<void>();
+      final lento = _PinQueTardaEnVerificar(base: base, puerta: puerta.future);
+      await tester.runAsync(() => lento.definir('1234'));
+      await tester.pumpWidget(
+        MaterialApp(home: LauncherPantalla(launcher: Launcher(base: base), pin: lento)),
+      );
+      await tester.pumpAndSettle();
+      await abrirCajon(tester);
+      await tester.tap(find.byKey(const Key('app_$_yape')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('pin_campo')), '0000');
+      final continuar = find.byKey(const Key('pin_aceptar'));
+
+      await tester.tap(continuar);
+      await tester.tap(continuar);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(continuar).onPressed, isNull);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(lento.verificaciones, 1);
+      expect(abiertas(), isEmpty);
+
+      puerta.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('PIN incorrecto. Te quedan 4 intentos.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(continuar).onPressed, isNotNull);
+
+      await tester.enterText(find.byKey(const Key('pin_campo')), '1234');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(lento.verificaciones, 2);
+      expect(abiertas(), [_yape]);
     });
 
     testWidgets('volver mientras se guarda un PIN nuevo no se lleva el inicio', (tester) async {
@@ -2735,6 +2787,21 @@ class _LauncherQueSale extends Launcher {
     alAbrirConPin = null;
     await _una(f);
     return abierta;
+  }
+}
+
+/// Un PIN que tarda en verificarse, como la base de un celular lento.
+class _PinQueTardaEnVerificar extends PinLauncher {
+  _PinQueTardaEnVerificar({required super.base, required this.puerta}) : super(iteraciones: 10);
+
+  final Future<void> puerta;
+  int verificaciones = 0;
+
+  @override
+  Future<ResultadoPin> verificar(String pin) async {
+    verificaciones++;
+    await puerta;
+    return super.verificar(pin);
   }
 }
 
