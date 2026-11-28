@@ -172,7 +172,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [x] Que el launcher no delate las críticas ni el estado de la protección (26/11): sin secciones, sin avisos a la vista y Ajustes detrás del PIN (`mobile/README.md`, «Estado al 26/11»).
 - [ ] Lo que dejó el probador en el launcher confiable (5.ª pasada, 26/11: 52 de 56 mutaciones, 0 fallos), sin urgencia para la demostración:
   - [x] Pruebas del PIN: se conserva al quedar inactivo, se limpia al volver (también el primero) y se verifica una sola vez mientras «Continuar» está desactivado (28/11, Elvis).
-  - Si `tienePin()` falla al volver, la excepción queda suelta y «Crea tu PIN» no reaparece hasta la vuelta siguiente (al arrancar ya pasaba en `main`).
+  - [x] Si falla la lectura del PIN al iniciar o al volver, mostrar «Reintentar». Solo se ofrece crear el primer PIN cuando se confirma que falta (28/11, Elvis).
   - [x] Un doble toque en una crítica registra una evaluación y pide el PIN una sola vez (28/11, Elvis).
   - Cancelar o volver mientras se guarda un PIN nuevo deja el PIN cambiado (se tocó Guardar), aunque el cuadro devuelva falso.
   - [x] En `pin_dialogos.dart`, separar el comentario de `_alFrente` del de `pedirPin` (28/11, Elvis).
