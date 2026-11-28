@@ -44,6 +44,10 @@ conexión. Para comprobar una actualización, compara el canal y la compilación
 En Dev, las hojas de oferta y descarga se pueden desplazar con letra grande. Durante la
 descarga, Atrás y deslizar conservan el progreso. «Cancelar» detiene la descarga.
 
+Las pruebas del arranque de pantalla comprueban el registro de sesión y el instalador por
+flavor. También cubren la respuesta original del cliente HTTP con el registro desactivado
+y la comprobación de actualización que termina con una descarga en curso.
+
 `android/app/build.gradle.kts` firma las APK de release con `android/key.properties` si existe (en CI lo escribe `apk.yml` a partir de los secretos) y, si no, con la clave de depuración. Para recibir el aviso de "Actualizar", la app necesita `BUILD_SHA` y `BUILD_RAMA`, que el CI inyecta con `--dart-define-from-file`, y el servicio heredado del proyecto anterior (`actualizacion_service.dart`, `descarga_apk.dart` y `build_info.dart` en [Sistema-Inteligente-Ventas](https://github.com/StevenCadilloS/Sistema-Inteligente-Ventas/tree/arbol5-modelo-ofertas)), que va en `lib/datos/remoto/`.
 
 **Esto es más crítico en la v2 que en la v1.** Con 20+ participantes que no están en el proyecto, una APK que no se puede instalar encima de la anterior significa desinstalar, perder lo que el buffer no sincronizó y volver a pedir el consentimiento. La clave de firma y su contraseña van a un gestor de contraseñas, con copia aparte.

@@ -1,11 +1,14 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:contextapp/app/app.dart';
 import 'package:contextapp/app/arranque.dart';
+import 'package:contextapp/core/config.dart';
 import 'package:contextapp/core/entorno.dart';
 import 'package:contextapp/datos/local/base_local.dart';
 import 'package:contextapp/datos/nativo/captura_nativa.dart';
@@ -105,6 +108,30 @@ void main() {
     final inicio = _Inicio();
     await a.iniciarSupabase(url: 'https://ref.supabase.co', clave: 'sb_publishable_x', inicializar: inicio.call);
     return inicio;
+  }
+
+  for (final entorno in Entorno.values) {
+    testWidgets('arrancar conecta el registro de pantalla y el instalador según $entorno', (
+      tester,
+    ) async {
+      try {
+        expect(Config.tieneSupabase, isFalse, reason: 'el arranque de prueba es local');
+        await arrancar(entorno);
+        await tester.pumpAndSettle();
+        final app = tester.widget<ContextApp>(find.byType(ContextApp));
+        final esDev = entorno == Entorno.dev;
+        expect(app.entorno, entorno);
+        expect(app.inicio, isNull);
+        expect(app.comprobarActualizacion, isNull);
+        expect(app.actualizarEnApp, esDev ? isNotNull : isNull);
+        expect(RegistroSesion.activo, esDev);
+        RegistroSesion.anotar('prueba');
+        expect(impresas, esDev ? ['ContextApp.Sesion [pantalla] prueba'] : isEmpty);
+        await tester.pumpWidget(const SizedBox());
+      } finally {
+        debugPrint = original;
+      }
+    });
   }
 
   group('recolección (la APK de los participantes)', () {
