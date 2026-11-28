@@ -141,6 +141,7 @@ Cada renovación dice el motor (`pantalla` o `segundo plano`), la huella del tok
 
 | Fecha | Qué se hizo |
 |---|---|
+| 28/11/2026 | **Vaciado medido al prender la PC.** A las 07:59:31 había 1 063 eventos pendientes de publicar. A las 08:00:15 el outbox reportó cero y `ingesta.q` tenía 1 028 eventos. A las 08:07:35 ambos conteos marcaron cero. Las lecturas estuvieron separadas por 44 s y 7 min 20 s. La comparación posterior dio 10 923 eventos en ambas bases, desde 48 h antes hasta 5 min antes del chequeo. Las DLQ quedaron en cero. |
 | 28/11/2026 | **Hojas de actualización con letra grande.** La prueba de Flutter a 360 × 640 con texto al doble reprodujo desbordes verticales en la oferta y horizontales en el estado de error. Las dos hojas se desplazan y la cifra de la descarga puede ocupar más de una línea. |
 | 28/11/2026 | **Lectura del PIN del launcher.** Un fallo al consultar la base local dejaba una excepción sin atender y «Crea tu PIN» podía esperar hasta la siguiente vuelta al inicio. La pantalla ofrece «Reintentar». Las pruebas cubren tanto recuperar un PIN existente como crear el primero tras confirmar que falta. |
 | 28/11/2026 | **Doble apertura en el launcher.** Dos toques antes de que termine la evaluación podían registrar dos eventos y apilar dos cuadros de PIN. Las pruebas de Flutter reproducen el caso al retirar el control de apertura. También comprueban que una respuesta anterior al regreso al inicio no habilite otro toque mientras sigue en curso una apertura nueva. |
