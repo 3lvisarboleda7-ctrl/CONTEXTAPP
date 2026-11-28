@@ -66,6 +66,9 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
   /// el nivel no se fuerza y una app no se abre sola.
   int _vuelta = 0;
 
+  /// Solo una apertura a la vez por visita al inicio, incluido el diálogo de PIN.
+  int? _vueltaDeApertura;
+
   /// Falso si se salió del launcher (o se cerró) desde [vuelta].
   bool _sigue(int vuelta) => mounted && vuelta == _vuelta;
 
@@ -144,25 +147,32 @@ class _LauncherPantallaState extends State<LauncherPantalla> with WidgetsBinding
   }
 
   Future<void> _abrir(AppDelLauncher app) async {
-    if (_desbloqueado && app.critica) {
-      await widget.launcher.abrirConPin(app);
-      return;
-    }
     final vuelta = _vuelta;
-    final apertura = await widget.launcher.abrir(app);
-    // Un toque de antes de salir no pide el PIN al volver.
-    if (apertura.nivel == NivelProteccion.normal || !_sigue(vuelta)) return;
-    if (!await _pedir('Abrir ${app.nombre}', falla: apertura.falla) || !_sigue(vuelta)) return;
-    // Solo si se envió la evaluación: sin ella no hay nada que responder.
-    if (apertura.eventoRiesgoId != null) {
-      final fuiYo = await _preguntarFuiYo();
-      // Se salió del launcher con la pregunta abierta: no se abre sola al volver.
-      if (!_sigue(vuelta)) return;
-      if (fuiYo != null) await widget.launcher.confirmar(apertura, fuiYo: fuiYo);
-      // Ni si se salió mientras se guardaba la respuesta.
-      if (!_sigue(vuelta)) return;
+    if (_vueltaDeApertura == vuelta) return;
+    _vueltaDeApertura = vuelta;
+    try {
+      if (_desbloqueado && app.critica) {
+        await widget.launcher.abrirConPin(app);
+        return;
+      }
+      final apertura = await widget.launcher.abrir(app);
+      // Un toque de antes de salir no pide el PIN al volver.
+      if (apertura.nivel == NivelProteccion.normal || !_sigue(vuelta)) return;
+      if (!await _pedir('Abrir ${app.nombre}', falla: apertura.falla) || !_sigue(vuelta)) return;
+      // Solo si se envió la evaluación: sin ella no hay nada que responder.
+      if (apertura.eventoRiesgoId != null) {
+        final fuiYo = await _preguntarFuiYo();
+        // Se salió del launcher con la pregunta abierta: no se abre sola al volver.
+        if (!_sigue(vuelta)) return;
+        if (fuiYo != null) await widget.launcher.confirmar(apertura, fuiYo: fuiYo);
+        // Ni si se salió mientras se guardaba la respuesta.
+        if (!_sigue(vuelta)) return;
+      }
+      await widget.launcher.abrirConPin(app);
+    } finally {
+      // Una apertura anterior puede terminar mientras la de esta vuelta sigue en curso.
+      if (_vueltaDeApertura == vuelta) _vueltaDeApertura = null;
     }
-    await widget.launcher.abrirConPin(app);
   }
 
   /// «Fui yo» (PLAN §10): si se repite mucho, el modelo se equivoca con el

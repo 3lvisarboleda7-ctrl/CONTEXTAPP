@@ -1119,6 +1119,36 @@ void main() {
       for (final f in (await tester.runAsync(() => base.select(base.outbox).get()))!) f.tipo,
     ];
 
+    testWidgets('dos toques rápidos en una crítica registran una evaluación y piden un PIN', (
+      tester,
+    ) async {
+      await tester.runAsync(guardarCriticas);
+      version = 'P04-v1';
+      nivel = 'pin';
+      await mostrar(tester);
+      final critica = find.byKey(const Key('app_$_yape'));
+
+      await tester.tap(critica);
+      await tester.tap(critica);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pin_campo'), skipOffstage: false), findsOneWidget);
+      expect(await tiposEnviados(tester), ['riesgo.evaluado']);
+      expect(abiertas(), isEmpty);
+
+      await tester.tap(find.byKey(const Key('pin_cancelar')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pin_campo')), findsNothing);
+
+      await tester.tap(critica);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pin_campo')), findsOneWidget);
+      expect(await tiposEnviados(tester), ['riesgo.evaluado', 'riesgo.evaluado']);
+      await escribirPin(tester, '1234');
+      await tester.tap(find.byKey(const Key('fui_yo')));
+      await tester.pumpAndSettle();
+      expect(abiertas(), [_yape]);
+    });
+
     testWidgets('con modelo del dueño, después del PIN pregunta «¿Fuiste tú?» y lo envía', (tester) async {
       await tester.runAsync(() => guardarCriticas());
       version = 'P04-v1';
@@ -1565,6 +1595,95 @@ void main() {
       await tester.pumpAndSettle();
       return launcher;
     }
+
+    for (final desbloqueada in [false, true]) {
+      final descripcion = desbloqueada ? 'con las críticas visibles' : 'tras el PIN de la app';
+      testWidgets('espera la respuesta de la apertura autorizada $descripcion', (tester) async {
+        await tester.runAsync(guardarCriticas);
+        nivel = desbloqueada ? 'oculta' : 'pin';
+        final launcher = await conLauncherQueSale(tester);
+        await abrirCajon(tester);
+        if (desbloqueada) await desbloquear(tester);
+        final puerta = Completer<void>();
+        launcher.alAbrirConPin = () => puerta.future;
+        final notas = find.byKey(const Key('app_$_notas'));
+
+        await tester.tap(find.byKey(const Key('app_$_yape')));
+        await tester.pumpAndSettle();
+        if (!desbloqueada) await escribirPin(tester, '1234');
+        expect(abiertas(), [_yape]);
+
+        nivel = 'normal'; // El canal falso usa el mismo nivel para todas las apps.
+        await tester.tap(notas);
+        await tester.pumpAndSettle();
+        expect(abiertas(), [_yape]);
+
+        puerta.complete();
+        await tester.pumpAndSettle();
+        await tester.tap(notas);
+        await tester.pumpAndSettle();
+        expect(abiertas(), [_yape, _notas]);
+      });
+    }
+
+    testWidgets('ignora otra app mientras una apertura normal sigue en curso', (
+      tester,
+    ) async {
+      final launcher = await conLauncherQueSale(tester);
+      await abrirCajon(tester);
+      final puerta = Completer<void>();
+      launcher.alAbrir = () => puerta.future;
+      final notas = find.byKey(const Key('app_$_notas'));
+      final whatsapp = find.byKey(const Key('app_$_whatsapp'));
+
+      await tester.tap(notas);
+      await tester.pumpAndSettle();
+      expect(abiertas(), [_notas]);
+      await tester.tap(whatsapp);
+      await tester.pumpAndSettle();
+      expect(abiertas(), [_notas]);
+
+      puerta.complete();
+      await tester.pumpAndSettle();
+      await tester.tap(whatsapp);
+      await tester.pumpAndSettle();
+      expect(abiertas(), [_notas, _whatsapp]);
+    });
+
+    testWidgets('una apertura de antes de volver no libera la que está en curso', (tester) async {
+      await tester.runAsync(guardarCriticas);
+      version = 'P04-v1';
+      nivel = 'pin';
+      final launcher = await conLauncherQueSale(tester);
+      final anterior = Completer<void>();
+      final actual = Completer<void>();
+      final critica = find.byKey(const Key('app_$_yape'));
+      await abrirCajon(tester);
+      launcher.alAbrir = () => anterior.future;
+      await tester.tap(critica);
+      await tester.pumpAndSettle();
+      expect(await tiposEnviados(tester), ['riesgo.evaluado']);
+
+      salirYVolver(tester);
+      await tester.pumpAndSettle();
+      await abrirCajon(tester);
+      launcher.alAbrir = () => actual.future;
+      await tester.tap(critica);
+      await tester.pumpAndSettle();
+      expect(await tiposEnviados(tester), ['riesgo.evaluado', 'riesgo.evaluado']);
+
+      anterior.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pin_campo')), findsNothing);
+      await tester.tap(critica);
+      await tester.pumpAndSettle();
+      expect(await tiposEnviados(tester), ['riesgo.evaluado', 'riesgo.evaluado']);
+
+      actual.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pin_campo'), skipOffstage: false), findsOneWidget);
+      expect(abiertas(), isEmpty);
+    });
 
     testWidgets('si se sale mientras se lee el nivel forzado, al volver no se ofrece', (tester) async {
       await tester.runAsync(guardarCriticas);
@@ -2569,6 +2688,7 @@ class _LauncherQueSale extends Launcher {
   Future<void> Function()? alLeerForzado;
   Future<void> Function()? alConfirmar;
   Future<void> Function()? alAbrir;
+  Future<void> Function()? alAbrirConPin;
   Future<void> Function()? alForzar;
   int confirmadas = 0;
 
@@ -2606,6 +2726,15 @@ class _LauncherQueSale extends Launcher {
     alAbrir = null;
     await _una(f);
     return apertura;
+  }
+
+  @override
+  Future<bool> abrirConPin(AppDelLauncher app) async {
+    final abierta = await super.abrirConPin(app);
+    final f = alAbrirConPin;
+    alAbrirConPin = null;
+    await _una(f);
+    return abierta;
   }
 }
 
