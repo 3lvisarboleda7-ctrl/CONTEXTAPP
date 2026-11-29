@@ -4,7 +4,7 @@
 
 | Workflow | Origen | Cuándo corre | Qué hace |
 |---|---|---|---|
-| `apk.yml` | Heredado, adaptado a flavors. **La distribución cambió en la v2** (issue #20) | PR, merge a `main` o `recoleccion` que toque `mobile/`, `contracts/` o `supabase/publicar_apk.sh`; manual | PR: `flutter analyze` + `flutter test`. Merge a `main`: APK **dev**. Merge a `recoleccion`: APK **recoleccion**. Publica la release `<rama>-latest` (archivo del equipo) y llama a `supabase/publicar_apk.sh`, que sube la APK al bucket público `apk` del proyecto y avisa en `app_config` |
+| `apk.yml` | Heredado, adaptado a flavors. **La distribución cambió en la v2** (issue #20) | PR para cambios de app, contratos o flujo de APK. Publicación automática al integrar cambios publicables a `main` o `recoleccion`. Ejecución manual disponible | PR: `flutter analyze` + `flutter test`. La publicación automática excluye documentación, pruebas y ejemplos de contratos. Merge publicable a `main`: APK **dev**. Merge publicable a `recoleccion`: APK **recoleccion**. La release `<rama>-latest` queda en GitHub y la APK pública en Supabase, donde `app_config` anuncia la versión |
 | `supabase-sql.yml` | Heredado. **Sin cambios** | PR, merge que toque `supabase/`; manual | Aplica las migraciones sobre una base limpia (`supabase/postgres`, la misma versión que los proyectos) y corre `supabase/tests/` con `ROLLBACK`. No usa secretos |
 | `supabase-keepalive.yml` | Heredado. **Sin cambios** | Todos los días a las 07:00 (Lima); manual | `select now()` en cada proyecto para que el plan gratuito no los pause |
 | `permisos.yml` | Nuevo, **hecho** | PR y push a `main` o `recoleccion` que toque `mobile/android/` | Compara los permisos del manifiesto con la lista congelada y **falla** si se agregó, se quitó uno o apareció `QUERY_ALL_PACKAGES` |
@@ -16,7 +16,7 @@
 | `infra.yml` | Nuevo (15/11) | PR y push a `main` o `recoleccion` que toque `infra/proyecto.ps1`, `infra/test_sesiones_caidas.sh` o el workflow; manual | Corre `infra/test_sesiones_caidas.sh`: el aviso de sesiones caídas de `proyecto.ps1` (S16), con un Postgres desechable en Docker y el mensaje con `pwsh`. No usa secretos ni toca Supabase |
 | `ml.yml` | Nuevo, **hecho para el pipeline** | PR y push a `main` o `recoleccion` que toque `ml/` o el workflow; manual | Instala con `uv sync --locked`, ejecuta `ruff`, las pruebas con datos sintéticos, la paridad Python–ONNX CPU sobre 200 vectores y la ayuda de los comandos. La ejecución de esas referencias en Kotlin/Android sigue pendiente |
 
-**Minutos de Actions:** en un repo privado gratuito hay 2000 minutos al mes. Una APK tarda unos 10 minutos y cada PR unos 3. Por eso los workflows solo corren cuando el cambio toca su carpeta, y la APK se compila una sola vez por merge.
+**Minutos de Actions:** la compilación de release tarda unos 10 minutos. Los cambios de documentación, pruebas y del propio workflow de APK se pueden revisar por PR sin publicar otra versión al fusionar.
 
 ## Por qué `permisos.yml` existe
 

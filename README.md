@@ -70,13 +70,13 @@ Cada carpeta tiene su propio README. Las hojas de ruta semana a semana están en
 | Rama | Para qué | Cómo entra el código | Qué pasa con cada merge |
 |---|---|---|---|
 | `<nombre>/<tema>` | Trabajo diario, una rama por tema (p. ej. `steven/captura-uso`, `juan/paradas`) | Commits de su autor | Nada: en el PR, el CI analiza y prueba |
-| `main` | Integración | Siempre por *pull request*, aunque lo integre su propio autor | Si el cambio toca `mobile/` o `contracts/`: se publica la APK **dev** y "ContextApp Dev" muestra "Actualizar" en los celulares |
-| `recoleccion` | La app que captura el dataset (desde el 13/10) | Solo por *pull request* desde `main` (o un arreglo urgente) | Si el cambio toca `mobile/` o `contracts/`: se publica la APK **recoleccion** y "ContextApp" muestra "Actualizar" en los celulares de **todos los participantes** |
+| `main` | Integración | Siempre por *pull request*, aunque lo integre su propio autor | Un cambio publicable genera la APK **dev** y ContextApp Dev ofrece «Actualizar» |
+| `recoleccion` | La app que captura el dataset (desde el 13/10) | Solo por *pull request* desde `main` (o un arreglo urgente) | Un cambio publicable genera la APK **recoleccion** y ContextApp ofrece «Actualizar» a los participantes |
 | `fix/<tema>` | Arreglo urgente de la app de recolección | Sale de `recoleccion` | Nada: en el PR, el CI analiza y prueba |
 
-**Con 20+ participantes, `recoleccion` deja de ser una rama del equipo y pasa a ser producción.** Cada merge actualiza el celular de gente que no está en el proyecto, y un error ahí no se nota hasta que falta un día de datos. Por eso el manifiesto se congela el 13/10 ([PLAN §11.2](docs/PLAN.md#112-permisos-congelados-antes-de-reclutar)) y `permisos.yml` falla si alguien cambia un permiso: un permiso nuevo invalidaría el consentimiento que ya firmaron.
+**Con 20+ participantes, `recoleccion` deja de ser una rama del equipo y pasa a ser producción.** Una nueva APK de esa rama llega a los celulares de los participantes. Por eso el manifiesto se congela el 13/10 ([PLAN §11.2](docs/PLAN.md#112-permisos-congelados-antes-de-reclutar)) y `permisos.yml` falla si alguien cambia un permiso: un permiso nuevo invalidaría el consentimiento que ya firmaron.
 
-El merge de un *pull request* **es un push** a la rama de destino, así que dispara el workflow igual que un push directo. Aquí están `main` y `recoleccion` en la lista ([.github/workflows/README.md](.github/workflows/README.md)). Para ahorrar minutos de Actions, la APK solo se compila si el cambio toca `mobile/`, `contracts/` o el propio `apk.yml`: un *pull request* que solo cambia `backend/` no publica APK, y eso es lo esperado.
+El merge de un *pull request* **es un push** a la rama de destino. La publicación automática revisa los caminos de app, contratos y del script de publicación, con exclusiones para documentación, pruebas y ejemplos. Un merge que solo toque esos archivos, `backend/` o los controles de APK conserva la versión publicada. [Flujos de GitHub Actions](.github/workflows/README.md)
 
 ```mermaid
 gitGraph
