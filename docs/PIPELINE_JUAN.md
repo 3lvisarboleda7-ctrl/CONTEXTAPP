@@ -56,6 +56,24 @@ incidencias, sin inventar modelos o métricas. Un ensayo puede tener menos de
 Estos modelos sirven para control en dev, no para presentarlos como resultado
 oficial ni publicarlos a participantes reales.
 
+## Corrida de control para el 01/12
+
+Si el equipo aún no tiene una corrida revisada, quien tenga acceso al histórico
+elige el corte preliminar acordado y verifica sus huellas antes de usarlo. El
+siguiente ejemplo usa el corte del 27/11, si es el que el equipo confirma.
+Se ejecuta en `ml/`, con `main` al día y el árbol limpio:
+
+```powershell
+uv run --locked python -m contextapp_ml.congelar --verificar datos/corte_2026-11-27
+uv run --locked python -m contextapp_ml.pipeline --datos datos/corte_2026-11-27 --salida datos/corridas/control_2026-12-01_corte_2026-11-27 --corte 2026-11-27 --criterio todas
+```
+
+Usar una salida nueva. Si falta el corte, acordar el grupo antes de generarlo
+con `congelar --preliminar`. Las huellas, los archivos de salida y los modelos
+se quedan en la carpeta privada. Antes de presentar, revisar validez e
+incidencias y llevar el corte, el tamaño de la muestra y las métricas
+agregadas autorizadas por escenario. Identificar el corte como preliminar.
+
 ## Corte oficial
 
 Primero resolver con Elvis la gracia de eventos atrasados de la `0019`: el

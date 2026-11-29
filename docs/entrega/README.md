@@ -17,6 +17,15 @@ Ambos usan Times New Roman y el formato académico solicitado. La guía document
 
 La [bibliografía](../BIBLIOGRAFIA.md) y el [catálogo de apps críticas](../CATALOGO_APPS_CRITICAS.md) completan la documentación de las tareas de Juan. El estado de J1-J5 y las fichas están en [apoyo/](../apoyo/).
 
+## Control del martes 01/12
+
+1. **Explicar la pregunta del estudio.** ContextApp estima si el uso se parece al del dueño con un modelo individual que corre en el celular. El launcher usa esa evaluación para permitir la apertura, pedir un PIN u ocultar un ícono crítico. [Alcance](ALCANCE.pdf)
+2. **Hacer la demo.** Mostrar una app común y abrir una crítica con «Lo que diga el modelo». Explicar el estado que aparece en Ajustes, sea «En observación» o «Protección activa». Para repetir el PIN y el ocultamiento ante el profesor, indicar que se está usando un nivel forzado de prueba. Al terminar, volver a «Lo que diga el modelo». [Guion del launcher](../../AGENTS.md#8-la-demo-del-martes-0112)
+3. **Explicar cómo se evalúa.** Los cortes del 25/11 y 27/11 son preliminares. Las fechas se cuentan en Lima. Se entrena hasta el 16/11, se valida y fija el umbral del 17 al 23/11 y se prueba desde el 24/11. La regla vigente exige al menos 20 días con datos y 70 % de las ventanas de 15 min. Cuenta desde el día 1 hasta el último día autorizado o el día anterior al corte preliminar, lo que ocurra primero. La original exige al menos 28 días con datos y 70 % de las ventanas de 15 min de 30 días. [Protocolo de congelamiento](../PROTOCOLO_CONGELAMIENTO_JUAN.md)
+4. **Presentar las cifras revisadas de la corrida de control.** Indicar el corte, cuántos dueños entraron, qué escenarios tienen prueba y las métricas agregadas autorizadas. Si la revisión todavía está pendiente, presentar el avance técnico y dejar las cifras y las conclusiones sobre H1 para después de la validación. [Sustento de las decisiones](SUSTENTO_DECISIONES.pdf)
+
+La demo y la entrega de preliminares son hitos del 01/12. El cierre de recolección es el 02/12 y la presentación final es el 08/12. [Cronograma vigente](../PLAN.md#134-cronograma-desde-el-2211-presentación-final-el-0812)
+
 **Carta y hoja informativa.** Si se cambia el `.html`, se regenera el PDF con Edge sin ventana, desde PowerShell:
 
 ```powershell

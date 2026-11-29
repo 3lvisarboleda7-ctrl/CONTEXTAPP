@@ -178,7 +178,8 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
   - [x] En `pin_dialogos.dart`, separar el comentario de `_alFrente` del de `pedirPin` (28/11, Elvis).
 - [ ] **Demostración del launcher, martes 01/12.** El día de sombra lo cuenta el celular desde la primera crítica evaluada con el modelo del dueño, y se activa tras un día con 5 evaluaciones o más y 10 % o menos de PIN: el launcher tiene que estar en uso con el modelo publicado **a más tardar el lunes 30/11**, mejor desde el sábado. Plan B: «Pruebas: forzar nivel» en Ajustes, que actúa también en sombra.
   - [x] Preparar el ensayo sin un build nuevo: APK Dev 152 para ARM64 descargada y firma Android verificada. Pasaron 293 pruebas locales de Flutter y 101 pruebas JVM de Dev (28/11, Elvis). Pasos del ensayo y de la presentación en [AGENTS.md](../AGENTS.md#8-la-demo-del-martes-0112).
-  - [ ] Confirmar en el Xiaomi la pantalla de inicio predeterminada, el estado de la protección y una apertura crítica con «Lo que diga el modelo». Probar también el plan B antes de la presentación.
+  - [x] Ensayar «Medio: pedir PIN» y «Alto: ocultar las críticas» en el Xiaomi como plan B (28/11, Elvis).
+  - [ ] Confirmar en el Xiaomi la pantalla de inicio predeterminada al volver desde otra app, el estado de la protección y una apertura crítica con «Lo que diga el modelo». Queda pendiente hasta poder conectar el celular por USB.
 - [x] Prueba que falta en `test_pipeline` (probador, 25/11): dos AUC de críticas que se separan en un solo medio par, con `n_otros` mucho mayor que `n_dueno` (sin el `* 2` de `_doble_u`, o con `n_dueno * n_dueno`, hoy todo pasa). No cambia ninguna elección real. (27/11, Codex)
 - [x] Actualizar el sustento de decisiones al plan 2.4 (#169), con división por fechas de Lima, validez vigente y original, y cortes del 25/11, 27/11 y 03/12. PDF regenerado y texto comprobado (27/11, Codex).
 - [x] Pruebas del reporte que señaló el probador (27/11: 0 fallos, 11 de 25 mutaciones, ruta no crítica), con el caso de cada una en su informe: los simulacros de quien empieza después del 24/11 (`barra_gantt`), el denominador fijo de 30 días de la regla original, un día con 0 ventanas, los días vacíos en el denominador, el rayado del Gantt, la ficha y la división temporal, un escenario donde la regla vigente y la original difieran (en el PDF), la meta de 18 válidos en el borde y lo que reciben las figuras de validez. Además, `vistas_validez` no topa las ventanas en 96 como la cobertura de días completos (hoy no pasa: `calidad.ventanas_vistas` no las repite). (27/11, Codex)
@@ -212,6 +213,8 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [x] Borrador del consentimiento de los voluntarios (decisión C, 08/11): [CONSENTIMIENTO_LAUNCHER.md](CONSENTIMIENTO_LAUNCHER.md), aparte del que firman los participantes.
 - [ ] Completar lo que dice **[POR CONFIRMAR]** en ese borrador (fechas, plazo de borrado y recuperación del PIN, este último con Steven) y validarlo con el profesor antes de imprimirlo.
 - [ ] Resultados preliminares al profesor (hito de S6), con la corrida de control de Juan.
+  - [x] Preparar el guion del control del 01/12, con la demo, los cortes preliminares y el criterio para presentar las cifras autorizadas (28/11, Elvis). Ver [material para el profesor](entrega/README.md#control-del-martes-0112).
+  - [ ] Confirmar la corrida de control de Juan y revisar las métricas agregadas antes de presentar cifras. Si aún falta, usar el [procedimiento para el 01/12](PIPELINE_JUAN.md#corrida-de-control-para-el-0112).
 
 ### Fusionar, desplegar y aplicar
 
