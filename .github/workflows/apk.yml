@@ -16,10 +16,8 @@ name: APK
 #   - una release de GitHub, que es el archivo del EQUIPO: queda dentro del
 #     repo privado, con sus notas y su historial.
 #
-# Un merge de un pull request ES un push a la rama de destino, así que basta
-# con listar main y recoleccion para que cada merge publique una actualización.
-# (En el proyecto anterior main no estaba en la lista: por eso un merge a main
-# no habría generado ninguna APK.)
+# Un merge es un push a la rama de destino. El filtro de push selecciona los
+# cambios que justifican otra APK. Los PR conservan su filtro de pruebas.
 
 on:
   push:
@@ -27,10 +25,20 @@ on:
     paths:
       - "mobile/**"
       - "contracts/**"
-      - ".github/workflows/apk.yml"
-      - ".github/r8/**"
       # Si cambia como se publica, hay que volver a probarlo publicando.
       - "supabase/publicar_apk.sh"
+      # GitHub aplica las exclusiones después de las inclusiones.
+      - "!**/*.md"
+      - "!**/*.mdx"
+      - "!mobile/**/docs/**"
+      - "!mobile/assets/fonts/OFL.txt"
+      - "!mobile/analysis_options.yaml"
+      - "!mobile/test/**"
+      - "!mobile/integration_test/**"
+      - "!mobile/android/**/src/test*/**"
+      - "!mobile/android/**/src/androidTest*/**"
+      - "!contracts/ejemplos/**"
+      - "!contracts/validar.py"
   pull_request:
     paths:
       - "mobile/**"

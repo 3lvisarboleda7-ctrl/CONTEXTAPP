@@ -319,6 +319,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [x] Texto del botón de copia en la app, en esa misma APK.
 - [x] Migración del catálogo de apps comunes (F).
 - [x] Script para prender, apagar y revisar la PC: `infra/proyecto.ps1` (07/11). Probado: vació 2374 eventos acumulados y Supabase y la PC quedaron con 5546 cada una.
+- [x] Separar los filtros de pruebas y publicación de APK. Un merge que solo cambia documentación, pruebas, ejemplos de contratos o el workflow de APK conserva la versión publicada (29/11, Elvis).
 - [ ] Mantener al día la sección «Avance frente al plan» en cada revisión de esta lista.
 - [x] Probar `vigilar-recoleccion.yml` en `main` con la rama de prueba (08/11, #117 y #118). Recrea `recoleccion` si se borra, sin publicar, y abre una issue (O2).
 - [x] Comando de reducción de coordenadas (08/11, `ingesta_svc/reduccion.py`). Cubre la PC y Supabase, incluidos los sobres del outbox, que no cubría nada (S12). Elegido entre tres alternativas por pruebas: ver HALLAZGOS.

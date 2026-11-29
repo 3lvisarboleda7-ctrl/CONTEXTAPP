@@ -89,7 +89,7 @@ bash infra/reporte/generar.sh                                  # reporte en PDF 
 bash paper/sustento/generar.sh                                 # sustento de las decisiones del modelo (APA) → docs/entrega/; sin datos, sin Fase 1
 ```
 
-CI (`.github/workflows/`): `backend.yml`, `ml.yml`, `contratos.yml`, `permisos.yml` (congela el manifiesto Android), `supabase-sql.yml`, `supabase-keepalive.yml`, `infra.yml` (el aviso de sesiones caídas de `proyecto.ps1`), `reporte.yml` (ningún `.ipynb` con resultados; métricas y cuaderno del reporte con datos sintéticos), `apk.yml` (compila y publica el APK solo si el cambio toca `mobile/`, `contracts/` o el propio workflow).
+CI (`.github/workflows/`): `backend.yml`, `ml.yml`, `contratos.yml`, `permisos.yml` (congela el manifiesto Android), `supabase-sql.yml`, `supabase-keepalive.yml`, `infra.yml` (el aviso de sesiones caídas de `proyecto.ps1`), `reporte.yml` (ningún `.ipynb` con resultados; métricas y cuaderno del reporte con datos sintéticos), `apk.yml` (prueba los PR de app y contratos, y publica al integrar cambios publicables de app, contratos o del script de publicación).
 
 ## Gotchas transversales (ya costaron tiempo real)
 
