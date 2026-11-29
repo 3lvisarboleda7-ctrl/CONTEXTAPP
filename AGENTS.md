@@ -127,8 +127,27 @@ Los stash del clon `D:\3lvix\contextapp-gpt` ya están en las ramas de las filas
 
 ## 8. La demo del martes 01/12
 
-1. Con la APK Dev que incluye el #191 instalada, mantener presionado el fondo del launcher → PIN → «Pruebas: forzar nivel» → **«Lo que diga el modelo»**.
-2. Abrir una app crítica desde el launcher y comprobar en dev que llegan: `supabase db query --linked "select tipo, count(*) from public.eventos_entrada e join public.participantes p on p.id = e.participante_id where p.codigo = 'P05' and tipo like '%riesgo%' group by 1"` (solo lectura).
-3. **Día de sombra:** lo cuenta el celular desde la primera crítica evaluada con el modelo del dueño. Se activa tras un día con **5 evaluaciones o más** y **10 % o menos de PIN**: abrir las críticas (Gmail…) desde el launcher al menos 5 veces en un día.
-4. **Plan B** si no se activa a tiempo: «Pruebas: forzar nivel» → «PIN» u «Ocultar» para mostrar cada comportamiento.
-5. Si al volver al inicio aparece «Seleccionar una aplicación de la pantalla principal»: elegir «ContextApp Dev · Inicio» → «Siempre». Si el inicio volvió al de Xiaomi: `adb shell cmd package set-home-activity pe.uni.contextapp.dev/pe.uni.contextapp.launcher.LauncherActivity`.
+### Antes de la presentación
+
+1. Comprueba la compilación en **ContextApp Dev → Estado**. La [Dev 152](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/actions/runs/46182234959) es el respaldo firmado para ARM64. Si ya hay una versión más reciente instalada y probada, usa esa versión para el ensayo.
+2. Selecciona **ContextApp Dev · Inicio** como pantalla de inicio predeterminada.
+3. Mantén presionado el fondo del launcher, ingresa el PIN y selecciona **Pruebas: forzar nivel → Lo que diga el modelo**.
+4. Comprueba en Ajustes que el estado sea «En observación» o «Protección activa». Si aparece «Todavía sin tu modelo», las aperturas aún no cuentan para la activación.
+5. Abre una app crítica desde el launcher al menos **cinco veces en un mismo día de Lima**, a más tardar el lunes 30/11. Solo cuentan las evaluaciones con el modelo del dueño fuera de un simulacro. Con exactamente cinco, el modelo debe clasificar las cinco como normales. En observación la app se abre con cualquier nivel, pero los resultados medio y alto cuentan como PIN. La protección se activa al día siguiente del primer día que cumpla cinco o más evaluaciones y un máximo de 10 % de PIN.
+6. Abre Ajustes al día siguiente y confirma si la protección ya está activa.
+
+Si se necesita comprobar la recepción de eventos del ensayo, Elvis puede comparar los
+conteos por tipo en el proyecto dev antes y después de la apertura:
+
+```powershell
+supabase db query --linked --project-ref lkuetwpkobgjukeekkyq "select tipo, count(*) from public.eventos_entrada e join public.participantes p on p.id = e.participante_id where p.codigo = 'P05' and tipo like '%riesgo%' group by 1"
+```
+
+### Durante la presentación
+
+1. Abre una aplicación común desde el launcher para mostrar el inicio y el cajón.
+2. Abre una aplicación crítica con **Lo que diga el modelo** y explica lo que ocurre según el modo que viste en Ajustes.
+3. Si necesitas mostrar ambos comportamientos de forma reproducible, indica que activarás un **nivel forzado de prueba**. En Ajustes usa **Medio: pedir PIN** para mostrar el desafío y **Alto: ocultar las críticas** para mostrar que la aplicación crítica desaparece del cajón y del buscador. Los niveles forzados funcionan en observación y no cuentan como evaluaciones del modelo.
+4. Al terminar, restaura **Lo que diga el modelo**.
+
+Si Xiaomi vuelve a pedir la app de inicio, elige «ContextApp Dev · Inicio» → «Siempre». Con el teléfono conectado por USB también se puede restaurar con `adb shell cmd package set-home-activity pe.uni.contextapp.dev/pe.uni.contextapp.launcher.LauncherActivity`.
