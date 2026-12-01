@@ -184,6 +184,19 @@ def test_con_suficientes_criticas_los_umbrales_salen_de_las_del_dueno(monkeypatc
         (np.percentile(propias, 92), np.percentile(propias, 98)))
 
 
+def test_la_calibracion_viaja_a_metricas_seleccion_y_manifiesto(tmp_path, monkeypatch):
+    from contextapp_ml import evaluar
+    monkeypatch.setattr(evaluar, "MINIMO_CRITICAS", 5)
+    r, s, _ = ejecutar(tablas(), tmp_path / "corrida")
+    assert set(r["conjunto"]) > {"validacion"}, "también hay filas de prueba"
+    assert set(r["calibracion"]) == {"criticas"}
+    assert pd.read_csv(tmp_path / "corrida/metricas.csv")["calibracion"].eq("criticas").all()
+    assert pd.read_csv(tmp_path / "corrida/seleccion.csv")["calibracion"].tolist() == ["criticas"]
+    m = json.loads((tmp_path / "corrida/modelos/P01/manifiesto.json").read_text(encoding="utf8"))
+    assert m["metricas"]["calibracion"] == "criticas"
+    assert s.iloc[0]["calibracion"] == "criticas"
+
+
 def test_corte_y_retiro_tambien_quitan_impostores():
     t = tablas()
     t["participantes"].loc[1, "retirado_en"] = pd.Timestamp(LUNES)

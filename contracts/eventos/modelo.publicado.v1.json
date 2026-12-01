@@ -70,12 +70,12 @@
       "pattern": "^[0-9a-f]{64}$"
     },
     "umbralMedio": {
-      "description": "Percentil 95 de los puntajes del propio participante, en la escala del modelo (#96): pide PIN.",
+      "description": "Percentil 92 de los puntajes del propio participante en sus aperturas criticas, o 95 de todas si tiene menos de 50 criticas (desde el 01/12), en la escala del modelo (#96): pide PIN.",
       "type": "number",
       "minimum": 0
     },
     "umbralAlto": {
-      "description": "Percentil 99, en la misma escala: oculta las apps criticas.",
+      "description": "Percentil 98 de sus criticas, o 99 de todas, con la misma regla y en la misma escala: oculta las apps criticas.",
       "type": "number",
       "minimum": 0
     },
