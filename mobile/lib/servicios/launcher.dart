@@ -253,17 +253,24 @@ class Launcher {
   /// Después de un PIN correcto: sin volver a preguntar a la política.
   Future<bool> abrirConPin(AppDelLauncher app) => nativo.abrir(app.paquete);
 
-  /// Los paquetes que hay que esconder ahora (nivel alto), sin registrar nada:
-  /// no es una apertura. Fuera de activo no se esconde ninguna.
+  /// Los paquetes que hay que esconder ahora, sin registrar nada: no es una
+  /// apertura. Fuera de activo no se esconde ninguna.
+  ///
+  /// Si una sola crítica sale en nivel alto se esconden todas (PLAN §10): el
+  /// nivel alto dice que quien tiene el celular probablemente no es el dueño, y
+  /// dejar a la vista las demás (Yape, el banco) se las dejaría a mano. Cada
+  /// crítica puntúa distinto porque su categoría es una variable del modelo: el
+  /// 01/12 se ocultó Gmail y Yape y BCP siguieron a la vista.
   Future<Set<String>> ocultas(List<AppDelLauncher> apps) async {
     final estado = await proteccion.ahora();
     if (estado.pausa == TipoPausa.prestado) return const {};
     final forzado = await nivelForzado();
     if (forzado == null && estado.modo != ModoProteccion.activo) return const {};
-    return {
-      for (final app in apps.where((a) => a.critica))
-        if (await evaluar(app) == NivelProteccion.oculta) app.paquete,
-    };
+    final criticas = [...apps.where((a) => a.critica)];
+    for (final app in criticas) {
+      if (await evaluar(app) == NivelProteccion.oculta) return {for (final a in criticas) a.paquete};
+    }
+    return const {};
   }
 
   /// La fila de abajo, en orden. Solo en este celular: no va a Supabase ni al
