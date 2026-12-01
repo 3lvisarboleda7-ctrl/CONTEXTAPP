@@ -41,7 +41,7 @@ from zoneinfo import ZoneInfo
 
 from .cambio_habitos import cambio_de_habitos, tasa_pin
 from .juicio import DIAS_RECALIBRACION
-from .recalibracion import recalibrar
+from .recalibracion import PERCENTIL_MEDIO, recalibrar
 
 P_IMPOSTOR = 0.52
 PARTE_AJENA = 0.5  # de las aperturas del día del préstamo
@@ -169,7 +169,7 @@ class Simulacion:
     def contaminacion(
         self, dias_prestados: int, total: int = DIAS_RECALIBRACION, veces: int = 2000
     ) -> dict:
-        """Detección del impostor en el P95 recalibrado, con y sin lo de la pausa.
+        """Detección del impostor en el umbral medio recalibrado, con y sin lo de la pausa.
 
         `total` es la ventana de la recalibración: por defecto, la del juicio.
         `recalibran` es el % de las `veces` en que la regla de la decisión L
@@ -177,8 +177,9 @@ class Simulacion:
         detección es la media de esas. None si ninguna alcanza.
         """
         dueno = NormalDist(0, 1)
-        p95 = dueno.inv_cdf(0.95)
-        impostor = NormalDist(p95 - NormalDist().inv_cdf(1 - P_IMPOSTOR), 1)
+        # El impostor se mide en el percentil que usa `recalibrar` (P92 desde el 01/12).
+        medio = dueno.inv_cdf(PERCENTIL_MEDIO / 100)
+        impostor = NormalDist(medio - NormalDist().inv_cdf(1 - P_IMPOSTOR), 1)
         con, sin, recalibran = [], [], 0
         for _ in range(veces):
             prestados = set(self.r.sample(range(total), dias_prestados))

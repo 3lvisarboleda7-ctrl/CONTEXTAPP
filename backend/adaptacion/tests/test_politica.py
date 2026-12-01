@@ -144,7 +144,8 @@ def test_no_recalibra_con_pocos_puntajes():
 
 def test_recalibra_con_100_o_mas():
     x = [((i * 37) % 101) / 7.0 for i in range(150)]
-    assert recalibrar(x) == pytest.approx((13.507142857142854, 14.215714285714284))
+    # numpy.percentile(x, 92) y (x, 98), calculados el 01/12.
+    assert recalibrar(x) == pytest.approx((13.154285714285715, 14.002857142857144), abs=1e-12)
 
 
 # --- Casos compartidos con Kotlin ------------------------------------------------
