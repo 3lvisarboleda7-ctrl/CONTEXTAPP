@@ -26,7 +26,7 @@ def nivel(puntaje: float | None, umbral_medio: float, umbral_alto: float, critic
       riesgo alto: comparar con NaN da falso, y sin esta regla el launcher
       dejaría pasar justo cuando algo falla (M4).
     - Por encima del umbral alto, alto; por encima del medio, medio (desde el
-      01/12, P98 y P92 de las críticas del dueño; P99 y P95 de todas sus
+      01/12, P95 y P92 de las críticas del dueño; P99 y P95 de todas sus
       aperturas si tenía pocas críticas). Estricto: igual al umbral es el nivel
       de abajo, como en Kotlin.
     """

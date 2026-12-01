@@ -153,7 +153,7 @@ sale negativa; con pocos pares válidos se conserva la advertencia de
 ## M2: calibración y umbrales
 
 Por algoritmo, grupo de variables y dueño: revisar los umbrales calculados con
-validación (P92/P98 de las críticas del dueño, o P95/P99 de todas sus aperturas
+validación (P92/P95 de las críticas del dueño, o P95/P99 de todas sus aperturas
 si tiene menos de 50 críticas; columna `calibracion`), número de aperturas
 propias y críticas disponibles, y puntajes no finitos.
 Medir FRR del dueño en prueba y FAR en cada escenario; no ajustar el umbral

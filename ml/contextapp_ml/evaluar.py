@@ -2,7 +2,7 @@
 
 - Umbrales con los días de VALIDACIÓN del dueño. El launcher solo evalúa aperturas
   críticas, así que se calibran con las críticas del dueño: nivel medio en el
-  percentil 92 y alto en el 98 (`calibrar`). Con menos de `MINIMO_CRITICAS` se
+  percentil 92 y alto en el 95 (`calibrar`). Con menos de `MINIMO_CRITICAS` se
   usan todas sus aperturas, en el 95 y el 99 (`umbrales`). Así el FRR queda
   acotado por diseño.
 - FAR: impostores aceptados como dueño (puntaje por debajo del umbral). FRR:
@@ -34,7 +34,7 @@ from contextapp_ml.validez import seleccionar as seleccionar_muestra
 PERCENTIL_MEDIO = 95
 PERCENTIL_ALTO = 99
 PERCENTIL_MEDIO_CRITICAS = 92
-PERCENTIL_ALTO_CRITICAS = 98
+PERCENTIL_ALTO_CRITICAS = 95
 MINIMO_CRITICAS = 50
 CONJUNTOS_PRUEBA = ("prueba_cruzados", "prueba_A", "prueba_B")
 REPORTES = Path(__file__).resolve().parents[1] / "reportes"
@@ -55,8 +55,12 @@ def calibrar(puntajes_dueno: np.ndarray, es_critica: np.ndarray) -> tuple[float,
     Lo que el launcher evalúa son las aperturas críticas, y en ellas el dueño
     puntúa más alto: con el P95 de todas, en el corte del 27/11 recibía PIN en el
     11,9 % de sus críticas de validación, por encima del 10 % que exige la regla
-    de la sombra. Con el P92/P98 de sus críticas fue el 8,6 %, y es la política
+    de la sombra. Con el P92 de sus críticas fue el 8,6 %, y es la política
     con menos impostores aceptados entre las que cumplen (HALLAZGOS, 01/12).
+    El alto va en el P95 de sus críticas, no en el P98: un modelo que satura
+    en 1,0 dejaba el P98 en 1,0, y como ningún puntaje lo supera, el launcher
+    nunca ocultaba (M19). Con el P95 se oculta a más impostores y al dueño
+    cerca del 5 % de sus críticas; el PIN, que depende del medio, no cambia.
     Con menos de `MINIMO_CRITICAS` el percentil de las críticas es inestable y se
     vuelve a `umbrales`, sobre todas sus aperturas.
     """

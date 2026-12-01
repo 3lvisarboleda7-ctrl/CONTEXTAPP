@@ -520,12 +520,14 @@ Se fijan **por participante, con sus días de validación**. Desde el 01/12 se c
 | Nivel | Umbral | Efecto esperado para el dueño |
 |---|---|---|
 | Bajo | Debajo del percentil 92 de los puntajes de sus críticas | Uso normal |
-| Medio | Entre los percentiles 92 y 98 | PIN en ~8 % de las aperturas de apps críticas |
-| Alto | Sobre el percentil 98 | Apps críticas ocultas en ~2 % de los casos |
+| Medio | Entre los percentiles 92 y 95 | PIN en ~8 % de las aperturas de apps críticas (medio y alto piden PIN) |
+| Alto | Sobre el percentil 95 | Apps críticas ocultas en ~5 % de los casos |
 
 Si el dueño tiene menos de 50 aperturas críticas en validación, se usan todas sus aperturas en los percentiles 95 y 99, como hasta el 30/11. El manifiesto indica cuál se usó (`metricas.calibracion`: `criticas` o `todas`).
 
 Así el FRR queda controlado **por diseño** (AbouGrad y Sankuru; Hu et al. fijan aceptar al dueño ≥ 97 %). El 8 % deja margen bajo el 10 % de PIN que exige la regla para salir de la sombra. Con los percentiles 95 y 99 de todas las aperturas, el dueño recibía PIN en el 11,9 % de sus críticas de validación: sus críticas puntúan más alto que el resto. De las políticas que cumplen ese 10 %, esta es la que acepta menos impostores (corte del 27/11, [HALLAZGOS, 01/12](HALLAZGOS.md#registro)).
+
+El alto pasó del percentil 98 al 95 el mismo 01/12 (M19). Con un modelo que satura en 1,0, como el MLP, el P98 quedaba en 1,0, ningún puntaje lo superaba y el launcher nunca ocultaba. Con el P95 se oculta a más impostores: en el control quedan sin ocultar el 42 % en vez del 48 %. El PIN del dueño no cambia, porque depende del umbral medio. Se descartó bajar también el medio al P90: deja al dueño justo en el 10 % de PIN que usan la sombra y el cambio de hábitos.
 
 ### 9.8 Inferencia en el celular
 

@@ -71,7 +71,7 @@ def test_umbrales_son_percentiles_del_dueno():
     assert alto == pytest.approx(99.01)
 
 
-def test_calibrar_usa_solo_las_criticas_del_dueno_en_p92_y_p98():
+def test_calibrar_usa_solo_las_criticas_del_dueno_en_p92_y_p95():
     # Las no críticas puntúan muy alto: si entraran al percentil, los umbrales subirían.
     criticas = np.arange(1, 101, dtype=float)
     puntajes = np.r_[criticas, np.full(400, 1e6)]
@@ -79,7 +79,18 @@ def test_calibrar_usa_solo_las_criticas_del_dueno_en_p92_y_p98():
     medio, alto, calibracion = calibrar(puntajes, marca)
     assert calibracion == "criticas"
     assert medio == pytest.approx(np.percentile(criticas, 92)) == pytest.approx(92.08)
-    assert alto == pytest.approx(np.percentile(criticas, 98)) == pytest.approx(98.02)
+    assert alto == pytest.approx(np.percentile(criticas, 95)) == pytest.approx(95.05)
+
+
+def test_con_un_modelo_saturado_el_alto_queda_por_debajo_del_maximo():
+    # M19: el 3 % de las críticas del dueño en 1,0 (un MLP saturado). Con el P98
+    # el alto quedaba en 1,0 y ningún puntaje lo superaba: el launcher nunca ocultaba.
+    criticas = np.r_[np.linspace(0.0, 0.9, 97), np.ones(3)]
+    medio, alto, calibracion = calibrar(criticas, np.ones(100, bool))
+    assert calibracion == "criticas"
+    assert np.percentile(criticas, 98) == 1.0
+    assert medio < alto < 1.0
+    assert (criticas > alto).sum() == 5
 
 
 def test_el_minimo_de_criticas_es_50():
@@ -101,7 +112,7 @@ def test_calibrar_cambia_de_politica_justo_en_el_minimo_de_criticas():
         medio, alto, calibracion = calibrar(todas, marca)
         assert calibracion == esperada
         base = todas if esperada == "todas" else todas[:n]
-        pm, pa = (95, 99) if esperada == "todas" else (92, 98)
+        pm, pa = (95, 99) if esperada == "todas" else (92, 95)
         assert (medio, alto) == pytest.approx((np.percentile(base, pm), np.percentile(base, pa)))
 
 
@@ -304,4 +315,4 @@ def test_evaluar_dueno_calibra_con_las_criticas_y_lo_anota(monkeypatch):
     assert 5 <= len(propias) < (y_val == 0).sum()
     assert set(r["calibracion"]) == {"criticas"}
     assert r["umbral_medio"].tolist() == pytest.approx([np.percentile(propias, 92)] * len(r))
-    assert r["umbral_alto"].tolist() == pytest.approx([np.percentile(propias, 98)] * len(r))
+    assert r["umbral_alto"].tolist() == pytest.approx([np.percentile(propias, 95)] * len(r))
