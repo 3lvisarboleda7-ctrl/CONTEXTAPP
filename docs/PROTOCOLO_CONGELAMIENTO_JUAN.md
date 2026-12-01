@@ -152,11 +152,13 @@ sale negativa; con pocos pares válidos se conserva la advertencia de
 
 ## M2: calibración y umbrales
 
-Por algoritmo, grupo de variables y dueño: revisar P95/P99 calculados con
-validación, número de aperturas propias disponibles y puntajes no finitos.
+Por algoritmo, grupo de variables y dueño: revisar los umbrales calculados con
+validación (P92/P98 de las críticas del dueño, o P95/P99 de todas sus aperturas
+si tiene menos de 50 críticas; columna `calibracion`), número de aperturas
+propias y críticas disponibles, y puntajes no finitos.
 Medir FRR del dueño en prueba y FAR en cada escenario; no ajustar el umbral
 con esa prueba para obtener el resultado deseado. Reportar dispersión entre
-personas y tamaños de muestra. Una desviación del 5 % previsto se investiga
+personas y tamaños de muestra. Una desviación del 8 % previsto (5 % con P95) se investiga
 y se declara; no se corrige ocultando resultados ni recalculando sobre prueba.
 
 ## M6: categoría anterior

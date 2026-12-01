@@ -6,6 +6,8 @@ import pytest
 from conftest import CASA, LUNES, UNI, puntos, uso
 
 from contextapp_ml.evaluar import (
+    MINIMO_CRITICAS,
+    calibrar,
     eer,
     evaluar_dueno,
     far_frr,
@@ -67,6 +69,39 @@ def test_umbrales_son_percentiles_del_dueno():
     medio, alto = umbrales(np.arange(1, 101, dtype=float))
     assert medio == pytest.approx(95.05)
     assert alto == pytest.approx(99.01)
+
+
+def test_calibrar_usa_solo_las_criticas_del_dueno_en_p92_y_p98():
+    # Las no críticas puntúan muy alto: si entraran al percentil, los umbrales subirían.
+    criticas = np.arange(1, 101, dtype=float)
+    puntajes = np.r_[criticas, np.full(400, 1e6)]
+    marca = np.r_[np.ones(100, bool), np.zeros(400, bool)]
+    medio, alto, calibracion = calibrar(puntajes, marca)
+    assert calibracion == "criticas"
+    assert medio == pytest.approx(np.percentile(criticas, 92)) == pytest.approx(92.08)
+    assert alto == pytest.approx(np.percentile(criticas, 98)) == pytest.approx(98.02)
+
+
+def test_calibrar_cambia_de_politica_justo_en_el_minimo_de_criticas():
+    rng = np.random.default_rng(1)
+    todas = rng.random(300)
+    for n, esperada in ((MINIMO_CRITICAS - 1, "todas"), (MINIMO_CRITICAS, "criticas")):
+        marca = np.zeros(300, bool)
+        marca[:n] = True
+        medio, alto, calibracion = calibrar(todas, marca)
+        assert calibracion == esperada
+        base = todas if esperada == "todas" else todas[:n]
+        pm, pa = (95, 99) if esperada == "todas" else (92, 98)
+        assert (medio, alto) == pytest.approx((np.percentile(base, pm), np.percentile(base, pa)))
+
+
+def test_calibrar_sin_criticas_vuelve_a_todas_y_sin_puntajes_falla():
+    medio, alto, calibracion = calibrar(np.arange(1, 101, dtype=float), np.zeros(100, bool))
+    assert (medio, alto, calibracion) == (pytest.approx(95.05), pytest.approx(99.01), "todas")
+    with pytest.raises(ValueError):
+        calibrar(np.array([]), np.array([], bool))
+    with pytest.raises(ValueError):
+        calibrar(np.arange(3.0), np.ones(2, bool))
 
 
 def test_accuracy_alta_aunque_el_modelo_no_detecte_a_nadie():
