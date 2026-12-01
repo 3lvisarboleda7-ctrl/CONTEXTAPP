@@ -568,7 +568,7 @@ async def test_la_pausa_cuenta_en_la_tasa_y_no_en_la_recalibracion(base, datos, 
     assert j.ultimas_tasas[:2] == (0.3, 0.3)  # el día 1 se diluye con los 100 bajos
     assert j.puntajes == 100
     filas = await juicios_de(base, alta)
-    assert filas[-1][5:] == pytest.approx((94.05, 98.01))  # solo los 100 activos
+    assert filas[-1][5:] == pytest.approx((91.08, 97.02))  # P92 y P98 de los 100 activos
 
 
 async def test_el_simulacro_no_llega_al_juicio(base, datos, alta, log):

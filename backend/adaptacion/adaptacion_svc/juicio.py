@@ -73,7 +73,7 @@ from contextapp_comun import sobre as sb
 
 from .cambio_habitos import DIAS_SOSTENIDOS, cambio_de_habitos, tasa_pin
 from .metricas import CAMBIOS  # aparte: con `-m`, este archivo se carga dos veces
-from .recalibracion import recalibrar
+from .recalibracion import PERCENTIL_ALTO, PERCENTIL_MEDIO, recalibrar
 from .umbrales import ALTO, BAJO, MEDIO, PAUSADO, SOMBRA
 
 # El mismo esquema que `consumidor` (una prueba lo comprueba): este módulo no lo
@@ -478,7 +478,8 @@ def _imprimir(juicios: dict[str, Juicio]) -> None:
         return
     for quien, j in sorted(juicios.items()):
         umbrales = (
-            f"P95 {j.umbrales[0]:.6g}, P99 {j.umbrales[1]:.6g}" if j.umbrales
+            f"P{PERCENTIL_MEDIO} {j.umbrales[0]:.6g}, P{PERCENTIL_ALTO} {j.umbrales[1]:.6g}"
+            if j.umbrales
             else f"sin recalibrar ({j.puntajes} de 100 puntajes)"
         )
         if j.sin_confirmar:
