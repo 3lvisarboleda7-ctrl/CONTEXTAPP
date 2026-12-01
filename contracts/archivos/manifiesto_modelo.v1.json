@@ -73,7 +73,7 @@
       "minimum": 0
     },
     "umbralAlto": {
-      "description": "Percentil 98 de sus criticas, o 99 de todas sus aperturas, con la misma regla que umbralMedio y en la misma escala.",
+      "description": "Percentil 95 de sus criticas, o 99 de todas sus aperturas, con la misma regla que umbralMedio y en la misma escala.",
       "type": "number",
       "minimum": 0
     },

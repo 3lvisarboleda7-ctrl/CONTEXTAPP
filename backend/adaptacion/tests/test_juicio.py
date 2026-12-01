@@ -132,7 +132,7 @@ def test_lo_de_la_pausa_nunca_entra_a_la_recalibracion():
     ajenos = [Evaluacion(dia(1), True, "pausado", 1000.0) for _ in range(50)]
     j = juzgar(propios + ajenos, HOY)
     assert j.puntajes == 100
-    assert j.umbrales == pytest.approx((91.08, 97.02))  # numpy.percentile(0…99, 92) y (…, 98)
+    assert j.umbrales == pytest.approx((91.08, 94.05))  # numpy.percentile(0…99, 92) y (…, 95)
 
 
 def test_la_sombra_si_entra_a_la_recalibracion():
@@ -172,7 +172,7 @@ def test_lo_que_pidio_pin_entra_a_la_recalibracion_solo_con_fui_yo():
         assert j.sin_confirmar == (1 if fui_yo is None else 0)
         assert (j.umbrales is not None) is entra
         if entra:
-            assert j.umbrales[1] > 97  # el puntaje alto del dueño sube el P98 (sin él, 96,02)
+            assert j.umbrales[1] > 94  # el puntaje alto del dueño sube el P95 (sin él, 93,1)
 
 
 def test_sin_pin_el_puntaje_entra_aunque_nadie_responda():
@@ -291,7 +291,7 @@ def test_imprime_el_juicio_de_cada_uno(capsys):
     })
     assert capsys.readouterr().out == (
         "P01  al 2026-12-19  3 días con datos  últimas tasas: 30.0%, 30.0%, 30.0%"
-        "  CAMBIO DE HÁBITOS  P92 1, P98 2\n"
+        "  CAMBIO DE HÁBITOS  P92 1, P95 2\n"
         "P02  al 2026-12-19  2 días con datos  últimas tasas: 30.0%, 0.0%"
         "  sin cambio  sin recalibrar (40 de 100 puntajes)\n"
     )

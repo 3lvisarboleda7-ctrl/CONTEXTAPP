@@ -181,7 +181,7 @@ def test_con_suficientes_criticas_los_umbrales_salen_de_las_del_dueno(monkeypatc
     assert 5 <= len(propias) < (y == 0).sum()
     assert c["calibracion"] == "criticas"
     assert (c["medio"], c["alto"]) == pytest.approx(
-        (np.percentile(propias, 92), np.percentile(propias, 98)))
+        (np.percentile(propias, 92), np.percentile(propias, 95)))
 
 
 def test_la_calibracion_viaja_a_metricas_seleccion_y_manifiesto(tmp_path, monkeypatch):
