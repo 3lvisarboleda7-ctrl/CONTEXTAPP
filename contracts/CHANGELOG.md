@@ -4,6 +4,7 @@ Formato: una entrada por pull request que toque `contracts/`, la más reciente a
 
 ## Sin publicar (v2 en preparación)
 
+- `manifiesto_modelo.v1` y `modelo.publicado.v1`: solo cambian las descripciones de `umbralMedio` y `umbralAlto` (01/12), sin efecto en la validación. Desde #211 y #212, los umbrales son P92/P98 de las aperturas críticas del dueño en validación, o P95/P99 de todas sus aperturas si tiene menos de 50 críticas. La política usada viaja en `metricas.calibracion` del manifiesto, un campo libre, así que no hace falta otro campo.
 - **El perfil del dueño viaja con su modelo** (23/11, #172). Steven encontró que el paquete del modelo no traía el `PerfilDueno` (lugares habituales e historial de ubicaciones de entrenamiento) que `Features.kt` necesita para las cinco variables de ubicación: sin él, el dueño estaría siempre «lejos de sus lugares» y el launcher pediría el PIN de más. **Se cambian en la v1, sin v2,** por la misma excepción del 08/11: al 23/11 hay 0 modelos publicados en dev y en real.
   - Nuevo archivo `perfil_dueno.v1.json`: `lugares` (centro y `frecuencia_franja` de 4 valores en 0–1) e `historial` (hasta 500 pares `[latitud, longitud]`), con el formato de los perfiles de `ml/paridad/features_demo.json` que el celular ya lee. Los 4 decimales de las coordenadas los comprueba `registro_svc`, no el schema.
   - `manifiesto_modelo.v1`: campo `perfil` (`archivo: "perfil.json"`, `sha256`, `tamanoBytes` < 256 KiB), obligatorio en LT y LTM (`if`/`then`); un modelo T no usa la ubicación.

@@ -82,6 +82,16 @@ def test_calibrar_usa_solo_las_criticas_del_dueno_en_p92_y_p98():
     assert alto == pytest.approx(np.percentile(criticas, 98)) == pytest.approx(98.02)
 
 
+def test_el_minimo_de_criticas_es_50():
+    # El acordado con Juan el 01/12 (P02, el válido con menos, tiene 50).
+    assert MINIMO_CRITICAS == 50
+    marca = np.zeros(100, bool)
+    marca[:49] = True
+    assert calibrar(np.arange(100.0), marca)[2] == "todas"
+    marca[49] = True
+    assert calibrar(np.arange(100.0), marca)[2] == "criticas"
+
+
 def test_calibrar_cambia_de_politica_justo_en_el_minimo_de_criticas():
     rng = np.random.default_rng(1)
     todas = rng.random(300)
@@ -275,3 +285,23 @@ def test_evaluar_enlaza_gps_separado_antes_de_calcular_variables(monkeypatch):
     monkeypatch.setattr(features, "matriz", comprobar)
     evaluar_dueno(tablas, PARTICIPANTES[0][0], "LT", algoritmos=("knn",))
     assert comprobados and all(comprobados)
+
+
+def test_evaluar_dueno_calibra_con_las_criticas_y_lo_anota(monkeypatch):
+    from contextapp_ml import evaluar
+    from contextapp_ml.modelos import crear
+
+    tablas = dataset()
+    sin_cambio = evaluar_dueno(tablas, PARTICIPANTES[0][0], "LTM", algoritmos=("knn",))
+    assert set(sin_cambio["calibracion"]) == {"todas"}  # los datos sintéticos tienen pocas críticas
+    monkeypatch.setattr(evaluar, "MINIMO_CRITICAS", 5)
+    r = evaluar_dueno(tablas, PARTICIPANTES[0][0], "LTM", algoritmos=("knn",))
+    conjuntos, matrices = evaluar.preparar_dueno(tablas, PARTICIPANTES[0][0], "LTM")
+    x_ent, y_ent = matrices["entrenamiento"]
+    x_val, y_val = matrices["validacion"]
+    criticas = conjuntos["validacion"]["es_critica"].to_numpy(dtype=bool)
+    propias = crear("knn").ajustar(x_ent, y_ent).puntaje(x_val[(y_val == 0) & criticas])
+    assert 5 <= len(propias) < (y_val == 0).sum()
+    assert set(r["calibracion"]) == {"criticas"}
+    assert r["umbral_medio"].tolist() == pytest.approx([np.percentile(propias, 92)] * len(r))
+    assert r["umbral_alto"].tolist() == pytest.approx([np.percentile(propias, 98)] * len(r))

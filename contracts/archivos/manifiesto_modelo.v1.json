@@ -68,12 +68,12 @@
       "maximum": 5242879
     },
     "umbralMedio": {
-      "description": "Percentil 95 de los puntajes del dueno en validacion, en la escala del modelo (#96). El registro exige umbralAlto >= umbralMedio.",
+      "description": "Percentil 92 de los puntajes del dueno en sus aperturas criticas de validacion, o percentil 95 de todas sus aperturas si tiene menos de 50 criticas (metricas.calibracion: criticas o todas; desde el 01/12). En la escala del modelo (#96). El registro exige umbralAlto >= umbralMedio.",
       "type": "number",
       "minimum": 0
     },
     "umbralAlto": {
-      "description": "Percentil 99, en la misma escala.",
+      "description": "Percentil 98 de sus criticas, o 99 de todas sus aperturas, con la misma regla que umbralMedio y en la misma escala.",
       "type": "number",
       "minimum": 0
     },
