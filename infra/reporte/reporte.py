@@ -388,6 +388,177 @@ def leer_avance(raiz: Path, hoy: dt.date) -> dict:
             "integrantes": integrantes, "total_hechas": nro(h), "total_plan": int(t), "total_pct": int(p)}
 
 
+# Los motivos que escribe ml/contextapp_ml/validez.py. Uno que no esté aquí sale sin guiones bajos.
+MOTIVOS = {"cumple": "cumple", "cobertura_inferior_70": "cobertura bajo 70 %",
+           "menos_de_20_dias": "menos de 20 días", "sin_inicio_oficial": "sin inicio oficial",
+           "sin_cobertura_exportada": "sin cobertura exportada", "retirado": "se retiró"}
+# El nombre de cada algoritmo dentro de una frase: las siglas y los nombres propios no bajan.
+EN_FRASE = {"bosque": "bosque aleatorio", "mlp": "MLP", "regresion_logistica": "regresión logística",
+            "arbol": "árbol de decisión", "isolation_forest": "Isolation Forest", "knn": "kNN",
+            "autoencoder": "autoencoder"}
+
+
+def _motivo(x: str) -> str:
+    return MOTIVOS.get(x, x.replace("_", " "))
+
+
+def en_frase(algoritmo: str) -> str:
+    return EN_FRASE.get(algoritmo, algoritmo.replace("_", " "))
+
+
+def cuenta(n: int, singular: str, plural: str) -> str:
+    """«1 vez», «2 veces»: el número concuerda con el sustantivo."""
+    return f"{n} {singular if n == 1 else plural}"
+
+
+def mayuscula_inicial(texto: str) -> str:
+    """Solo la primera letra: str.capitalize() pasaría «LTM» y «AUC-ROC» a minúsculas."""
+    return texto[:1].upper() + texto[1:]
+
+
+def motivos(v: dict) -> str:
+    """«Menos de 20 días y cobertura bajo 70 %», del motivo de validez.csv (separado por «;»)."""
+    partes = [_motivo(x) for x in str(v.get("motivo") or "").split(";") if x]
+    return mayuscula_inicial(lista(partes)) if partes else "—"
+
+
+def _n(v, dec: int = 3) -> str:
+    return "—" if v is None else num(v, dec)
+
+
+def _pm(par, dec: int = 3) -> str:
+    """«0,948 ± 0,013», o solo la media si no hay dispersión (un dueño)."""
+    media, desv = par
+    if media is None:
+        return "—"
+    return num(media, dec) + ("" if desv is None else f" ± {num(desv, dec)}")
+
+
+def texto_modelo(m: dict | None) -> str | None:
+    """La línea del modelo en la ficha de un participante (Anexo A), o None."""
+    if m is None:
+        return None
+    e, v = m["elegido"], m["validez"]
+    if e is not None and e["prueba"]:
+        return (f"modelo elegido: {en_frase(e['algoritmo'])} {e['grupo']}, "
+                f"AUC-ROC {num(e['prueba']['auc_roc'], 3)} en la prueba")
+    if v is not None and not v["valido"]:
+        razones = [_motivo(x) for x in str(v["motivo"] or "").split(";") if x]
+        return "sin modelo propio: " + (lista(razones) if razones else "no cumple la regla de validez")
+    return None
+
+
+def texto_h1(mejor: str, mg: dict, med: dict) -> str:
+    """El párrafo de H1: la conclusión sigue a las cifras, no al revés."""
+    dif = mg["LT"] - mg["T"]
+    signo = "+" if dif > 0 else ("−" if dif < 0 else "")
+    if dif > 0:
+        lectura = "Va en la dirección de H1"
+    elif dif < 0:
+        lectura = "No apoya H1: en este corte, sumar el lugar empeora la separación"
+    else:
+        lectura = "No muestra diferencia entre los dos grupos"
+    return (f"<b>H1.</b> Con el mejor algoritmo, {en_frase(mejor)}, el AUC-ROC pasa de {_n(mg['T'])} con solo "
+            f"tiempo y aplicación a {_n(mg['LT'])} al sumar el lugar ({signo}{num(abs(dif), 3)}). Sumar el "
+            f"movimiento (LTM) da {_n(mg.get('LTM'))}. En la media de todos los algoritmos, de {_n(med['T'])} a "
+            f"{_n(med['LT'])}. {lectura}; la prueba formal, con intervalos de confianza por participante, se hace "
+            "con el corte oficial.")
+
+
+def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
+    """«Resultados preliminares del modelo»: la corrida de control de ml/ y la prueba de campo.
+
+    Sin corrida ni prueba de campo en datos.json no agrega nada.
+    """
+    R = pa.resumen_modelos(D)
+    C = pa.resumen_campo(D)
+    if R is None and C is None:
+        return None
+    doc.h1("Resultados preliminares del modelo", nueva_pagina=True)
+    if R is not None:
+        validos = R["validos"]
+        cumplen = ("ninguno cumple la regla de validez" if not validos else
+                   f"{len(validos)} {'cumple' if len(validos) == 1 else 'cumplen'} la regla de validez "
+                   f"({lista(validos)})")
+        exploratoria = R["estado"] != "validez_plan"
+        doc.p(f"Estos resultados salen de la corrida de control sobre el corte del {fecha(R['corte'])}/"
+              f"{R['corte'].year}, con los datos hasta el día anterior. De "
+              f"{cuenta(len(R['validez']), 'candidato', 'candidatos')}, {cumplen}: 20 días con datos y el 70 % "
+              "de las ventanas cubiertas. Los demás no tienen modelo propio, pero sí entran como impostores de "
+              "los válidos. La prueba usa impostores cruzados: las aperturas de los otros participantes, medidas "
+              "contra los lugares del dueño. Con tan pocos dueños, son un indicio y no el resultado del estudio."
+              + (" <b>Es una corrida exploratoria:</b> mide como dueños también a quienes no cumplen la regla, "
+                 "así que sus cifras sirven para ensayar, no para el estudio." if exploratoria else ""))
+        quienes = "los dueños evaluados" if exploratoria else "los dueños válidos"
+        doc.tabla("Validez de cada candidato para entrenar su modelo", [
+            ["Código", "Días con datos", "Cobertura", "¿Válido?", "Motivo"],
+            *[[v["codigo"], str(v["dias_con_datos"] or 0), pct(v["cobertura"] or 0, 1),
+               "Sí" if v["valido"] else "No", motivos(v)]
+              for v in R["validez"]],
+        ], [0.14, 0.17, 0.15, 0.14, 0.40], "Cobertura: ventanas de 15 minutos cubiertas entre el inicio y el "
+           "último día del corte.")
+        if R["algoritmos"]:
+            doc.figura(g.calor_modelos(R["algoritmos"], list(pa.GRUPOS), pa.matriz_calor(R), figs),
+                       "AUC-ROC por algoritmo y grupo de variables",
+                       f"Prueba con impostores cruzados; media de {quienes}. T: tiempo y aplicación; L: "
+                       "lugar; M: movimiento. 0,5 es el azar y 1, una separación perfecta. Supervisados: bosque, "
+                       "MLP, regresión logística y árbol; de una clase: Isolation Forest, kNN y autoencoder.")
+            mg, med = R["mejor_grupo"], R["media_grupo"]
+            if mg.get("T") is not None and mg.get("LT") is not None:
+                doc.p(texto_h1(R["mejor"], mg, med))
+            doc.figura(g.h1_barras(list(pa.GRUPOS), [(f"{pa.ALGORITMOS.get(R['mejor'], R['mejor'])} (mejor)",
+                                                      [mg.get(x) for x in pa.GRUPOS]),
+                                                     ("Media de los algoritmos", [med[x] for x in pa.GRUPOS])],
+                                   figs),
+                       "Ablación de H1: AUC-ROC por grupo de variables",
+                       f"Prueba con impostores cruzados; media de {quienes}.")
+        if R["elegidos"]:
+            r = R["resumen"]
+            doc.p(f"El modelo de cada dueño se elige solo con su validación. En la prueba, el promedio entre "
+                  f"dueños es AUC-ROC {_pm(r['auc_roc'])}, AUC-PR {_pm(r['auc_pr'])} y EER {_pm(r['eer'])}. La "
+                  "meta del plan es un AUC-ROC de al menos 0,75 con impostores cruzados.")
+            filas = [["Dueño", "Modelo", "AUC-ROC", "AUC-PR", "EER", "PIN al dueño", "Impostor sin PIN",
+                      "Umbrales medio / alto"]]
+            for e in R["elegidos"]:
+                p = e["prueba"] or {}
+                filas.append([e["codigo"], f"{pa.ALGORITMOS.get(e['algoritmo'], e['algoritmo'])} {e['grupo']}",
+                              _n(p.get("auc_roc")), _n(p.get("auc_pr")), _n(p.get("eer")),
+                              "—" if p.get("frr_medio") is None else pct(p["frr_medio"], 1),
+                              "—" if p.get("far_medio") is None else pct(p["far_medio"], 1),
+                              f"{_n(p.get('umbral_medio'))} / {_n(p.get('umbral_alto'))}"])
+            doc.tabla("Modelo elegido para cada dueño válido, en la prueba", filas,
+                      [0.10, 0.21, 0.09, 0.09, 0.08, 0.11, 0.12, 0.20],
+                      "PIN al dueño: sus aperturas en la prueba que pasarían el umbral medio (todas, no solo las "
+                      "críticas). Impostor sin PIN: aperturas de otros que quedarían bajo el umbral medio. Los "
+                      "umbrales son el percentil 92 y el 95 de las aperturas críticas del dueño en validación, o "
+                      "el 95 y el 99 de todas si tiene menos de 50 críticas.")
+    if C is not None:
+        doc.h2("Prueba de campo del launcher")
+        lat = C["latencia"] or {}
+        doc.p(f"El launcher corre en las cuentas de prueba del proyecto de desarrollo, con el modelo de cada "
+              f"integrante entrenado con sus datos reales. Sus códigos son los de esas cuentas, no los de la "
+              f"recolección. Hubo {cuenta(C['total'], 'evaluación', 'evaluaciones')} de apps críticas. Con la "
+              f"protección activa: {C['activas']}; en {C['pin_activas']} se pidió el PIN y en "
+              f"{C['ocultas_activas']} se ocultaron las críticas. El dueño respondió «Fui yo» "
+              f"{cuenta(C['fui_yo'], 'vez', 'veces')}"
+              + (f". La evaluación tardó {_n(lat.get('mediana'), 1)} ms de mediana en el celular (P95 "
+                 f"{_n(lat.get('p95'), 1)} ms, máximo {_n(lat.get('maximo'), 0)} ms)." if lat.get("n") else "."))
+        if C["dias"]:
+            doc.tabla("Evaluaciones por día y cuenta de prueba", [
+                ["Cuenta", "Día", "Modo", "Evaluaciones", "Pedirían PIN", "Ocultarían"],
+                *[[x["codigo"], f"{fecha(x['dia'])}", x["modo"].capitalize(), str(x["n"]), str(x["pin"]),
+                   str(x["alto"])] for x in C["dias"]],
+            ], [0.14, 0.14, 0.18, 0.18, 0.18, 0.18], "En sombra el launcher registra lo que habría hecho, "
+               "sin actuar; se activa tras un día con 5 evaluaciones o más y 10 % de PIN o menos.")
+        if C["modelos"]:
+            doc.tabla("Modelos vigentes en las cuentas de prueba", [
+                ["Cuenta", "Versión", "Umbral medio", "Umbral alto", "Publicado"],
+                *[[m["codigo"], m["version"], _n(m["umbral_medio"], 4), _n(m["umbral_alto"], 4),
+                   fecha(dt.date.fromisoformat(m["publicado"]))] for m in C["modelos"]],
+            ], [0.12, 0.46, 0.14, 0.14, 0.14])
+    return R
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("datos")
@@ -733,9 +904,11 @@ def main() -> None:
           "una competencia internacional en condiciones reales lograron un AUC de 0,58 a 0,66 (Stragapede "
           "et al., 2022); la meta del proyecto es un AUC de al menos 0,75 en impostores cruzados.")
     doc.figura(f_div, "División temporal por fechas de Lima",
-               "Cada tramo se limita a los días autorizados. En validación se fijan los umbrales: bajo el "
-               "percentil 95 del dueño, uso normal; entre el 95 y el 99, se pide PIN; sobre el 99, se "
-               "ocultan las apps críticas. El rechazo del dueño queda cerca del 5 % por diseño.")
+               "Cada tramo se limita a los días autorizados. En validación se fijan los umbrales con las "
+               "aperturas críticas del dueño, que son las que evalúa el launcher: bajo el percentil 92, uso "
+               "normal; entre el 92 y el 95, se pide PIN; sobre el 95, se ocultan todas las apps críticas. Con "
+               "menos de 50 críticas se usan el 95 y el 99 de todas sus aperturas. Así el PIN al dueño queda "
+               "cerca del 8 % de sus críticas por diseño, bajo el 10 % que exige la activación.")
 
     doc.h2("Privacidad y aspectos éticos")
     doc.p("El estudio se rige por la Ley N.° 29733 de Protección de Datos Personales y su reglamento "
@@ -1189,6 +1362,8 @@ def main() -> None:
                "frecuentes.")
 
     # Validación técnica
+    R_modelo = seccion_modelo(doc, D, figs)
+
     doc.h1("Validación técnica del sistema", nueva_pagina=True)
     doc.p("Cada cambio en el repositorio pasa por integración continua (CI) antes de llegar a los "
           "participantes. Además, cada prueba nueva se comprueba rompiendo a propósito el código que vigila "
@@ -1346,8 +1521,11 @@ def main() -> None:
                   f"{o(r['minutos_dia'], lambda v: f'{v:.0f}')} minutos de uso por día",
                   f"{o(r['pct_criticas'], lambda v: pct(v, 1))} de aperturas críticas",
                   f"último envío {horas_txt(r['horas_sin_envio'])} ({r['estado']})"]
+        linea_modelo = texto_modelo(pa.modelo_de(R_modelo, c))
+        if linea_modelo:
+            partes.append(linea_modelo)
         doc.story.append(CondPageBreak(20 * cm))
-        doc.figura(f_ficha, f"Ficha de {c}", "; ".join(partes).capitalize() + ".", alto_max=19.5 * cm)
+        doc.figura(f_ficha, f"Ficha de {c}", mayuscula_inicial("; ".join(partes)) + ".", alto_max=19.5 * cm)
     doc.anexo = ""
 
     pdf = SimpleDocTemplate(str(salida), pagesize=A4, leftMargin=MARGEN, rightMargin=MARGEN,

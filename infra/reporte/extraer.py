@@ -13,6 +13,7 @@ participantes.revisar_privacidad() (ningún número negativo en esas tablas).
 
 from __future__ import annotations
 
+import csv
 import json
 import os
 import sys
@@ -403,6 +404,90 @@ PC = {
 }
 
 
+# ---- Prueba de campo del launcher (dev) --------------------------------------
+# Corre en las cuentas de prueba del proyecto dev (decisión J), con infra/.env.dev.
+# Sus códigos son los de dev, no los de la base real.
+DEV = {
+    "campo_dia": """
+        select p.codigo, ((e.sobre->>'time')::timestamptz at time zone 'America/Lima')::date as dia,
+               e.sobre->'data'->>'modo' as modo, e.sobre->'data'->>'nivel' as nivel, count(*)::int as n
+        from public.eventos_entrada e join public.participantes p on p.id = e.participante_id
+        where e.tipo = 'pe.uni.contextapp.riesgo.evaluado.v1'
+        group by 1, 2, 3, 4 order by 1, 2""",
+    "campo_latencia": """
+        select count(*)::int as n,
+               percentile_cont(0.5) within group (order by (sobre->'data'->>'latenciaMs')::numeric) as mediana,
+               percentile_cont(0.95) within group (order by (sobre->'data'->>'latenciaMs')::numeric) as p95,
+               max((sobre->'data'->>'latenciaMs')::numeric) as maximo
+        from public.eventos_entrada where tipo = 'pe.uni.contextapp.riesgo.evaluado.v1'""",
+    "campo_modelos": """
+        select p.codigo, m.version, m.umbral_medio, m.umbral_alto,
+               (m.publicado_en at time zone 'America/Lima')::date as publicado
+        from public.modelos m join public.participantes p on p.id = m.participante_id
+        where m.vigente order by 1""",
+    "campo_respuestas": """
+        select (sobre->'data'->>'fuiYo')::boolean as fui_yo, count(*)::int as n
+        from public.eventos_entrada where tipo = 'pe.uni.contextapp.riesgo.confirmado.v1'
+        group by 1""",
+}
+
+# Columnas de cada CSV de la corrida de ml/ que pasan al reporte (participantes.ESQUEMA).
+CSV_MODELOS = {
+    "modelos_validez": ("validez.csv", ("codigo", "cobertura", "dias_con_datos", "motivo", "valido")),
+    "modelos_seleccion": ("seleccion.csv", ("algoritmo", "auc_validacion", "calibracion", "codigo", "grupo")),
+    "modelos_metricas": ("metricas.csv", tuple(sorted(pa.ESQUEMA["modelos_metricas"]))),
+}
+
+
+def _valor(texto: str | None):
+    """Del CSV de pandas: vacío → None, True/False → bool, número → int o float, el resto, texto."""
+    if texto is None or texto == "":
+        return None
+    if texto in ("True", "False"):
+        return texto == "True"
+    try:
+        n = float(texto)
+    except ValueError:
+        return texto
+    return int(n) if n.is_integer() and "." not in texto and "e" not in texto.lower() else n
+
+
+def leer_modelos(corridas: Path) -> dict[str, list]:
+    """La última corrida de control de ml/, solo con métricas por Pxx.
+
+    Lee los CSV que deja contextapp_ml.pipeline en ml/datos/corridas/control_*,
+    fuera de git. Gana la que sigue la regla de validez del plan (`validez_plan`)
+    sobre una exploratoria, aunque la exploratoria sea más nueva; entre las del
+    mismo tipo, la de corte más reciente, y con el mismo corte, la última escrita.
+    Sin corridas devuelve {}: el reporte omite la sección. De las métricas pasan
+    solo validación y prueba con impostores cruzados.
+    """
+    candidatas = []
+    for c in corridas.glob("control_*"):
+        if (c / "corrida.json").is_file() and (c / "metricas.csv").is_file():
+            corrida = json.loads((c / "corrida.json").read_text(encoding="utf-8"))
+            if not corrida.get("corte"):
+                continue
+            candidatas.append((corrida.get("estado_muestra") == "validez_plan", str(corrida["corte"]),
+                               (c / "metricas.csv").stat().st_mtime, c, corrida))
+    if not candidatas:
+        return {}
+    *_, carpeta, corrida = max(candidatas, key=lambda x: x[:3])
+    out: dict[str, list] = {"modelos_corrida": [{"corte": corrida["corte"],
+                                                 "estado_muestra": corrida.get("estado_muestra") or "desconocido"}]}
+    for tabla, (archivo, columnas) in CSV_MODELOS.items():
+        ruta = carpeta / archivo
+        if not ruta.is_file():
+            out[tabla] = []
+            continue
+        with ruta.open(encoding="utf-8", newline="") as f:
+            out[tabla] = [{k: _valor(r.get(k)) for k in columnas} for r in csv.DictReader(f)]
+    out["modelos_metricas"] = [r for r in out["modelos_metricas"]
+                               if r["conjunto"] in ("validacion", "prueba_cruzados")]
+    print(f"modelos: {carpeta.name}, {len(out['modelos_metricas'])} métricas")
+    return out
+
+
 def main() -> None:
     raiz = Path(sys.argv[1])
     salida = Path(sys.argv[2])
@@ -438,6 +523,24 @@ def main() -> None:
                     datos[k] = []
                     continue
                 print(f"pc {k}: {len(datos[k])}")
+
+    datos.update(leer_modelos(raiz / "ml" / "datos" / "corridas"))
+
+    env_dev = raiz / "infra" / ".env.dev"
+    if env_dev.is_file():
+        url_dev = leer_env(env_dev).get("SUPABASE_DB_URL")
+        try:
+            with psycopg.connect(url_dev, connect_timeout=20) as con:
+                con.read_only = True
+                with con.cursor() as cur:
+                    for k, sql in DEV.items():
+                        datos[k] = filas(cur, sql)
+                        print(f"dev {k}: {len(datos[k])}")
+        except psycopg.Error as e:
+            # Sin la prueba de campo el reporte sigue: la sección se omite.
+            print(f"dev: sin conexión ({type(e).__name__}); se omite la prueba de campo")
+            for k in DEV:
+                datos.pop(k, None)
 
     # Cambia el UUID por el código Pxx antes de escribir nada a disco, y falla
     # si queda un UUID, una coordenada o el hash de una app (participantes.py).

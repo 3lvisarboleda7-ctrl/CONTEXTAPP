@@ -179,6 +179,41 @@ def para_reporte(D: dict) -> dict:
     return D
 
 
+def con_modelo(D: dict) -> dict:
+    """Agrega una corrida de control de ml/ y una prueba de campo inventadas (extraer.leer_modelos y DEV).
+
+    P01 es válido y su modelo es un bosque LTM; P02 no llega. Dos algoritmos, para
+    que el ganador (bosque) no sea el primero por orden alfabético.
+    """
+    auc = {("bosque", "T"): 0.70, ("bosque", "LT"): 0.94, ("bosque", "LTM"): 0.95,
+           ("knn", "T"): 0.60, ("knn", "LT"): 0.75, ("knn", "LTM"): 0.74}
+    D["modelos_corrida"] = [{"corte": "2026-12-01", "estado_muestra": "validez_plan"}]
+    D["modelos_validez"] = [
+        {"codigo": "P02", "cobertura": 0.48, "dias_con_datos": 17, "motivo": "menos_de_20_dias;cobertura_inferior_70",
+         "valido": False},
+        {"codigo": "P01", "cobertura": 0.82, "dias_con_datos": 25, "motivo": "cumple", "valido": True},
+    ]
+    D["modelos_seleccion"] = [{"codigo": "P01", "grupo": "LTM", "algoritmo": "bosque", "auc_validacion": 0.96,
+                               "calibracion": "criticas"}]
+    D["modelos_metricas"] = [
+        {"codigo": "P01", "grupo": g, "algoritmo": a, "conjunto": c, "calibracion": "criticas",
+         "umbral_medio": 0.6, "umbral_alto": 0.78, "n_dueno": 2000, "n_otros": 14000,
+         "auc_roc": v if c == "prueba_cruzados" else v + 0.01, "auc_pr": 0.99, "eer": 0.12,
+         "far_medio": 0.09, "frr_medio": 0.13, "far_alto": 0.5, "frr_alto": 0.01}
+        for (a, g), v in auc.items() for c in ("validacion", "prueba_cruzados")]
+    D["campo_dia"] = [
+        {"codigo": "P05", "dia": "2026-11-27", "modo": "sombra", "nivel": "alto", "n": 5},
+        {"codigo": "P05", "dia": "2026-11-27", "modo": "sombra", "nivel": "bajo", "n": 2},
+        {"codigo": "P05", "dia": "2026-11-29", "modo": "activo", "nivel": "bajo", "n": 5},
+        {"codigo": "P05", "dia": "2026-11-29", "modo": "activo", "nivel": "medio", "n": 1},
+    ]
+    D["campo_latencia"] = [{"n": 13, "mediana": 12.5, "p95": 22.3, "maximo": 35.0}]
+    D["campo_modelos"] = [{"codigo": "P05", "version": "2026-11-25-criticas-lt-92105ee", "umbral_medio": 0.8787,
+                           "umbral_alto": 0.9546, "publicado": "2026-11-27"}]
+    D["campo_respuestas"] = [{"fui_yo": True, "n": 1}, {"fui_yo": False, "n": 2}]
+    return D
+
+
 def escenario(nombre: str = "normal") -> dict:
     """normal: datos_sinteticos(). dia1: todos empezaron hoy. termino: se suma P04, que ya cumplió sus 30 días.
 
@@ -263,6 +298,8 @@ def escenario(nombre: str = "normal") -> dict:
                                            ventanas=1, eventos=3))
     elif nombre != "normal":
         raise ValueError(nombre)
+    if nombre not in ("dia1", "nadie"):  # en esos dos, sin corrida del modelo: la sección se omite
+        con_modelo(D)
     return para_reporte(D)
 
 
@@ -564,7 +601,8 @@ def consultas() -> dict[str, str]:
     """Las consultas tal como se ejecutan (las de movilidad se arman con _GEO y _metros())."""
     ex = extraer_sin_base()
     assert not set(ex.SUPABASE) & set(ex.PC), "una consulta con el mismo nombre en las dos bases"
-    return {**ex.SUPABASE, **ex.PC}
+    assert not set(ex.DEV) & (set(ex.SUPABASE) | set(ex.PC)), "una consulta de dev con el nombre de otra"
+    return {**ex.SUPABASE, **ex.PC, **ex.DEV}
 
 
 def test_consultas_del_historico_solo_con_datos_reales():
@@ -991,7 +1029,10 @@ def test_cada_escenario_se_arma_y_se_revisa_en_el_ci():
 def test_el_esquema_cubre_cada_consulta():
     nombres = set(consultas())
     assert nombres - set(pa.ESQUEMA) == set(), "una consulta de extraer.py sin su lista en ESQUEMA"
-    assert set(pa.ESQUEMA) - nombres == {"supabase_tamano"}, "ESQUEMA con una tabla que extraer.py ya no saca"
+    # supabase_tamano es una consulta suelta de main(); las de la corrida de ml/ salen de sus CSV.
+    ex = extraer_sin_base()
+    assert set(pa.ESQUEMA) - nombres == {"supabase_tamano", *ex.CSV_MODELOS, "modelos_corrida"}, \
+        "ESQUEMA con una tabla que extraer.py ya no saca"
 
 
 
@@ -1476,6 +1517,170 @@ def test_nombres_de_cada_estado():
     assert pa.FORMATOS["estado"].pattern.split("|") == pa.ESTADOS + ["sin_ubicacion"]
     sql = "".join(extraer_sin_base().GEOMETRICAS.values())
     assert set(re.findall(r"'([a-z_]+)'", sql)) - {"real"} == set(pa.NOMBRE_ESTADO)
+
+
+# ------------------------------------------------- modelo y prueba de campo (01/12)
+
+def test_resumen_del_modelo():
+    R = pa.resumen_modelos(con_modelo({}))
+    assert R["corte"] == dt.date(2026, 12, 1)
+    assert [v["codigo"] for v in R["validez"]] == ["P01", "P02"]  # por cobertura, de mayor a menor
+    assert R["validos"] == ["P01"]
+    # Ordenados por su mejor AUC, no por nombre: knn iría antes que bosque.
+    assert R["algoritmos"] == ["bosque", "knn"] and R["mejor"] == "bosque"
+    assert R["mejor_grupo"] == {"T": pytest.approx(0.70), "LT": pytest.approx(0.94), "LTM": pytest.approx(0.95)}
+    # Solo la prueba cruzada: en validación los AUC son 0,01 más altos.
+    assert R["media_grupo"]["T"] == pytest.approx(0.65)
+    assert R["calor"][("knn", "LTM")] == pytest.approx(0.74)
+    e = R["elegidos"][0]
+    assert (e["prueba"]["auc_roc"], e["validacion"]["auc_roc"]) == (pytest.approx(0.95), pytest.approx(0.96))
+    assert R["resumen"]["auc_roc"] == (pytest.approx(0.95), None)  # un dueño: sin dispersión
+    m = pa.matriz_calor(R)
+    assert m.shape == (2, 3) and m[0, 2] == pytest.approx(0.95)
+
+
+def test_la_dispersion_es_entre_duenos_como_en_ml():
+    D = con_modelo({})
+    D["modelos_validez"].append({**D["modelos_validez"][1], "codigo": "P03"})
+    D["modelos_seleccion"].append({**D["modelos_seleccion"][0], "codigo": "P03"})
+    D["modelos_metricas"] += [{**r, "codigo": "P03", "auc_roc": r["auc_roc"] - 0.1} for r in D["modelos_metricas"]]
+    media, desv = pa.resumen_modelos(D)["resumen"]["auc_roc"]
+    assert media == pytest.approx(0.90) and desv == pytest.approx(np.std([0.95, 0.85], ddof=1))
+
+
+def test_sin_corrida_ni_campo_no_hay_seccion():
+    assert pa.resumen_modelos({}) is None and pa.resumen_campo({}) is None
+    assert pa.modelo_de(None, "P01") is None
+    assert pa.modelo_de(pa.resumen_modelos(con_modelo({})), "P09") is None
+
+
+def test_resumen_de_la_prueba_de_campo():
+    C = pa.resumen_campo(con_modelo({}))
+    assert (C["total"], C["activas"], C["pin_activas"], C["ocultas_activas"]) == (13, 6, 1, 0)
+    assert (C["fui_yo"], C["no_fui_yo"]) == (1, 2)
+    assert [(x["dia"], x["modo"], x["n"], x["pin"], x["alto"]) for x in C["dias"]] == [
+        (dt.date(2026, 11, 27), "sombra", 7, 5, 5), (dt.date(2026, 11, 29), "activo", 6, 1, 0)]
+    assert C["latencia"]["mediana"] == 12.5
+
+
+def test_los_datos_del_modelo_pasan_la_revision_de_privacidad():
+    pa.anonimizar(con_modelo({"participantes": []}))
+    for tabla, columna, valor in [("campo_modelos", "version", "2026-11-25-" + "a" * 32),
+                                  ("campo_modelos", "version", "3f580c43-58ce-4dbc-8e66-01a8271a4d7b"),
+                                  ("modelos_validez", "motivo", "Cobertura baja"),
+                                  ("modelos_metricas", "grupo", "LTMX")]:
+        D = con_modelo({"participantes": []})
+        D[tabla][0][columna] = valor
+        with pytest.raises(ValueError):
+            pa.anonimizar(D)
+    D = con_modelo({"participantes": []})
+    D["modelos_metricas"][0]["latitud"] = 1.0
+    with pytest.raises(ValueError):
+        pa.anonimizar(D)
+
+
+def _corrida(carpeta: Path, corte: str, auc: str = "0.9", estado: str | None = "validez_plan") -> Path:
+    carpeta.mkdir(parents=True)
+    corrida = {"corte": corte} | ({"estado_muestra": estado} if estado else {})
+    (carpeta / "corrida.json").write_text(json.dumps(corrida), encoding="utf-8")
+    (carpeta / "validez.csv").write_text(
+        "codigo,inicio_ventana,dias_con_datos,cobertura,valido,motivo,cumple_original\n"
+        "P01,2026-11-03 00:00:00-05:00,24,0.821181,True,cumple,False\n", encoding="utf-8")
+    (carpeta / "seleccion.csv").write_text(
+        "codigo,grupo,algoritmo,criterio,auc_validacion,calibracion,version,exportado\n"
+        "P01,LTM,bosque,x,0.95,criticas,2026-12-01-ltm-24bdf80,True\n", encoding="utf-8")
+    cols = sorted(pa.ESQUEMA["modelos_metricas"]) + ["accuracy", "estado_muestra"]
+    filas = []
+    for conjunto in ("validacion", "prueba_cruzados", "prueba_A"):
+        r = {c: "0.5" for c in cols}
+        r.update(codigo="P01", grupo="LTM", algoritmo="bosque", conjunto=conjunto, calibracion="",
+                 n_dueno="2000", auc_roc=auc, estado_muestra="validez_plan")
+        filas.append(",".join(r[c] for c in cols))
+    (carpeta / "metricas.csv").write_text(",".join(cols) + "\n" + "\n".join(filas) + "\n", encoding="utf-8")
+    return carpeta
+
+
+def test_leer_modelos_toma_el_corte_mas_reciente(tmp_path):
+    ex = extraer_sin_base()
+    assert ex.leer_modelos(tmp_path) == {}
+    _corrida(tmp_path / "control_b_corte_2026-11-27", "2026-11-27", "0.1")
+    _corrida(tmp_path / "control_a_corte_2026-12-01", "2026-12-01", "0.93")
+    _corrida(tmp_path / "campo_2026-12-02", "2026-12-02", "0.2")  # no es de control
+    datos = ex.leer_modelos(tmp_path)
+    assert datos["modelos_corrida"] == [{"corte": "2026-12-01", "estado_muestra": "validez_plan"}]
+    assert [r["conjunto"] for r in datos["modelos_metricas"]] == ["validacion", "prueba_cruzados"]
+    r = datos["modelos_metricas"][1]
+    assert (r["auc_roc"], r["n_dueno"], r["calibracion"]) == (0.93, 2000, None)
+    assert set(r) == pa.ESQUEMA["modelos_metricas"]
+    v = datos["modelos_validez"][0]
+    assert (v["valido"], v["dias_con_datos"], v["cobertura"]) == (True, 24, 0.821181)
+    assert set(v) == pa.ESQUEMA["modelos_validez"]  # sin inicio_ventana ni cumple_original
+    pa.anonimizar({"participantes": [], **datos})
+
+
+# ------------------------------------------------- lo que dejó el probador en el reporte (01/12)
+
+def test_leer_modelos_prefiere_la_corrida_del_plan_a_una_exploratoria(tmp_path):
+    # F6: la exploratoria es más nueva, pero mide como dueños a quienes no cumplen la regla.
+    ex = extraer_sin_base()
+    _corrida(tmp_path / "control_corte_2026-11-27", "2026-11-27", "0.91")
+    _corrida(tmp_path / "control_2026-12-03", "2026-11-30", "0.4", estado="exploratorio")
+    assert ex.leer_modelos(tmp_path)["modelos_corrida"][0] == {"corte": "2026-11-27",
+                                                               "estado_muestra": "validez_plan"}
+    solo = tmp_path / "solo"
+    _corrida(solo / "control_x", "2026-11-30", estado="exploratorio")
+    assert ex.leer_modelos(solo)["modelos_corrida"][0]["estado_muestra"] == "exploratorio"
+    sin = tmp_path / "sin"
+    _corrida(sin / "control_y", "2026-11-30", estado=None)
+    assert ex.leer_modelos(sin)["modelos_corrida"][0]["estado_muestra"] == "desconocido"
+
+
+def test_con_el_mismo_corte_gana_la_ultima_escrita(tmp_path):
+    ex = extraer_sin_base()
+    vieja = _corrida(tmp_path / "control_a", "2026-12-01", "0.1")
+    nueva = _corrida(tmp_path / "control_b", "2026-12-01", "0.8")
+    os.utime(vieja / "metricas.csv", (2_000_000_000, 2_000_000_000))
+    os.utime(nueva / "metricas.csv", (1_000_000_000, 1_000_000_000))
+    assert ex.leer_modelos(tmp_path)["modelos_metricas"][1]["auc_roc"] == 0.1
+
+
+def test_una_corrida_sin_corte_no_se_elige(tmp_path):
+    ex = extraer_sin_base()
+    _corrida(tmp_path / "control_bien", "2026-11-27")
+    rota = tmp_path / "control_rota"
+    _corrida(rota, "2026-12-01")
+    (rota / "corrida.json").write_text(json.dumps({"corte": None}), encoding="utf-8")
+    assert ex.leer_modelos(tmp_path)["modelos_corrida"][0]["corte"] == "2026-11-27"
+
+
+def test_las_medias_son_solo_de_los_duenos_validos():
+    # F5: P02 no es válido; si sus filas entraran, el bosque LTM bajaría de 0,95 a 0,725.
+    D = con_modelo({})
+    D["modelos_metricas"] += [{**r, "codigo": "P02", "auc_roc": 0.5} for r in D["modelos_metricas"]]
+    R = pa.resumen_modelos(D)
+    assert R["calor"][("bosque", "LTM")] == pytest.approx(0.95)
+    assert R["media_grupo"]["T"] == pytest.approx(0.65)
+    assert R["duenos"] == ["P01"]
+    # En una exploratoria cuentan los que tienen modelo elegido.
+    D["modelos_corrida"][0]["estado_muestra"] = "exploratorio"
+    D["modelos_seleccion"].append({**D["modelos_seleccion"][0], "codigo": "P02"})
+    R = pa.resumen_modelos(D)
+    assert R["duenos"] == ["P01", "P02"] and R["calor"][("bosque", "LTM")] == pytest.approx(0.725)
+
+
+def test_una_celda_sin_dato_queda_vacia_en_el_mapa():
+    D = con_modelo({})
+    D["modelos_metricas"] = [r for r in D["modelos_metricas"] if (r["algoritmo"], r["grupo"]) != ("knn", "LTM")]
+    assert np.isnan(pa.matriz_calor(pa.resumen_modelos(D))[1, 2])
+
+
+@pytest.mark.parametrize("version", ["Juan Perez", "2026-11-25-lt-12345678", "2026-11-25-criticas-lt-92105EE",
+                                     "ensayo-2026-11-25-x-92105ee"])
+def test_la_version_del_modelo_tiene_forma_cerrada(version):
+    D = con_modelo({"participantes": []})
+    D["campo_modelos"][0]["version"] = version
+    with pytest.raises(ValueError):
+        pa.anonimizar(D)
 
 
 if __name__ == "__main__" and len(sys.argv) in (3, 4) and sys.argv[1] == "escribir":

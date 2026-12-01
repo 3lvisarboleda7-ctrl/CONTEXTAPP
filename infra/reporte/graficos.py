@@ -741,3 +741,54 @@ def ficha(codigo: str, dias: list[dt.date], aperturas: list[int], criticas: list
         dd.text(0.5, 0.5, "Sin aperturas de apps del catálogo todavía", ha="center", va="center")
     dd.set_title("d) A qué hora abre cada app (cada fila suma 100 %)", fontsize=11, loc="left")
     return _guardar(fig, carpeta, f"ficha_{codigo}")
+
+
+# --------------------------------------------------------------- modelo
+def _coma(v: float, dec: int = 3) -> str:
+    return f"{v:.{dec}f}".replace(".", ",")
+
+
+def calor_modelos(algoritmos: list[str], grupos: list[str], m: np.ndarray, carpeta: Path) -> Path:
+    """AUC-ROC por algoritmo y grupo de variables, con el valor escrito en cada celda.
+
+    La escala va de 0,5 (azar) a 1; una celda sin dato queda en blanco.
+    """
+    fig, ax = plt.subplots(figsize=(ANCHO, 0.42 * max(1, len(algoritmos)) + 1.1))
+    datos = np.ma.masked_invalid(m) if m.size else np.ma.masked_invalid(np.full((1, len(grupos)), np.nan))
+    ax.imshow(datos, cmap=MAPA_AZUL, vmin=0.5, vmax=1.0, aspect="auto")
+    for i in range(m.shape[0]):
+        for j in range(m.shape[1]):
+            v = m[i, j]
+            if np.isfinite(v):
+                ax.text(j, i, _coma(v), ha="center", va="center", fontsize=11,
+                        color="white" if v >= 0.85 else TINTA)
+    ax.set_xticks(range(len(grupos)), grupos)
+    ax.set_yticks(range(len(algoritmos)), [pa.ALGORITMOS.get(a, a) for a in algoritmos])
+    ax.xaxis.tick_top()
+    ax.tick_params(length=0)
+    for lado in ax.spines.values():
+        lado.set_visible(False)
+    return _guardar(fig, carpeta, "modelos_calor")
+
+
+def h1_barras(grupos: list[str], series: list[tuple[str, list[float | None]]], carpeta: Path) -> Path:
+    """H1: AUC-ROC por grupo de variables (T, LT, LTM) para cada serie, en escala de 0 a 1."""
+    fig, ax = plt.subplots(figsize=(ANCHO, 3.0))
+    x = np.arange(len(grupos))
+    ancho = 0.8 / max(1, len(series))
+    colores = [S[0], GRIS]
+    for k, (nombre, valores) in enumerate(series):
+        pos = x - 0.4 + ancho * (k + 0.5)
+        alturas = [v if v is not None else 0 for v in valores]
+        ax.bar(pos, alturas, width=ancho - 0.04, color=colores[k % len(colores)], label=nombre, zorder=3)
+        for p, v in zip(pos, valores):
+            if v is not None:
+                ax.text(p, v + 0.015, _coma(v), ha="center", va="bottom", fontsize=10.5)
+    ax.set_xticks(x, grupos)
+    ax.set_ylim(0, 1.08)
+    ax.set_ylabel("AUC-ROC")
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: _coma(v, 1)))
+    # Debajo del eje: arriba taparía las cifras de las barras altas.
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncols=max(1, len(series)))
+    _grid_y(ax)
+    return _guardar(fig, carpeta, "modelos_h1")
