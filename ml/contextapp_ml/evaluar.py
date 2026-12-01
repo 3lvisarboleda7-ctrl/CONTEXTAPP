@@ -1,7 +1,10 @@
 """Entrena, fija umbrales y mide, por participante y por conjunto de prueba (PLAN §9.5–9.7).
 
-- Umbrales con los días de VALIDACIÓN del dueño: nivel medio en el percentil 95
-  de sus propios puntajes y alto en el 99. Así el FRR queda acotado por diseño.
+- Umbrales con los días de VALIDACIÓN del dueño. El launcher solo evalúa aperturas
+  críticas, así que se calibran con las críticas del dueño: nivel medio en el
+  percentil 92 y alto en el 98 (`calibrar`). Con menos de `MINIMO_CRITICAS` se
+  usan todas sus aperturas, en el 95 y el 99 (`umbrales`). Así el FRR queda
+  acotado por diseño.
 - FAR: impostores aceptados como dueño (puntaje por debajo del umbral). FRR:
   dueño rechazado. EER, AUC-ROC y AUC-PR no dependen del umbral.
 - La accuracy se reporta porque la pide el profesor, pero NO elige el modelo:
@@ -30,6 +33,9 @@ from contextapp_ml.validez import seleccionar as seleccionar_muestra
 
 PERCENTIL_MEDIO = 95
 PERCENTIL_ALTO = 99
+PERCENTIL_MEDIO_CRITICAS = 92
+PERCENTIL_ALTO_CRITICAS = 98
+MINIMO_CRITICAS = 50
 CONJUNTOS_PRUEBA = ("prueba_cruzados", "prueba_A", "prueba_B")
 REPORTES = Path(__file__).resolve().parents[1] / "reportes"
 
@@ -41,6 +47,31 @@ def umbrales(puntajes_dueno: np.ndarray) -> tuple[float, float]:
         float(np.percentile(puntajes_dueno, PERCENTIL_MEDIO)),
         float(np.percentile(puntajes_dueno, PERCENTIL_ALTO)),
     )
+
+
+def calibrar(puntajes_dueno: np.ndarray, es_critica: np.ndarray) -> tuple[float, float, str]:
+    """(medio, alto, calibración) con los puntajes de validación del dueño.
+
+    Lo que el launcher evalúa son las aperturas críticas, y en ellas el dueño
+    puntúa más alto: con el P95 de todas, en el corte del 27/11 recibía PIN en el
+    11,9 % de sus críticas de validación, por encima del 10 % que exige la regla
+    de la sombra. Con el P92/P98 de sus críticas fue el 8,6 %, y es la política
+    con menos impostores aceptados entre las que cumplen (HALLAZGOS, 01/12).
+    Con menos de `MINIMO_CRITICAS` el percentil de las críticas es inestable y se
+    vuelve a `umbrales`, sobre todas sus aperturas.
+    """
+    puntajes_dueno = np.asarray(puntajes_dueno)
+    es_critica = np.asarray(es_critica, dtype=bool)
+    if puntajes_dueno.shape != es_critica.shape:
+        raise ValueError("cada puntaje del dueño necesita su marca de crítica")
+    propias = puntajes_dueno[es_critica]
+    if len(propias) >= MINIMO_CRITICAS:
+        return (
+            float(np.percentile(propias, PERCENTIL_MEDIO_CRITICAS)),
+            float(np.percentile(propias, PERCENTIL_ALTO_CRITICAS)),
+            "criticas",
+        )
+    return (*umbrales(puntajes_dueno), "todas")
 
 
 def eer(y: np.ndarray, s: np.ndarray) -> float:
@@ -142,9 +173,10 @@ def evaluar_dueno(
     grupo: str = "LTM",
     algoritmos: tuple[str, ...] = ALGORITMOS,
 ) -> pd.DataFrame:
-    _, matrices = preparar_dueno(tablas, dueno_id, grupo)
+    conjuntos, matrices = preparar_dueno(tablas, dueno_id, grupo)
     X_ent, y_ent = matrices["entrenamiento"]
     X_val, y_val = matrices["validacion"]
+    criticas = conjuntos["validacion"]["es_critica"].to_numpy(dtype=bool)
     pruebas = {n: matrices[n] for n in CONJUNTOS_PRUEBA}
 
     filas = []
@@ -152,7 +184,8 @@ def evaluar_dueno(
         modelo = crear(nombre)
         try:
             modelo.ajustar(X_ent, y_ent)
-            u_medio, u_alto = umbrales(modelo.puntaje(X_val[y_val == 0]))
+            u_medio, u_alto, calibracion = calibrar(
+                modelo.puntaje(X_val[y_val == 0]), criticas[y_val == 0])
         except ValueError as e:
             filas.append({"algoritmo": nombre, "familia": modelo.familia, "error": str(e)})
             continue
@@ -167,6 +200,7 @@ def evaluar_dueno(
                     "conjunto": conjunto,
                     "umbral_medio": u_medio,
                     "umbral_alto": u_alto,
+                    "calibracion": calibracion,
                     **metricas(y, modelo.puntaje(X), u_medio, u_alto),
                 }
             )

@@ -96,6 +96,8 @@ def test_ganador_y_umbrales_son_los_de_validacion_y_manifiesto_real(corrida):
     m = json.loads((salida / "modelos/P01/manifiesto.json").read_text(encoding="utf8"))
     fila = v[(v["grupo"] == s.iloc[0]["grupo"]) & (v["algoritmo"] == s.iloc[0]["algoritmo"])].iloc[0]
     assert (m["umbralMedio"], m["umbralAlto"]) == (fila.umbral_medio, fila.umbral_alto)
+    assert m["metricas"]["calibracion"] == s.iloc[0]["calibracion"] == fila.calibracion
+    assert set(r["calibracion"]) <= {"criticas", "todas"}
     assert m["paridad"]["vectores"] == 200
     assert m["paridad"]["errorMaximoAbsoluto"] < 1e-4
     assert m["trazabilidad"] == {"corte": "2026-12-02", "commit": COMMIT}
@@ -159,11 +161,27 @@ def test_umbrales_solo_con_dueno_y_sin_ajustar_con_validacion(tmp_path):
     preparados = pipeline.preparar_dueno(t, PARTICIPANTES[0][0], "T")
     c = pipeline.entrenar_candidato("T", "knn", preparados)
     x, y = c["matrices"]["validacion"]
-    medio, alto = pipeline.umbrales(c["modelo"].puntaje(x[y == 0]))
-    assert (c["medio"], c["alto"]) == (medio, alto)
+    criticas = c["conjuntos"]["validacion"]["es_critica"].to_numpy(dtype=bool)
+    esperado = pipeline.calibrar(c["modelo"].puntaje(x[y == 0]), criticas[y == 0])
+    assert (c["medio"], c["alto"], c["calibracion"]) == esperado
     x_ent, y_ent = c["matrices"]["entrenamiento"]
     np.testing.assert_allclose(c["modelo"].escala.mean_, x_ent[y_ent == 0].mean(axis=0), atol=1e-5)
     assert x.dtype == np.float32
+
+
+def test_con_suficientes_criticas_los_umbrales_salen_de_las_del_dueno(monkeypatch):
+    # Los datos sintéticos tienen 7 críticas del dueño en validación: se baja el mínimo.
+    from contextapp_ml import evaluar
+    monkeypatch.setattr(evaluar, "MINIMO_CRITICAS", 5)
+    t = pipeline._datos_al_corte(tablas(), CORTE)
+    c = pipeline.entrenar_candidato("T", "knn", pipeline.preparar_dueno(t, PARTICIPANTES[0][0], "T"))
+    x, y = c["matrices"]["validacion"]
+    criticas = c["conjuntos"]["validacion"]["es_critica"].to_numpy(dtype=bool)
+    propias = c["modelo"].puntaje(x[(y == 0) & criticas])
+    assert 5 <= len(propias) < (y == 0).sum()
+    assert c["calibracion"] == "criticas"
+    assert (c["medio"], c["alto"]) == pytest.approx(
+        (np.percentile(propias, 92), np.percentile(propias, 98)))
 
 
 def test_corte_y_retiro_tambien_quitan_impostores():

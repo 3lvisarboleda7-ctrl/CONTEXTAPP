@@ -17,11 +17,11 @@ from contextapp_ml import features
 from contextapp_ml.congelar import REGISTRO, sha256_de, trazabilidad, verificar
 from contextapp_ml.evaluar import (
     CONJUNTOS_PRUEBA,
+    calibrar,
     metricas,
     perfil_de,
     preparar_dueno,
     resumen,
-    umbrales,
 )
 from contextapp_ml.exportar_onnx import _json_limpio, comprobar, convertir, exportar_carpeta
 from contextapp_ml.extraccion import DATOS, leer
@@ -118,11 +118,11 @@ def entrenar_candidato(grupo, algoritmo, preparados):
         raise ValueError("validación necesita usos del dueño y de impostores")
     modelo = crear(algoritmo).ajustar(x_ent, y_ent)
     puntajes = _puntajes(modelo, x_val)
-    medio, alto = umbrales(puntajes[y_val == 0])
     criticas = conjuntos["validacion"]["es_critica"].to_numpy(dtype=bool)
+    medio, alto, calibracion = calibrar(puntajes[y_val == 0], criticas[y_val == 0])
     return {"grupo": grupo, "algoritmo": algoritmo, "familia": modelo.familia,
             "modelo": modelo, "matrices": matrices, "conjuntos": conjuntos,
-            "medio": medio, "alto": alto,
+            "medio": medio, "alto": alto, "calibracion": calibracion,
             "validacion": metricas(y_val, puntajes, medio, alto),
             "validacion_criticas": _metricas_criticas(
                 y_val[criticas], puntajes[criticas], medio, alto)}
@@ -179,7 +179,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                 filas.append({"codigo": persona.codigo, "grupo": grupo, "algoritmo": algoritmo,
                               "familia": c["familia"], "conjunto": "validacion",
                               "umbral_medio": c["medio"], "umbral_alto": c["alto"],
-                              **c["validacion"]})
+                              "calibracion": c["calibracion"], **c["validacion"]})
         if not candidatos:
             errores.append({"codigo": persona.codigo, "etapa": "sin_candidatos"})
             continue
@@ -215,7 +215,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                 filas.append({"codigo": persona.codigo, "grupo": c["grupo"],
                               "algoritmo": c["algoritmo"], "familia": c["familia"],
                               "conjunto": nombre, "umbral_medio": c["medio"],
-                              "umbral_alto": c["alto"], **m})
+                              "umbral_alto": c["alto"], "calibracion": c["calibracion"], **m})
                 if c is ganador:
                     pruebas_ganador[nombre] = m
         if ganador is None:
@@ -228,6 +228,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                      "auc_validacion": ganador["validacion"]["auc_roc"],
                      **{f"{k}_criticas": ganador["validacion_criticas"][k] for k in
                         ("n_dueno", "auc_roc", "far_medio", "frr_medio")},
+                     "calibracion": ganador["calibracion"],
                      "version": version, "exportado": False}
         try:
             d = len(features.nombres(ganador["grupo"]))
@@ -239,7 +240,8 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                 participante_id=persona.participante_id, version=version,
                 grupo=ganador["grupo"], umbral_medio=ganador["medio"],
                 umbral_alto=ganador["alto"],
-                metricas={"validacion": ganador["validacion"],
+                metricas={"calibracion": ganador["calibracion"],
+                          "validacion": ganador["validacion"],
                           "validacion_criticas": ganador["validacion_criticas"],
                           **pruebas_ganador,
                           "paridad_validacion": control_validacion},
@@ -251,7 +253,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
             errores.append({"codigo": persona.codigo, "grupo": ganador["grupo"],
                             "algoritmo": ganador["algoritmo"], "etapa": "exportacion"})
         selecciones.append(seleccion)
-    resultados = pd.DataFrame(filas, columns=[*CLAVES, "umbral_medio", "umbral_alto",
+    resultados = pd.DataFrame(filas, columns=[*CLAVES, "umbral_medio", "umbral_alto", "calibracion",
                            *metricas(np.array([0, 1]), np.array([0., 1.]), .5, .9)])
     resultados["estado_muestra"] = estado
     resultados.to_csv(salida / "metricas.csv", index=False)
@@ -266,7 +268,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
         generar(resultados, salida / "analisis", perfiles=perfiles)
     seleccionados = pd.DataFrame(selecciones, columns=["codigo", "grupo", "algoritmo",
                  "criterio", "auc_validacion", "n_dueno_criticas", "auc_roc_criticas",
-                 "far_medio_criticas", "frr_medio_criticas", "version", "exportado"])
+                 "far_medio_criticas", "frr_medio_criticas", "calibracion", "version", "exportado"])
     seleccionados.to_csv(salida / "seleccion.csv", index=False)
     pd.DataFrame(errores, columns=["codigo", "grupo", "algoritmo", "etapa"]).to_csv(
         salida / "incidencias.csv", index=False)
