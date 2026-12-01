@@ -207,3 +207,161 @@ def test_sin_movilidad_concuerda_en_numero():
     assert rp.sin_movilidad([]) == ""
     assert rp.sin_movilidad(["P02"]) == "; P02 no tiene ninguno todavía"
     assert rp.sin_movilidad(["P02", "P04"]) == "; P02 y P04 no tienen ninguno todavía"
+
+
+def test_texto_modelo_de_la_ficha():
+    from test_participantes import con_modelo
+    R = rp.pa.resumen_modelos(con_modelo({}))
+    assert rp.texto_modelo(rp.pa.modelo_de(R, "P01")) == "modelo elegido: bosque aleatorio LTM, AUC-ROC 0,950 en la prueba"
+    assert rp.texto_modelo(rp.pa.modelo_de(R, "P02")) == "sin modelo propio: menos de 20 días y cobertura bajo 70 %"
+    assert rp.texto_modelo(rp.pa.modelo_de(R, "P09")) is None
+    assert rp.texto_modelo(None) is None
+
+
+def test_media_y_desviacion_en_el_texto():
+    assert rp._pm((0.948, 0.013)) == "0,948 ± 0,013"
+    assert rp._pm((0.95, None)) == "0,950"
+    assert rp._pm((None, None)) == "—"
+
+
+def test_motivos_con_mayuscula_solo_al_inicio():
+    # str.capitalize() bajaba «LTM» y «AUC-ROC» en la ficha, y la tabla decía «… y Cobertura …».
+    assert rp.motivos({"motivo": "menos_de_20_dias;cobertura_inferior_70"}) == \
+        "Menos de 20 días y cobertura bajo 70 %"
+    assert rp.motivos({"motivo": None}) == "—"
+    assert rp.mayuscula_inicial("modelo elegido: bosque aleatorio LTM, AUC-ROC 0,950") == \
+        "Modelo elegido: bosque aleatorio LTM, AUC-ROC 0,950"
+    assert rp.mayuscula_inicial("") == ""
+
+
+# ------------------------------------------------- sección del modelo (probador, 01/12)
+
+class _Doc:
+    """Guarda lo que seccion_modelo() escribiría en el PDF."""
+
+    def __init__(self):
+        self.textos, self.tablas, self.figuras, self.titulos = [], {}, [], []
+
+    def h1(self, t, nueva_pagina=False):
+        self.titulos.append(t)
+
+    def h2(self, t):
+        self.titulos.append(t)
+
+    def p(self, t, *a, **k):
+        self.textos.append(t)
+
+    def tabla(self, titulo, filas, *a, **k):
+        self.tablas[titulo] = filas
+
+    def figura(self, ruta, titulo, *a, **k):
+        self.figuras.append(titulo)
+
+
+def _seccion(D, tmp_path):
+    doc = _Doc()
+    rp.seccion_modelo(doc, D, tmp_path)
+    return doc, " ".join(doc.textos)
+
+
+def test_la_seccion_del_modelo_concuerda_en_numero(tmp_path):
+    from test_participantes import con_modelo
+    doc, texto = _seccion(con_modelo({}), tmp_path)
+    assert "Resultados preliminares del modelo" in doc.titulos
+    assert "De 2 candidatos, 1 cumple la regla de validez (P01)" in texto
+    assert "«Fui yo» 1 vez." in texto and "1 veces" not in texto
+    assert "Hubo 13 evaluaciones" in texto and "en 1 se pidió el PIN" in texto
+    D = con_modelo({})
+    for v in D["modelos_validez"]:
+        v["valido"] = False
+    D["campo_dia"] = D["campo_dia"][:1]
+    D["campo_respuestas"] = [{"fui_yo": True, "n": 2}]
+    _, texto = _seccion(D, tmp_path)
+    assert "ninguno cumple la regla de validez" in texto and "(ninguno)" not in texto
+    assert "Hubo 5 evaluaciones" in texto and "«Fui yo» 2 veces" in texto
+    D["campo_dia"] = [{**D["campo_dia"][0], "n": 1}]
+    _, texto = _seccion(D, tmp_path)
+    assert "Hubo 1 evaluación de" in texto
+
+
+def test_h1_no_se_da_por_apoyada_si_el_lugar_empeora(tmp_path):
+    from test_participantes import con_modelo
+    _, texto = _seccion(con_modelo({}), tmp_path)
+    assert "Va en la dirección de H1" in texto and "(+0,240)" in texto
+    D = con_modelo({})
+    for r in D["modelos_metricas"]:
+        if r["grupo"] == "LT":
+            r["auc_roc"] = 0.5
+    _, texto = _seccion(D, tmp_path)
+    assert "Va en la dirección de H1" not in texto
+    assert "No apoya H1" in texto and "(−0,200)" in texto
+    assert "No muestra diferencia" in rp.texto_h1("bosque", {"T": 0.7, "LT": 0.7}, {"T": 0.6, "LT": 0.6})
+
+
+def test_las_siglas_del_algoritmo_no_bajan(tmp_path):
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    for k in ("modelos_metricas", "modelos_seleccion"):
+        for r in D[k]:
+            r["algoritmo"] = {"bosque": "mlp", "knn": "isolation_forest"}[r["algoritmo"]]
+    R = rp.pa.resumen_modelos(D)
+    assert rp.texto_modelo(rp.pa.modelo_de(R, "P01")).startswith("modelo elegido: MLP LTM,")
+    _, texto = _seccion(D, tmp_path)
+    assert "el mejor algoritmo, MLP," in texto
+    assert rp.en_frase("knn") == "kNN" and rp.en_frase("algo_nuevo") == "algo nuevo"
+
+
+def test_los_motivos_de_ml_salen_sin_guion_bajo():
+    assert rp.motivos({"motivo": "sin_inicio_oficial;retirado"}) == "Sin inicio oficial y se retiró"
+    assert rp.motivos({"motivo": "sin_cobertura_exportada"}) == "Sin cobertura exportada"
+    assert "_" not in rp.motivos({"motivo": "un_motivo_nuevo"})
+
+
+def test_un_valido_sin_modelo_elegido_no_tiene_linea_en_la_ficha():
+    assert rp.texto_modelo({"elegido": None, "validez": {"valido": True, "motivo": "cumple"}}) is None
+
+
+def test_la_tabla_del_modelo_elegido_pone_cada_tasa_en_su_columna(tmp_path):
+    from test_participantes import con_modelo
+    doc, _ = _seccion(con_modelo({}), tmp_path)
+    filas = doc.tablas["Modelo elegido para cada dueño válido, en la prueba"]
+    fila = dict(zip(filas[0], filas[1]))
+    assert (fila["PIN al dueño"], fila["Impostor sin PIN"]) == ("13,0 %", "9,0 %")
+    assert fila["Modelo"] == "Bosque aleatorio LTM" and fila["Umbrales medio / alto"] == "0,600 / 0,780"
+
+
+def test_una_corrida_exploratoria_se_dice(tmp_path):
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    _, texto = _seccion(D, tmp_path)
+    assert "exploratoria" not in texto
+    D["modelos_corrida"][0]["estado_muestra"] = "exploratorio"
+    doc, texto = _seccion(D, tmp_path)
+    assert "Es una corrida exploratoria" in texto
+
+
+def test_sin_corrida_ni_campo_no_hay_seccion(tmp_path):
+    doc = _Doc()
+    assert rp.seccion_modelo(doc, {}, tmp_path) is None
+    assert doc.titulos == [] and doc.textos == []
+
+
+def test_main_pone_la_seccion_y_la_linea_del_modelo_en_la_ficha(tmp_path, monkeypatch):
+    from test_participantes import escenario
+    vistos = []
+    real_figura = rp.Doc.figura
+
+    def figura(self, ruta, titulo, nota_txt=None, *a, **k):
+        vistos.append((titulo, nota_txt or ""))
+        return real_figura(self, ruta, titulo, nota_txt, *a, **k)
+
+    monkeypatch.setattr(rp.Doc, "figura", figura)
+    datos = tmp_path / "datos.json"
+    datos.write_text(json.dumps(escenario("normal")), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["reporte.py", str(datos), str(Path(rp.__file__).resolve().parents[2]),
+                                      str(tmp_path / "r.pdf")])
+    rp.main()
+    titulos = [t for t, _ in vistos]
+    assert "AUC-ROC por algoritmo y grupo de variables" in titulos
+    ficha = next(n for t, n in vistos if t == "Ficha de P01")
+    assert "modelo elegido: bosque aleatorio LTM, AUC-ROC 0,950 en la prueba" in ficha

@@ -103,6 +103,19 @@ ESQUEMA: dict[str, set[str]] = {
     "movilidad_dia": {"codigo", "dia", "entropia", "horas_gps", "km", "lugares", "puntos", "radio_m"},
     "estado_hora": {"codigo", "dia", "estado", "hora", "n"},
     "aperturas_lugar": {"codigo", "dia", "es_critica", "estado", "n"},
+    # La última corrida de control de ml/ (extraer.leer_modelos): solo métricas por Pxx.
+    "modelos_corrida": {"corte", "estado_muestra"},
+    "modelos_validez": {"codigo", "cobertura", "dias_con_datos", "motivo", "valido"},
+    "modelos_seleccion": {"algoritmo", "auc_validacion", "calibracion", "codigo", "grupo"},
+    "modelos_metricas": {"algoritmo", "auc_pr", "auc_roc", "calibracion", "codigo", "conjunto", "eer", "far_alto",
+                         "far_medio", "frr_alto", "frr_medio", "grupo", "n_dueno", "n_otros", "umbral_alto",
+                         "umbral_medio"},
+    # La prueba de campo del launcher, en las cuentas de prueba de dev (extraer.DEV).
+    # Sus códigos son los de dev: P04 de dev no es la misma persona que P04 de real.
+    "campo_dia": {"codigo", "dia", "modo", "n", "nivel"},
+    "campo_latencia": {"maximo", "mediana", "n", "p95"},
+    "campo_modelos": {"codigo", "publicado", "umbral_alto", "umbral_medio", "version"},
+    "campo_respuestas": {"fui_yo", "n"},
 }
 # Tablas que se calculan con coordenadas dentro de la base (extraer.GEOMETRICAS).
 # Todos sus números son distancias, conteos o bits: nunca negativos. En el Perú
@@ -143,6 +156,12 @@ FORMATOS: dict[str, re.Pattern] = {k: re.compile(v) for k, v in {
     "nombre": r"[\w .&'+\-()]{1,60}",  # app del catálogo, p. ej. «X (Twitter)»: lo fija una migración
     "base": r"\d+(\.\d+)? (bytes|kB|MB|GB|TB|PB)",
     "estado": r"casa|trabajo|otro_lugar|parada|transito|sin_ubicacion",
+    # Del modelo: la corrida de ml/ y la prueba de campo.
+    "corte": _FECHA, "publicado": _FECHA, "estado_muestra": _ENUM, "motivo": r"[a-z0-9_;]{1,80}",
+    "grupo": r"T|LT|LTM", "algoritmo": _ENUM, "conjunto": _ENUM, "calibracion": _ENUM,
+    "modo": _ENUM, "nivel": _ENUM,
+    # 2026-11-27-criticas-ltm-24bdf80 o ensayo-…: la fecha del corte, el grupo y 7 del commit.
+    "version": r"(ensayo-)?\d{4}-\d{2}-\d{2}(-[a-z]+)?-(t|lt|ltm)-[0-9a-f]{7}",
 }.items()}
 # Donde una columna significa otra cosa: en alertas, «codigo» es el tipo de alerta.
 FORMATOS_POR_TABLA: dict[tuple[str, str], re.Pattern] = {("alertas", "codigo"): re.compile(_ENUM)}
@@ -729,4 +748,125 @@ def datos_ficha(M: dict, c: str, n_apps: int = 8, n_horas: int = 6) -> dict:
         "hora": M["hora"][c] / n_dias, "hora_crit": M["hora_crit"][c] / n_dias,
         "apps": [(k, v / dc, M["apps_seg"][c][k] / 60 / dc) for k, v in top],
         "apps_h": (nombradas, apps_por_hora(M, nombradas, [c])),
+    }
+
+
+# ------------------------------------------------------------------ modelo
+
+GRUPOS = ("T", "LT", "LTM")
+ALGORITMOS = {"bosque": "Bosque aleatorio", "mlp": "MLP", "regresion_logistica": "Regresión logística",
+              "arbol": "Árbol de decisión", "isolation_forest": "Isolation Forest", "knn": "kNN",
+              "autoencoder": "Autoencoder"}
+SUPERVISADOS = {"bosque", "mlp", "regresion_logistica", "arbol"}
+
+
+def _media(v: list[float]) -> float | None:
+    v = [x for x in v if x is not None and math.isfinite(x)]
+    return float(np.mean(v)) if v else None
+
+
+def _desviacion(v: list[float]) -> float | None:
+    """Como pandas (ddof=1): entre participantes. Con uno solo no hay dispersión."""
+    v = [x for x in v if x is not None and math.isfinite(x)]
+    return float(np.std(v, ddof=1)) if len(v) > 1 else None
+
+
+def resumen_modelos(D: dict) -> dict | None:
+    """Los resultados preliminares de la última corrida de control de ml/, o None si no hay.
+
+    Todo sobre la prueba con impostores cruzados (los simulacros A y B se reportan
+    aparte, nunca promediados con ella). La media de cada celda es entre dueños
+    válidos, como en ml/: un resultado por participante, no por apertura.
+    """
+    corrida = D.get("modelos_corrida") or []
+    if not corrida:
+        return None
+    validez = sorted(D.get("modelos_validez") or [], key=lambda r: (-(r["cobertura"] or 0), r["codigo"]))
+    seleccion = D.get("modelos_seleccion") or []
+    estado = corrida[0]["estado_muestra"]
+    validos = [r["codigo"] for r in validez if r["valido"]]
+    # Las medias son de los dueños válidos. Una corrida exploratoria (o una sin validez.csv)
+    # mide como dueños a otros: ahí cuentan los que tienen modelo elegido, y el PDF lo dice.
+    duenos = set(validos) if estado == "validez_plan" and validez else {s["codigo"] for s in seleccion}
+    metricas = [r for r in D.get("modelos_metricas") or [] if r["codigo"] in duenos]
+    prueba = [r for r in metricas if r["conjunto"] == "prueba_cruzados"]
+    celdas: dict[tuple[str, str], list[float]] = collections.defaultdict(list)
+    for r in prueba:
+        celdas[(r["algoritmo"], r["grupo"])].append(r["auc_roc"])
+    calor = {k: _media(v) for k, v in celdas.items()}
+    # Ordenados por su mejor AUC (con lugar): el ganador arriba.
+    algoritmos = sorted({a for a, _ in calor}, key=lambda a: (
+        -max((calor.get((a, g)) or 0) for g in GRUPOS), a))
+    media_grupo = {g: _media([r["auc_roc"] for r in prueba if r["grupo"] == g]) for g in GRUPOS}
+    mejor = algoritmos[0] if algoritmos else None
+
+    def fila(codigo, grupo, algoritmo, conjunto):
+        return next((r for r in metricas if (r["codigo"], r["grupo"], r["algoritmo"], r["conjunto"])
+                     == (codigo, grupo, algoritmo, conjunto)), None)
+
+    elegidos = []
+    for s in sorted(seleccion, key=lambda r: r["codigo"]):
+        elegidos.append({**s, "prueba": fila(s["codigo"], s["grupo"], s["algoritmo"], "prueba_cruzados"),
+                         "validacion": fila(s["codigo"], s["grupo"], s["algoritmo"], "validacion")})
+    en_prueba = [e["prueba"] for e in elegidos if e["prueba"]]
+    resumen = {m: (_media([r[m] for r in en_prueba]), _desviacion([r[m] for r in en_prueba]))
+               for m in ("auc_roc", "auc_pr", "eer", "far_medio", "frr_medio", "far_alto", "frr_alto")}
+    return {
+        "corte": d(corrida[0]["corte"]), "estado": estado,
+        "validez": validez, "validos": validos, "duenos": sorted(duenos),
+        "calor": calor, "algoritmos": algoritmos, "media_grupo": media_grupo, "mejor": mejor,
+        "mejor_grupo": {g: calor.get((mejor, g)) for g in GRUPOS} if mejor else {},
+        "elegidos": elegidos, "resumen": resumen,
+    }
+
+
+def matriz_calor(R: dict) -> np.ndarray:
+    """AUC por algoritmo (filas, en el orden de R['algoritmos']) y grupo (T, LT, LTM); NaN si falta."""
+    return np.array([[R["calor"].get((a, g)) if R["calor"].get((a, g)) is not None else np.nan
+                      for g in GRUPOS] for a in R["algoritmos"]], dtype=float)
+
+
+def modelo_de(R: dict | None, codigo: str) -> dict | None:
+    """El modelo elegido para un participante (o por qué no tiene), para su ficha."""
+    if R is None:
+        return None
+    elegido = next((e for e in R["elegidos"] if e["codigo"] == codigo), None)
+    validez = next((v for v in R["validez"] if v["codigo"] == codigo), None)
+    if elegido is None and validez is None:
+        return None
+    return {"elegido": elegido, "validez": validez}
+
+
+def resumen_campo(D: dict) -> dict | None:
+    """La prueba de campo del launcher en las cuentas de prueba (dev), o None si no se extrajo.
+
+    «Pide PIN» cuenta los niveles medio y alto, como la regla de la sombra.
+    """
+    dias = D.get("campo_dia") or []
+    modelos = D.get("campo_modelos") or []
+    if not dias and not modelos:
+        return None
+    por: dict[tuple[str, str], dict] = {}
+    for r in dias:
+        k = (r["codigo"], r["dia"])
+        x = por.setdefault(k, {"codigo": r["codigo"], "dia": d(r["dia"]), "n": 0, "pin": 0, "alto": 0,
+                               "modos": collections.Counter()})
+        x["n"] += r["n"]
+        x["pin"] += r["n"] if r["nivel"] in ("medio", "alto") else 0
+        x["alto"] += r["n"] if r["nivel"] == "alto" else 0
+        x["modos"][r["modo"]] += r["n"]
+    filas = sorted(por.values(), key=lambda x: (x["codigo"], x["dia"]))
+    for x in filas:
+        x["modo"] = x["modos"].most_common(1)[0][0]
+    activas = [r for r in dias if r["modo"] == "activo"]
+    respuestas = {bool(r["fui_yo"]): r["n"] for r in D.get("campo_respuestas") or []}
+    lat = (D.get("campo_latencia") or [None])[0]
+    return {
+        "dias": filas, "modelos": sorted(modelos, key=lambda r: r["codigo"]),
+        "total": sum(r["n"] for r in dias),
+        "activas": sum(r["n"] for r in activas),
+        "pin_activas": sum(r["n"] for r in activas if r["nivel"] in ("medio", "alto")),
+        "ocultas_activas": sum(r["n"] for r in activas if r["nivel"] == "alto"),
+        "fui_yo": respuestas.get(True, 0), "no_fui_yo": respuestas.get(False, 0),
+        "latencia": lat,
     }
