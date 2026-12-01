@@ -55,6 +55,8 @@ void main() {
   late BaseLocal base;
   late List<MethodCall> llamadas;
   late String nivel;
+  // El nivel que da el modelo a una app en particular; las demás, [nivel].
+  late Map<String, String> nivelPorPaquete;
   String? version;
   double? latitud;
   double? longitud;
@@ -74,6 +76,7 @@ void main() {
     base = BaseLocal(NativeDatabase.memory());
     llamadas = [];
     nivel = 'normal';
+    nivelPorPaquete = {};
     version = null;
     latitud = null;
     longitud = null;
@@ -117,7 +120,7 @@ void main() {
             if (otraApp) {'paquete': 'org.ejemplo.zeta', 'nombre': 'Zeta', 'icono': Uint8List(0)},
           ],
           'evaluar' => {
-            'nivel': nivel,
+            'nivel': nivelPorPaquete[(llamada.arguments as Map)['paquete']] ?? nivel,
             'puntaje': 3.25,
             'modeloVersion': version,
             'categoria': 'billetera',
@@ -803,6 +806,26 @@ void main() {
 
       await launcher.forzarNivel(null);
       expect(await launcher.nivelForzado(), isNull);
+      expect(await launcher.ocultas(apps), isEmpty);
+    });
+
+    test('si una crítica sale en nivel alto se esconden todas las críticas', () async {
+      // Pasó el 01/12: Gmail salió alta y Yape y BCP quedaron a la vista.
+      await guardarCriticas();
+      final launcher = Launcher(base: base);
+      final apps = await launcher.apps();
+
+      // La primera crítica en orden (WhatsApp) y la última (Yape), cada una sola.
+      nivelPorPaquete = {_whatsapp: 'oculta'};
+      expect(await launcher.ocultas(apps), {_yape, _whatsapp});
+      nivelPorPaquete = {_yape: 'oculta'};
+      expect(await launcher.ocultas(apps), {_yape, _whatsapp});
+
+      // Un PIN no esconde nada, y una no crítica nunca entra.
+      nivelPorPaquete = {_yape: 'pin', _notas: 'oculta'};
+      expect(await launcher.ocultas(apps), isEmpty);
+      nivelPorPaquete = {_whatsapp: 'oculta'};
+      await launcher.proteccion.pausar(TipoPausa.pausado);
       expect(await launcher.ocultas(apps), isEmpty);
     });
 
