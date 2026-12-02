@@ -110,6 +110,9 @@ ESQUEMA: dict[str, set[str]] = {
     "modelos_metricas": {"algoritmo", "auc_pr", "auc_roc", "calibracion", "codigo", "conjunto", "eer", "far_alto",
                          "far_medio", "frr_alto", "frr_medio", "grupo", "n_dueno", "n_otros", "umbral_alto",
                          "umbral_medio"},
+    # Solo con `pipeline --analisis`: el aporte de cada variable en el modelo elegido de cada dueño.
+    "modelos_importancias": {"algoritmo", "caida_auc_desviacion", "caida_auc_media", "codigo", "grupo", "nivel",
+                             "variable"},
     # La prueba de campo del launcher, en las cuentas de prueba de dev (extraer.DEV).
     # Sus códigos son los de dev: P04 de dev no es la misma persona que P04 de real.
     "campo_dia": {"codigo", "dia", "modo", "n", "nivel"},
@@ -160,6 +163,8 @@ FORMATOS: dict[str, re.Pattern] = {k: re.compile(v) for k, v in {
     "corte": _FECHA, "publicado": _FECHA, "estado_muestra": _ENUM, "motivo": r"[a-z0-9_;]{1,80}",
     "grupo": r"T|LT|LTM", "algoritmo": _ENUM, "conjunto": _ENUM, "calibracion": _ENUM,
     "modo": _ENUM, "nivel": _ENUM,
+    # Nombre de una variable del modelo (features.nombres) o de un bloque (T, L, M).
+    "variable": r"[TLM]|[a-z][a-z0-9_]{1,40}",
     # 2026-11-27-criticas-ltm-24bdf80 o ensayo-…: la fecha del corte, el grupo y 7 del commit.
     "version": r"(ensayo-)?\d{4}-\d{2}-\d{2}(-[a-z]+)?-(t|lt|ltm)-[0-9a-f]{7}",
 }.items()}
@@ -869,4 +874,87 @@ def resumen_campo(D: dict) -> dict | None:
         "ocultas_activas": sum(r["n"] for r in activas if r["nivel"] == "alto"),
         "fui_yo": respuestas.get(True, 0), "no_fui_yo": respuestas.get(False, 0),
         "latencia": lat,
+    }
+
+
+# Nombres legibles de las variables del modelo (ml/contextapp_ml/features.py), para las figuras.
+ETIQUETAS_VARIABLE = {
+    "hora_sin": "Hora del día (seno)", "hora_cos": "Hora del día (coseno)",
+    "dia_sin": "Día de la semana (seno)", "dia_cos": "Día de la semana (coseno)", "es_habil": "Día hábil",
+    "es_critica": "La app es crítica", "posicion_en_sesion": "Posición en la sesión",
+    "log_segundos_desde_desbloqueo": "Tiempo desde el desbloqueo", "ant_ninguna": "Primera app de la sesión",
+    "criticas_en_sesion": "Críticas abiertas en la sesión", "log_duracion_anterior": "Duración de la app anterior",
+    "tiene_ubicacion": "Hay GPS reciente", "en_lugar_habitual": "Está en un lugar habitual",
+    "log_distancia_lugar": "Distancia al lugar habitual", "frecuencia_franja_lugar": "Rutina: ese lugar a esa hora",
+    "log_distancia_knn": "Distancia a su historial de ubicaciones", "velocidad_ms": "Velocidad",
+}
+BLOQUES = {"T": "Tiempo y uso (T)", "L": "Lugar (L)", "M": "Movimiento (M)"}
+# Los bloques que usa cada grupo de variables (ml/contextapp_ml/features.GRUPOS).
+BLOQUES_DEL_GRUPO = {"T": {"T"}, "LT": {"T", "L"}, "LTM": {"T", "L", "M"}}
+# Bajo esta caída, la variable «casi no aporta»: el mismo número que dice el texto del PDF.
+SIN_APORTE = 0.001
+
+
+def etiqueta_variable(nombre: str) -> str:
+    if nombre in ETIQUETAS_VARIABLE:
+        return ETIQUETAS_VARIABLE[nombre]
+    for prefijo, texto, nombres in (("cat_", "Categoría de la app", CATEGORIAS), ("ant_", "Categoría anterior", CATEGORIAS),
+                                    ("mov_", "Movimiento", ACTIVIDADES)):
+        if nombre.startswith(prefijo):
+            valor = nombre[len(prefijo):]
+            return f"{texto}: {nombres.get(valor, valor.replace('_', ' ')).lower()}"
+    return nombre.replace("_", " ")
+
+
+def bloque_de(nombre: str) -> str:
+    """T, L o M, como interpretabilidad.bloques(): por el grupo al que pertenece la variable."""
+    if nombre in ("tiene_ubicacion", "en_lugar_habitual", "log_distancia_lugar", "frecuencia_franja_lugar",
+                  "log_distancia_knn"):
+        return "L"
+    if nombre.startswith("mov_") or nombre == "velocidad_ms":
+        return "M"
+    return "T"
+
+
+def resumen_importancia(D: dict, R: dict | None, n: int = 12) -> dict | None:
+    """El aporte de cada variable en el modelo elegido de cada dueño, o None sin `pipeline --analisis`.
+
+    Es la caída media de AUC-ROC en validación al desordenar la variable (o el
+    bloque entero), promediada entre los dueños. Las variables correlacionadas se
+    reparten el aporte, así que la suma de las individuales no es la del bloque.
+    """
+    filas = D.get("modelos_importancias") or []
+    if R is None or not filas:
+        return None
+    duenos = set(R["duenos"])
+    filas = [r for r in filas if r["codigo"] in duenos and r["caida_auc_media"] is not None
+             and math.isfinite(r["caida_auc_media"])]
+    grupo = {e["codigo"]: e["grupo"] for e in R["elegidos"]}
+    con_analisis = sorted({r["codigo"] for r in filas if r["codigo"] in grupo})
+
+    def media_por(nivel, bloque):
+        # Una media entre TODOS los dueños con análisis: si el modelo de un dueño no usa la
+        # variable (un modelo LT no tiene movimiento), desordenarla no le cambia nada y cuenta 0.
+        # Sin ese 0, la media sería solo de quienes la usan y el lugar o el movimiento saldrían inflados.
+        valores = {(r["codigo"], r["variable"]): r["caida_auc_media"] for r in filas if r["nivel"] == nivel}
+        out = {}
+        for nombre in {v for _, v in valores}:
+            lista = []
+            for c in con_analisis:
+                if (c, nombre) in valores:
+                    lista.append(valores[(c, nombre)])
+                elif bloque(nombre) not in BLOQUES_DEL_GRUPO.get(grupo[c], {"T", "L", "M"}):
+                    lista.append(0.0)
+            out[nombre] = (_media(lista), len(lista))
+        return out
+
+    bloques = media_por("bloque", lambda b: b)
+    variables = sorted(media_por("variable", bloque_de).items(), key=lambda kv: (-kv[1][0], kv[0]))
+    return {
+        "bloques": [(b, *bloques[b]) for b in ("T", "L", "M") if b in bloques],
+        "variables": [{"variable": k, "etiqueta": etiqueta_variable(k), "bloque": bloque_de(k), "caida": m, "n": c}
+                      for k, (m, c) in variables[:n]],
+        "sin_aporte": sum(1 for _, (m, _) in variables if m < SIN_APORTE),
+        "total": len(variables),
+        "duenos": len(con_analisis),
     }

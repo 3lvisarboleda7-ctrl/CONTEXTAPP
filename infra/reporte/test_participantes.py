@@ -201,6 +201,12 @@ def con_modelo(D: dict) -> dict:
          "auc_roc": v if c == "prueba_cruzados" else v + 0.01, "auc_pr": 0.99, "eer": 0.12,
          "far_medio": 0.09, "frr_medio": 0.13, "far_alto": 0.5, "frr_alto": 0.01}
         for (a, g), v in auc.items() for c in ("validacion", "prueba_cruzados")]
+    D["modelos_importancias"] = [
+        {"codigo": "P01", "grupo": "LTM", "algoritmo": "bosque", "nivel": nivel, "variable": v,
+         "caida_auc_media": m, "caida_auc_desviacion": 0.01}
+        for nivel, v, m in [("bloque", "T", 0.04), ("bloque", "L", 0.35), ("bloque", "M", 0.01),
+                            ("variable", "log_distancia_knn", 0.12), ("variable", "hora_sin", 0.005),
+                            ("variable", "cat_banca", 0.0), ("variable", "mov_quieto", 0.003)]]
     D["campo_dia"] = [
         {"codigo": "P05", "dia": "2026-11-27", "modo": "sombra", "nivel": "alto", "n": 5},
         {"codigo": "P05", "dia": "2026-11-27", "modo": "sombra", "nivel": "bajo", "n": 2},
@@ -1597,6 +1603,12 @@ def _corrida(carpeta: Path, corte: str, auc: str = "0.9", estado: str | None = "
                  n_dueno="2000", auc_roc=auc, estado_muestra="validez_plan")
         filas.append(",".join(r[c] for c in cols))
     (carpeta / "metricas.csv").write_text(",".join(cols) + "\n" + "\n".join(filas) + "\n", encoding="utf-8")
+    (carpeta / "importancias.csv").write_text(
+        "nivel,variable,auc_base,caida_auc_media,caida_auc_desviacion,repeticiones,filas,codigo,grupo,algoritmo,"
+        "estado_muestra,conjunto\n"
+        "bloque,L,0.9,0.35,0.01,5,1000,P01,LTM,bosque,validez_plan,validacion\n"
+        "variable,log_distancia_knn,0.9,0.12,0.01,5,1000,P01,LTM,bosque,validez_plan,validacion\n"
+        "bloque,L,0.9,0.5,0.01,5,1000,P01,LT,knn,validez_plan,validacion\n", encoding="utf-8")
     return carpeta
 
 
@@ -1681,6 +1693,114 @@ def test_la_version_del_modelo_tiene_forma_cerrada(version):
     D["campo_modelos"][0]["version"] = version
     with pytest.raises(ValueError):
         pa.anonimizar(D)
+
+
+# ------------------------------------------------- aporte de cada variable (01/12)
+
+def test_resumen_del_aporte_de_cada_variable():
+    D = con_modelo({})
+    R = pa.resumen_modelos(D)
+    I = pa.resumen_importancia(D, R)
+    assert [(b, m) for b, m, _ in I["bloques"]] == [("T", 0.04), ("L", 0.35), ("M", 0.01)]
+    assert [v["variable"] for v in I["variables"]] == ["log_distancia_knn", "hora_sin", "mov_quieto", "cat_banca"]
+    assert [v["bloque"] for v in I["variables"]] == ["L", "T", "M", "T"]
+    assert I["variables"][0]["etiqueta"] == "Distancia a su historial de ubicaciones"
+    assert I["variables"][3]["etiqueta"] == "Categoría de la app: banca"
+    assert (I["sin_aporte"], I["total"]) == (1, 4)
+    assert len(pa.resumen_importancia(D, R, n=2)["variables"]) == 2
+
+
+def test_el_aporte_es_solo_de_los_duenos():
+    D = con_modelo({})
+    D["modelos_importancias"].append({**D["modelos_importancias"][1], "codigo": "P02", "caida_auc_media": 0.95})
+    I = pa.resumen_importancia(D, pa.resumen_modelos(D))
+    assert dict((b, m) for b, m, _ in I["bloques"])["L"] == pytest.approx(0.35)
+
+
+def test_sin_analisis_no_hay_aporte():
+    D = con_modelo({})
+    R = pa.resumen_modelos(D)
+    D["modelos_importancias"] = []
+    assert pa.resumen_importancia(D, R) is None
+    assert pa.resumen_importancia(con_modelo({}), None) is None
+
+
+def test_etiquetas_y_bloques_de_las_variables():
+    assert pa.etiqueta_variable("ant_mensajeria") == "Categoría anterior: mensajería"
+    assert pa.etiqueta_variable("mov_en_vehiculo") == "Movimiento: en vehículo"
+    assert pa.etiqueta_variable("algo_nuevo") == "algo nuevo"
+    assert [pa.bloque_de(v) for v in ("frecuencia_franja_lugar", "velocidad_ms", "es_habil")] == ["L", "M", "T"]
+
+
+def test_leer_modelos_trae_solo_las_importancias_del_modelo_elegido(tmp_path):
+    ex = extraer_sin_base()
+    _corrida(tmp_path / "control_x", "2026-12-01")
+    imp = ex.leer_modelos(tmp_path)["modelos_importancias"]
+    assert [(r["variable"], r["algoritmo"]) for r in imp] == [("L", "bosque"), ("log_distancia_knn", "bosque")]
+    assert set(imp[0]) == pa.ESQUEMA["modelos_importancias"]
+
+
+# ------------------------------------------------- aporte: lo que dejó el probador (01/12)
+
+def test_el_aporte_cuenta_cero_para_quien_no_usa_el_bloque():
+    # F4: con P01 (LTM) y P03 (T), desordenar el lugar no le cambia nada a P03. La media de los
+    # dueños es 0,175, no 0,35: contar solo a quien lo usa inflaba el lugar en la figura de H1.
+    D = con_modelo({})
+    D["modelos_validez"].append({**D["modelos_validez"][1], "codigo": "P03"})
+    D["modelos_seleccion"].append({**D["modelos_seleccion"][0], "codigo": "P03", "grupo": "T"})
+    D["modelos_metricas"] += [{**r, "codigo": "P03"} for r in D["modelos_metricas"] if r["grupo"] == "T"]
+    D["modelos_importancias"] += [
+        {**r, "codigo": "P03", "grupo": "T"} for r in D["modelos_importancias"]
+        if r["variable"] in ("T", "hora_sin", "cat_banca")]
+    I = pa.resumen_importancia(D, pa.resumen_modelos(D))
+    bloques = {b: (m, n) for b, m, n in I["bloques"]}
+    assert bloques["L"] == (pytest.approx(0.175), 2) and bloques["T"] == (pytest.approx(0.04), 2)
+    variables = {v["variable"]: (v["caida"], v["n"]) for v in I["variables"]}
+    assert variables["log_distancia_knn"] == (pytest.approx(0.06), 2)
+    assert variables["hora_sin"] == (pytest.approx(0.005), 2)
+    assert I["duenos"] == 2
+
+
+def test_una_caida_vacia_no_cuenta():
+    D = con_modelo({})
+    D["modelos_importancias"].append({**D["modelos_importancias"][3], "variable": "es_habil",
+                                      "caida_auc_media": None})
+    I = pa.resumen_importancia(D, pa.resumen_modelos(D))
+    assert "es_habil" not in [v["variable"] for v in I["variables"]] and I["total"] == 4
+
+
+def test_el_bloque_de_cada_variable_es_el_de_ml():
+    import sys as _sys
+    raiz_ml = Path(__file__).resolve().parents[2] / "ml"
+    if str(raiz_ml) not in _sys.path:
+        _sys.path.insert(0, str(raiz_ml))
+    from contextapp_ml import features
+    nombres = features.nombres("LTM")
+    t, lt = len(features.nombres("T")), len(features.nombres("LT"))
+    esperado = ["T"] * t + ["L"] * (lt - t) + ["M"] * (len(nombres) - lt)
+    assert [pa.bloque_de(n) for n in nombres] == esperado
+
+
+@pytest.mark.parametrize("valor, pasa", [("T", True), ("cat_banca", True), ("log_distancia_knn", True),
+                                         ("Juan Perez", False), ("12345678", False), ("com.bcp.app", False),
+                                         ("TL", False)])
+def test_la_variable_tiene_forma_cerrada(valor, pasa):
+    D = con_modelo({"participantes": []})
+    D["modelos_importancias"][0]["variable"] = valor
+    if pasa:
+        pa.anonimizar(D)
+    else:
+        with pytest.raises(ValueError):
+            pa.anonimizar(D)
+
+
+def test_leer_modelos_separa_el_grupo_del_modelo_elegido(tmp_path):
+    # E1: mismo dueño y algoritmo, otro grupo: no es el modelo elegido.
+    ex = extraer_sin_base()
+    carpeta = _corrida(tmp_path / "control_x", "2026-12-01")
+    with (carpeta / "importancias.csv").open("a", encoding="utf-8") as f:
+        f.write("bloque,L,0.9,0.7,0.01,5,1000,P01,LT,bosque,validez_plan,validacion\n")
+    assert [r["grupo"] for r in ex.leer_modelos(tmp_path)["modelos_importancias"]] == ["LTM", "LTM"]
 
 
 if __name__ == "__main__" and len(sys.argv) in (3, 4) and sys.argv[1] == "escribir":

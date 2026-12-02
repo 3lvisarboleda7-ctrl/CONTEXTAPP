@@ -38,6 +38,7 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+from reportlab.platypus.tableofcontents import TableOfContents
 
 LIMA = ZoneInfo("America/Lima")
 
@@ -89,6 +90,45 @@ cifra = ParagraphStyle("cifra", fontName="TNR-B", fontSize=24, leading=28, align
 cifra_t = ParagraphStyle("cifra_t", fontName="TNR", fontSize=10.5, leading=13,
                          alignment=TA_CENTER, textColor=NEGRO)
 referencia = ParagraphStyle("ref", parent=cuerpo, firstLineIndent=-SANGRIA, leftIndent=SANGRIA)
+# El título del índice no entra al índice: otro nombre de estilo, el mismo aspecto que h1.
+h1_indice = ParagraphStyle("h1_indice", parent=h1)
+# Más compacto que el cuerpo (interlineado doble), para que el índice entre en una página.
+indice_1 = ParagraphStyle("indice_1", fontName="TNR-B", fontSize=12, leading=16, spaceBefore=4,
+                          textColor=NEGRO)
+indice_2 = ParagraphStyle("indice_2", fontName="TNR", fontSize=12, leading=15, leftIndent=SANGRIA,
+                          textColor=NEGRO)
+
+
+class Documento(SimpleDocTemplate):
+    """Anota cada título de sección (doc.h1 y doc.h2) con su página para el índice.
+
+    Además deja un marcador en el panel lateral del lector de PDF y un enlace
+    desde el índice. Necesita multiBuild: el índice se completa en la segunda pasada.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._n = 0
+        self._hay_h1 = False
+
+    def beforeDocument(self):
+        # multiBuild arma el documento varias veces: con claves distintas en cada pasada
+        # el índice nunca se estabiliza.
+        self._n = 0
+        self._hay_h1 = False
+
+    def afterFlowable(self, flowable):
+        nivel = getattr(flowable, "nivel_indice", None)
+        if nivel is None:
+            return
+        texto = flowable.getPlainText()
+        clave = f"sec{self._n}"
+        self._n += 1
+        self.canv.bookmarkPage(clave)
+        # Un nivel 1 sin un nivel 0 antes rompe el árbol de marcadores.
+        self.canv.addOutlineEntry(texto, clave, level=nivel if self._hay_h1 else 0)
+        self._hay_h1 = self._hay_h1 or nivel == 0
+        self.notify("TOCEntry", (nivel, texto, self.page, clave))
 
 
 def miles(n: float) -> str:
@@ -152,6 +192,13 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto
          "septiembre", "octubre", "noviembre", "diciembre"]
 
 
+def titulo_de_seccion(texto: str, estilo, nivel: int) -> Paragraph:
+    """Un título que Documento anota en el índice (nivel 0, sección; 1, subsección)."""
+    par = Paragraph(texto, estilo)
+    par.nivel_indice = nivel
+    return par
+
+
 class Doc:
     def __init__(self, carpeta: Path):
         self.story: list = []
@@ -173,11 +220,20 @@ class Doc:
             self.story.append(PageBreak())
         else:
             self.story.append(CondPageBreak(4 * cm))
-        self.story.append(Paragraph(t, h1))
+        self.story.append(titulo_de_seccion(t, h1, 0))
 
     def h2(self, t: str):
         self.story.append(CondPageBreak(3.5 * cm))
-        self.story.append(Paragraph(t, h2))
+        self.story.append(titulo_de_seccion(t, h2, 1))
+
+    def indice(self):
+        """El índice en una página propia: secciones (h1) y subsecciones (h2) con su página."""
+        # Sin el relleno por defecto de cada celda (3 pt arriba y abajo): así entra en una página.
+        estilo = TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 1),
+                             ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                             ("RIGHTPADDING", (0, 0), (-1, -1), 0)])
+        toc = TableOfContents(levelStyles=[indice_1, indice_2], dotsMinLevel=0, tableStyle=estilo)
+        self.story.extend([PageBreak(), Paragraph("Índice", h1_indice), Spacer(1, 6), toc])
 
     def h3(self, t: str):
         self.story.append(CondPageBreak(3 * cm))
@@ -228,7 +284,11 @@ class Doc:
         if len(filas) <= 14:
             self.story.append(KeepTogether(cabeza + [t] + pie + [Spacer(1, 10)]))
         else:
-            self.story.append(KeepTogether(cabeza + [t]))
+            # Larga: se parte entre páginas (repeatRows repite el encabezado). Juntarla entera la
+            # mandaba a la página siguiente y dejaba media página en blanco; el título no queda
+            # solo al pie porque, con menos de 5 cm libres, empieza en la página siguiente.
+            self.story.append(CondPageBreak(5 * cm))
+            self.story.extend(cabeza + [t])
             self.story.extend(pie + [Spacer(1, 10)])
         return self.ntab
 
@@ -388,6 +448,109 @@ def leer_avance(raiz: Path, hoy: dt.date) -> dict:
             "integrantes": integrantes, "total_hechas": nro(h), "total_plan": int(t), "total_pct": int(p)}
 
 
+# ------------------------------------------------------------------ método
+# Los grupos de variables de la ablación de H1 (ml/contextapp_ml/features.GRUPOS).
+GRUPOS_VARIABLES = [
+    ["Grupo", "Qué incluye", "Variables", "Pregunta que responde"],
+    ["T", "Tiempo (5) y uso de las apps (34)", "39",
+     "¿La hora y la forma de usar el celular se parecen a las del dueño?"],
+    ["LT", "T más el lugar (5)", "44", "¿Y está donde suele estar el dueño a esa hora?"],
+    ["LTM", "LT más el movimiento (5)", "49", "¿Y se mueve como él?"],
+]
+# Cada variable, en el orden de features.nombres("LTM"). «<categoría>» y «<actividad>»
+# valen por una por cada valor de CATEGORIAS y ACTIVIDADES (test_reporte lo comprueba).
+VARIABLES = [
+    ("T · tiempo", "hora_sin, hora_cos", "Continua, de −1 a 1",
+     "Hora del día en Lima como un punto en un círculo (seno y coseno): así las 23:59 quedan junto a las 00:00."),
+    ("T · tiempo", "dia_sin, dia_cos", "Continua, de −1 a 1", "Día de la semana, también como círculo."),
+    ("T · tiempo", "es_habil", "Binaria", "1 de lunes a viernes."),
+    ("T · uso", "cat_<categoría> (14)", "Binaria, una activa",
+     "Categoría de la app que se abre: banca, billetera, pagos, correo, autenticador, mensajería, redes, "
+     "entretenimiento, productividad, navegador, compras, transporte, utilidades u otro. Nunca la app misma."),
+    ("T · uso", "es_critica", "Binaria", "Si la app es crítica para el dueño."),
+    ("T · uso", "posicion_en_sesion", "Entera", "Lugar de la apertura en la sesión (la 1.ª, la 2.ª…)."),
+    ("T · uso", "log_segundos_desde_desbloqueo", "Continua, log(1 + s)", "Tiempo desde el desbloqueo."),
+    ("T · uso", "ant_<categoría> (14)", "Binaria, una activa", "Categoría de la app anterior en la misma sesión."),
+    ("T · uso", "ant_ninguna", "Binaria", "1 si es la primera app de la sesión."),
+    ("T · uso", "criticas_en_sesion", "Entera", "Apps críticas abiertas en la sesión, contando esta."),
+    ("T · uso", "log_duracion_anterior", "Continua, log(1 + s)",
+     "Duración de la app anterior. La de la actual no se usa: al abrirla todavía no se conoce."),
+    ("L · lugar", "tiene_ubicacion", "Binaria", "Si hay un punto de GPS en los 15 minutos previos."),
+    ("L · lugar", "en_lugar_habitual", "Binaria", "Si está a 65 m o menos de uno de los lugares habituales del dueño."),
+    ("L · lugar", "log_distancia_lugar", "Continua, log(1 + m)",
+     "Distancia al lugar habitual más cercano, con tope de 50 km. Sin GPS, el tope."),
+    ("L · lugar", "frecuencia_franja_lugar", "Proporción, de 0 a 1",
+     "Cuánto está el dueño en ese lugar en esa franja del día (cuatro franjas de 6 h): su rutina."),
+    ("L · lugar", "log_distancia_knn", "Continua, log(1 + m)",
+     "Distancia media a los 5 puntos más cercanos de su historial de ubicaciones: qué tan conocida le es la zona."),
+    ("M · movimiento", "mov_<actividad> (4)", "Binaria, una activa",
+     "Quieto, a pie, en vehículo o desconocida: la del evento o la última de los 30 minutos previos."),
+    ("M · movimiento", "velocidad_ms", "Continua, m/s", "Velocidad que informa Android, si la hay; si no, 0."),
+]
+ALGORITMOS_DETALLE = [
+    ["Familia", "Algoritmo", "Cómo decide", "Entrena con y papel"],
+    ["Supervisado", "Regresión logística",
+     "Suma ponderada de las variables, convertida en la probabilidad de que sea otra persona",
+     "Dueño frente a impostores cruzados. Línea base interpretable"],
+    ["Supervisado", "Árbol de decisión",
+     "Una cadena de preguntas sí o no sobre las variables («¿está lejos de su casa?», «¿es de madrugada?»)",
+     "Igual. Muestra qué variables pesan"],
+    ["Supervisado", "Bosque aleatorio",
+     "Muchos árboles, cada uno con una muestra distinta, que votan",
+     "Igual. Votar entre muchos árboles reduce el sobreajuste"],
+    ["Supervisado", "Red neuronal MLP", "Capas de neuronas que combinan las variables de forma no lineal",
+     "Igual. Comparación no lineal"],
+    ["Una clase", "<i>k</i> vecinos (kNN)",
+     "Distancia de la apertura a las <i>k</i> más parecidas del dueño: lejos es anómala",
+     "Solo el dueño. Línea base de novedad"],
+    ["Una clase", "Isolation Forest",
+     "Árboles al azar que aíslan cada apertura: la que se aísla con pocos cortes es rara",
+     "Solo el dueño. Detección de anomalías clásica"],
+    ["Una clase", "Autoencoder",
+     "Red que comprime y reconstruye el uso del dueño: si no logra reconstruir una apertura, es anómala",
+     "Solo el dueño. Escenario realista de producto"],
+]
+METRICAS = [
+    ["Métrica", "Qué mide", "Cómo se lee", "Para qué se usa"],
+    ["AUC-ROC", "Probabilidad de que una apertura de otra persona reciba más riesgo que una del dueño, sin "
+                "fijar un umbral", "0,5 es el azar; 1, perfecto. Meta: 0,75 o más",
+     "Elegir el modelo (en validación) y comparar T, LT y LTM (H1)"],
+    ["AUC-PR", "Área bajo la curva de precisión y exhaustividad, con «otra persona» como clase positiva",
+     "Depende de cuántos impostores hay: aquí son mayoría, así que parte alta",
+     "Complementa al AUC-ROC con clases desbalanceadas"],
+    ["EER", "La tasa en que FAR y FRR se igualan al mover el umbral", "Menor es mejor",
+     "Resume el equilibrio entre seguridad y comodidad"],
+    ["FAR (medio, alto)", "Aperturas de otra persona bajo el umbral medio (pasan sin PIN) o bajo el alto "
+                          "(no se ocultan)", "Menor es mejor: seguridad",
+     "Medir la protección con los umbrales fijados"],
+    ["FRR (medio, alto)", "Aperturas del dueño sobre el umbral medio (se le pide el PIN) o sobre el alto "
+                          "(se le ocultan)", "Menor es mejor: comodidad",
+     "Por diseño, cerca del 8 % y del 5 % de sus críticas"],
+    ["Exactitud", "Aciertos sobre el total", "Engaña con clases desbalanceadas",
+     "Se reporta porque la pide el curso; no elige el modelo"],
+    ["Umbrales P92 y P95", "Percentiles 92 y 95 de los puntajes de las críticas del dueño en validación",
+     "Sobre P92 se pide el PIN; sobre P95 se ocultan las críticas",
+     "Fijan el FRR por diseño. Con menos de 50 críticas, P95 y P99 de todas"],
+]
+
+
+def nombre_variable(nombre: str, ancho: int = 22) -> str:
+    """El nombre para una celda: «<» y «>» escapados, y uno largo cortado tras un «_».
+
+    reportlab solo corta en los espacios: sin esto, «log_segundos_desde_desbloqueo»
+    se partía a mitad de palabra.
+    """
+    lineas = [""]
+    for i, trozo in enumerate(nombre.split("_")):
+        pieza = trozo if i == 0 else "_" + trozo
+        if lineas[-1] and len(lineas[-1]) + len(pieza) > ancho:
+            lineas[-1] += "_"
+            lineas.append(trozo)
+        else:
+            lineas[-1] += pieza
+    return "<br/>".join(x.replace("<", "&lt;").replace(">", "&gt;") for x in lineas)
+
+
 # Los motivos que escribe ml/contextapp_ml/validez.py. Uno que no esté aquí sale sin guiones bajos.
 MOTIVOS = {"cumple": "cumple", "cobertura_inferior_70": "cobertura bajo 70 %",
            "menos_de_20_dias": "menos de 20 días", "sin_inicio_oficial": "sin inicio oficial",
@@ -465,6 +628,37 @@ def texto_h1(mejor: str, mg: dict, med: dict) -> str:
             "con el corte oficial.")
 
 
+def texto_importancia(I: dict) -> str:
+    """El párrafo del aporte de cada variable: lo que dicen las cifras, con sus límites."""
+    b = {k: m for k, m, _ in I["bloques"]}
+    nombres = {"L": "las de lugar", "T": "las de tiempo y uso", "M": "las de movimiento"}
+    orden = sorted(b, key=lambda k: -b[k])
+    partes = [f"{nombres[k]}, {num(b[k], 3)}" for k in orden]
+    texto = ("<b>Aporte de cada variable.</b> Se mide desordenando una variable, o un bloque entero, en la "
+             "validación del modelo elegido de cada dueño, y viendo cuánto cae su AUC-ROC: si el modelo depende "
+             "de ella, cae mucho. ")
+    if partes:
+        texto += f"La caída del AUC-ROC al desordenar a la vez todas las variables de un bloque es: {lista(partes)}. "
+    if I["variables"]:
+        top = I["variables"][0]
+        texto += f"Una por una, la que más aporta es «{top['etiqueta'].lower()}» ({num(top['caida'], 3)}). "
+    aportan = "casi no aporta" if I["sin_aporte"] == 1 else "casi no aportan"
+    cuantas = "la única variable" if I["total"] == 1 else f"las {I['total']} variables"
+    texto += (f"De {cuantas}, {I['sin_aporte']} {aportan} (menos de {num(pa.SIN_APORTE, 3)}). Las variables "
+              "parecidas entre sí se reparten el aporte, así que la suma de las individuales no es la del "
+              "bloque; y mide cuánto usa el modelo cada variable, no una causa.")
+    return texto
+
+
+def seccion_importancia(doc, I: dict | None, figs: Path, quienes: str):
+    if I is None or not I["bloques"]:
+        return
+    doc.p(texto_importancia(I))
+    doc.figura(g.importancia(I["bloques"], I["variables"], figs), "Aporte de cada variable al modelo elegido",
+               f"Caída media del AUC-ROC en validación al desordenar la variable o el bloque; media de {quienes}, "
+               "cinco repeticiones. Las barras de la derecha son las variables que más aportan.")
+
+
 def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
     """«Resultados preliminares del modelo»: la corrida de control de ml/ y la prueba de campo.
 
@@ -512,6 +706,7 @@ def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
                                    figs),
                        "Ablación de H1: AUC-ROC por grupo de variables",
                        f"Prueba con impostores cruzados; media de {quienes}.")
+        seccion_importancia(doc, pa.resumen_importancia(D, R), figs, quienes)
         if R["elegidos"]:
             r = R["resumen"]
             doc.p(f"El modelo de cada dueño se elige solo con su validación. En la prueba, el promedio entre "
@@ -797,6 +992,8 @@ def main() -> None:
           f"({pruebas['ml']}) y las comprobaciones SQL de Supabase ({pruebas['sql']}). La cobertura se cuenta en "
           f"días completos, hasta el {fecha(ultimo_completo)}.", nota)
 
+    doc.indice()
+
     # Introducción
     doc.h1("Introducción", nueva_pagina=True)
     doc.p("En los robos al paso y los secuestros express, el delincuente obliga a la víctima a "
@@ -842,18 +1039,25 @@ def main() -> None:
           "regla de diseño atraviesa todo el proyecto: <b>ninguna variable usa la identidad de la app</b>. "
           "Si se usara, un impostor se delataría solo por tener apps distintas, y el modelo aprendería a "
           "reconocer otro celular, no otra persona (Stragapede et al., 2022).")
-    doc.tabla("Variables del modelo por grupo", [
-        ["Grupo", "Variables", "Modelos"],
-        ["Tiempo (T)", "Hora (seno y coseno), día de la semana, día hábil o fin de semana", "T, LT, LTM"],
-        ["Aplicación (T)", "Categoría, si es crítica, posición en la sesión, segundos desde el desbloqueo, "
-                           "categoría anterior, apps críticas abiertas en la sesión, duración", "T, LT, LTM"],
-        ["Ubicación (L)", "Si está en un lugar habitual, distancia al lugar habitual más cercano, frecuencia "
-                          "de ese lugar en esa franja horaria, distancia a los <i>k</i> vecinos del historial",
-         "LT, LTM"],
-        ["Movimiento (M)", "Estado (quieto, a pie, en vehículo) y velocidad aproximada", "LTM"],
-    ], [0.18, 0.64, 0.18],
-        "Los lugares habituales se obtienen filtrando puntos atípicos del GPS (Pereira y Sofia, 2022), "
-        "detectando paradas de al menos 5 minutos en un radio de 65 m y agrupándolas con DBSCAN.")
+    doc.p("Cada apertura de una app se describe con hasta 49 variables, agrupadas en tres conjuntos que se "
+          "suman uno sobre otro. <b>T</b> (tiempo y uso) es la base: cuándo se abre la app y cómo se viene "
+          "usando el celular en esa sesión. <b>LT</b> le agrega el <b>lugar</b>: si el dueño está donde suele "
+          "estar a esa hora. <b>LTM</b> le agrega el <b>movimiento</b>: si está quieto, a pie o en vehículo. "
+          "Entrenar los mismos algoritmos con T, con LT y con LTM, y comparar su AUC, es la ablación con la que "
+          "se prueba H1: si LT supera a T, la ubicación ayuda a reconocer al dueño. Las variables se calculan "
+          "igual en Python, donde se entrena, y en Kotlin, en el celular; una prueba con 200 vectores fijos "
+          "exige que coincidan con un error menor a 0,0001. Ninguna mira el futuro: agregar eventos "
+          "posteriores a una apertura no cambia sus variables, y también hay una prueba que lo vigila.")
+    doc.tabla("Grupos de variables de la ablación de H1", GRUPOS_VARIABLES, [0.10, 0.32, 0.12, 0.46])
+    doc.tabla("Especificación de las variables del modelo", [
+        ["Grupo", "Variable", "Tipo", "Descripción"],
+        *[[grupo, nombre_variable(nombre), tipo, descripcion] for grupo, nombre, tipo, descripcion in VARIABLES],
+    ], [0.18, 0.25, 0.15, 0.42],
+        "Una variable con «&lt;categoría&gt;» o «&lt;actividad&gt;» es un grupo de binarias, una por cada valor; "
+        "solo una vale 1. El logaritmo, log(1 + x), comprime las distancias y los tiempos largos. Los lugares "
+        "habituales se obtienen filtrando puntos atípicos del GPS (Pereira y Sofia, 2022), detectando paradas de "
+        "al menos 5 minutos en un radio de 65 m y agrupándolas con DBSCAN, solo con los días de entrenamiento "
+        "del dueño.")
 
     doc.h2("Arquitectura del sistema")
     doc.p("El sistema sigue una arquitectura orientada a eventos. El celular envía cada evento a Supabase, "
@@ -887,15 +1091,10 @@ def main() -> None:
           "separar al dueño de otros participantes; los de una clase aprenden solo del dueño, que es el "
           "escenario realista de un producto, porque en la práctica no hay datos del impostor. La brecha "
           "entre ambas familias es en sí un resultado (Hu et al., 2021).")
-    doc.tabla("Algoritmos que se comparan", [
-        ["Familia", "Algoritmo", "Entrena con", "Papel"],
-        ["Supervisado", "Regresión logística", "Dueño frente a impostores cruzados", "Línea base interpretable"],
-        ["Supervisado", "Árbol de decisión y bosque aleatorio", "Igual", "Importancia de variables"],
-        ["Supervisado", "Red neuronal MLP", "Igual", "Comparación no lineal"],
-        ["Una clase", "Distancia a <i>k</i> vecinos", "Solo el dueño", "Línea base de novedad"],
-        ["Una clase", "Isolation Forest", "Solo el dueño", "Detección de anomalías clásica"],
-        ["Una clase", "Autoencoder", "Solo el dueño", "Escenario realista de producto"],
-    ], [0.17, 0.3, 0.29, 0.24])
+    doc.tabla("Algoritmos que se comparan", ALGORITMOS_DETALLE, [0.14, 0.20, 0.38, 0.28],
+              "Todos dan un puntaje que crece con la probabilidad de que no sea el dueño. Se entrena un modelo "
+              "por participante, con cada algoritmo y cada grupo de variables (7 × 3), y se elige el de mayor "
+              "AUC en validación.")
     doc.p("La división de los datos es temporal y por participante, nunca aleatoria, para no evaluar con "
           "días que el modelo ya vio. Las métricas principales son las de autenticación: FAR (impostores "
           "aceptados), FRR (dueño rechazado), EER, AUC-ROC y AUC-PR. La exactitud (<i>accuracy</i>) se "
@@ -903,6 +1102,10 @@ def main() -> None:
           "(Cheng et al., 2026; Thivaios et al., 2026). Como referencia realista, los mejores sistemas de "
           "una competencia internacional en condiciones reales lograron un AUC de 0,58 a 0,66 (Stragapede "
           "et al., 2022); la meta del proyecto es un AUC de al menos 0,75 en impostores cruzados.")
+    doc.tabla("Métricas de evaluación", METRICAS, [0.15, 0.35, 0.24, 0.26],
+              "FAR: tasa de falsa aceptación; FRR: tasa de falso rechazo; EER: tasa de error igual. Todas se "
+              "calculan por participante y por escenario (impostores cruzados, simulacro A y simulacro B), y se "
+              "resumen con la media y la desviación entre participantes, nunca solo con el promedio global.")
     doc.figura(f_div, "División temporal por fechas de Lima",
                "Cada tramo se limita a los días autorizados. En validación se fijan los umbrales con las "
                "aperturas críticas del dueño, que son las que evalúa el launcher: bajo el percentil 92, uso "
@@ -1528,12 +1731,12 @@ def main() -> None:
         doc.figura(f_ficha, f"Ficha de {c}", mayuscula_inicial("; ".join(partes)) + ".", alto_max=19.5 * cm)
     doc.anexo = ""
 
-    pdf = SimpleDocTemplate(str(salida), pagesize=A4, leftMargin=MARGEN, rightMargin=MARGEN,
-                            topMargin=MARGEN, bottomMargin=MARGEN,
-                            title=f"ContextApp: reporte de avance al {fecha(hoy)}/{hoy.year} {hora_txt}",
-                            author="Elvis Arboleda, Steven Cadillo, Juan Medina",
-                            subject="Reporte de avance de la recolección de datos")
-    pdf.build(doc.story, onFirstPage=numero_pagina, onLaterPages=numero_pagina)
+    pdf = Documento(str(salida), pagesize=A4, leftMargin=MARGEN, rightMargin=MARGEN,
+                    topMargin=MARGEN, bottomMargin=MARGEN,
+                    title=f"ContextApp: reporte de avance al {fecha(hoy)}/{hoy.year} {hora_txt}",
+                    author="Elvis Arboleda, Steven Cadillo, Juan Medina",
+                    subject="Reporte de avance de la recolección de datos")
+    pdf.multiBuild(doc.story, onFirstPage=numero_pagina, onLaterPages=numero_pagina)
     print("ok", salida, "figuras:", doc.nfig, "tablas:", doc.ntab)
 
 

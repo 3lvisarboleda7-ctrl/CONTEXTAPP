@@ -436,6 +436,8 @@ CSV_MODELOS = {
     "modelos_validez": ("validez.csv", ("codigo", "cobertura", "dias_con_datos", "motivo", "valido")),
     "modelos_seleccion": ("seleccion.csv", ("algoritmo", "auc_validacion", "calibracion", "codigo", "grupo")),
     "modelos_metricas": ("metricas.csv", tuple(sorted(pa.ESQUEMA["modelos_metricas"]))),
+    # Solo con `pipeline --analisis`: caída de AUC al permutar cada variable y cada bloque.
+    "modelos_importancias": ("importancias.csv", tuple(sorted(pa.ESQUEMA["modelos_importancias"]))),
 }
 
 
@@ -484,6 +486,11 @@ def leer_modelos(corridas: Path) -> dict[str, list]:
             out[tabla] = [{k: _valor(r.get(k)) for k in columnas} for r in csv.DictReader(f)]
     out["modelos_metricas"] = [r for r in out["modelos_metricas"]
                                if r["conjunto"] in ("validacion", "prueba_cruzados")]
+    # De las importancias, solo las del modelo elegido de cada dueño: las de los otros 20
+    # candidatos no se reportan y harían el datos.json mucho más grande.
+    elegidos = {(r["codigo"], r["grupo"], r["algoritmo"]) for r in out["modelos_seleccion"]}
+    out["modelos_importancias"] = [r for r in out["modelos_importancias"]
+                                   if (r["codigo"], r["grupo"], r["algoritmo"]) in elegidos]
     print(f"modelos: {carpeta.name}, {len(out['modelos_metricas'])} métricas")
     return out
 

@@ -176,3 +176,71 @@ def test_aperturas_lugar_sin_cifras_en_tramos_chicos():
         assert textos(fig) == ["85", "85"]
     finally:
         plt.close(fig)
+
+
+def test_cada_figura_dice_que_muestra_y_como_leerla():
+    """Pedido del profesor (01/12): los gráficos hablan solos. Una figura nueva necesita su leyenda."""
+    import re
+    import graficos as g
+
+    fuente = (Path(__file__).resolve().parent / "graficos.py").read_text(encoding="utf-8")
+    nombres = set(re.findall(r'carpeta, "([a-z_]+)"\)', fuente))
+    assert len(nombres) >= 24
+    for n in nombres:
+        titulo, leer = g.leyenda(n)
+        assert titulo and len(leer) > 20, n
+    assert g.leyenda("ficha_P07")[0] == "Ficha de P07"
+    with pytest.raises(KeyError):
+        g.leyenda("una_figura_sin_leyenda")
+
+
+def test_la_figura_lleva_el_titulo_dentro(tmp_path, monkeypatch):
+    import graficos as g
+
+    textos = []
+    real = g._rotular
+
+    def rotular(fig, titulo, leer):
+        real(fig, titulo, leer)
+        textos.extend(t.get_text() for t in fig.texts)
+
+    monkeypatch.setattr(g, "_rotular", rotular)
+    g.importancia([("T", 0.04, 1), ("L", 0.35, 1)], [{"etiqueta": "Distancia", "bloque": "L", "caida": 0.12}],
+                  tmp_path)
+    assert "Cuánto aporta cada variable al modelo" in textos
+    assert any("desordena" in t for t in textos)
+    assert (tmp_path / "modelos_importancia.png").stat().st_size > 0
+
+
+
+def test_el_grafico_del_aporte_es_legible(tmp_path, monkeypatch):
+    # F2 y F3: paneles uno sobre otro y la leyenda dentro del de abajo; cada barra, con el color de su bloque.
+    import matplotlib.colors as mc
+    import graficos as g
+
+    figuras = []
+    real = g._guardar
+    monkeypatch.setattr(g, "_guardar", lambda fig, carpeta, nombre: (figuras.append(fig), real(fig, carpeta, nombre))[1])
+    variables = [{"etiqueta": "Distancia a su historial de ubicaciones", "bloque": "L", "caida": 0.12},
+                 {"etiqueta": "Movimiento: en vehículo", "bloque": "M", "caida": 0.005},
+                 {"etiqueta": "Hora del día", "bloque": "T", "caida": 0.004}]
+    g.importancia([("T", 0.04, 3), ("L", 0.37, 3), ("M", 0.01, 3)], variables, tmp_path)
+    a1, a2 = figuras[0].axes
+    assert a1.get_position().y0 > a2.get_position().y1  # uno sobre otro, sin compartir la fila
+    assert a2.get_legend() is not None and not figuras[0].legends
+    colores = [mc.to_hex(b.get_facecolor()) for b in a2.patches[:3]]
+    assert colores == [mc.to_hex(g.S[1]), mc.to_hex(g.S[2]), mc.to_hex(g.S[0])]
+    assert [t.get_text() for t in a2.get_yticklabels()] == [v["etiqueta"] for v in variables]
+
+
+def test_el_titulo_va_encima_de_la_linea_de_lectura(tmp_path):
+    import graficos as g
+
+    fig, ax = plt.subplots(figsize=(g.ANCHO, 2))
+    g._rotular(fig, "Título", "Una línea que explica cómo leer el gráfico, lo bastante larga para ocupar espacio.")
+    fig.canvas.draw()
+    leer, titulo = fig.texts
+    caja_leer = leer.get_window_extent()
+    caja_titulo = titulo.get_window_extent()
+    assert caja_titulo.y0 >= caja_leer.y1
+    plt.close(fig)

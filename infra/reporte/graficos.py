@@ -64,7 +64,102 @@ def fecha_corta(d: dt.date) -> str:
     return f"{d.day:02d}/{d.month:02d}"
 
 
+# Cada figura lleva dentro qué muestra y cómo se lee, para que se entienda sola, también
+# fuera del PDF (en la presentación o en el cuaderno), sin el pie de figura (pedido del
+# profesor, 01/12). Una figura nueva sin su entrada aquí hace fallar test_graficos.
+LEYENDAS: dict[str, tuple[str, str]] = {
+    "embudo": ("Cuántas personas llegaron a cada paso del estudio",
+               "Cada barra cuenta cuentas de participantes en ese paso; la línea roja es la meta del plan."),
+    "gantt": ("En qué día de sus 30 días va cada participante",
+              "Cada barra es un participante: en azul, los días ya recolectados; rayados, los días de simulacros; "
+              "la línea roja es hoy."),
+    "eventos_dia": ("Cuántos datos llegan cada día y de qué tipo",
+                    "Cada barra apilada es un día en hora de Lima; cada color, un tipo de evento."),
+    "mapa_cobertura": ("Qué parte de cada día quedó con datos, por participante",
+                       "Cada celda es un día de un participante; más oscura, más ventanas de 15 minutos con datos."),
+    "barras_cobertura": ("Quién cumple la regla de validez: 70 % de cobertura y 20 días con datos",
+                         "Izquierda: cobertura; derecha: días con datos. Las líneas rojas son las metas: quien "
+                         "las pasa en ambos paneles es válido para entrenar su modelo."),
+    "mapa_horario": ("A qué hora y qué día se usa más el celular",
+                     "Cada celda es una hora de un día de la semana; más oscura, más aperturas de apps."),
+    "categorias": ("Qué tipo de apps se abre más",
+                   "Cada barra es una categoría; en naranja, la parte que son apps críticas. El porcentaje es su "
+                   "parte del total de aperturas."),
+    "sesiones": ("Cuánto dura una sesión y cuántas apps se abren en ella",
+                 "Una sesión va del desbloqueo al bloqueo. Cada barra es la parte de las sesiones en ese rango."),
+    "contexto": ("Cuánto contexto hay cuando se abre una app",
+                 "Izquierda: aperturas con un punto de GPS en los 15 minutos previos (azul, todas; naranja, críticas). "
+                 "Derecha: cómo se reparten los estados de movimiento detectados."),
+    "muestreo": ("Cuántas muestras de GPS y del celular llegan por día",
+                 "Cada punto es un día de un participante y la raya, su mediana; la línea roja es lo esperado con "
+                 "una muestra cada 15 minutos."),
+    "perfil": ("Quiénes participan", "Edad, estado civil, ingresos y ocupación: solo totales, sin vincularlos a "
+                                     "ningún código de participante."),
+    "dispositivos": ("En qué celulares corre el estudio",
+                     "Izquierda: marcas; derecha: versiones de Android. Cada barra cuenta participantes."),
+    "avance_semanas": ("Cuánto del plan se cumplió cada semana",
+                       "Cada barra es una semana del cronograma: en azul, las tareas hechas; en gris, lo que falta."),
+    "avance_integrantes": ("Cuánto avanzó cada integrante del equipo",
+                           "En azul, tareas hechas; en gris, su plan completo; la línea roja, las que debían estar "
+                           "hechas a la fecha."),
+    "division": ("Cómo se dividen los datos para entrenar y para medir",
+                 "Por fechas, nunca al azar: se entrena con lo primero, en validación se fijan los umbrales y la "
+                 "prueba mide al final, sin tocar nada."),
+    "apps_participantes": ("Qué apps usa cada participante",
+                           "Cada fila es un participante; cada celda, la parte de sus aperturas que va a esa app. "
+                           "Más oscura, más uso."),
+    "uso_apps": ("Las apps más usadas: cuántas veces y cuántos minutos por día",
+                 "Izquierda: aperturas por día; derecha: minutos por día; promedio por participante."),
+    "apps_hora": ("A qué hora se abre cada app",
+                  "Cada fila suma 100 % de las aperturas de esa app; más oscura, más uso a esa hora."),
+    "horas_participantes": ("A qué hora usa el celular cada participante",
+                            "Cada fila suma 100 % de sus aperturas; el recuadro naranja es su hora pico."),
+    "categorias_participantes": ("Qué tipo de apps usa cada participante",
+                                 "Cada barra suma 100 % de sus aperturas, repartidas por categoría."),
+    "estados_hora": ("Dónde está cada participante a cada hora del día",
+                     "Un panel por participante; cada barra es una hora repartida entre casa, trabajo, otro lugar "
+                     "habitual, otra parada y en tránsito."),
+    "aperturas_lugar": ("Desde dónde se abren las apps",
+                        "Izquierda: todas las aperturas; derecha: solo las críticas. Cada barra suma 100 % de las de "
+                        "ese participante."),
+    "modelos_calor": ("Qué algoritmo y qué variables separan mejor al dueño de otra persona",
+                      "AUC-ROC en la prueba: 0,5 es el azar y 1, perfecto; más oscura, mejor. T: tiempo y uso; "
+                      "L: lugar; M: movimiento."),
+    "modelos_h1": ("Cuánto mejora la detección al sumar el lugar y el movimiento (H1)",
+                   "AUC-ROC con cada grupo de variables: más alto, mejor; 0,5 es el azar."),
+    "modelos_importancia": ("Cuánto aporta cada variable al modelo",
+                            "Cuánto cae el AUC-ROC si se desordena la variable (o el bloque entero): más larga la "
+                            "barra, más depende el modelo de ella."),
+}
+LEYENDA_FICHA = ("Ficha de {codigo}",
+                 "a) aperturas por día en sus 30 días; b) uso por hora; c) uso por app; d) a qué hora abre cada "
+                 "app. En naranja, sus apps críticas.")
+
+
+def leyenda(nombre: str) -> tuple[str, str]:
+    """(título, cómo leerla) de una figura; KeyError si no tiene, a propósito."""
+    if nombre.startswith("ficha_"):
+        titulo, leer = LEYENDA_FICHA
+        return titulo.format(codigo=nombre.removeprefix("ficha_")), leer
+    return LEYENDAS[nombre]
+
+
+def _rotular(fig, titulo: str, leer: str):
+    """Título en negrita y la línea de cómo leerla, arriba de la figura (fuera de los ejes)."""
+    import textwrap
+
+    # Unos 15 caracteres por pulgada en cursiva de 10,5 pt.
+    lineas = textwrap.wrap(leer, width=int(fig.get_figwidth() * 15.5))
+    fig.text(0.01, 1.0, "\n".join(lineas), ha="left", va="bottom", fontsize=10.5, style="italic",
+             color=TINTA_2, transform=fig.transFigure)
+    desplazado = matplotlib.transforms.offset_copy(fig.transFigure, fig=fig, y=14.5 * len(lineas) + 4,
+                                                   units="points")
+    fig.text(0.01, 1.0, titulo, ha="left", va="bottom", fontsize=12.5, fontweight="bold", color=TINTA,
+             transform=desplazado)
+
+
 def _guardar(fig, carpeta: Path, nombre: str) -> Path:
+    _rotular(fig, *leyenda(nombre))
     ruta = carpeta / f"{nombre}.png"
     fig.savefig(ruta, facecolor="white")
     plt.close(fig)
@@ -792,3 +887,42 @@ def h1_barras(grupos: list[str], series: list[tuple[str, list[float | None]]], c
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncols=max(1, len(series)))
     _grid_y(ax)
     return _guardar(fig, carpeta, "modelos_h1")
+
+
+def importancia(bloques: list[tuple[str, float, int]], variables: list[dict], carpeta: Path) -> Path:
+    """El aporte de cada bloque (izquierda) y de las variables que más aportan (derecha).
+
+    La caída de AUC-ROC al desordenar cada una en validación, media de los dueños.
+    """
+    color = {"T": S[0], "L": S[1], "M": S[2]}
+    # Uno sobre otro: lado a lado, la etiqueta más larga de la derecha invadía el panel izquierdo.
+    fig, (a1, a2) = plt.subplots(2, 1, figsize=(ANCHO, 0.32 * (len(bloques) + len(variables)) + 2.4),
+                                 gridspec_kw={"height_ratios": [max(1, len(bloques)), max(1, len(variables))],
+                                              "hspace": 0.55})
+    yb = np.arange(len(bloques))[::-1]
+    a1.barh(yb, [m for _, m, _ in bloques], color=[color[b] for b, _, _ in bloques], height=0.6, zorder=3)
+    tope1 = max([m for _, m, _ in bloques] + [0.05]) * 1.45
+    for y, (_, m, _) in zip(yb, bloques):
+        a1.text(max(m, 0) + tope1 * 0.03, y, _coma(m), va="center", fontsize=10.5)
+    a1.set_yticks(yb, [pa.BLOQUES[b] for b, _, _ in bloques])
+    a1.set_xlabel("Caída del AUC-ROC")
+    a1.set_title("Por bloque", fontsize=11.5)
+    a1.set_xlim(0, tope1)
+    _grid_x(a1)
+    yv = np.arange(len(variables))[::-1]
+    a2.barh(yv, [v["caida"] for v in variables], color=[color[v["bloque"]] for v in variables], height=0.6,
+            zorder=3)
+    tope2 = max([v["caida"] for v in variables] + [0.02]) * 1.3
+    for y, v in zip(yv, variables):
+        a2.text(max(v["caida"], 0) + tope2 * 0.02, y, _coma(v["caida"]), va="center", fontsize=10)
+    a2.set_yticks(yv, [v["etiqueta"] for v in variables], fontsize=10)
+    a2.set_xlabel("Caída del AUC-ROC")
+    a2.set_title("Las variables que más aportan, una por una", fontsize=11.5)
+    a2.set_xlim(0, tope2)
+    for ax, marcas in ((a1, 4), (a2, 4)):
+        ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(marcas))
+        ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: _coma(v, 2)))
+    _grid_x(a2)
+    # Dentro del panel de abajo, donde las barras son cortas: debajo tapaba los títulos de los ejes.
+    a2.legend(handles=[Patch(color=color[b], label=pa.BLOQUES[b]) for b in ("T", "L", "M")], loc="lower right")
+    return _guardar(fig, carpeta, "modelos_importancia")
