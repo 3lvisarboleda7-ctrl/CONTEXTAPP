@@ -210,9 +210,9 @@ Desarrollar y evaluar un modelo predictivo que, a partir de la correlación entr
 | Instalación y reclutamiento | 27/10 – 16/11 | Instalación en clase el 27/10, consentimiento y perfil. El 16/11 era el último día que permitía completar 30 días antes del tope del 15/12. Con el tope del 02/12 (0024), solo los completa quien empezó el 03/11 |
 | **Recolección** | **30 días por participante, tope 02/12** (antes el 15/12; 0024) | Uso normal del celular, sin intervención. El día 1 es el de su primer envío de datos, y lo fija el servidor (`0019_fin_recoleccion.sql`). Al pasar el día 30 o el tope, lo que llegue primero, el servidor rechaza lo nuevo y la app deja de capturar. P02, P04 y P11 cumplen sus 30 días justo el 02/12; el resto se corta antes. P11 cuenta desde su regreso, el 03/11 |
 | Simulacros | **24/11 – 02/12** (antes 26/11 – 15/12) | Para todos desde el 24/11, aunque no hayan llegado a su día 24 (0024): con el tope del 02/12, P09, P16 y P19 llegaban a su día 24 recién el 03/12 |
-| Congelamiento del dataset | **25/11 (tanda 1), 27/11 (tanda 2) y 03/12 (todos)**; antes 03/12, 07/12 y 16/12 | Las tandas 1 y 2 son cortes preliminares (`congelar --preliminar`): entran con lo que tienen hasta el día anterior al corte. Antes del 22/11, el plan era: el 03/12, quienes terminaron al 02/12 (P02, P04 y P11); el 07/12, quienes terminaron al 06/12 (P01, P15, P20, P21 y P22); el 16/12, el resto. La tanda 2 se agregó el 08/11: congelando solo el 03/12, la evaluación preliminar tendría 3 personas y la prueba de campo un solo voluntario posible (P04) |
+| Congelamiento del dataset | **25/11 (tanda 1), 27/11 (tanda 2) y 06/12 (todos)**, con un ensayo el 03/12; antes 03/12, 07/12 y 16/12 | Las tandas 1 y 2 son cortes preliminares (`congelar --preliminar`): entran con lo que tienen hasta el día anterior al corte. Antes del 22/11, el plan era: el 03/12, quienes terminaron al 02/12 (P02, P04 y P11); el 07/12, quienes terminaron al 06/12 (P01, P15, P20, P21 y P22); el 16/12, el resto. La tanda 2 se agregó el 08/11: congelando solo el 03/12, la evaluación preliminar tendría 3 personas y la prueba de campo un solo voluntario posible (P04). **El 02/12 el corte de todos pasó del 03 al 06/12:** la `0019` acepta hasta 3 días tarde lo capturado antes del fin, así que lo del 02/12 puede llegar hasta el 05/12. El 03/12 queda como ensayo, con el mismo comando, para tener cifras provisionales y encontrar fallas a tiempo |
 
-**Regla de la extensión.** La división temporal (§9.5) se cuenta desde el primer envío de **cada** participante, así que, con el tope del 15/12, entrar tarde no cambiaba el protocolo: solo retrasaba cuándo se podía evaluar a esa persona. Con el corte del 02/12 para todos (0024), entrar tarde sí quita días. Como impostores cruzados, todos cuentan en los días que se solapan. La evaluación se corre en tres cortes (§13.4, desde el 22/11): el 25/11 con la tanda 1, que estrena la cadena del modelo con datos reales; el 27/11 con la tanda 2, que da los modelos de la prueba de campo; y el 03/12 con todos, la definitiva. Los dos primeros son preliminares (`congelar --preliminar`). Con el corte por calendario, el reparto es por fechas de Lima, iguales para todos (#169, 25/11): entrena hasta el 16/11, valida y fija umbrales del 17 al 23/11, y prueba del 24/11 al último día de cada uno (el 30 o el 02/12). Contando 16/7/7 desde el día 1, quien empezó tarde se quedaba sin prueba: con fechas son 11 dueños con los tres tramos, y 8 con el reparto anterior. P09, P16 y P19 entrenan con 6 o 7 días: se reportan aparte.
+**Regla de la extensión.** La división temporal (§9.5) se cuenta desde el primer envío de **cada** participante, así que, con el tope del 15/12, entrar tarde no cambiaba el protocolo: solo retrasaba cuándo se podía evaluar a esa persona. Con el corte del 02/12 para todos (0024), entrar tarde sí quita días. Como impostores cruzados, todos cuentan en los días que se solapan. La evaluación se corre en tres cortes (§13.4, desde el 22/11): el 25/11 con la tanda 1, que estrena la cadena del modelo con datos reales; el 27/11 con la tanda 2, que da los modelos de la prueba de campo; y el 06/12 con todos, la definitiva, cuando termina la gracia de 3 días de la `0019` (el 03/12 se ensaya). Los dos primeros son preliminares (`congelar --preliminar`). Con el corte por calendario, el reparto es por fechas de Lima, iguales para todos (#169, 25/11): entrena hasta el 16/11, valida y fija umbrales del 17 al 23/11, y prueba del 24/11 al último día de cada uno (el 30 o el 02/12). Contando 16/7/7 desde el día 1, quien empezó tarde se quedaba sin prueba: con fechas son 11 dueños con los tres tramos, y 8 con el reparto anterior. P09, P16 y P19 entrenan con 6 o 7 días: se reportan aparte.
 
 ### 6.3 Consentimiento informado (una página, firmado)
 
@@ -622,19 +622,20 @@ La hoja de ruta semana a semana de cada uno está en el README de su carpeta: [S
 
 ```mermaid
 gantt
-  title Hoja de ruta ContextApp v2
+  title Hoja de ruta ContextApp v2 (vigente al 02/12)
   dateFormat YYYY-MM-DD
   axisFormat %d/%m
   section Estudio
   APK v0 y servidor listos          :crit, e0, 2026-10-11, 2d
   Pruebas del equipo (dev)          :e1, 2026-10-11, 16d
   Instalacion y reclutamiento       :e2, 2026-10-27, 21d
-  Recoleccion oficial               :crit, e3, 2026-10-27, 36d
-  Recoleccion extendida (tardios)   :e5, 2026-12-02, 14d
-  Simulacros A y B                  :e4, 2026-11-26, 20d
-  Dataset congelado (tanda 1)       :milestone, m1, 2026-12-03, 0d
-  Dataset congelado (tanda 2)       :milestone, m8, 2026-12-07, 0d
-  Dataset congelado (todos)         :milestone, m6, 2026-12-16, 0d
+  Recoleccion (tope 02/12)          :crit, e3, 2026-10-27, 37d
+  Simulacros                        :e4, 2026-11-24, 9d
+  Corte preliminar (tanda 1)        :milestone, m1, 2026-11-25, 0d
+  Corte preliminar (tanda 2)        :milestone, m8, 2026-11-27, 0d
+  Ensayo del corte (todos)          :milestone, m9, 2026-12-03, 0d
+  Gracia de la 0019                 :e5, 2026-12-03, 3d
+  Corte oficial (todos)             :milestone, m6, 2026-12-06, 0d
   section Plataforma - Elvis
   Supabase, RLS y CI con flavors    :p1, 2026-10-11, 3d
   Relay, bus, ingesta y calidad     :p2, 2026-10-13, 14d
@@ -642,21 +643,22 @@ gantt
   Registro de modelos               :p3, 2026-11-08, 7d
   Motor de politica y adaptacion    :p4, 2026-11-08, 14d
   Ensayo de la cadena del modelo    :crit, p7, 2026-11-17, 7d
-  Servicios desplegados            :p5, 2026-11-17, 7d
+  Servicios desplegados             :p5, 2026-11-17, 7d
   section Celular - Steven
   APK v0 recolectora                :crit, c1, 2026-10-11, 3d
   APK v1 con modo simulacro         :c2, 2026-10-27, 14d
-  Launcher e inferencia ONNX        :c3, 2026-11-10, 35d
-  Prueba de campo del launcher      :c4, 2026-12-15, 7d
+  Launcher e inferencia ONNX        :c3, 2026-11-10, 19d
+  Prueba de campo del launcher      :c4, 2026-11-29, 7d
   section Modelo - Juan
   Pipeline con datos de prueba      :m2, 2026-10-20, 14d
   Modelos preliminares              :m3, 2026-11-03, 14d
   Exportacion ONNX y paridad        :m4, 2026-11-17, 14d
-  Evaluacion preliminar             :m5, 2026-12-03, 7d
-  Evaluacion definitiva, H1 y H2    :crit, m7, 2026-12-16, 6d
+  Evaluacion preliminar             :m5, 2026-11-25, 7d
+  Evaluacion definitiva, H1 y H2    :crit, m7, 2026-12-06, 2d
   section Cierre
-  Articulo e informe                :f1, 2026-11-17, 42d
-  Ensayo y reto en vivo             :f2, 2026-12-22, 7d
+  Articulo e informe                :f1, 2026-11-17, 20d
+  Ensayo general                    :f2, 2026-12-07, 1d
+  Presentacion final                :milestone, f3, 2026-12-08, 0d
 ```
 
 ### 13.2 Detalle semanal
@@ -709,12 +711,14 @@ El profesor adelantó la presentación final al martes 08/12. **Se mantienen tod
 | Dom 29/11 – sáb 05/12 | Vigilar la prueba de campo | **Prueba de campo, 7 días**, con el equipo | — | — |
 | Mar 01/12 | — | — | — | Preliminares al profesor (el de S9) |
 | Mié 02/12 | — | — | — | Fin de la recolección |
-| Jue 03/12 | Congelar a todos | — | Pipeline final | — |
-| Vie 04/12 | Publicar los modelos finales | — | Evaluación definitiva de H1 | — |
-| Dom 06/12 | Informe técnico; el juicio sobre el outbox de dev (`--outbox --hoy 2026-12-06`, hasta el 04/12) | Resultados de la prueba de campo | H2 y discusión | Borrador del artículo |
-| Lun 07/12 | El juicio con el 05/12 (`--hoy 2026-12-07`) | Demo | — | Ensayo general |
+| Jue 03/12 | Ensayo del corte con todos (`congelar --corte 2026-12-03`): cifras provisionales | Medir la batería de la prueba de campo (03–05/12) | Pipeline completo sobre el ensayo, con `--analisis` | Empieza la gracia de 3 días de la `0019` |
+| Sáb 05/12 | — | Fin de la prueba de campo | — | Termina la gracia: ya llegó lo capturado hasta el 02/12 |
+| Dom 06/12 | **Corte oficial** (`congelar --corte 2026-12-06`), con la PC prendida y el outbox vacío; informe técnico; el juicio sobre el outbox de dev (`--outbox --hoy 2026-12-06`, hasta el 04/12) | Resultados de la prueba de campo | Pipeline final: evaluación definitiva de H1, H2 y discusión | Borrador del artículo |
+| Lun 07/12 | Publicar los modelos finales en dev; cifras definitivas en el reporte y en la presentación; el juicio con el 05/12 (`--hoy 2026-12-07`) | Comprobar que el launcher descargó el modelo final; demo | — | Ensayo general |
 | **Mar 08/12** | | | | **Presentación final** |
 | 31/12 | Reducir coordenadas a 3 decimales | — | — | Compromiso de privacidad, sin cambio |
+
+**Ajuste del 02/12:** el corte oficial pasa del 03 al 06/12 para esperar la gracia de 3 días de la `0019`; el 03/12 queda como ensayo. Los modelos finales se publican en dev el 07/12, para llegar con ellos a la presentación del 08/12. Un modelo nuevo no devuelve a nadie a la sombra: el launcher guarda la activación aparte del modelo (`proteccion.dart`).
 
 El camino crítico es el launcher: lo pendiente de S6, PIN y ocultamiento, modelos reales y el v2 tienen que estar el 28/11 para que la prueba de campo dure 7 días.
 

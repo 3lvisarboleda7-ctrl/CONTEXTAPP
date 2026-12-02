@@ -24,7 +24,9 @@ La [bibliografía](../BIBLIOGRAFIA.md) y el [catálogo de apps críticas](../CAT
 3. **Explicar cómo se evalúa.** Los cortes del 25/11 y 27/11 son preliminares. Las fechas se cuentan en Lima. Se entrena hasta el 16/11, se valida y fija el umbral del 17 al 23/11 y se prueba desde el 24/11. La regla vigente exige al menos 20 días con datos y 70 % de las ventanas de 15 min. Cuenta desde el día 1 hasta el último día autorizado o el día anterior al corte preliminar, lo que ocurra primero. La original exige al menos 28 días con datos y 70 % de las ventanas de 15 min de 30 días. [Protocolo de congelamiento](../PROTOCOLO_CONGELAMIENTO_JUAN.md)
 4. **Presentar las cifras revisadas de la corrida de control.** Indicar el corte, cuántos dueños entraron, qué escenarios tienen prueba y las métricas agregadas autorizadas. Si la revisión todavía está pendiente, presentar el avance técnico y dejar las cifras y las conclusiones sobre H1 para después de la validación. [Sustento de las decisiones](SUSTENTO_DECISIONES.pdf)
 
-La demo y la entrega de preliminares son hitos del 01/12. El cierre de recolección es el 02/12 y la presentación final es el 08/12. [Cronograma vigente](../PLAN.md#134-cronograma-desde-el-2211-presentación-final-el-0812)
+La [guía de estudio de la demo](GUIA_DEMO_2026-12-01.pdf) resume en una página qué mostrar y qué responder. Es del 01/12: anterior a la calibración P92/P95 y a la publicación de los modelos de Juan y Steven en dev.
+
+La demo y la entrega de preliminares son hitos del 01/12. El cierre de recolección es el 02/12, el corte oficial el 06/12 y la presentación final el 08/12. [Cronograma vigente](../PLAN.md#134-cronograma-desde-el-2211-presentación-final-el-0812)
 
 **Carta y hoja informativa.** Si se cambia el `.html`, se regenera el PDF con Edge sin ventana, desde PowerShell:
 

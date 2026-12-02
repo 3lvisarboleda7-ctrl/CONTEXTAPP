@@ -256,7 +256,7 @@ bash infra/reporte/generar.sh --docente "Nombre del docente"          # con el d
 - **Las cifras se recalculan en cada corrida.** El texto del PDF se arma con los datos, con el «Avance frente al plan» de [PENDIENTES](../docs/PENDIENTES.md#avance-frente-al-plan) y con el conteo de las pruebas del repo. Si el avance no está al día, el PDF tampoco. Si la tabla del avance cambia de forma, `leer_avance()` se detiene con un error en vez de inventar cifras.
 - **La cobertura se cuenta en días completos:** sin el día 1, que empieza a medio día, y sin hoy ni ayer, por la misma razón que las alertas (ver el apartado anterior). Si se cuentan, la cobertura sale más baja de lo que va a quedar.
 - **Pide Times New Roman** (`C:\Windows\Fonts`), así que se genera en la PC del equipo. Las versiones de las bibliotecas están fijas en `generar.sh`.
-- **Revisar el PDF antes de entregarlo,** página por página: el texto se escribe solo, pero algunas frases dependen de la fecha (el cierre de la instalación el 16/11, los simulacros desde el 26/11 y el congelamiento del 03/12). Los criterios de éxito, los riesgos y los hitos son tablas fijas en `reporte.py`.
+- **Revisar el PDF antes de entregarlo,** página por página: el texto se escribe solo, pero algunas frases dependen de la fecha (el cierre de la instalación el 16/11, los simulacros desde el 26/11 y el corte oficial del 06/12). Los criterios de éxito, los riesgos y los hitos son tablas fijas en `reporte.py`.
 
 ## Los servicios en Docker
 

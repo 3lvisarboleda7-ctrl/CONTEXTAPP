@@ -76,13 +76,13 @@ agregadas autorizadas por escenario. Identificar el corte como preliminar.
 
 ## Corte oficial
 
-Primero resolver con Elvis la gracia de eventos atrasados de la `0019`: el
-calendario 03/12 y 07/12 no garantiza recibir las tandas que llegan hasta tres
-días tarde. Este cambio no decide esa política ni modifica `congelar`.
+El corte oficial es el 06/12 (decidido el 02/12): la `0019` acepta hasta tres
+días tarde lo capturado antes del fin, y lo del 02/12 puede llegar hasta el
+05/12. El 03/12 se ensaya con los mismos comandos y `--corte 2026-12-03`.
 
 ```powershell
-uv run --locked --env-file ../infra/.env python -m contextapp_ml.congelar --corte 2026-12-03 --codigos P02 P04 P11
-uv run --locked --extra interpretabilidad python -m contextapp_ml.pipeline --datos datos/corte_2026-12-03 --salida datos/corridas/tanda1 --corte 2026-12-03 --analisis --shap
+uv run --locked --env-file ../infra/.env python -m contextapp_ml.congelar --corte 2026-12-06 --codigos P01 P02 P04 P09 P11 P15 P16 P19 P20 P21 P22
+uv run --locked --extra interpretabilidad python -m contextapp_ml.pipeline --datos datos/corte_2026-12-06 --salida datos/corridas/oficial_2026-12-06 --corte 2026-12-06 --analisis --shap
 ```
 
 Sin `--exploratorio`, comprueba las huellas del corte, su fecha y su grupo;

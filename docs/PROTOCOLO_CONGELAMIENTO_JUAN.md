@@ -6,8 +6,8 @@ real congelado**. No contiene resultados ni afirma que las hipótesis se cumplan
 Desde el 17/11, [el pipeline de Juan](PIPELINE_JUAN.md) conecta esos pasos,
 selecciona solo con validación y prepara los análisis. Exige un corte verificado
 para la corrida oficial; el modo exploratorio queda separado y explícito.
-Sigue pendiente acordar con Elvis la gracia de tres días de eventos atrasados
-antes de confirmar las fechas de los cortes.
+La gracia de tres días de eventos atrasados se resolvió el 02/12: el corte
+oficial espera a que termine (06/12), con un ensayo el 03/12.
 
 ## Cortes desde el 22/11 (presentación final el 08/12)
 
@@ -15,7 +15,8 @@ antes de confirmar las fechas de los cortes.
 |---|---|---|
 | 25/11/2026, preliminar | Tanda 1: con lo que tienen hasta el 24/11 | Estrenar la cadena del modelo con datos reales y publicar sus modelos |
 | 27/11/2026, preliminar | Tanda 2: con lo que tienen hasta el 26/11 | Modelos del equipo para la prueba de campo (29/11 – 05/12) |
-| 03/12/2026 | Todos: la recolección termina el 02/12 (`0024`) | Evaluación definitiva (H1 el 04/12, H2 el 06/12) |
+| 03/12/2026, ensayo | Todos, con lo que llegó hasta ese día | Ensayar el pipeline y tener cifras provisionales para la presentación |
+| 06/12/2026 | Todos: la recolección termina el 02/12 (`0024`) y la gracia de la `0019`, el 05/12 | Evaluación definitiva (H1 y H2 el 06/12) |
 
 Los preliminares se congelan con `--preliminar`: acepta a quien sigue recolectando, con el día anterior al corte como último, y deja solo lo de antes de las 00:00 de Lima del día del corte, por la hora del celular. Quien empieza el día del corte o después no tiene días y no entra. El reparto de días y la regla de dueño válido se acordaron el 25/11 (#169): entrenamiento hasta el 16/11, validación del 17 al 23/11 y prueba del 24/11 en adelante; 20 días con datos y 70 % de las ventanas que cada uno tuvo, informando también la regla original.
 
@@ -67,8 +68,8 @@ una extracción anterior sin dejar registro. Lo hace `contextapp_ml.congelar`
 (15/11), desde `ml/` y con el árbol commiteado:
 
 ```powershell
-uv run --locked --env-file ../infra/.env python -m contextapp_ml.congelar --corte 2026-12-03 --codigos P02 P04 P11
-uv run --locked python -m contextapp_ml.congelar --verificar datos/corte_2026-12-03
+uv run --locked --env-file ../infra/.env python -m contextapp_ml.congelar --corte 2026-12-06 --codigos P01 P02 P04 P09 P11 P15 P16 P19 P20 P21 P22
+uv run --locked python -m contextapp_ml.congelar --verificar datos/corte_2026-12-06
 ```
 
 - **Antes de escribir nada** comprueba el grupo: cada código existe, no se
@@ -96,9 +97,9 @@ uv run --locked python -m contextapp_ml.congelar --verificar datos/corte_2026-12
   anterior al fin hasta 3 días después (un celular sin internet puede subir
   tarde sus días 29 y 30). El script deja congelar desde el día siguiente al
   último día; si se congela antes de que pase la gracia, esos eventos tardíos
-  no entran. Con las fechas del plan, la tanda 1 (último día hasta el 02/12)
-  todavía está en gracia el 03/12. **Pendiente de decidir** (ver PENDIENTES):
-  esperar la gracia, o congelar en la fecha del plan y declarar el límite.
+  no entran. **Decidido el 02/12:** se espera la gracia. Todos terminan el
+  02/12, la gracia acaba el 05/12 y el corte oficial es el 06/12; el del
+  03/12 es un ensayo.
   Antes de congelar, comprobar al menos que el outbox llegó a la PC.
 - El corte **no recorta** los datos por fecha: trae todo lo que había al
   extraer (`extraido_en`). Lo que cuenta de cada dueño lo acota después su
@@ -137,11 +138,11 @@ Con la carpeta del grupo ya revisada y el código integrado, guardar resultados
 privados. Ejemplo (PowerShell):
 
 ```powershell
-$codigosGrupo = @('P02', 'P04', 'P11') # Ejemplo del plan: confirmar la lista completa con Elvis.
+$codigosGrupo = @('P01', 'P02', 'P04', 'P09', 'P11', 'P15', 'P16', 'P19', 'P20', 'P21', 'P22') # Los 11 con día 1: confirmar retiros con Elvis.
 foreach ($grupo in @('T', 'LT', 'LTM')) {
-    uv run --locked python -m contextapp_ml.evaluar --grupo $grupo --codigos $codigosGrupo --datos datos/corte_2026-12-03 --salida datos/corte_2026-12-03/resultados
+    uv run --locked python -m contextapp_ml.evaluar --grupo $grupo --codigos $codigosGrupo --datos datos/corte_2026-12-06 --salida datos/corte_2026-12-06/resultados
 }
-uv run --locked python -m contextapp_ml.ablacion_h1 --metricas datos/corte_2026-12-03/resultados/metricas_T.csv datos/corte_2026-12-03/resultados/metricas_LT.csv datos/corte_2026-12-03/resultados/metricas_LTM.csv --salida datos/corte_2026-12-03/resultados/ablacion_h1.csv
+uv run --locked python -m contextapp_ml.ablacion_h1 --metricas datos/corte_2026-12-06/resultados/metricas_T.csv datos/corte_2026-12-06/resultados/metricas_LT.csv datos/corte_2026-12-06/resultados/metricas_LTM.csv --salida datos/corte_2026-12-06/resultados/ablacion_h1.csv
 ```
 
 Antes de aceptar los CSV: revisar `validez_*`, sus motivos y los errores de
