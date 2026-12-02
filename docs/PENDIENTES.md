@@ -2,7 +2,7 @@
 
 La lista viva del proyecto, por integrante. Se marca `[x]` al terminar, y lo terminado se queda para ver el avance. El detalle de cada hallazgo (`S1`, `M2`…) está en [HALLAZGOS.md](HALLAZGOS.md).
 
-Marcar una casilla cambia este archivo, así que entra con el siguiente PR o directo en la rama de trabajo. Última revisión: 01/12/2026.
+Marcar una casilla cambia este archivo, así que entra con el siguiente PR o directo en la rama de trabajo. Última revisión: 02/12/2026.
 
 ## Fechas que no se mueven
 
@@ -18,9 +18,9 @@ Desde el 22/11 (presentación final el **08/12**, [PLAN §13.4](PLAN.md#134-cron
 | **29/11 – 05/12** | Prueba de campo, 7 días, con el equipo |
 | **01/12** | Preliminares al profesor |
 | **02/12** | Fin de la recolección para todos (0024). P02, P04 y P11 cumplen sus 30 días |
-| **03/12** | Se congela a todos |
-| **06/12** | H2 y borrador del artículo |
-| **07/12** | Ensayo general |
+| **03/12** | Ensayo del corte con todos: cifras provisionales |
+| **06/12** | **Corte oficial**, tras la gracia de 3 días de la `0019`; H1 y H2 definitivas y borrador del artículo |
+| **07/12** | Modelos finales en dev; cifras definitivas en el reporte y la presentación; ensayo general |
 | **08/12** | **Presentación final** |
 | **31/12** | Reducción de coordenadas |
 
@@ -61,7 +61,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | **S7** 24–30/11 | ✅⏩ Informe de calidad y lista | 🟨⏩ PIN y ocultamiento (26/11) | ⬜ Ensayo del pipeline, reparto de días y regla de dueño válido (23–24/11); pipeline final (03/12) | ⬜ Simulacros desde el 24/11 | 🟨 **50 %** |
 | **S8** 01–07/12 | ⬜ Congelar la tanda 1 y publicar sus modelos (25/11); congelar la tanda 2 (27/11) | ⬜ Modelos reales en el launcher (27/11) | ⬜ Evaluación preliminar y H1 (26/11) | ⬜ Corte preliminar de la tanda 1 (25/11) | ⬜ **0 %** |
 | **S9** 08–14/12 | ⬜ Modelos de la tanda 2 y del equipo (28/11) | ⬜ Launcher v2 para el equipo (28/11) | ⬜ Selección y figuras (28/11) | ⬜ Preliminares al profesor (01/12) | ⬜ **0 %** |
-| **S10** 15–21/12 | ⬜ Vigilar la prueba de campo (29/11–05/12), congelar a todos (03/12) y publicar los modelos finales (04/12) | ⬜ Prueba de campo con el equipo (29/11–05/12) y resultados (06/12) | ⬜ Evaluación definitiva de H1 (04/12) y H2 (06/12) | ⬜ Fin de la recolección (02/12) y borrador del artículo (06/12) | ⬜ **0 %** |
+| **S10** 15–21/12 | ⬜ Vigilar la prueba de campo (29/11–05/12), ensayo del corte (03/12), corte oficial (06/12) y modelos finales en dev (07/12) | ⬜ Prueba de campo con el equipo (29/11–05/12) y resultados (06/12) | ⬜ Evaluación definitiva de H1 y H2 (06/12) | ⬜ Fin de la recolección (02/12) y borrador del artículo (06/12) | ⬜ **0 %** |
 | **S11** 22–28/12 | ⬜ Informe técnico (06/12) *(borrador listo)* | ⬜ Demo en el aula (07/12) | ⬜ Discusión (06/12) | ⬜ Ensayo general (07/12) | ⬜ **0 %** |
 | **S12** 29/12 → | ⬜ Reducir coordenadas (31/12) *(comando listo)* | — | — | ⬜ Presentación final (08/12) | ⬜ **0 %** |
 | **📊 Total** | 🟩 **12,5/19 · 66 %** | 🟩 **8/14 · 57 %** | 🟩 **12/17 · 71 %** | | 🟩 **32,5/50 · 65 %** |
@@ -87,7 +87,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | S5 | Motor de política | ☑ | ✅ ⏩ con 42 casos para `PoliticaProteccion.kt` | Elvis |
 | S6 | Consumidor de adaptación | ☐ | ✅ ⏩ escrito y probado (16/11); falta desplegarlo | Elvis |
 | S7 | Informe de calidad y lista de quién termina | ☐ | ✅ ⏩ la lista (consulta en el protocolo de congelamiento) y el informe: el reporte visual con la cobertura por participante, que se regenera con `bash infra/reporte/generar.sh` (10/11) | Elvis |
-| S8–S12 | Cortes (25/11, 27/11 y 03/12), modelos (25/11, 28/11 y 04/12), vigilancia de campo (29/11–05/12), microservicios, informe (06/12), juicio en dev (06 y 07/12) y reducción de coordenadas (31/12) | ☐ | ☐ | — |
+| S8–S12 | Cortes (25/11, 27/11, ensayo el 03/12 y oficial el 06/12), modelos (25/11, 28/11 y 07/12), vigilancia de campo (29/11–05/12), microservicios, informe (06/12), juicio en dev (06 y 07/12) y reducción de coordenadas (31/12) | ☐ | ☐ | — |
 
 **Fuera del plan:** corte a los 30 días (#97); retirarse borra todo y copia completa (#75); el servidor controla simulacros y retirados (#76); recuperación sola ante cortes y consumidor cancelado (#69, #70, #91); bus de a uno y reposición de lo perdido (#57, #59); límite de 5000 eventos al día (#52); batería y conexión en la captura (#58); capacidad para 80 (#51); apps comunes en el catálogo (#93); seguridad (#46, puntos de #90); interfaz de la app y autoencendido de Xiaomi (#37, #38, #48); guía en PDF con QR (#68); controles de los modelos (#77); pendientes y hallazgos (#78, #100); publicación de las APK; script para prender y apagar la PC (#104); revisión de #103 con su CI y mutaciones; pruebas Kotlin en el CI (#111); carrera entre un envío y el retiro (#112, `0020` aplicada el 07/11); comando de reducción de coordenadas del 31/12 (#122); simulacros solo en los días 24 a 30 (`0021`, #124, aplicada en dev y real); colas v1 borradas tras comparar sus 18 032 mensajes con la PC (S4); mediciones de actividad, apps críticas y movimiento que decidieron #96, #66 y H (M13, M14); sesiones revocadas y actualización dentro de la app en dev (S16, 14/11); operación diaria de la PC, cuentas y soporte a participantes.
 
@@ -131,7 +131,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | S5 | Los 6 algoritmos | ☑ | ✅ ⏩ son 7 | Elvis (#36) y Juan (#45) |
 | S5 | Protocolo de simulacros | ☑ | ✅ ⏩ coordina Elvis (08/11), y la `0021` impone la semana de cada uno | Juan y Elvis (#72, #124) |
 | S6 | Exportación ONNX y vectores de paridad | ☐ | ✅ ⏩ | Juan (#8, #79, #102) |
-| S7–S11 | Ensayo del pipeline, reparto de días y regla de dueño válido (23–24/11), preliminar de H1 (26/11), selección y figuras (28/11), pipeline final (03/12), H1 definitiva (04/12), H2, discusión y borrador (06/12) | ☐ | ☐ | — |
+| S7–S11 | Ensayo del pipeline, reparto de días y regla de dueño válido (23–24/11), preliminar de H1 (26/11), selección y figuras (28/11), corrida sobre el ensayo del corte (03/12), pipeline final, H1 definitiva, H2, discusión y borrador (06/12) | ☐ | ☐ | — |
 
 **Fuera del plan:** piloto interno con ONNX y prueba en el emulador Android (#8, #64); hipótesis H1 y H2 (`HIPOTESIS_JUAN.md`); paridad del bosque en float32 (#79); vectores para `Features.kt` (#95, #102); inicio oficial en conjuntos y perfil (#103); filtro de dueños válidos y protocolo de congelamiento (M3, #109).
 
@@ -306,7 +306,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [ ] **Pipeline final, adelantado a S6**: extracción → variables → 7 algoritmos × T, LT y LTM → mejor modelo por participante → ONNX → manifiesto. Primera corrida con los datos reales a la fecha, para el hito de S6 (resultados preliminares, como control).
   - [x] Código conectado y ensayado con datos sintéticos (Juan, 17/11): `contextapp_ml.pipeline`, selección solo en validación, M3/retiros, paridad sintética y en validación, entrega privada al registro y trazabilidad. [Uso y criterio](PIPELINE_JUAN.md).
   - [ ] Ejecutarlo con la extracción actual en la PC del equipo y revisar resultados; todavía no se declara terminada la corrida preliminar ni la integración con el launcher.
-- [ ] **Adelantado a S7**: interpretabilidad, figuras, ablación H1 y H2, probadas sobre esa corrida, para que el 03 y el 07/12 solo haya que ejecutarlas.
+- [ ] **Adelantado a S7**: interpretabilidad, figuras, ablación H1 y H2, probadas sobre esa corrida, para que el 03 y el 06/12 solo haya que ejecutarlas.
   - [x] Preparación de código (Juan, 17/11): H1, H2 opcional con perfiles autorizados, figuras, segmentos M14/M15 y [experimento M13 separado](PIPELINE_JUAN.md#m13-comparar-antes-de-cambiar-la-actividad), sin cambiar las variables de producción. Falta la evidencia real y la interpretación de sus resultados.
 - [ ] **Consultas del docente (10/11)**, con su sustento en [SUSTENTO_DECISIONES.pdf](entrega/SUSTENTO_DECISIONES.pdf):
   - decidir si XGBoost entra como 8.º algoritmo (recomendado, Alotaibi et al., 2019). Si entra: `modelos.py`, su exportación a ONNX y su paridad; Elvis agrega `xgboost` al contrato del manifiesto, a la restricción de `modelos` (`0008`) y al registro. No exige otra APK;
@@ -318,7 +318,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [x] Marcar en #43 lo que ya está hecho (08/11, en un comentario). Su comentario aún da `Features.kt` como pendiente, pero ya está desde #107.
 - [x] #121, prueba de CI: cerrado sin fusionar (estado verificado en GitHub por Juan el 17/11). Las ramas del repo del equipo ya ejecutan el CI.
 - [x] Implementar el filtro de dueños válidos en `evaluar_todos` (M3): [28 días y 70 %](VALIDEZ_PARTICIPANTES_JUAN.md), con cobertura exportada y motivos. Volver a extraer antes de usarlo con el dataset real.
-- [ ] Al congelar (03/12 la tanda 1, 07/12 la tanda 2), repetir con datos reales el reparto por fechas (M11, #169), la calibración (M2), la categoría anterior (M6) y la comparación del bosque (M8). [Procedimiento preparado](PROTOCOLO_CONGELAMIENTO_JUAN.md).
+- [ ] Al congelar (ensayo el 03/12 y corte oficial el 06/12), repetir con datos reales el reparto por fechas (M11, #169), la calibración (M2), la categoría anterior (M6) y la comparación del bosque (M8). [Procedimiento preparado](PROTOCOLO_CONGELAMIENTO_JUAN.md).
 - [x] Revisar #77 y decidir la configuración del bosque (M8).
 
 ## Todos
@@ -379,7 +379,7 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 - [ ] Movilidad, punto 4: regularidad entre días (cuánto se parece el recorrido de un día al de los otros), para el escenario B. Pendiente de decidir si se hace.
 - [x] Script de congelamiento, ensayado sobre una copia (adelantado de S8 a S7). (15/11, Claude: `contextapp_ml.congelar`, ensayado con tablas sintéticas en `test_congelar.py`: rechaza a quien sigue en recolección, nunca pisa un corte, deja huellas y registro, y `--verificar` detecta cualquier cambio. Cómo usarlo: [protocolo](PROTOCOLO_CONGELAMIENTO_JUAN.md#extracción-y-trazabilidad)).
   - [ ] Ensayo con las bases reales cuando la PC esté prendida, con un `--destino` dentro de `ml/datos/` que se borre después: confirma la conexión y los conteos. Antes del 02/12 el grupo de la tanda 1 se rechaza a propósito (P02 sigue en recolección hasta el 01/12).
-  - [ ] **Decidir (Elvis y Juan) si un corte espera la gracia de 3 días de la `0019`.** El servidor acepta eventos atrasados hasta 3 días después del fin; congelar la tanda 1 el 03/12 puede dejar fuera los días 29 y 30 de un celular que subió tarde. Opciones: exigir en `congelar` que el corte sea al menos 4 días después del último día (la tanda 1 pasaría al 06/12 y la 2 al 10/12), o mantener las fechas y declararlo como limitación. Lo señaló el probador el 15/11.
+  - [x] **Decidir (Elvis y Juan) si un corte espera la gracia de 3 días de la `0019`.** El servidor acepta eventos atrasados hasta 3 días después del fin; congelar la tanda 1 el 03/12 puede dejar fuera los días 29 y 30 de un celular que subió tarde. Opciones: exigir en `congelar` que el corte sea al menos 4 días después del último día (la tanda 1 pasaría al 06/12 y la 2 al 10/12), o mantener las fechas y declararlo como limitación. Lo señaló el probador el 15/11. **Decidido el 02/12 (Elvis): se espera la gracia.** Todos terminan el 02/12, la gracia acaba el 05/12 y el corte oficial es el 06/12; el 03/12 se congela un ensayo con el mismo comando. `congelar` no cambia: con el último día de todos en el 02/12, ya acepta las dos fechas.
   - [x] Prueba de `trazabilidad()` con un repositorio git temporal: limpio da `arbol_limpio` verdadero y con un archivo sin commitear, falso (2.ª pasada del probador, 15/11: 15 de 16 mutaciones, 0 fallos). (27/11, Codex)
 - [x] **Sesiones revocadas (S16)**, 14/11: diagnóstico con una base desechable de GoTrue y el celular de P02; en dev, el intervalo de 300 s en `supabase/config.toml`, el aviso de sesiones caídas en `proyecto.ps1`, que mira la sesión más reciente de cada uno (probado en real con el estado del 13/11: «P02 desde 12/11 19:44», y con `infra/test_sesiones_caidas.sh`), el registro de cada renovación en la APK dev y la búsqueda de actualizaciones por REST sin el cliente de Supabase.
 - [x] **Comprobada en un celular** (15/11, Xiaomi de P05 en dev, versión `3464bf7`): oferta, descarga con barra, permiso «Instalar apps desconocidas» la primera vez e instalador de Android, con la sesión conservada. Después, rediseño: hojas que suben desde abajo con el panel azul de la pantalla de estado, fecha de publicación, MB descargados, estado «Lista» y la franja oculta mientras hay una hoja abierta.

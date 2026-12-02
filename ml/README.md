@@ -67,7 +67,7 @@ volver a extraer para incluirla; sin evidencia no se declara validez.
 `--exploratorio` conserva los ensayos técnicos y los identifica en archivos
 separados. `--codigos` selecciona los dueños de un corte, manteniendo al resto
 como impostores. [Criterios y límites](../docs/VALIDEZ_PARTICIPANTES_JUAN.md).
-[Preparación de los cortes del 25/11, 27/11 y 03/12](../docs/PROTOCOLO_CONGELAMIENTO_JUAN.md).
+[Preparación de los cortes del 25/11, 27/11 y 06/12](../docs/PROTOCOLO_CONGELAMIENTO_JUAN.md).
 
 ### Entrenar y medir
 
@@ -172,7 +172,7 @@ cambiadas: no se espera que todos corran en un PR solo de documentación.
 
 > **Entrega de modelos (decisión H, 08/11):** cada modelo va en su carpeta, con `modelo.onnx` y `manifiesto.json` según [`contracts/archivos/manifiesto_modelo.v1.json`](../contracts/archivos/manifiesto_modelo.v1.json). El manifiesto lleva el `sha256`, el tamaño, un solo par de umbrales en la escala del modelo, la paridad (error máximo ≤ 1e-4 en los vectores) y la trazabilidad (corte y commit). Elvis lo publica con `python -m registro_svc.publicar <carpeta>` (backend/README.md), que rechaza la carpeta si algo no cuadra.
 
-> **Plan 2.4 (22/11):** la migración `0024` fija el 02/12 como tope de recolección para todos y abre los simulacros desde el 24/11. Los cortes preliminares son el 25/11 (tanda 1) y el 27/11 (tanda 2). El corte definitivo de todos es el 03/12. Como antecedente, el plan 2.3 (06/11, ajustado el 08/11) fijaba el tope en el 15/12, las tandas en el 03/12 y el 07/12 y el corte de todos en el 16/12. El histórico de uso vive en la PC: `extraccion.py` lee de las dos bases. Desde el 27/10, Elvis lleva esta hoja de ruta; S1 y S2 (limpieza, paradas, variables y conjuntos) quedaron hechas el 27/10 con datos inventados y falta validarlas con datos reales.
+> **Plan 2.4 (22/11):** la migración `0024` fija el 02/12 como tope de recolección para todos y abre los simulacros desde el 24/11. Los cortes preliminares son el 25/11 (tanda 1) y el 27/11 (tanda 2). El corte definitivo de todos es el 06/12, cuando termina la gracia de 3 días de la `0019`, con un ensayo el 03/12 (decidido el 02/12). Como antecedente, el plan 2.3 (06/11, ajustado el 08/11) fijaba el tope en el 15/12, las tandas en el 03/12 y el 07/12 y el corte de todos en el 16/12. El histórico de uso vive en la PC: `extraccion.py` lee de las dos bases. Desde el 27/10, Elvis lleva esta hoja de ruta; S1 y S2 (limpieza, paradas, variables y conjuntos) quedaron hechas el 27/10 con datos inventados y falta validarlas con datos reales.
 
 **Lo que ya existe:**
 - En RabbitMQ ([infra/rabbitmq/definitions.json](../infra/rabbitmq/definitions.json)) está tu cola `paradas.q` con su DLQ, suscrita a `ubicacion.muestreada` (más `consentimiento.cambiado` y `participante.retirado`).
@@ -236,11 +236,11 @@ No estás en el camino crítico, pero sí tienes tres entregables ([PLAN §14.1]
 
 1. **`exportar_onnx.py`**: implementado con `skl2onnx` para clasificadores e Isolation Forest y grafos ONNX equivalentes para kNN y la red Linear/ReLU/MSE del autoencoder, comprobados numéricamente contra Python.
 2. **Los 200 vectores de paridad** en `ml/paridad/`: entrada y puntaje esperado, en un formato que Kotlin pueda leer (JSON o CSV). Es el contrato con Steven ([PLAN §12.1](../docs/PLAN.md#121-interfaces-entre-integrantes)) y una prueba de `ml.yml`. Tolerancia < 1e-4.
-3. El 23–24/11 se ensaya el pipeline con la extracción disponible y se definen el reparto de días y la regla de dueño válido. El pipeline final se corre el 03/12 con el corte de todos.
+3. El 23–24/11 se ensaya el pipeline con la extracción disponible y se definen el reparto de días y la regla de dueño válido. El pipeline se ensaya el 03/12 y el final se corre el 06/12 con el corte oficial de todos.
 
 ### S8 (01–07/12): evaluación final
 
-El 25/11 se congela la tanda 1 y se publican sus modelos. El 26/11 se entregan al profesor la evaluación preliminar y H1. El 27/11 se congela la tanda 2. La segunda entrega preliminar al profesor es el 01/12. Tras el fin de la recolección el 02/12, se congela a todos el 03/12. La evaluación definitiva de H1 y la publicación de los modelos finales son el 04/12.
+El 25/11 se congela la tanda 1 y se publican sus modelos. El 26/11 se entregan al profesor la evaluación preliminar y H1. El 27/11 se congela la tanda 2. La segunda entrega preliminar al profesor es el 01/12. Tras el fin de la recolección el 02/12, se ensaya el corte el 03/12 y se congela a todos el 06/12, cuando termina la gracia de 3 días de la `0019`. La evaluación definitiva de H1 y H2 es el 06/12; los modelos finales se publican en dev el 07/12, para llegar con ellos a la presentación del 08/12.
 
 1. Los tres conjuntos de prueba, reportados **por separado**.
 2. **Ablación H1**: T vs. LT vs. LTM por participante, con la diferencia de AUC y su intervalo de confianza del 95 % por *bootstrap*. **Se reporta sea positiva o no**: un resultado negativo es un hallazgo válido ([ADR 0003](../docs/adr/0003-ubicacion-como-hipotesis.md)).

@@ -970,7 +970,7 @@ def main() -> None:
            f"hipótesis H1. " if med_gps_c else
            "Todavía no hay un día completo de recolección, así que el muestreo de GPS no se puede comparar. ")
         + ("El modelo, con siete algoritmos ya implementados y validados con datos sintéticos, se entrenará "
-           "con los cortes preliminares del 25/11 y del 27/11 y el definitivo del 03/12."
+           "con los cortes preliminares del 25/11 y del 27/11 y el definitivo del 06/12."
            if hoy < CONGELA else
            "Los resultados del modelo con los datos congelados se presentan por separado."), cuerpo_sin)
     doc.p("<i>Palabras clave:</i> autenticación continua, detección de impostores, contexto móvil, "
@@ -1624,9 +1624,9 @@ def main() -> None:
         ["Diversidad de edades", "3 rangos con ≥ 2 personas", f"{rangos_edad} rangos", "En riesgo"],
         ["Cobertura media de captura", "≥ 70 %", pct(cob_media), cumple_cob],
         ["Batería atribuible a la app", "≤ 3 % al día", "Sin medir", "Pendiente"],
-        ["AUC-ROC en impostores cruzados", "≥ 0,75", "Desde el 03/12", "Pendiente"],
-        ["FRR en el nivel medio", "≈ 5 %", "Desde el 03/12", "Pendiente"],
-        ["H1: diferencia de AUC (LT − T)", "Reportada con IC 95 %", "Definitiva el 04/12", "Pendiente"],
+        ["AUC-ROC en impostores cruzados", "≥ 0,75", "Definitiva el 06/12", "Pendiente"],
+        ["FRR en el nivel medio", "≈ 5 %", "Definitiva el 06/12", "Pendiente"],
+        ["H1: diferencia de AUC (LT − T)", "Reportada con IC 95 %", "Definitiva el 06/12", "Pendiente"],
         ["Latencia de la inferencia", "< 100 ms", "Prueba de campo", "Pendiente"],
         ["Paridad Python–Kotlin", "< 0,0001", "Cumple en CI", "Cumple"],
         ["Borrador del artículo", "Completo al 06/12", "Introducción y métodos", "En curso"],
@@ -1658,9 +1658,10 @@ def main() -> None:
         ["29/11 al 05/12", "Prueba de campo con el equipo"],
         ["01/12", "Preliminares al profesor"],
         ["02/12", "Fin de la recolección y de los simulacros"],
-        ["03/12 al 04/12", "Congelamiento de todos los datos, modelos finales y evaluación definitiva de H1"],
-        ["06/12", "Informe técnico, resultados de la prueba de campo, H2 y borrador del artículo"],
-        ["07/12", "Ensayo general"],
+        ["03/12", "Ensayo del corte con todos: cifras provisionales"],
+        ["06/12", "Corte oficial tras la gracia de 3 días, evaluación definitiva de H1 y H2, informe técnico, "
+                  "resultados de la prueba de campo y borrador del artículo"],
+        ["07/12", "Cifras definitivas y ensayo general"],
         ["08/12", "Presentación final"],
     ], [0.2, 0.8])
     doc.p("En síntesis, la plataforma de recolección está completa y validada, y los datos que llegan ya "
