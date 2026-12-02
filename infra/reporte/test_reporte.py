@@ -365,3 +365,165 @@ def test_main_pone_la_seccion_y_la_linea_del_modelo_en_la_ficha(tmp_path, monkey
     assert "AUC-ROC por algoritmo y grupo de variables" in titulos
     ficha = next(n for t, n in vistos if t == "Ficha de P01")
     assert "modelo elegido: bosque aleatorio LTM, AUC-ROC 0,950 en la prueba" in ficha
+
+
+# ------------------------------------------------- índice y método (01/12)
+
+def _features():
+    """ml/contextapp_ml/features.py sin instalar ml/: solo usa la biblioteca estándar y geo.py."""
+    raiz_ml = Path(__file__).resolve().parents[2] / "ml"
+    if str(raiz_ml) not in sys.path:
+        sys.path.insert(0, str(raiz_ml))
+    from contextapp_ml import features
+    return features
+
+
+def test_las_variables_del_reporte_son_las_del_modelo():
+    f = _features()
+    nombres = []
+    for _, nombre, _, _ in rp.VARIABLES:
+        for parte in nombre.split(", "):
+            parte = parte.split(" (")[0]
+            if "<categoría>" in parte:
+                nombres += [parte.replace("<categoría>", c) for c in f.CATEGORIAS]
+            elif "<actividad>" in parte:
+                nombres += [parte.replace("<actividad>", a) for a in f.ACTIVIDADES]
+            else:
+                nombres.append(parte)
+    assert nombres == f.nombres("LTM")
+    # Los conteos de la tabla de grupos son los del modelo.
+    assert [int(fila[2]) for fila in rp.GRUPOS_VARIABLES[1:]] == [len(f.nombres(g)) for g in ("T", "LT", "LTM")]
+
+
+def test_el_nombre_de_una_variable_se_escapa_y_se_corta_en_un_guion_bajo():
+    assert rp.nombre_variable("cat_<categoría> (14)") == "cat_&lt;categoría&gt; (14)"
+    assert rp.nombre_variable("log_segundos_desde_desbloqueo") == "log_segundos_desde_<br/>desbloqueo"
+    assert rp.nombre_variable("frecuencia_franja_lugar") == "frecuencia_franja_<br/>lugar"
+    assert rp.nombre_variable("es_habil") == "es_habil"
+    for n in ("log_segundos_desde_desbloqueo", "a_b_c_d_e_f_g_h_i_j_k_l_m_n_o_p"):
+        assert rp.nombre_variable(n).replace("<br/>", "") == n
+
+
+def test_el_indice_toma_solo_los_titulos_de_seccion(tmp_path):
+    from reportlab.platypus import Paragraph
+    from reportlab.platypus.tableofcontents import TableOfContents
+
+    toc = TableOfContents(levelStyles=[rp.indice_1, rp.indice_2])
+    historia = [Paragraph("Resumen en cifras", rp.h2),  # con el estilo h2, pero no es una sección
+                rp.titulo_de_seccion("Método", rp.h1, 0), rp.titulo_de_seccion("Variables", rp.h2, 1),
+                toc]
+    rp.Documento(str(tmp_path / "i.pdf")).multiBuild(historia)
+    assert [(nivel, texto) for nivel, texto, *_ in toc._entries] == [(0, "Método"), (1, "Variables")]
+    assert all(pagina == 1 for _, _, pagina, *_ in toc._entries)
+
+
+def test_el_metodo_trae_grupos_variables_algoritmos_y_metricas(tmp_path, monkeypatch):
+    from test_participantes import escenario
+    titulos, indices = [], []
+    real = rp.Doc.tabla
+
+    def tabla(self, titulo, filas, *a, **k):
+        titulos.append(titulo)
+        return real(self, titulo, filas, *a, **k)
+
+    class Indice(rp.TableOfContents):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            indices.append(self)
+
+    monkeypatch.setattr(rp.Doc, "tabla", tabla)
+    monkeypatch.setattr(rp, "TableOfContents", Indice)
+    datos = tmp_path / "datos.json"
+    datos.write_text(json.dumps(escenario("normal")), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["reporte.py", str(datos), str(Path(rp.__file__).resolve().parents[2]),
+                                      str(tmp_path / "r.pdf")])
+    rp.main()
+    for t in ("Grupos de variables de la ablación de H1", "Especificación de las variables del modelo",
+              "Algoritmos que se comparan", "Métricas de evaluación"):
+        assert t in titulos
+    assert (tmp_path / "r.pdf").stat().st_size > 0
+    # El índice del reporte real: está, se resolvió (multiBuild) y tiene secciones y subsecciones.
+    assert len(indices) == 1
+    entradas = [(nivel, texto) for nivel, texto, *_ in indices[0]._entries]
+    assert (0, "Introducción") in entradas and (1, "Diseño del estudio y muestra") in entradas
+    assert len(entradas) >= 20 and all(pagina > 0 for _, _, pagina, *_ in indices[0]._entries)
+
+
+def test_ningun_algoritmo_se_da_por_ganador_en_el_metodo():
+    # El ganador lo dicen los datos (resumen_modelos), no un texto fijo: si gana otro, el PDF se contradecía.
+    assert not any("mejor" in celda.lower() for fila in rp.ALGORITMOS_DETALLE[1:] for celda in fila)
+
+
+def test_un_subtitulo_antes_de_cualquier_seccion_no_rompe_el_indice(tmp_path):
+    from reportlab.platypus.tableofcontents import TableOfContents
+
+    toc = TableOfContents(levelStyles=[rp.indice_1, rp.indice_2])
+    rp.Documento(str(tmp_path / "i.pdf")).multiBuild(
+        [toc, rp.titulo_de_seccion("Sub", rp.h2, 1), rp.titulo_de_seccion("Sec", rp.h1, 0)])
+    assert [texto for _, texto, *_ in toc._entries] == ["Sub", "Sec"]
+
+
+def test_el_corte_de_nombres_en_sus_bordes():
+    assert rp.nombre_variable("x" * 20 + "_y") == "x" * 20 + "_y"  # 22 caracteres: entra justo
+    assert rp.nombre_variable("x" * 21 + "_y") == "x" * 21 + "_<br/>y"
+    assert rp.nombre_variable("a" * 30 + "_b") == "a" * 30 + "_<br/>b"  # el primer trozo ya es largo
+
+
+def test_los_conteos_del_texto_son_los_del_modelo():
+    import re
+
+    f = _features()
+    conteos = {nombre: int(re.search(r"\((\d+)\)", nombre).group(1))
+               for _, nombre, _, _ in rp.VARIABLES if "(" in nombre}
+    assert conteos == {"cat_<categoría> (14)": len(f.CATEGORIAS), "ant_<categoría> (14)": len(f.CATEGORIAS),
+                       "mov_<actividad> (4)": len(f.ACTIVIDADES)}
+    partes = [[int(x) for x in re.findall(r"\((\d+)\)", fila[1])] for fila in rp.GRUPOS_VARIABLES[1:]]
+    assert partes == [[len(f._nombres_tiempo()), len(f._nombres_app())], [len(f._nombres_ubicacion())],
+                      [len(f._nombres_movimiento())]]
+
+
+def test_el_parrafo_del_aporte_sigue_a_las_cifras():
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    I = rp.pa.resumen_importancia(D, rp.pa.resumen_modelos(D))
+    texto = rp.texto_importancia(I)
+    assert "las de lugar, 0,350, las de tiempo y uso, 0,040 y las de movimiento, 0,010" in texto
+    assert "«distancia a su historial de ubicaciones» (0,120)" in texto
+    assert "De las 4 variables, 1 casi no aporta (menos" in texto
+    I["sin_aporte"] = 2
+    assert "2 casi no aportan" in rp.texto_importancia(I)
+
+
+def test_la_seccion_del_modelo_trae_el_aporte(tmp_path):
+    from test_participantes import con_modelo
+    doc, texto = _seccion(con_modelo({}), tmp_path)
+    assert "Aporte de cada variable al modelo elegido" in doc.figuras
+    D = con_modelo({})
+    D["modelos_importancias"] = []
+    doc, _ = _seccion(D, tmp_path)
+    assert "Aporte de cada variable al modelo elegido" not in doc.figuras
+
+
+
+def test_el_umbral_de_casi_no_aporta_es_el_del_texto():
+    # F1: el texto decía «menos de 0,001» y se contaba con 0,0005.
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    D["modelos_importancias"] += [{**D["modelos_importancias"][3], "variable": v, "caida_auc_media": m}
+                                  for v, m in (("es_habil", 0.0008), ("dia_sin", 0.0012))]
+    I = rp.pa.resumen_importancia(D, rp.pa.resumen_modelos(D))
+    assert I["sin_aporte"] == 2  # cat_banca (0) y es_habil (0,0008); dia_sin (0,0012) sí aporta
+    assert "De las 6 variables, 2 casi no aportan (menos de 0,001)" in rp.texto_importancia(I)
+
+
+def test_con_una_sola_variable_el_texto_concuerda():
+    I = {"bloques": [("L", 0.3, 1)], "variables": [{"etiqueta": "Algo", "caida": 0.3}], "sin_aporte": 0,
+         "total": 1}
+    assert "De la única variable, 0 casi no aportan" in rp.texto_importancia(I)
+
+
+def test_sin_bloques_no_hay_figura_del_aporte(tmp_path):
+    doc = _Doc()
+    rp.seccion_importancia(doc, {"bloques": [], "variables": [{"etiqueta": "x", "bloque": "T", "caida": 0.1}],
+                                 "sin_aporte": 0, "total": 1}, tmp_path, "los dueños válidos")
+    assert doc.figuras == [] and doc.textos == []
