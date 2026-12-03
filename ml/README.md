@@ -95,7 +95,21 @@ Necesita dos cadenas de conexión, las de `infra/.env`, que nunca se versiona: `
 comprueban con `python -m contextapp_ml.paridad_features`; no requieren bases.
 La comprobación desde eventos en Kotlin/Android sigue pendiente.
 
+### Comparación contra una regla de solo ubicación
+
+`python -m contextapp_ml.regla_ubicacion` compara el modelo elegido de cada dueño con la regla
+«fuera de un lugar habitual → PIN» sobre las mismas aperturas de una corrida ya hecha, también a
+igual FRR y solo en las críticas. [Comando y lectura](../docs/PIPELINE_JUAN.md#comparación-con-la-regla-de-solo-ubicación).
+
 ### Decisiones de las variables (`features.py`)
+
+Criterio de selección (Juan, 03/12, #224). Se conservan señales disponibles al abrir la app: tiempo y uso (T), ubicación (L) y
+movimiento (M). Los bloques se comparan con T, LT y LTM, sin usar prueba para elegir.
+Se usa la categoría general, no el paquete ni su hash (reconocerían un dispositivo).
+La categoría anterior se revisa como señal residual (M6). El GPS sin muestra limpia
+previa queda ausente; no se usa una futura. El movimiento sin estado vigente queda
+como desconocido (M13), sin cambiar la paridad con el launcher Android. El estudio
+usa todas las aperturas elegibles; la app solo interviene en las críticas (M14).
 
 - **GPS separado:** si el uso no trae coordenadas, `asociar_ubicaciones` usa la última muestra limpia disponible del mismo participante y origen, con antigüedad máxima de 15 min. Conserva las coordenadas presentes y nunca enlaza una muestra futura. El evaluador lo aplica antes de calcular los conjuntos y sus variables.
 - **La duración de la apertura que se evalúa no es variable:** el launcher decide al abrir la app, cuando esa duración todavía no existe. Se usa la de la app anterior de la sesión (`log_duracion_anterior`). Igual con las críticas de la sesión: se cuentan solo hasta este evento.
