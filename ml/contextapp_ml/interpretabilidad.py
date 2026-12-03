@@ -68,6 +68,30 @@ def permutacion(modelo, x, y, grupo, *, repeticiones=5, maximo=1000, semilla=0):
     return pd.DataFrame(filas)
 
 
+# TreeSHAP compara con los umbrales redondeados a float32, y sklearn en float64: una fila
+# que cae entre los dos sigue otra rama en ese árbol y SHAP explica una predicción un poco
+# distinta (03/12: 1 de 500 filas del bosque T, a 6,35e-4). Esas filas se identifican
+# recorriendo cada árbol y quedan fuera de la comprobación, que sigue estricta en el resto.
+# Si son más del 2 %, algo más está mal y se rechaza.
+MAXIMO_BORDES = 0.02
+
+
+def _bordes_float32(arbol, x):
+    """Filas en las que algún nodo de su camino decide distinto con el umbral en float32."""
+    x = np.asarray(x, dtype=np.float32)
+    bordes = np.zeros(len(x), dtype=bool)
+    for estimador in getattr(arbol, "estimators_", [arbol]):
+        t = estimador.tree_
+        filas, nodos = estimador.decision_path(x).nonzero()
+        internos = t.children_left[nodos] != -1
+        filas, nodos = filas[internos], nodos[internos]
+        valor = x[filas, t.feature[nodos]]
+        cambia = (valor.astype(np.float64) <= t.threshold[nodos]) != (
+            valor <= t.threshold[nodos].astype(np.float32))
+        bordes[filas[cambia]] = True
+    return bordes
+
+
 def shap_arboles(modelo, entrenamiento, validacion, grupo, *, maximo=200, fondo=100):
     """SHAP del puntaje de impostor, con fondo solo de entrenamiento.
 
@@ -88,23 +112,41 @@ def shap_arboles(modelo, entrenamiento, validacion, grupo, *, maximo=200, fondo=
     x = validacion[rng.choice(len(validacion), min(maximo, len(validacion)), replace=False)]
     referencia = entrenamiento[rng.choice(len(entrenamiento), min(fondo, len(entrenamiento)),
                                           replace=False)]
+    puntaje = np.asarray(modelo.puntaje(x), dtype=float)
     if modelo.nombre == "isolation_forest":
         explicador = shap.Explainer(modelo.puntaje, referencia, algorithm="permutation", seed=0)
         explicacion = explicador(x, max_evals=2 * x.shape[1] + 1)
         valores, base = explicacion.values, explicacion.base_values
         metodo = "permutation_shap_puntaje"
+        bordes = np.zeros(len(x), dtype=bool)
+        del_arbol = puntaje
+        fondo_borde = 0
     else:
         escala, arbol = modelo.tuberia[0], modelo.tuberia[-1]
-        explicador = shap.TreeExplainer(arbol, data=escala.transform(referencia),
+        # Una fila de borde en el fondo corre la base de SHAP en TODAS las filas explicadas:
+        # se saca del fondo (sale del entrenamiento, que es justo de donde salen los umbrales).
+        fondo_escalado = escala.transform(referencia)
+        limpio = ~_bordes_float32(arbol, fondo_escalado)
+        fondo_borde = int((~limpio).sum())
+        if not limpio.any():
+            raise ValueError("Todo el fondo de SHAP cae en bordes de float32")
+        explicador = shap.TreeExplainer(arbol, data=fondo_escalado[limpio],
                                         feature_perturbation="interventional",
                                         model_output="probability")
-        explicacion = explicador(escala.transform(x))
+        escalada = escala.transform(x)
+        explicacion = explicador(escalada)
         valores = explicacion.values[:, :, 1]
         base = explicacion.base_values[:, 1]
         metodo = "tree_shap_probabilidad_impostor"
-    if valores.shape != x.shape or not np.isfinite(valores).all() or not np.allclose(
-        np.asarray(base) + valores.sum(axis=1), modelo.puntaje(x), rtol=1e-5, atol=1e-4
-    ):
+        bordes = _bordes_float32(arbol, escalada)
+        # Sin SHAP de por medio: el puntaje del modelo es el del árbol que se explica, en
+        # todas las filas, también en las de borde (que solo quedan libres de la suma de SHAP).
+        del_arbol = arbol.predict_proba(escalada)[:, 1]
+    if (valores.shape != x.shape or not np.isfinite(valores).all()
+            or not np.allclose(puntaje, del_arbol, rtol=0, atol=1e-9)
+            or bordes.sum() > MAXIMO_BORDES * len(x)
+            or not np.allclose((np.asarray(base) + valores.sum(axis=1))[~bordes],
+                               puntaje[~bordes], rtol=1e-5, atol=1e-4)):
         raise ValueError("SHAP no reconstruye el puntaje real del modelo")
     importancia = np.abs(valores).mean(axis=0)
     filas = [{"nivel": "variable", "variable": n, "shap_absoluto_medio": float(v)}
@@ -112,4 +154,7 @@ def shap_arboles(modelo, entrenamiento, validacion, grupo, *, maximo=200, fondo=
     filas += [{"nivel": "bloque", "variable": n,
                "shap_absoluto_medio": float(importancia[indices].sum())}
               for n, indices in bloques(grupo).items()]
-    return pd.DataFrame(filas).assign(metodo=metodo, filas=len(x), fondo=len(referencia))
+    return pd.DataFrame(filas).assign(metodo=metodo, filas=len(x),
+                                      fondo=len(referencia) - fondo_borde,
+                                      filas_borde_float32=int(bordes.sum()),
+                                      fondo_borde_float32=fondo_borde)

@@ -116,7 +116,9 @@ El comando termina con error si no exportó modelos o dejó incidencias.
 `--shap` añade `shap.csv`: árbol y bosque explican la probabilidad de impostor
 con TreeSHAP; Isolation Forest usa SHAP por permutación sobre su **puntaje
 real**, porque la salida interna de sus árboles está en otra escala. El fondo
-sale solo del entrenamiento. Se comprueba la reconstrucción del puntaje y solo
+sale solo del entrenamiento. Se comprueba la reconstrucción del puntaje (salvo en
+las filas donde el umbral redondeado a float32 cambia una rama, ver M20; si son más
+del 2 %, se rechaza) y solo
 se guardan importancias medias absolutas, no explicaciones individuales.
 
 Para H2, agregar `--perfiles ruta/privada/perfiles.csv`, con consentimiento y
