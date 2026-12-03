@@ -227,8 +227,9 @@ class Doc:
             self.story.append(CondPageBreak(4 * cm))
         self.story.append(titulo_de_seccion(t, h1, 0))
 
-    def h2(self, t: str):
-        self.story.append(CondPageBreak(3.5 * cm))
+    def h2(self, t: str, reserva: float = 3.5 * cm):
+        # reserva: lo que ocupa lo que sigue, para que el subtítulo no quede solo al pie de la página.
+        self.story.append(CondPageBreak(reserva))
         self.story.append(titulo_de_seccion(t, h2, 1))
 
     def indice(self):
@@ -697,7 +698,7 @@ def seccion_importancia(doc, I: dict | None, figs: Path, quienes: str):
 
 
 def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
-    """«Resultados preliminares del modelo»: la corrida de control de ml/ y la prueba de campo.
+    """Los resultados del modelo (la última corrida de ml/: control, ensayo u oficial) y la prueba de campo.
 
     Sin corrida ni prueba de campo en datos.json no agrega nada.
     """
@@ -705,19 +706,21 @@ def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
     C = pa.resumen_campo(D)
     if R is None and C is None:
         return None
-    doc.h1("Resultados preliminares del modelo", nueva_pagina=True)
+    doc.h1(pa.TITULO_MODELO[R["corrida"] if R is not None else "control"], nueva_pagina=True)
     if R is not None:
         validos = R["validos"]
         cumplen = ("ninguno cumple la regla de validez" if not validos else
                    f"{len(validos)} {'cumple' if len(validos) == 1 else 'cumplen'} la regla de validez "
                    f"({lista(validos)})")
         exploratoria = R["estado"] != "validez_plan"
-        doc.p(f"Estos resultados salen de la corrida de control sobre el corte del {fecha(R['corte'])}/"
+        doc.p(f"Estos resultados salen {pa.NOMBRE_CORRIDA[R['corrida']]} sobre el corte del {fecha(R['corte'])}/"
               f"{R['corte'].year}, con los datos hasta el día anterior. De "
               f"{cuenta(len(R['validez']), 'candidato', 'candidatos')}, {cumplen}: 20 días con datos y el 70 % "
               "de las ventanas cubiertas. Los demás no tienen modelo propio, pero sí entran como impostores de "
               "los válidos. La prueba usa impostores cruzados: las aperturas de los otros participantes, medidas "
-              "contra los lugares del dueño. Con tan pocos dueños, son un indicio y no el resultado del estudio."
+              "contra los lugares del dueño."
+              + (" Con tan pocos dueños, son un indicio y no el resultado del estudio." if R["corrida"] != "oficial"
+                 else "")
               + (" <b>Es una corrida exploratoria:</b> mide como dueños también a quienes no cumplen la regla, "
                  "así que sus cifras sirven para ensayar, no para el estudio." if exploratoria else ""))
         quienes = "los dueños evaluados" if exploratoria else "los dueños válidos"
@@ -810,6 +813,77 @@ def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
                    fecha(dt.date.fromisoformat(m["publicado"]))] for m in C["modelos"]],
             ], [0.12, 0.46, 0.14, 0.14, 0.14])
     return R
+
+
+def seccion_implementacion(doc) -> None:
+    """Qué pasa después de la instalación (pedido del profesor, 01/12). Sale de infra/README y mobile/README."""
+    doc.h1("Implementación y mantenimiento", nueva_pagina=True)
+    doc.p("Esta sección responde qué hace falta para poner ContextApp en marcha y qué hay que hacer después de "
+          "la instalación para que siga funcionando. Resume los manuales del repositorio: la operación de la PC "
+          "y sus fallas conocidas están en <i>infra/README</i>, la aplicación en <i>mobile/README</i> y la "
+          "instalación en el celular en la guía de instalación por marca.")
+    doc.h2("Puesta en marcha")
+    doc.tabla("Pasos para poner el sistema en marcha, en orden", [
+        ["Paso", "Qué se hace", "Responsable"],
+        ["1. Servidor (Supabase)", "Se aplican las migraciones, primero en el proyecto de desarrollo y después en el "
+         "real. Cada una da sus propios permisos y activa la seguridad por fila: cada participante solo ve lo suyo. "
+         "Es la fuente de verdad: el celular nunca decide sobre el modelo, la privacidad ni la identidad", "Elvis"],
+        ["2. PC del equipo", "Docker Desktop con RabbitMQ, PostgreSQL, Prometheus y Grafana. La configuración "
+         "(<i>infra/.env</i>) solo la lee la cuenta del responsable. Se programa el respaldo diario en otro disco "
+         "físico", "Elvis"],
+        ["3. Aplicación", "La APK se compila y publica sola al integrar un cambio: la de desarrollo desde la rama "
+         "principal y la de los participantes desde la rama de producción. Va siempre firmada con la misma clave, "
+         "para instalarse encima de la anterior sin perder datos", "Steven"],
+        ["4. Participante", "Descarga la APK con el código QR, sigue la guía de su marca (permisos, ahorro de "
+         "batería, autoencendido), entra con su cuenta y acepta el consentimiento. El día 1 lo fija el servidor con "
+         "el primer envío, y la captura se detiene sola a los 30 días o en la fecha tope", "Elvis y Steven"],
+        ["5. Modelo", "Se congela un corte, se entrena el modelo de cada dueño y se publica: el registro sube el "
+         "modelo ONNX y su perfil, comprueba sus huellas y lo marca vigente. El launcher lo descarga, pasa el "
+         "día 1 en sombra y se activa tras un día con 5 evaluaciones o más y 10 % de PIN o menos",
+         "Juan entrena; Elvis publica"],
+    ], [0.18, 0.64, 0.18])
+    doc.h2("Mantenimiento de rutina", reserva=10 * cm)
+    doc.tabla("Qué se hace y cada cuánto", [
+        ["Cuándo", "Tarea", "Cómo"],
+        ["Al prender la PC", "Vaciar lo acumulado y comprobar que Supabase y la PC tengan los mismos eventos, las "
+         "colas de error vacías, quién quedó sin sesión y el último respaldo", "«prender proyecto», un comando; "
+         "unos 2 minutos"],
+        ["Antes de apagarla", "Respaldar si hace falta y detener los servicios sin perder nada", "«apagar "
+         "proyecto». Los eventos esperan en Supabase: con 80 participantes hay unos 7 días de margen"],
+        ["Cada día", "Respaldo del histórico (se guardan 14) y revisión del panel de cobertura", "Tarea programada "
+         "de Windows y Grafana"],
+        ["Cada semana", "Reiniciar Docker Desktop, que puede quedar abierto sin responder", "A mano"],
+        ["Cuando cambian los hábitos", "El juicio diario detecta más del 10 % de PIN en 3 días y propone umbrales "
+         "nuevos con 100 puntajes «Fui yo» o más de los últimos 30 días", "Una persona los revisa y los publica "
+         "con el mismo comando que el modelo"],
+        ["Con una versión de la app", "Como máximo una APK al mes para los participantes, avisada al grupo. Quien "
+         "no actualiza sigue con la anterior hasta su corte", "Integrar en la rama de producción"],
+    ], [0.2, 0.5, 0.3])
+    doc.h2("Fallas conocidas y qué hacer", reserva=14 * cm)
+    doc.tabla("Las fallas más frecuentes y su solución", [
+        ["Falla", "Cómo se nota", "Qué hacer"],
+        ["Docker Desktop colgado", "Abre, pero no responde; nada llega a la PC", "Reiniciar Docker Desktop. Los "
+         "eventos esperan en Supabase"],
+        ["Base de la PC en recuperación tras un apagado brusco", "El servicio de ingesta se reinicia en bucle",
+         "Esperar unos 3 minutos: se recupera sola. Nunca borrar el volumen de datos"],
+        ["Corte de internet", "Los servicios no encuentran a Supabase y se reinician", "Esperar: se levantan "
+         "solos y no se pierde nada"],
+        ["Sesión revocada en un celular", "El celular captura pero no envía; el aviso lo da «prender proyecto»",
+         "Que el participante vuelva a entrar con su misma cuenta: lo capturado se envía entonces"],
+        ["Un participante deja de enviar", "El panel de cobertura lo marca en «A quién llamar»", "Contactarlo y "
+         "revisar permisos, ahorro de batería y autoencendido"],
+        ["Eventos rechazados", "Una cola de error (DLQ) con mensajes: eran inválidos o no cumplían su contrato",
+         "Leer el motivo. Si fue una falla ya resuelta, devolverlos a su cola; si el evento era inválido, no "
+         "devolverlo: corregir la app"],
+    ], [0.27, 0.35, 0.38], "Resumen de las 16 fallas registradas, con su detección y prevención, en "
+       "<i>infra/README</i> («Fallas conocidas y qué hacer»), junto con el registro de incidentes.")
+    doc.h2("Al terminar el estudio")
+    doc.p("Si un participante se retira, el servidor borra todos sus datos y sus modelos, y puede pedir antes una "
+          "copia completa. El 31/12/2026 las coordenadas pasan de 4 a 3 decimales (de unos 11 m a unos 110 m) en "
+          "las dos bases a la vez, como promete el consentimiento: el comando se niega antes de esa fecha, deshace "
+          "todo si queda alguna coordenada con 4 decimales y, después, se hace un respaldo nuevo y se borran los "
+          "anteriores. Los archivos de datos del entrenamiento se borran de cada máquina; quedan las variables "
+          "calculadas y los resultados.")
 
 
 def main() -> None:
@@ -1715,6 +1789,8 @@ def main() -> None:
              if hoy < pa.SIMULACROS else
              f"Hay {sum(simulacros.values())} simulacros registrados ({simulacros.get('A', 0)} del escenario A "
              f"y {simulacros.get('B', 0)} del B)."))
+
+    seccion_implementacion(doc)
 
     # Avance
     doc.h1("Avance frente al plan")

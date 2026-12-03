@@ -245,8 +245,9 @@ class _Doc:
     def h1(self, t, nueva_pagina=False):
         self.titulos.append(t)
 
-    def h2(self, t):
+    def h2(self, t, reserva=None):
         self.titulos.append(t)
+        self.reservas = getattr(self, "reservas", {}) | {t: reserva}
 
     def p(self, t, *a, **k):
         self.textos.append(t)
@@ -258,10 +259,100 @@ class _Doc:
         self.figuras.append(titulo)
 
 
+def _implementacion():
+    doc = _Doc()
+    rp.seccion_implementacion(doc)
+    return doc
+
+
+def test_la_seccion_de_implementacion_tiene_sus_cuatro_partes():
+    doc = _implementacion()
+    assert doc.titulos == ["Implementación y mantenimiento", "Puesta en marcha", "Mantenimiento de rutina",
+                           "Fallas conocidas y qué hacer", "Al terminar el estudio"]
+    assert list(doc.tablas) == ["Pasos para poner el sistema en marcha, en orden", "Qué se hace y cada cuánto",
+                                "Las fallas más frecuentes y su solución"]
+    fallas = doc.tablas["Las fallas más frecuentes y su solución"]
+    assert [f[0] for f in fallas[1:]] == ["Docker Desktop colgado", "Base de la PC en recuperación tras un apagado "
+                                          "brusco", "Corte de internet", "Sesión revocada en un celular",
+                                          "Un participante deja de enviar", "Eventos rechazados"]
+    assert "DLQ" in fallas[-1][1] and "corregir la app" in fallas[-1][2]
+    assert "si el evento era inválido, no devolverlo" in fallas[-1][2]
+    pasos = doc.tablas["Pasos para poner el sistema en marcha, en orden"]
+    assert [f[0][:2] for f in pasos[1:]] == ["1.", "2.", "3.", "4.", "5."]
+    assert all(len(f) == len(t[0]) for t in doc.tablas.values() for f in t)
+
+
+def test_la_cifra_de_fallas_es_la_del_readme_de_infra():
+    """Si se agrega una falla a infra/README, el reporte tiene que decir el número nuevo."""
+    raiz = Path(__file__).resolve().parents[2]
+    texto = (raiz / "infra" / "README.md").read_text(encoding="utf-8")
+    tabla = texto.split("## Fallas conocidas y qué hacer", 1)[1].split("\n### ", 1)[0]
+    n = sum(1 for linea in tabla.splitlines() if linea.startswith("| **"))
+    llamadas = []
+    doc = _Doc()
+    doc.tabla = lambda titulo, filas, anchos, nota=None, **k: llamadas.append((titulo, anchos, nota))
+    rp.seccion_implementacion(doc)
+    nota = dict((t, x) for t, _, x in llamadas)["Las fallas más frecuentes y su solución"]
+    assert f"las {n} fallas registradas" in nota
+    assert all(abs(sum(anchos) - 1) < 1e-9 for _, anchos, _ in llamadas)
+
+
+def test_los_subtitulos_con_tabla_larga_la_reservan():
+    doc = _implementacion()
+    assert doc.reservas["Mantenimiento de rutina"] == 10 * rp.cm
+    assert doc.reservas["Fallas conocidas y qué hacer"] == 14 * rp.cm
+
+
+def test_solo_con_la_prueba_de_campo_el_titulo_es_preliminar(tmp_path):
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    D["modelos_corrida"] = []
+    doc, _ = _seccion(D, tmp_path)
+    assert doc.titulos[0] == "Resultados preliminares del modelo"
+
+
+def test_el_cuaderno_nombra_la_corrida_como_el_pdf():
+    """El cuaderno decía fijo «corrida de control» y «preliminares»: con la oficial contradecía al PDF."""
+    cuaderno = json.loads((Path(rp.__file__).parent / "participantes.ipynb").read_text(encoding="utf-8"))
+    fuente = " ".join("".join(c["source"]) for c in cuaderno["cells"])
+    assert "pa.TITULO_MODELO[R['corrida']]" in fuente and "pa.NOMBRE_CORRIDA[R['corrida']]" in fuente
+    assert "corrida de control" not in fuente and "resultados preliminares" not in fuente.lower()
+
+
+def test_el_subtitulo_reserva_lo_que_se_le_pide():
+    doc = rp.Doc(Path("."))
+    doc.h2("Con reserva", reserva=14 * rp.cm)
+    doc.h2("Sin reserva")
+    saltos = [x for x in doc.story if isinstance(x, rp.CondPageBreak)]
+    assert [s.height for s in saltos] == [14 * rp.cm, 3.5 * rp.cm]
+
+
+def test_el_reporte_llama_a_la_seccion_de_implementacion():
+    import inspect
+    fuente = inspect.getsource(rp.main)
+    assert fuente.index("seccion_implementacion(doc)") < fuente.index('doc.h1("Avance frente al plan")')
+    assert fuente.index('doc.h1("Validación técnica del sistema"') < fuente.index("seccion_implementacion(doc)")
+
+
 def _seccion(D, tmp_path):
     doc = _Doc()
     rp.seccion_modelo(doc, D, tmp_path)
     return doc, " ".join(doc.textos)
+
+
+@pytest.mark.parametrize("corrida, titulo, nombre, indicio", [
+    ("control", "Resultados preliminares del modelo", "de la corrida de control", True),
+    ("ensayo", "Resultados provisionales del modelo", "del ensayo", True),
+    ("oficial", "Resultados del modelo", "de la corrida oficial", False),
+])
+def test_la_seccion_del_modelo_nombra_su_corrida(tmp_path, corrida, titulo, nombre, indicio):
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    D["modelos_corrida"][0]["corrida"] = corrida
+    doc, texto = _seccion(D, tmp_path)
+    assert doc.titulos[0] == titulo
+    assert f"Estos resultados salen {nombre} sobre el corte" in texto and " de el " not in texto
+    assert ("son un indicio y no el resultado del estudio" in texto) is indicio
 
 
 def test_la_seccion_del_modelo_concuerda_en_numero(tmp_path):
