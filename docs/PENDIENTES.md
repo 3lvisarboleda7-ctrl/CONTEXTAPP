@@ -65,24 +65,24 @@ Repartido el 03/12, con el corte oficial el 06/12, los modelos finales el 07/12 
 
 Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por integrante. **¿Debía estar?** marca lo que tenía fecha hasta la semana en curso. **Estado**: ✅ hecho, ◐ a medias (cuenta 0,5), ☐ falta, ⏩ adelantado. **Lo hizo** sale de los autores de los commits: no mide revisiones, pruebas en el celular ni soporte. Se actualiza en cada revisión de esta lista.
 
-Última actualización: **14/11/2026**, semana S5 (10–16/11; S5 cuenta completa). El 14/11 no cambió ninguna tarea del plan: se sumó trabajo fuera del plan (S16) y la casilla de P02. Los conteos de PR y commits siguen al 10/11. Adelantados de S6 y S7: el ONNX en el celular y su paridad, el esqueleto del launcher y su política provisional, y el informe de calidad con la lista de quién termina (S7, hecho el 10/11 con el reporte visual de `infra/reporte`).
+Última actualización: **03/12/2026**, semana S8 del cronograma original (01–07/12). Desde el 22/11 (PLAN §13.4) las tareas de S7 a S12 se adelantaron al 23/11–08/12: cada una cuenta como «debía estar» si su fecha nueva ya pasó, y lo que vence entre el 04 y el 08/12 (corte oficial, H1 y H2 definitivas, informe, demo y presentación) todavía no. Al 03/12 se cumplió todo lo vencido salvo la firma de la carta (Elvis), la batería de la APK y los pasos de Samsung y Huawei (Steven), que ya no aplican porque la recolección terminó. La prueba de campo (S10) va a medias: solo el celular de Elvis tiene evaluaciones.
 
 | Integrante | Tareas en el plan | Debían estar | Estado real | Hechas por él mismo | Cumplido de lo que debía estar |
 |---|---|---|---|---|---|
-| **Elvis** | 19 | 12 (63 %) | 12,5 (**66 %**) | 12,5 (66 %) | 11,5 de 12 (**96 %**); falta la firma de la carta |
-| **Steven** | 14 | 8 (57 %) | 8 (**57 %**) | 6 (43 %) | 5,5 de 8 (**69 %**); va adelantado en el launcher |
-| **Juan** | 17 | 11 (65 %) | 12 (**71 %**) | 5,5 (32 %) | 11 de 11 (**100 %**) |
-| **Equipo** | ≥ 20 instalaciones al 03/11 | 20 | **8** cuentas con datos de 24 (**40 %** de la meta) | — | Mayor riesgo; la instalación cierra el 16/11 |
+| **Elvis** | 19 | 16 (84 %) | 16 (**84 %**) | 16 (84 %) | 15,5 de 16 (**97 %**); falta la firma de la carta |
+| **Steven** | 14 | 12 (86 %) | 11 (**79 %**) | 5,3 (38 %) | 10,5 de 12 (**88 %**); faltan la batería de S1 y los pasos de Samsung y Huawei, que ya no aplican. Desde el 25/11 el launcher lo lleva Elvis |
+| **Juan** | 17 | 15 (88 %) | 15,5 (**91 %**) | 6,5 (38 %) | 15 de 15 (**100 %**); las corridas sobre datos reales las hace Elvis en la PC |
+| **Equipo** | ≥ 20 participantes con datos | 20 | **14** con día 1 de 24 cuentas (**70 %** de la meta) | — | La recolección cerró el 02/12. En el ensayo del corte (03/12) hay 4 dueños válidos; la meta del plan era 18 |
 
-**Aporte real de cada uno** (10/11, 15:40). La tabla de arriba mide si **las tareas de cada uno** van al día, y se las acredita a su dueño aunque las haya hecho otro. Esta mide **quién hizo el trabajo**, incluido lo que está fuera del plan: configuraciones, despliegues, migraciones aplicadas, cuentas, seguridad y soporte.
+**Aporte real de cada uno** (03/12; los «trabajos fuera del plan» siguen contados al 10/11). La tabla de arriba mide si **las tareas de cada uno** van al día, y se las acredita a su dueño aunque las haya hecho otro. Esta mide **quién hizo el trabajo**, incluido lo que está fuera del plan: configuraciones, despliegues, migraciones aplicadas, cuentas, seguridad y soporte.
 
 | Integrante | Tareas del plan que hizo (de cualquiera) | Trabajos fuera del plan | Casillas cumplidas en esta lista | PR fusionados | Commits en `main` |
 |---|---|---|---|---|---|
-| **Elvis** | 21,6 de 32,5 (**66 %**) | 25 | 42 | 79 de 111 (**71 %**) | 94 de 140 (**67 %**) |
-| **Steven** | 5,6 de 32,5 (**17 %**) | 9 | 4 | 23 de 111 (**21 %**) | 21 de 140 (**15 %**) |
-| **Juan** | 5,3 de 32,5 (**16 %**) | 6 | 6 | 9 de 111 (**8 %**) | 25 de 140 (**18 %**) |
+| **Elvis** | 30,8 de 42,5 (**72 %**) | 25 | 148 | 155 de 192 (**81 %**) | 171 de 222 (**77 %**) |
+| **Steven** | 5,3 de 42,5 (**12 %**) | 9 | 23 | 25 de 192 (**13 %**) | 23 de 222 (**10 %**) |
+| **Juan** | 6,5 de 42,5 (**15 %**) | 6 | 16 | 12 de 192 (**6 %**) | 28 de 222 (**13 %**) |
 
-De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compartida se reparte en partes iguales); los «Fuera del plan» de cada uno; las casillas `[x]` de su sección (las de «Lo que hace Claude» llevan la autoría de Elvis); y `gh pr list` y `git log` sobre `main`. Las operaciones que no dejan commit (aplicar migraciones, desplegar, crear cuentas, escribir a los participantes) solo aparecen en las casillas.
+De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compartida se reparte en partes iguales); los «Fuera del plan» de cada uno; las casillas `[x]` de su sección (las de «Lo que hace Claude» llevan la autoría de Elvis); y `gh pr list` y `git log` sobre `main`. Las operaciones que no dejan commit (aplicar migraciones, desplegar, crear cuentas, escribir a los participantes) solo aparecen en las casillas. Las casillas de Elvis suman las de su sección (87), las de «Lo que hace Claude» (59) y las 2 de «Pedidos del profesor». Uno de los 222 commits lo firma Codex por encargo de Elvis y se cuenta como suyo.
 
 **Por semana** (hechas / tareas del plan; ◐ cuenta 0,5). Las tablas por integrante, abajo, dicen qué falta y quién lo hizo. Desde el 08/11 se adelanta todo lo que no depende de los datos reales ni de fechas fijas: qué se adelanta y a qué semana está en [PLAN §13.2](PLAN.md#132-detalle-semanal). Las filas conservan la semana y el avance del recuento original. Desde S7, las fechas junto a cada tarea siguen el §13.4.
 
@@ -93,15 +93,15 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | **S2** 20–26/10 | — siguen las de S1 | — | — | ✅ Cuentas y `recoleccion` | — |
 | **S3** 27/10–02/11 | ✅ Consumidor de paradas<br>✅ Parquet<br>✅ Alertas | ✅ APK v1 *(Elvis)* | ✅ Variables T, L y M<br>✅ Conjuntos *(Elvis)* | ❌ ≥ 20 instalaciones (hay 8) | 🟩 **100 %** |
 | **S4** 03–09/11 | ✅ Histórico en la PC<br>🟨 Carta (falta la firma) | ✅ Publicar la v1 *(Elvis)*<br>✅ Permisos y copia | ✅ Extracción *(Elvis)*<br>✅ Hoja informativa *(Elvis)*<br>✅ 3 algoritmos *(Elvis)* | ✅ Pipeline completo<br>⏳ Profesor (martes) | 🟩 **93 %** |
-| **S5** 10–16/11 ⏳ | ✅⏩ Registro de modelos<br>✅⏩ Motor de política | ✅⏩ Esqueleto del launcher | ✅⏩ 7 algoritmos<br>✅⏩ Protocolo de simulacros | ⚠️ 16/11: cierre de la instalación | 🟩 **100 %** |
-| **S6** 17–23/11 | ⬜ Consumidor de adaptación | ✅⏩ ONNX en el celular | ✅⏩ ONNX y paridad | ⬜ Preliminares al profesor (26/11) | 🟨 **67 %** |
-| **S7** 24–30/11 | ✅⏩ Informe de calidad y lista | 🟨⏩ PIN y ocultamiento (26/11) | ⬜ Ensayo del pipeline, reparto de días y regla de dueño válido (23–24/11); pipeline final (03/12) | ⬜ Simulacros desde el 24/11 | 🟨 **50 %** |
-| **S8** 01–07/12 | ⬜ Congelar la tanda 1 y publicar sus modelos (25/11); congelar la tanda 2 (27/11) | ⬜ Modelos reales en el launcher (27/11) | ⬜ Evaluación preliminar y H1 (26/11) | ⬜ Corte preliminar de la tanda 1 (25/11) | ⬜ **0 %** |
-| **S9** 08–14/12 | ⬜ Modelos de la tanda 2 y del equipo (28/11) | ⬜ Launcher v2 para el equipo (28/11) | ⬜ Selección y figuras (28/11) | ⬜ Preliminares al profesor (01/12) | ⬜ **0 %** |
-| **S10** 15–21/12 | ⬜ Vigilar la prueba de campo (29/11–05/12), ensayo del corte (03/12), corte oficial (06/12) y modelos finales en dev (07/12) | ⬜ Prueba de campo con el equipo (29/11–05/12) y resultados (06/12) | ⬜ Evaluación definitiva de H1 y H2 (06/12) | ⬜ Fin de la recolección (02/12) y borrador del artículo (06/12) | ⬜ **0 %** |
+| **S5** 10–16/11 | ✅⏩ Registro de modelos<br>✅⏩ Motor de política | ✅⏩ Esqueleto del launcher | ✅⏩ 7 algoritmos<br>✅⏩ Protocolo de simulacros | ⚠️ 16/11: cierre de la instalación | 🟩 **100 %** |
+| **S6** 17–23/11 | ✅ Consumidor de adaptación (desplegado el 20/11) | ✅⏩ ONNX en el celular | ✅⏩ ONNX y paridad | ✅ Preliminares al profesor (en la demo del 01/12) | 🟩 **100 %** |
+| **S7** 24–30/11 | ✅⏩ Informe de calidad y lista | ✅ PIN y ocultamiento (26/11) *(Steven y Elvis)* | ✅ Ensayo del pipeline, reparto de días y regla de dueño válido (23–25/11) *(Juan y Elvis)* | ❌ Simulacros desde el 24/11 (no hubo rondas A ni B) | 🟩 **100 %** |
+| **S8** 01–07/12 ⏳ | ✅ Congelar la tanda 1 y publicar sus modelos (25/11); congelar la tanda 2 (27/11, hecho el 01/12) | ✅ Modelos reales en el launcher (27/11) *(Elvis)* | ✅ Evaluación preliminar y H1 (corrida de control, 01/12) *(Elvis)* | ✅ Corte preliminar de la tanda 1 (25/11) | 🟩 **100 %** |
+| **S9** 08–14/12 | ✅ Modelos de la tanda 2 y del equipo (publicados el 01/12) | ✅ Launcher v2 para el equipo (28/11) *(Elvis)* | ✅ Selección y figuras (28/11–01/12) *(Juan y Elvis)* | ✅ Preliminares al profesor (01/12) | 🟩 **100 %** |
+| **S10** 15–21/12 | 🟨 Vigilar la prueba de campo (29/11–05/12) y ✅ ensayo del corte (03/12); faltan el corte oficial (06/12) y los modelos finales en dev (07/12) | 🟨 Prueba de campo con el equipo (29/11–05/12): solo el celular de Elvis evalúa; resultados (06/12) | 🟨 Corrida sobre el ensayo (03/12) *(Elvis)*; falta la evaluación definitiva de H1 y H2 (06/12) | ✅ Fin de la recolección (02/12); ⬜ borrador del artículo (06/12) | 🟨 **50 %** |
 | **S11** 22–28/12 | ⬜ Informe técnico (06/12) *(borrador listo)* | ⬜ Demo en el aula (07/12) | ⬜ Discusión (06/12) | ⬜ Ensayo general (07/12) | ⬜ **0 %** |
 | **S12** 29/12 → | ⬜ Reducir coordenadas (31/12) *(comando listo)* | — | — | ⬜ Presentación final (08/12) | ⬜ **0 %** |
-| **📊 Total** | 🟩 **12,5/19 · 66 %** | 🟩 **8/14 · 57 %** | 🟩 **12/17 · 71 %** | | 🟩 **32,5/50 · 65 %** |
+| **📊 Total** | 🟩 **16/19 · 84 %** | 🟩 **11/14 · 79 %** | 🟩 **15,5/17 · 91 %** | | 🟩 **42,5/50 · 85 %** |
 
 **Leyenda:** ✅ hecho · 🟨 a medias · ⬜ falta · ⏩ adelantado · ⏳ en curso · ❌ hito no cumplido. *(Elvis)* = la tarea es de otro integrante, pero la hizo Elvis. Las semanas 🟩 tienen 90 % o más; las 🟨 están por debajo.
 
@@ -122,9 +122,13 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | S4 | Carta de presentación del profesor | ☑ | ◐ redactada el 08/11 ([PDF](entrega/CARTA_PRESENTACION.pdf)); falta la firma | Elvis |
 | S5 | Registro de modelos | ☑ | ✅ ⏩ `registro_svc.publicar`, contrato del manifiesto, bucket y borrado al retirarse (S15) | Elvis |
 | S5 | Motor de política | ☑ | ✅ ⏩ con 42 casos para `PoliticaProteccion.kt` | Elvis |
-| S6 | Consumidor de adaptación | ☐ | ✅ ⏩ escrito y probado (16/11); falta desplegarlo | Elvis |
-| S7 | Informe de calidad y lista de quién termina | ☐ | ✅ ⏩ la lista (consulta en el protocolo de congelamiento) y el informe: el reporte visual con la cobertura por participante, que se regenera con `bash infra/reporte/generar.sh` (10/11) | Elvis |
-| S8–S12 | Cortes (25/11, 27/11, ensayo el 03/12 y oficial el 06/12), modelos (25/11, 28/11 y 07/12), vigilancia de campo (29/11–05/12), microservicios, informe (06/12), juicio en dev (06 y 07/12) y reducción de coordenadas (31/12) | ☐ | ☐ | — |
+| S6 | Consumidor de adaptación | ☑ | ✅ escrito y probado (16/11), desplegado el 20/11 y con el juicio desde el 22/11 | Elvis |
+| S7 | Informe de calidad y lista de quién termina | ☑ | ✅ ⏩ la lista (consulta en el protocolo de congelamiento) y el informe: el reporte visual con la cobertura por participante, que se regenera con `bash infra/reporte/generar.sh` (10/11) | Elvis |
+| S8 | Congelar la tanda 1 y publicar sus modelos (25/11); congelar la tanda 2 (27/11) | ☑ | ✅ tanda 1 el 25/11, con P02 publicado en dev el 27/11; corte del 27/11 congelado el 01/12 | Elvis |
+| S9 | Modelos de la tanda 2 y del equipo (28/11) | ☑ | ✅ publicados en dev el 01/12 (P01 y P04) y republicados tras M19 (02/12) | Elvis |
+| S10 | Vigilar la prueba de campo (29/11–05/12), ensayo del corte (03/12), corte oficial (06/12) y modelos finales en dev (07/12) | ☐ | ◐ ensayo del corte y su corrida (03/12); la prueba de campo sigue | Elvis |
+| S11 | Informe técnico (06/12) y juicio en dev (06 y 07/12) | ☐ | ☐ borrador listo | — |
+| S12 | Reducción de coordenadas (31/12) | ☐ | ☐ comando listo | — |
 
 **Fuera del plan:** corte a los 30 días (#97); retirarse borra todo y copia completa (#75); el servidor controla simulacros y retirados (#76); recuperación sola ante cortes y consumidor cancelado (#69, #70, #91); bus de a uno y reposición de lo perdido (#57, #59); límite de 5000 eventos al día (#52); batería y conexión en la captura (#58); capacidad para 80 (#51); apps comunes en el catálogo (#93); seguridad (#46, puntos de #90); interfaz de la app y autoencendido de Xiaomi (#37, #38, #48); guía en PDF con QR (#68); controles de los modelos (#77); pendientes y hallazgos (#78, #100); publicación de las APK; script para prender y apagar la PC (#104); revisión de #103 con su CI y mutaciones; pruebas Kotlin en el CI (#111); carrera entre un envío y el retiro (#112, `0020` aplicada el 07/11); comando de reducción de coordenadas del 31/12 (#122); simulacros solo en los días 24 a 30 (`0021`, #124, aplicada en dev y real); colas v1 borradas tras comparar sus 18 032 mensajes con la PC (S4); mediciones de actividad, apps críticas y movimiento que decidieron #96, #66 y H (M13, M14); sesiones revocadas y actualización dentro de la app en dev (S16, 14/11); operación diaria de la PC, cuentas y soporte a participantes.
 
@@ -143,9 +147,12 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | S4 | Publicar la v1 | ☑ | ✅ 07/11 | Elvis |
 | S4 | Paso de permisos y botón de copia | ☑ | ✅ | Steven (#62) y Elvis (#75) |
 | S5 | Esqueleto del launcher | ☑ | ✅ ⏩ | Steven (#65) |
-| S6 | ONNX Runtime con un modelo de prueba | ☐ | ✅ ⏩ solo en dev | Steven (#85) |
-| S7 | PIN y ocultamiento (26/11) | ☐ | ◐ ⏩ política provisional | Steven (#92) |
-| S8–S11 | Modelos reales (27/11), launcher v2 (28/11), prueba de campo con el equipo (29/11–05/12), resultados (06/12) y demo (07/12) | ☐ | ☐ | — |
+| S6 | ONNX Runtime con un modelo de prueba | ☑ | ✅ ⏩ solo en dev | Steven (#85) |
+| S7 | PIN y ocultamiento (26/11) | ☑ | ✅ política provisional de Steven; desde el 25/11, el launcher confiable y O4 | Steven (#92) y Elvis |
+| S8 | Modelos reales en el launcher (27/11) | ☑ | ✅ el de P02 en el celular de Elvis (27/11) | Elvis |
+| S9 | Launcher v2 para el equipo (28/11) | ☑ | ✅ APK Dev 152 y siguientes, con O4 desde el 01/12 | Elvis |
+| S10 | Prueba de campo con el equipo (29/11–05/12) y resultados (06/12) | ☐ | ◐ solo el celular de Elvis evalúa; Steven y Juan, con 0 evaluaciones al 03/12 | Elvis |
+| S11 | Demo en el aula (07/12) | ☐ | ☐ | — |
 
 **Fuera del plan:** `Features.kt` con paridad contra `features.py`, solo en dev (M7, #107); diagrama de arquitectura (#82, #83); ícono de ContextApp (#80); app en vertical y apps críticas al instante (#86); guía completa hasta dejar la app recolectando (#88); versiones del 05 y 06/11 (#84, #87); la pantalla de estado no espera al servidor y abre sin internet (#105, #108); aspecto del launcher en la hoja de ruta (#67); `NaN` del modelo como riesgo alto (M4).
 
@@ -167,8 +174,12 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 | S4 | Regresión logística, árbol y *k* vecinos | ☑ | ✅ en código | Elvis (#36) |
 | S5 | Los 6 algoritmos | ☑ | ✅ ⏩ son 7 | Elvis (#36) y Juan (#45) |
 | S5 | Protocolo de simulacros | ☑ | ✅ ⏩ coordina Elvis (08/11), y la `0021` impone la semana de cada uno | Juan y Elvis (#72, #124) |
-| S6 | Exportación ONNX y vectores de paridad | ☐ | ✅ ⏩ | Juan (#8, #79, #102) |
-| S7–S11 | Ensayo del pipeline, reparto de días y regla de dueño válido (23–24/11), preliminar de H1 (26/11), selección y figuras (28/11), corrida sobre el ensayo del corte (03/12), pipeline final, H1 definitiva, H2, discusión y borrador (06/12) | ☐ | ☐ | — |
+| S6 | Exportación ONNX y vectores de paridad | ☑ | ✅ ⏩ | Juan (#8, #79, #102) |
+| S7 | Ensayo del pipeline, reparto de días y regla de dueño válido (23–24/11) | ☑ | ✅ reparto y regla acordados el 25/11; el ensayo, con la tanda 1 | Juan y Elvis |
+| S8 | Evaluación preliminar y H1 (26/11) | ☑ | ✅ corrida de control del 01/12, en el reporte | Elvis |
+| S9 | Selección y figuras (28/11) | ☑ | ✅ código de Juan (17/11); elección por críticas y figuras del reporte | Juan y Elvis |
+| S10 | Corrida sobre el ensayo del corte (03/12) y evaluación definitiva de H1 y H2 (06/12) | ☐ | ◐ ensayo corrido en la PC (03/12) | Elvis |
+| S11 | Pipeline final, discusión y borrador (06/12) | ☐ | ☐ | — |
 
 **Fuera del plan:** piloto interno con ONNX y prueba en el emulador Android (#8, #64); hipótesis H1 y H2 (`HIPOTESIS_JUAN.md`); paridad del bosque en float32 (#79); vectores para `Features.kt` (#95, #102); inicio oficial en conjuntos y perfil (#103); filtro de dueños válidos y protocolo de congelamiento (M3, #109).
 
