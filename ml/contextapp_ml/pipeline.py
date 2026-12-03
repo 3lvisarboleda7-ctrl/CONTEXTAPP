@@ -28,6 +28,7 @@ from contextapp_ml.extraccion import DATOS, leer
 from contextapp_ml.limpieza import COLUMNA_TIEMPO, limpiar
 from contextapp_ml.modelos import ALGORITMOS, crear
 from contextapp_ml.paridad import vectores_demo
+from contextapp_ml.regla_ubicacion import medir as medir_regla_ubicacion
 from contextapp_ml.validez import participantes, seleccionar
 
 CRITERIO = "auc_validacion_desc_eer_asc_far_asc_frr_asc_desempate_fijo"
@@ -130,7 +131,8 @@ def entrenar_candidato(grupo, algoritmo, preparados):
 
 def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
              algoritmos=ALGORITMOS, grupos=tuple(features.GRUPOS), analizar=False,
-             con_shap=False, perfiles=None, repeticiones_importancia=5, criterio="todas"):
+             con_shap=False, perfiles=None, repeticiones_importancia=5, criterio="todas",
+             comparar_ubicacion=False):
     """Corre 7 × 3 por dueño válido; un ensayo corto requiere exploratorio=True.
 
     La salida contiene solo agregados por Pxx, salvo el manifiesto privado que
@@ -160,7 +162,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
     estado = "exploratorio" if exploratorio else "validez_plan"
     informe.drop(columns="participante_id").to_csv(salida / "validez.csv", index=False)
     filas, selecciones, errores = [], [], []
-    importancias, explicaciones, diagnosticos = [], [], []
+    importancias, explicaciones, diagnosticos, comparaciones = [], [], [], []
     permitidos = informe if exploratorio else informe[informe["valido"]]
     for persona in permitidos.itertuples():
         candidatos = []
@@ -206,6 +208,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                         x_val, c["grupo"]).assign(**claves, conjunto="validacion"))
         # La elección ya está cerrada ANTES de puntuar los tres escenarios.
         pruebas_ganador = {}
+        perfil = perfil_de(tablas, persona.participante_id) if ganador is not None else None
         for c in candidatos:
             for nombre in CONJUNTOS_PRUEBA:
                 x, y = c["matrices"][nombre]
@@ -218,6 +221,15 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                               "umbral_alto": c["alto"], "calibracion": c["calibracion"], **m})
                 if c is ganador:
                     pruebas_ganador[nombre] = m
+                    if comparar_ubicacion:
+                        regla = medir_regla_ubicacion(c["conjuntos"][nombre], perfil)
+                        comparaciones.append({
+                            "codigo": persona.codigo, "conjunto": nombre,
+                            "grupo": c["grupo"], "algoritmo": c["algoritmo"],
+                            "estado_muestra": estado, "n_dueno": m["n_dueno"],
+                            "n_otros": m["n_otros"], **regla,
+                            "far_modelo": m["far_medio"], "frr_modelo": m["frr_medio"],
+                        })
         if ganador is None:
             continue
         marca = "" if criterio == "todas" else f"{criterio}-"
@@ -246,7 +258,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                           **pruebas_ganador,
                           "paridad_validacion": control_validacion},
                 corte=corte, commit=commit,
-                perfil=perfil_de(tablas, persona.participante_id),
+                perfil=perfil,
             )
             seleccion["exportado"] = True
         except ValueError:
@@ -258,6 +270,12 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
     resultados["estado_muestra"] = estado
     resultados.to_csv(salida / "metricas.csv", index=False)
     resumen(resultados).to_csv(salida / "resumen.csv")
+    if comparar_ubicacion:
+        columnas = ["codigo", "conjunto", "grupo", "algoritmo", "estado_muestra",
+                    "n_dueno", "n_otros", "n_dueno_sin_ubicacion", "n_otros_sin_ubicacion",
+                    "far_regla", "frr_regla", "far_modelo", "frr_modelo"]
+        pd.DataFrame(comparaciones, columns=columnas).to_csv(
+            salida / "comparacion_ubicacion.csv", index=False)
     if analizar:
         from contextapp_ml.analisis_s7 import generar
 
@@ -280,6 +298,9 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                 "analisis": analizar, "shap": con_shap,
                 "h2": "calculado" if analizar and perfiles is not None
                 else "pendiente_perfiles_autorizados"}
+    if comparar_ubicacion:
+        registro["comparacion_ubicacion"] = {"filas": len(comparaciones),
+                                             "sin_ubicacion": "pedir_pin"}
     (salida / "corrida.json").write_text(
         json.dumps(_json_limpio(registro), indent=2, allow_nan=False), encoding="utf-8")
     return resultados, seleccionados, registro
@@ -298,6 +319,8 @@ def main(argv=None):
     parser.add_argument("--criterio", choices=tuple(CRITERIOS), default="todas",
                         help="Con qué aperturas de validación se elige: todas (el del estudio)"
                              " o criticas (los modelos de la prueba de campo, M18)")
+    parser.add_argument("--comparar-ubicacion", action="store_true",
+                        help="FAR/FRR pareados del ganador y de la regla de lugares habituales")
     parser.add_argument("--perfiles", type=Path, help="CSV privado autorizado para H2")
     args = parser.parse_args(argv)
     if args.shap and not args.analisis:
@@ -334,6 +357,7 @@ def main(argv=None):
                        commit=procedencia["commit"], codigos=args.codigos,
                        exploratorio=args.exploratorio, analizar=args.analisis,
                        con_shap=args.shap, criterio=args.criterio,
+                       comparar_ubicacion=args.comparar_ubicacion,
                        perfiles=pd.read_csv(args.perfiles) if args.perfiles else None)
     (args.salida / "procedencia.json").write_text(
         json.dumps(procedencia, indent=2), encoding="utf-8")
