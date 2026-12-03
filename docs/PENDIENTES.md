@@ -217,6 +217,7 @@ Para la presentación del 08/12 el profesor pidió mostrar qué decide ContextAp
   - Steven (P04 real → P01 dev): `2026-11-27-criticas-ltm-73330fe`, MLP LTM. AUC de validación 0,948 y 0,965 en sus 193 críticas, calibrado con ellas. Umbrales 0,2419 / 1,0: el nivel alto no se alcanza (ver M19), así que su launcher solo pide el PIN. En sus críticas de validación, el FAR medio es 0,064 y el PIN del dueño 8,3 %.
   - Juan (P11 real → P04 dev): `ensayo-2026-11-27-criticas-lt-73330fe`, regresión logística LT. AUC de validación 0,853 y 0,964 en sus críticas. Tiene solo 15 críticas, así que se calibró con todas sus aperturas: umbrales 0,9419 / 0,9876. P11 no es válido (47 % de cobertura): es solo para dev y la demostración.
 - [x] Que el nivel alto oculte todas las críticas, no solo la que salió alta (O4, 01/12, Elvis; avisado a Steven).
+- [x] **Ensayo del corte congelado (03/12, 01:42, Elvis):** `ml/datos/corte_2026-12-03`, con `congelar --corte 2026-12-03` sobre `b95d931` y el árbol limpio, después de `proyecto.ps1 prender` (outbox en 0, Supabase = PC con 13 737 en 48 h, DLQ en 0). El grupo son los 14 con día 1 y sin retiro (P01, P02, P04, P05, P09, P11, P12, P15, P16, P17, P19, P20, P21 y P22), y hay 24 participantes en los datos. `--verificar` da «Corte intacto». La huella de `registro.json` es `f2937fad…c617`. Es un ensayo: el oficial es el 06/12, cuando termina la gracia.
 - [ ] **Steven y Juan, 03/12 (a más tardar el 05/12; al 03/12 tienen 0 evaluaciones).** Steven, Juan y Elvis: instalar la APK Dev que sale al fusionar O4, dejar el launcher como inicio y abrir sus apps críticas. Para salir de la sombra necesitan un día con 5 evaluaciones o más y 10 % o menos de PIN. A más tardar el 06/12, para llegar con la protección activa al 08/12.
 - [x] Verificar la evaluación de apps críticas con la APK Dev de release en el Xiaomi (27/11, Elvis y Codex). Con la compilación 137 el contador de `riesgo.evaluado` en dev pasó de 2 a 5 durante la prueba. Ver [O3](HALLAZGOS.md#resueltos).
 - [x] Reutilizar los íconos del cajón y ocultar la lista anterior durante la recarga (#193, 27/11, Elvis).
@@ -376,7 +377,7 @@ Para la presentación del 08/12 el profesor pidió mostrar qué decide ContextAp
 - [ ] Correr `extraccion` en cada máquina con el dataset si alguien se retira, y no dejar `ml/datos/` al alcance de otras cuentas.
 - [x] Lista de quién termina y cuándo (S7 del plan): en el [protocolo de congelamiento](PROTOCOLO_CONGELAMIENTO_JUAN.md).
 - [ ] Leer [SUSTENTO_DECISIONES.pdf](entrega/SUSTENTO_DECISIONES.pdf) antes del 08/12; la Tabla 5 tiene las respuestas breves a las preguntas probables.
-- [ ] **Elvis, 03/12.** Ver en real, el 02/12, que el corte detenga la captura en la versión de los participantes.
+- [x] Ver en real, el 02/12, que el corte detenga la captura en la versión de los participantes (03/12, Elvis). De las 18:00 del 02/12 a las 01:40 del 03/12 entraron 2042 eventos, todos capturados antes de las 00:00 del 03/12; el último llegó a las 00:31.
 
 ## Lo que hace Claude cuando se le pida
 
