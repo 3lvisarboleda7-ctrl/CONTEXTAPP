@@ -487,7 +487,7 @@ def test_el_parrafo_del_aporte_sigue_a_las_cifras():
     D = con_modelo({})
     I = rp.pa.resumen_importancia(D, rp.pa.resumen_modelos(D))
     texto = rp.texto_importancia(I)
-    assert "las de lugar, 0,350, las de tiempo y uso, 0,040 y las de movimiento, 0,010" in texto
+    assert "las de lugar, 0,350, las de tiempo y aplicación, 0,040 y las de movimiento, 0,010" in texto
     assert "«distancia a su historial de ubicaciones» (0,120)" in texto
     assert "De las 4 variables, 1 casi no aporta (menos" in texto
     I["sin_aporte"] = 2
@@ -527,3 +527,64 @@ def test_sin_bloques_no_hay_figura_del_aporte(tmp_path):
     rp.seccion_importancia(doc, {"bloques": [], "variables": [{"etiqueta": "x", "bloque": "T", "caida": 0.1}],
                                  "sin_aporte": 0, "total": 1}, tmp_path, "los dueños válidos")
     assert doc.figuras == [] and doc.textos == []
+
+
+def test_la_matriz_de_confusion_cuenta_aperturas_al_umbral_de_la_app():
+    # Mutación: cruzar FAR y FRR, o usar n_otros para el dueño, cambia las cuentas.
+    e = {"codigo": "P04", "prueba": {"frr_medio": 0.13, "far_medio": 0.094, "n_dueno": 2345, "n_otros": 14225}}
+    cabeza, fila = rp.filas_errores([e])
+    assert cabeza[1] == "Al dueño se le pediría el PIN" and cabeza[4] == "Otra persona entra sin PIN"
+    assert fila == ["P04", "305 de 2 345<br/>(13,0 %)", "2 040 de 2 345<br/>(87,0 %)",
+                    "12 888 de 14 225<br/>(90,6 %)", "1 337 de 14 225<br/>(9,4 %)"]
+
+
+def test_la_matriz_de_confusion_sin_datos_no_inventa_cifras():
+    # Un elegido sin prueba, o con una tasa o un conteo que falta, deja «—», no un 0.
+    faltan = [{"codigo": "P02", "prueba": None},
+              {"codigo": "P21", "prueba": {"frr_medio": None, "far_medio": 0.2, "n_dueno": 10, "n_otros": 0}}]
+    _, sin_prueba, sin_tasa = rp.filas_errores(faltan)
+    assert sin_prueba == ["P02", "—", "—", "—", "—"]
+    assert sin_tasa == ["P21", "—", "—", "—", "—"]
+    assert rp.filas_errores([]) == [rp.filas_errores([])[0]]
+
+
+def test_los_grupos_dicen_que_la_app_esta_en_t():
+    # El profesor (01/12) no encontraba la aplicación en «T, LT y LTM».
+    assert set(rp.ETIQUETAS_GRUPO) == set(rp.pa.GRUPOS)
+    assert "app" in rp.ETIQUETAS_GRUPO["T"]
+    assert "aplicación" in rp.GRUPOS_VARIABLES[1][0] and "aplicación" in rp.GRUPOS_VARIABLES[1][1]
+
+
+def test_cada_par_de_la_matriz_suma_el_total():
+    # Mutación: redondear el complemento por su cuenta da 2 + 2 de 3 con una tasa de 0,5.
+    e = {"codigo": "P01", "prueba": {"frr_medio": 0.5, "far_medio": 0.5, "n_dueno": 3, "n_otros": 5}}
+    _, (_, pin, directo, frenado, pasa) = rp.filas_errores([e])
+    def cuenta(celda: str) -> int:
+        return int(celda.split(" de ")[0])
+
+    assert cuenta(pin) + cuenta(directo) == 3
+    assert cuenta(frenado) + cuenta(pasa) == 5
+
+
+def test_el_porcentaje_sale_de_lo_contado():
+    # Mutación: usar la tasa y no k/n da «(50,0 %)» junto a «2 de 3».
+    assert rp._partir(0.5, 3) == ("2 de 3<br/>(66,7 %)", "1 de 3<br/>(33,3 %)")
+
+
+def test_la_seccion_lleva_la_matriz_y_los_rotulos_nuevos(tmp_path, monkeypatch):
+    # Mutaciones: pasar list(pa.GRUPOS) a las figuras, o una lista vacía a la matriz.
+    from test_participantes import con_modelo
+    vistos = {}
+    for nombre in ("calor_modelos", "h1_barras"):
+        original = getattr(rp.g, nombre)
+
+        def espia(*a, _n=nombre, _o=original, **k):
+            vistos[_n] = a
+            return _o(*a, **k)
+
+        monkeypatch.setattr(rp.g, nombre, espia)
+    doc, _ = _seccion(con_modelo({}), tmp_path)
+    esperadas = [rp.ETIQUETAS_GRUPO[x] for x in rp.pa.GRUPOS]
+    assert vistos["calor_modelos"][1] == esperadas and vistos["h1_barras"][0] == esperadas
+    matriz = doc.tablas["Matriz de confusión al umbral de la app, en la prueba"]
+    assert len(matriz) == 1 + len(rp.pa.resumen_modelos(con_modelo({}))["elegidos"]) and matriz[1][0] == "P01"

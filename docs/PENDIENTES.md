@@ -137,6 +137,20 @@ De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compa
 
 </details>
 
+## Pedidos del profesor (demo del 01/12)
+
+Para la presentación del 08/12 el profesor pidió mostrar qué decide ContextApp después del desbloqueo, qué evidencia respalda esa decisión y cómo sigue funcionando cuando cambian los hábitos del dueño. Su observación final fue «Definan bien sus variables». Lo que ya existía pasó al reporte el 02/12 (ver [infra/README](../infra/README.md#el-reporte-visual-para-el-profesor)): cuándo interviene, los dos casos de la demo, dónde está la aplicación y qué es «tiempo», los estudios previos, cómo leer el AUC, la matriz de confusión al umbral de la app y cómo se personaliza y se actualiza el modelo. Lo de abajo todavía no existe. **Sin dueño hasta redistribuirlo.**
+
+- [x] Llevar al reporte lo que ya existía, con `generar.sh --datos` para escribir sin extraer (02/12, Elvis).
+- [ ] **Guion de la demo con los dos casos:** un tercero que ya desbloqueó el celular abre el correo (cuándo interviene, qué hace y cuánto tarda: 12 ms de mediana en la prueba de campo), y el dueño en un lugar nuevo (qué pasa y cómo recupera el acceso con su PIN y «Fui yo»).
+- [ ] **Comparar el modelo con una regla de solo ubicación** («fuera de un lugar habitual → PIN», con `en_lugar_habitual`) sobre la misma prueba y los mismos dueños, con FAR y FRR. Es la respuesta a «¿para qué un modelo?»; hoy solo está la ablación T, LT y LTM.
+- [ ] **Criterio de selección de las variables** en el reporte: qué se descartó al preparar los datos y por qué (M6, M13, M14 y la regla de no usar la identidad de la app), a partir de [ml/README → Decisiones de las variables](../ml/README.md).
+- [ ] **Escala:** cuánto costaría el procedimiento de actualización con 1000 usuarios, con el tiempo de entrenamiento por dueño medido en las corridas.
+- [ ] **Mapa de stakeholders.**
+- [ ] **Manual de implementación y mantenimiento**: qué pasa después de la instalación (se arma desde los README de `infra/` y `mobile/` y la guía de instalación).
+- [ ] **Historias de usuario y sprints**, que el equipo mencionó como pendientes.
+- [ ] **Presentación final** en este orden: objetivo → demo con los dos casos → variables e hipótesis → comparación de modelos y errores → actualización por usuario → implementación y mantenimiento. Con las cifras del corte oficial y su fecha, tomadas del reporte (el profesor notó una fecha que no coincidía con el día de la exposición), y con los grupos rotulados como en el reporte.
+
 ## Elvis
 
 ### Participantes

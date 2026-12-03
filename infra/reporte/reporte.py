@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 import graficos as g
 import numpy as np
 import participantes as pa
+from reportlab import rl_config
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
 from reportlab.lib.pagesizes import A4
@@ -39,6 +40,10 @@ from reportlab.platypus import (
     TableStyle,
 )
 from reportlab.platypus.tableofcontents import TableOfContents
+
+# Las imágenes van en binario: sin el acelerador en C, codificarlas en ASCII85 es lento.
+# Medido el 02/12: el reporte bajó de 81 a 42 s y de 7,2 a 5,9 MB, con el mismo texto e imágenes.
+rl_config.useA85 = 0
 
 LIMA = ZoneInfo("America/Lima")
 
@@ -452,11 +457,14 @@ def leer_avance(raiz: Path, hoy: dt.date) -> dict:
 # Los grupos de variables de la ablación de H1 (ml/contextapp_ml/features.GRUPOS).
 GRUPOS_VARIABLES = [
     ["Grupo", "Qué incluye", "Variables", "Pregunta que responde"],
-    ["T", "Tiempo (5) y uso de las apps (34)", "39",
-     "¿La hora y la forma de usar el celular se parecen a las del dueño?"],
-    ["LT", "T más el lugar (5)", "44", "¿Y está donde suele estar el dueño a esa hora?"],
-    ["LTM", "LT más el movimiento (5)", "49", "¿Y se mueve como él?"],
+    ["T: tiempo y aplicación", "Momento de la apertura (5) y la aplicación: su categoría, la de la anterior "
+     "y cómo se usa en la sesión (34)", "39",
+     "¿La hora, la app y la forma de usar el celular se parecen a las del dueño?"],
+    ["LT: + lugar", "T más el lugar (5)", "44", "¿Y está donde suele estar el dueño a esa hora?"],
+    ["LTM: + movimiento", "LT más el movimiento (5)", "49", "¿Y se mueve como él?"],
 ]
+# Cómo se rotula cada grupo en las figuras: «T» a secas no dice que la app está ahí (profesor, 01/12).
+ETIQUETAS_GRUPO = {"T": "T\ntiempo y app", "LT": "LT\n+ lugar", "LTM": "LTM\n+ movimiento"}
 # Cada variable, en el orden de features.nombres("LTM"). «<categoría>» y «<actividad>»
 # valen por una por cada valor de CATEGORIAS y ACTIVIDADES (test_reporte lo comprueba).
 VARIABLES = [
@@ -621,17 +629,46 @@ def texto_h1(mejor: str, mg: dict, med: dict) -> str:
         lectura = "No apoya H1: en este corte, sumar el lugar empeora la separación"
     else:
         lectura = "No muestra diferencia entre los dos grupos"
-    return (f"<b>H1.</b> Con el mejor algoritmo, {en_frase(mejor)}, el AUC-ROC pasa de {_n(mg['T'])} con solo "
+    return (f"<b>H1.</b> Se compara el mismo algoritmo en las mismas condiciones (los mismos dueños, días de "
+            f"prueba e impostores); solo cambia el grupo de variables. "
+            f"Con el mejor algoritmo, {en_frase(mejor)}, el AUC-ROC pasa de {_n(mg['T'])} con solo "
             f"tiempo y aplicación a {_n(mg['LT'])} al sumar el lugar ({signo}{num(abs(dif), 3)}). Sumar el "
             f"movimiento (LTM) da {_n(mg.get('LTM'))}. En la media de todos los algoritmos, de {_n(med['T'])} a "
             f"{_n(med['LT'])}. {lectura}; la prueba formal, con intervalos de confianza por participante, se hace "
             "con el corte oficial.")
 
 
+def _partir(tasa, n) -> tuple[str, str]:
+    """La tasa en aperturas, «262 de 2345» y debajo «(11,2 %)», y su complemento; «—» si falta algo.
+
+    El complemento es n menos lo contado, no otro redondeo: así cada par suma exactamente n.
+    """
+    if tasa is None or not n:
+        return "—", "—"
+    k = round(tasa * n)
+    return (f"{miles(k)} de {miles(n)}<br/>({pct(k / n, 1)})",
+            f"{miles(n - k)} de {miles(n)}<br/>({pct((n - k) / n, 1)})")
+
+
+def filas_errores(elegidos: list[dict]) -> list[list[str]]:
+    """La matriz de confusión al umbral medio, que es el que usa la app, en aperturas y no solo en tasas.
+
+    FRR: aperturas del dueño a las que se pediría el PIN o más. FAR: aperturas de otros que pasarían sin PIN.
+    """
+    filas = [["Dueño", "Al dueño se le pediría el PIN", "El dueño entra directo",
+              "A otra persona se le pediría el PIN", "Otra persona entra sin PIN"]]
+    for e in elegidos:
+        p = e["prueba"] or {}
+        pin_dueno, directo = _partir(p.get("frr_medio"), p.get("n_dueno"))
+        pasa, frenado = _partir(p.get("far_medio"), p.get("n_otros"))
+        filas.append([e["codigo"], pin_dueno, directo, frenado, pasa])
+    return filas
+
+
 def texto_importancia(I: dict) -> str:
     """El párrafo del aporte de cada variable: lo que dicen las cifras, con sus límites."""
     b = {k: m for k, m, _ in I["bloques"]}
-    nombres = {"L": "las de lugar", "T": "las de tiempo y uso", "M": "las de movimiento"}
+    nombres = {"L": "las de lugar", "T": "las de tiempo y aplicación", "M": "las de movimiento"}
     orden = sorted(b, key=lambda k: -b[k])
     partes = [f"{nombres[k]}, {num(b[k], 3)}" for k in orden]
     texto = ("<b>Aporte de cada variable.</b> Se mide desordenando una variable, o un bloque entero, en la "
@@ -692,7 +729,15 @@ def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
         ], [0.14, 0.17, 0.15, 0.14, 0.40], "Cobertura: ventanas de 15 minutos cubiertas entre el inicio y el "
            "último día del corte.")
         if R["algoritmos"]:
-            doc.figura(g.calor_modelos(R["algoritmos"], list(pa.GRUPOS), pa.matriz_calor(R), figs),
+            etiquetas = [ETIQUETAS_GRUPO[x] for x in pa.GRUPOS]
+            doc.p("<b>Cómo leer el AUC-ROC.</b> Es la probabilidad de que, tomando al azar una apertura de otra "
+                  "persona y una del dueño, el modelo le dé más riesgo a la de la otra persona. 0,5 es el azar, 1 "
+                  "es una separación perfecta y la meta del plan es 0,75. <b>No es un porcentaje de aciertos</b>: un "
+                  "AUC de 0,94 no significa acertar el 94 % de las veces; cuántas veces se equivoca la app depende "
+                  "del umbral, y se muestra más abajo. En la figura siguiente, cada fila es un algoritmo y cada "
+                  "columna un grupo de variables; cuanto más oscura la celda, mejor separa al dueño de los demás. "
+                  "Leída por filas, dice cuánto mejora un mismo algoritmo al sumar el lugar y el movimiento.")
+            doc.figura(g.calor_modelos(R["algoritmos"], etiquetas, pa.matriz_calor(R), figs),
                        "AUC-ROC por algoritmo y grupo de variables",
                        f"Prueba con impostores cruzados; media de {quienes}. T: tiempo y aplicación; L: "
                        "lugar; M: movimiento. 0,5 es el azar y 1, una separación perfecta. Supervisados: bosque, "
@@ -700,9 +745,9 @@ def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
             mg, med = R["mejor_grupo"], R["media_grupo"]
             if mg.get("T") is not None and mg.get("LT") is not None:
                 doc.p(texto_h1(R["mejor"], mg, med))
-            doc.figura(g.h1_barras(list(pa.GRUPOS), [(f"{pa.ALGORITMOS.get(R['mejor'], R['mejor'])} (mejor)",
-                                                      [mg.get(x) for x in pa.GRUPOS]),
-                                                     ("Media de los algoritmos", [med[x] for x in pa.GRUPOS])],
+            doc.figura(g.h1_barras(etiquetas, [(f"{pa.ALGORITMOS.get(R['mejor'], R['mejor'])} (mejor)",
+                                                [mg.get(x) for x in pa.GRUPOS]),
+                                               ("Media de los algoritmos", [med[x] for x in pa.GRUPOS])],
                                    figs),
                        "Ablación de H1: AUC-ROC por grupo de variables",
                        f"Prueba con impostores cruzados; media de {quienes}.")
@@ -727,12 +772,25 @@ def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
                       "críticas). Impostor sin PIN: aperturas de otros que quedarían bajo el umbral medio. Los "
                       "umbrales son el percentil 92 y el 95 de las aperturas críticas del dueño en validación, o "
                       "el 95 y el 99 de todas si tiene menos de 50 críticas.")
+            doc.p("<b>Qué errores comete en la práctica.</b> La tabla siguiente es la matriz de confusión de cada "
+                  "dueño al umbral medio, que es el que usa la app para pedir el PIN, contada en aperturas de la "
+                  "prueba. Sus dos errores son las dos situaciones de la introducción: pedirle el PIN al dueño "
+                  "(por ejemplo, en un lugar nuevo) es una molestia que se resuelve con su PIN; dejar entrar sin "
+                  "PIN a otra persona que ya desbloqueó el celular es el error de seguridad. Bajar el umbral "
+                  "reduce el segundo a costa del primero, y el límite lo pone la activación: el dueño no puede "
+                  "pasar del 10 % de PIN en sus aperturas críticas.")
+            doc.tabla("Matriz de confusión al umbral de la app, en la prueba", filas_errores(R["elegidos"]),
+                      [0.10, 0.225, 0.225, 0.225, 0.225],
+                      "Todas las aperturas de la prueba, no solo las críticas. «Otra persona» son las aperturas de "
+                      "los demás participantes medidas contra los lugares del dueño (impostores cruzados).")
     if C is not None:
         doc.h2("Prueba de campo del launcher")
         lat = C["latencia"] or {}
-        doc.p(f"El launcher corre en las cuentas de prueba del proyecto de desarrollo, con el modelo de cada "
-              f"integrante entrenado con sus datos reales. Sus códigos son los de esas cuentas, no los de la "
-              f"recolección. Hubo {cuenta(C['total'], 'evaluación', 'evaluaciones')} de apps críticas. Con la "
+        doc.p(f"Los participantes aportaron los datos con la aplicación de recolección; el launcher lo probaron "
+              f"solo los integrantes del equipo. Corre en las cuentas de prueba del proyecto de desarrollo, con el "
+              f"modelo de cada integrante entrenado con sus datos reales. Sus códigos son los de esas cuentas, no "
+              f"los de la recolección. Aprender el patrón exige semanas de historial, pero aplicarlo a una "
+              f"apertura nueva es un cálculo local en el celular, sin red. Hubo {cuenta(C['total'], 'evaluación', 'evaluaciones')} de apps críticas. Con la "
               f"protección activa: {C['activas']}; en {C['pin_activas']} se pidió el PIN y en "
               f"{C['ocultas_activas']} se ocultaron las críticas. El dueño respondió «Fui yo» "
               f"{cuenta(C['fui_yo'], 'vez', 'veces')}"
@@ -1000,11 +1058,21 @@ def main() -> None:
           "desbloquear el celular y abrir sus aplicaciones bancarias, que están a la vista en la pantalla. "
           "El bloqueo de Android es binario: una vez desbloqueado, todo queda accesible (Mayrhofer et al., "
           "2024). No existe una segunda capa que considere dónde, cuándo y cómo se está usando el teléfono.")
-    doc.p("El objetivo del proyecto es desarrollar y evaluar un modelo predictivo que, a partir de la "
-          "correlación entre <b>ubicación, tiempo y aplicación</b>, estime si el uso actual corresponde al "
-          "patrón habitual del dueño, y que active protecciones graduales sobre las aplicaciones críticas "
-          "cuando el riesgo es alto. La aplicación móvil no es el producto: es el instrumento de recolección. "
-          "El modelo es el núcleo, y se ejecuta en el propio celular.")
+    doc.p("El celular ya autentica a quien lo desbloquea; ContextApp interviene <b>después</b>, cuando se "
+          "abre una aplicación crítica. El objetivo del proyecto es desarrollar y evaluar un modelo "
+          "predictivo que estime si el contexto de uso de una aplicación crítica (<b>ubicación, tiempo y "
+          "aplicación</b>) es consistente con el historial de su propietario y, según el riesgo estimado, "
+          "permita el acceso, pida un PIN adicional u oculte las aplicaciones críticas. La aplicación de "
+          "recolección no es el producto: es el instrumento con el que se construye el historial. El modelo "
+          "es el núcleo, y se ejecuta en el propio celular.")
+    doc.p("Dos situaciones muestran lo que hace el sistema. <b>Un tercero ya desbloqueó el celular</b> y abre "
+          "el correo del dueño: al tocar el ícono, el launcher calcula el puntaje con el modelo del dueño, "
+          "dentro del celular y sin consultar al servidor, y según el nivel abre la app, pide el PIN u oculta "
+          "todas las críticas. <b>El dueño va por primera vez a otro supermercado</b>: el lugar es nuevo, pero "
+          "la hora, la app y la forma de usar el celular siguen siendo las suyas, y el modelo pesa todas las "
+          "señales a la vez. Si aun así pide el PIN, el dueño lo ingresa y responde «Fui yo»; si las críticas "
+          "quedaron ocultas, el mismo PIN las muestra hasta que sale del launcher. Esas aperturas confirmadas "
+          "pasan a su historial y alimentan la recalibración de sus umbrales.")
     doc.h2("Preguntas e hipótesis")
     doc.p("La pregunta principal es si un modelo que correlaciona ubicación, tiempo y aplicación puede "
           "distinguir el uso del dueño del uso de otra persona con tasas de error aceptables. Se plantean "
@@ -1014,6 +1082,22 @@ def main() -> None:
           "durante 30 días encontraron que la ubicación era la señal que más ayudaba a identificar al dueño. "
           "<b>H2</b> (exploratoria): el error del modelo varía según la edad, el estado civil y el nivel de "
           "ingresos; con una muestra de alrededor de 20 personas se reporta solo de forma descriptiva.")
+    doc.tabla("Variables y métricas de estudios previos", [
+        ["Estudio", "Variables y datos", "Métrica y resultado"],
+        ["Fridman et al. (2017)", "Texto, apps, navegación web y ubicación GPS; 200 personas, ≥ 30 días",
+         "FAR y FRR: la ubicación fue la que más aportó; una coordenada dio FAR &lt; 0,1 y FRR &lt; 0,05"],
+        ["Mahbub y Chellappa (2016)", "Solo trazas de ubicación; 45 usuarios", "EER de 20,73 %"],
+        ["Kayacık et al. (2014)", "Sensores del celular; perfil por hora y lugar",
+         "Detecta anomalías de lugar, pero familia y amigos comparten los lugares del dueño"],
+        ["Khan et al. (2014)", "Seis esquemas de autenticación implícita; más de 300 personas",
+         "El esquema basado en ubicación fue el peor: los participantes vivían en la misma zona"],
+        ["Parate et al. (2013)", "Secuencia de apps, con y sin ubicación",
+         "Acierto de 80,85 % sin contexto y 81,10 % con ubicación: aporte marginal"],
+        ["Stragapede et al. (2022)", "Biometría de comportamiento en condiciones reales (competencia)",
+         "AUC de 0,58 a 0,66 en los mejores sistemas"],
+    ], [0.24, 0.38, 0.38], "La evidencia sobre la ubicación es mixta: por eso se mide con una ablación "
+       "(T, LT y LTM) y se reporta la diferencia de AUC aunque sea nula o negativa. Como en estos estudios, "
+       "ContextApp usa FAR, FRR, EER y AUC, y no la exactitud, para elegir el modelo.")
     doc.p("Se evalúan por separado dos escenarios de amenaza. En el escenario A, otra persona usa el "
           "celular en otro lugar u horario, y se espera una detección alta. En el escenario B, la coacción "
           "ocurre en la ruta y la hora habituales del dueño; solo la secuencia de uso puede delatarla, por "
@@ -1040,15 +1124,25 @@ def main() -> None:
           "Si se usara, un impostor se delataría solo por tener apps distintas, y el modelo aprendería a "
           "reconocer otro celular, no otra persona (Stragapede et al., 2022).")
     doc.p("Cada apertura de una app se describe con hasta 49 variables, agrupadas en tres conjuntos que se "
-          "suman uno sobre otro. <b>T</b> (tiempo y uso) es la base: cuándo se abre la app y cómo se viene "
-          "usando el celular en esa sesión. <b>LT</b> le agrega el <b>lugar</b>: si el dueño está donde suele "
+          "suman uno sobre otro. <b>T</b> (tiempo y aplicación) es la base: cuándo se abre la app, de qué "
+          "categoría es y cómo se viene usando el celular en esa sesión. <b>LT</b> le agrega el <b>lugar</b>: si el dueño está donde suele "
           "estar a esa hora. <b>LTM</b> le agrega el <b>movimiento</b>: si está quieto, a pie o en vehículo. "
           "Entrenar los mismos algoritmos con T, con LT y con LTM, y comparar su AUC, es la ablación con la que "
           "se prueba H1: si LT supera a T, la ubicación ayuda a reconocer al dueño. Las variables se calculan "
           "igual en Python, donde se entrena, y en Kotlin, en el celular; una prueba con 200 vectores fijos "
           "exige que coincidan con un error menor a 0,0001. Ninguna mira el futuro: agregar eventos "
           "posteriores a una apertura no cambia sus variables, y también hay una prueba que lo vigila.")
-    doc.tabla("Grupos de variables de la ablación de H1", GRUPOS_VARIABLES, [0.10, 0.32, 0.12, 0.46])
+    doc.p("<b>Dónde está la aplicación.</b> La aplicación está en los tres grupos, porque T ya la incluye: "
+          "de cada apertura se registra qué app se abrió y el modelo recibe su <b>categoría</b> (banca, "
+          "correo, redes sociales…), si es crítica, su posición en la sesión, los segundos desde el "
+          "desbloqueo, la categoría de la app anterior y cuánto duró. El nombre o el paquete de la app se "
+          "usan solo para clasificarla y para decidir cuáles se protegen, nunca como entrada del modelo. "
+          "<b>Tiempo</b> es el momento de la apertura (hora del día, día de la semana y si es laborable), no "
+          "la duración del uso. <b>Lugar</b> es dónde está el celular en ese momento, comparado con los lugares "
+          "habituales del dueño, y <b>movimiento</b> es si está quieto, a pie o en vehículo, y a qué "
+          "velocidad. La edad, el estado civil y los ingresos solo describen a los participantes (H2, "
+          "exploratoria) y no entran al modelo.")
+    doc.tabla("Grupos de variables de la ablación de H1", GRUPOS_VARIABLES, [0.18, 0.34, 0.11, 0.37])
     doc.tabla("Especificación de las variables del modelo", [
         ["Grupo", "Variable", "Tipo", "Descripción"],
         *[[grupo, nombre_variable(nombre), tipo, descripcion] for grupo, nombre, tipo, descripcion in VARIABLES],
@@ -1112,6 +1206,32 @@ def main() -> None:
                "normal; entre el 92 y el 95, se pide PIN; sobre el 95, se ocultan todas las apps críticas. Con "
                "menos de 50 críticas se usan el 95 y el 99 de todas sus aperturas. Así el PIN al dueño queda "
                "cerca del 8 % de sus críticas por diseño, bajo el 10 % que exige la activación.")
+
+    doc.h2("Cómo se personaliza y se actualiza el modelo")
+    doc.p("No hay un modelo común: <b>cada participante tiene el suyo</b>. Con sus propios días de "
+          "entrenamiento se obtienen sus lugares habituales y se entrenan los 7 algoritmos con los 3 grupos de "
+          "variables, usando como «otros» las aperturas de los demás participantes. Su validación elige uno de "
+          "esos 21 modelos y fija sus umbrales. El modelo elegido se exporta a ONNX junto con su perfil de "
+          "lugares y sus umbrales, y el registro de modelos comprueba la huella (sha256) de cada archivo antes "
+          "de marcarlo como vigente. El launcher de ese participante descarga solo su fila, porque cada "
+          "persona solo puede leer lo suyo, vuelve a comprobar la huella y desde entonces evalúa en el "
+          "celular. La tabla de modelos vigentes en la prueba de campo muestra la versión instalada en cada "
+          "cuenta.")
+    doc.tabla("Qué pasa cuando cambian los hábitos del dueño", [
+        ["Paso", "Lo que ya hace el prototipo", "Lo diseñado para la operación"],
+        ["Datos nuevos", "Cada apertura crítica envía su puntaje y su nivel; tras un PIN, el dueño confirma «Fui "
+         "yo»", "Lo mismo"],
+        ["Detectar el cambio", "Cada hora, en la PC, un juicio revisa los días ya cerrados: más del 10 % de PIN en "
+         "3 días con datos indica un cambio de hábitos", "Lo mismo, con un aviso al equipo"],
+        ["Ajustar", "Propone umbrales nuevos con los puntajes confirmados con «Fui yo» de los últimos 30 días "
+         "(al menos 100); una persona los revisa y los publica", "Publicación automática de los umbrales "
+         "propuestos"],
+        ["Reentrenar", "A mano, por lotes, en la PC del equipo, con los datos acumulados", "Periódico y por "
+         "participante, en el servidor"],
+        ["Llegar al celular", "El launcher consulta su fila vigente; si la versión cambió, la descarga, comprueba "
+         "su huella y la usa. Un modelo nuevo no devuelve al dueño a la sombra", "Lo mismo"],
+    ], [0.18, 0.47, 0.35], "El celular no aprende: solo evalúa. Todo el entrenamiento y el ajuste ocurren "
+       "en el servidor, donde se pueden revisar y probar antes de llegar a la persona.")
 
     doc.h2("Privacidad y aspectos éticos")
     doc.p("El estudio se rige por la Ley N.° 29733 de Protección de Datos Personales y su reglamento "
@@ -1685,11 +1805,23 @@ def main() -> None:
         "patterns. <i>Nature, 453</i>(7196), 779–782. https://doi.org/10.1038/nature06958",
         "Hu, G., He, Z., y Lee, R. B. (2021). <i>Smartphone impostor detection with behavioral data privacy and "
         "minimalist hardware support</i> [Preprint]. arXiv. https://arxiv.org/abs/2103.06453",
+        "Kayacık, H. G., Just, M., Baillie, L., Aspinall, D., y Micallef, N. (2014). <i>Data driven "
+        "authentication: On the effectiveness of user behaviour modelling with mobile device sensors</i> "
+        "[Ponencia]. Third Workshop on Mobile Security Technologies (MoST). https://arxiv.org/abs/1410.7743",
+        "Khan, H., Atwater, A., y Hengartner, U. (2014). A comparative evaluation of implicit authentication "
+        "schemes. En <i>Research in Attacks, Intrusions and Defenses</i> (Lecture Notes in Computer Science, "
+        "Vol. 8688, pp. 255–275). Springer. https://doi.org/10.1007/978-3-319-11379-1_13",
         "Ley N.° 29733. (2011). <i>Ley de Protección de Datos Personales</i>. Congreso de la República del Perú. "
         "https://www.gob.pe/institucion/congreso-de-la-republica/normas-legales/243470",
+        "Mahbub, U., y Chellappa, R. (2016). <i>PATH: Person authentication using trace histories</i> "
+        "[Preprint]. arXiv. https://arxiv.org/abs/1610.07935",
         "Mayrhofer, R., Vander Stoep, J., Brubaker, C., Hackborn, D., Bonné, B., Tuncay, G. S., Jover, R. P., y "
         "Specter, M. A. (2024). <i>The Android platform security model (2023)</i> [Preprint]. arXiv. "
         "https://arxiv.org/abs/1904.05572v3",
+        "Parate, A., Böhmer, M., Chu, D., Ganesan, D., y Marlin, B. M. (2013). Practical prediction and prefetch "
+        "for faster access to applications on mobile phones. En <i>Proceedings of the 2013 ACM International "
+        "Joint Conference on Pervasive and Ubiquitous Computing</i> (pp. 275–284). ACM. "
+        "https://doi.org/10.1145/2493432.2493490",
         "Pereira, F. M., y Sofia, R. C. (2022). An analysis of ML-based outlier detection from mobile phone "
         "trajectories. <i>Future Internet, 15</i>(1), 4. https://doi.org/10.3390/fi15010004",
         "Saeb, S., Zhang, M., Karr, C. J., Schueller, S. M., Corden, M. E., Kording, K. P., y Mohr, D. C. (2015). "

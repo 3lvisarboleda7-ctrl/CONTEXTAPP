@@ -4,6 +4,12 @@
 #
 #     bash infra/reporte/generar.sh
 #     bash infra/reporte/generar.sh --docente "Nombre del docente"
+#     bash infra/reporte/generar.sh --datos infra/reporte/salida/datos_2026-12-06_1000.json
+#
+# Con --datos (va primero) no extrae ni ejecuta el cuaderno: rehace solo el PDF con
+# esos datos ya extraídos, en ~40 s y sin la Fase 1. Sirve para revisar el texto
+# mientras se escribe; las cifras siguen siendo las de esa extracción, y el PDF
+# lleva su sello para no confundirlo con uno de datos nuevos.
 #
 # 1. extraer.py lee Supabase real y el Postgres de la PC, solo en lectura, y
 #    guarda AGREGADOS en salida/datos_<fecha>.json: conteos por participante
@@ -39,6 +45,22 @@ deps_cuaderno=(--with "matplotlib==3.11.2" --with "numpy==2.5.4" --with "pandas=
                --with "nbconvert==7.17.2" --with "ipykernel==7.4.0")
 
 export PYTHONIOENCODING=utf-8
+
+if [[ "${1:-}" == "--datos" ]]; then
+  [[ -f "${2:-}" ]] || { echo "falta el archivo de datos: ${2:-}" >&2; exit 2; }
+  datos="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+  shift 2
+  pdf="$salida/Reporte_ContextApp_$(basename "$datos" .json | sed 's/^datos_//')_texto_$sello.pdf"
+  cd "$aqui"
+  uv run --no-project -q --python 3.12 "${deps[@]}" python -X utf8 reporte.py "$datos" "$raiz" "$pdf" "$@"
+  echo "listo: $pdf  (solo el PDF, con los datos de $(basename "$datos"))"
+  exit 0
+fi
+# --datos en otro lugar extraería de las bases sin querer: se avisa antes de tocarlas.
+for arg in "$@"; do
+  [[ "$arg" == "--datos" ]] && { echo "--datos tiene que ir primero: generar.sh --datos <archivo> [--docente …]" >&2; exit 2; }
+done
+
 cd "$aqui"
 uv run --no-project -q --python 3.12 "${deps[@]}" python -X utf8 extraer.py "$raiz" "$datos"
 uv run --no-project -q --python 3.12 "${deps[@]}" python -X utf8 reporte.py \

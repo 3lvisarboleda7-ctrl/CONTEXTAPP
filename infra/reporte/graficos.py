@@ -123,8 +123,8 @@ LEYENDAS: dict[str, tuple[str, str]] = {
                         "Izquierda: todas las aperturas; derecha: solo las críticas. Cada barra suma 100 % de las de "
                         "ese participante."),
     "modelos_calor": ("Qué algoritmo y qué variables separan mejor al dueño de otra persona",
-                      "AUC-ROC en la prueba: 0,5 es el azar y 1, perfecto; más oscura, mejor. T: tiempo y uso; "
-                      "L: lugar; M: movimiento."),
+                      "AUC-ROC en la prueba: 0,5 es el azar y 1, perfecto; más oscura, mejor. T: tiempo y "
+                      "aplicación; L: lugar; M: movimiento."),
     "modelos_h1": ("Cuánto mejora la detección al sumar el lugar y el movimiento (H1)",
                    "AUC-ROC con cada grupo de variables: más alto, mejor; 0,5 es el azar."),
     "modelos_importancia": ("Cuánto aporta cada variable al modelo",
@@ -863,6 +863,14 @@ def calor_modelos(algoritmos: list[str], grupos: list[str], m: np.ndarray, carpe
     ax.tick_params(length=0)
     for lado in ax.spines.values():
         lado.set_visible(False)
+    # Los rótulos de arriba no pueden salir de la figura: ahí empieza la línea de cómo leerla
+    # (_rotular). Con 1 o 2 algoritmos la figura es baja y los rótulos de dos líneas
+    # («T\ntiempo y app») se montaban sobre ella (probador, 02/12): se bajan los ejes lo que sobresalgan.
+    fig.canvas.draw()
+    alto_fig = fig.bbox.height
+    arriba = max((t.get_window_extent().y1 for t in ax.get_xticklabels() if t.get_text()), default=0) / alto_fig
+    if arriba > 0.99:
+        fig.subplots_adjust(top=fig.subplotpars.top - (arriba - 0.99))
     return _guardar(fig, carpeta, "modelos_calor")
 
 
@@ -883,8 +891,10 @@ def h1_barras(grupos: list[str], series: list[tuple[str, list[float | None]]], c
     ax.set_ylim(0, 1.08)
     ax.set_ylabel("AUC-ROC")
     ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: _coma(v, 1)))
-    # Debajo del eje: arriba taparía las cifras de las barras altas.
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncols=max(1, len(series)))
+    # Debajo del eje: arriba taparía las cifras de las barras altas. Más abajo si los rótulos
+    # de los grupos ocupan dos líneas («T\ntiempo y app»): si no, la leyenda los tapa.
+    lineas = max((str(g).count("\n") + 1 for g in grupos), default=1)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12 - 0.1 * (lineas - 1)), ncols=max(1, len(series)))
     _grid_y(ax)
     return _guardar(fig, carpeta, "modelos_h1")
 

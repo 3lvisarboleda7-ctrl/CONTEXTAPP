@@ -244,3 +244,49 @@ def test_el_titulo_va_encima_de_la_linea_de_lectura(tmp_path):
     caja_titulo = titulo.get_window_extent()
     assert caja_titulo.y0 >= caja_leer.y1
     plt.close(fig)
+
+
+GRUPOS_DOS_LINEAS = ["T\ntiempo y app", "LT\n+ lugar", "LTM\n+ movimiento"]
+
+
+def _rotulada(monkeypatch, dibujar):
+    """La figura con su título y su línea de cómo leerla, dibujada y sin cerrar."""
+    monkeypatch.setattr(g, "_guardar", lambda fig, carpeta, nombre: (g._rotular(fig, *g.leyenda(nombre)), fig)[1])
+    fig = dibujar()
+    fig.canvas.draw()
+    return fig
+
+
+@pytest.mark.parametrize("n", [1, 2, 7])
+def test_los_rotulos_del_mapa_de_calor_no_tapan_como_leerlo(n, monkeypatch, tmp_path):
+    # Probador, 02/12: con 1 o 2 algoritmos, los rótulos de dos líneas se montaban sobre la
+    # línea de cómo leer la figura, que empieza en el borde superior de la figura.
+    algoritmos = ["bosque", "mlp", "regresion_logistica", "arbol", "isolation_forest", "knn", "autoencoder"][:n]
+    m = np.full((n, 3), 0.8)
+    fig = _rotulada(monkeypatch, lambda: g.calor_modelos(algoritmos, GRUPOS_DOS_LINEAS, m, tmp_path))
+    try:
+        como_leer = fig.texts[0].get_window_extent()
+        for rotulo in fig.axes[0].get_xticklabels():
+            assert rotulo.get_window_extent().y1 <= como_leer.y0 + 0.5, rotulo.get_text()
+    finally:
+        plt.close(fig)
+
+
+def test_la_leyenda_de_h1_queda_bajo_los_rotulos_de_dos_lineas(monkeypatch, tmp_path):
+    # Mutación: dejar la leyenda fija en −0,12 la monta sobre «tiempo y app».
+    serie = [("Bosque (mejor)", [0.7, 0.9, 0.9]), ("Media", [0.6, 0.8, 0.8])]
+    fig = _rotulada(monkeypatch, lambda: g.h1_barras(GRUPOS_DOS_LINEAS, serie, tmp_path))
+    try:
+        ax = fig.axes[0]
+        piso = min(r.get_window_extent().y0 for r in ax.get_xticklabels())
+        assert ax.get_legend().get_window_extent().y1 <= piso
+    finally:
+        plt.close(fig)
+
+
+def test_t_se_llama_igual_en_las_figuras_y_el_cuaderno():
+    # El profesor no encontraba la app en «T»: «tiempo y uso» no debe quedar en ningún rótulo.
+    import participantes as pa
+
+    for texto in (g.LEYENDAS["modelos_calor"][1], pa.BLOQUES["T"]):
+        assert "tiempo y uso" not in texto.lower() and "aplicación" in texto

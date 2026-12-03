@@ -888,7 +888,7 @@ ETIQUETAS_VARIABLE = {
     "log_distancia_lugar": "Distancia al lugar habitual", "frecuencia_franja_lugar": "Rutina: ese lugar a esa hora",
     "log_distancia_knn": "Distancia a su historial de ubicaciones", "velocidad_ms": "Velocidad",
 }
-BLOQUES = {"T": "Tiempo y uso (T)", "L": "Lugar (L)", "M": "Movimiento (M)"}
+BLOQUES = {"T": "Tiempo y aplicación (T)", "L": "Lugar (L)", "M": "Movimiento (M)"}
 # Los bloques que usa cada grupo de variables (ml/contextapp_ml/features.GRUPOS).
 BLOQUES_DEL_GRUPO = {"T": {"T"}, "LT": {"T", "L"}, "LTM": {"T", "L", "M"}}
 # Bajo esta caída, la variable «casi no aporta»: el mismo número que dice el texto del PDF.
