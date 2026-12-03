@@ -135,6 +135,30 @@ una evaluación agregada por sesión. El bootstrap de H1 se hace entre personas.
 Referencias de implementación: [permutación de scikit-learn](https://scikit-learn.org/stable/modules/permutation_importance.html)
 y [TreeExplainer de SHAP](https://shap.readthedocs.io/en/stable/generated/shap.TreeExplainer.html).
 
+## Comparación con la regla de solo ubicación
+
+Responde a «¿para qué un modelo?» (pedido del profesor, 01/12). Se corre después
+del pipeline, sobre su carpeta y el mismo corte:
+
+```powershell
+uv run --locked python -m contextapp_ml.regla_ubicacion --datos datos/corte_2026-12-06 --corrida datos/corridas/oficial_2026-12-06
+```
+
+La regla es «fuera de un lugar habitual del dueño → PIN», con la misma
+`en_lugar_habitual` del modelo (65 m de un lugar de su entrenamiento). Sin
+ubicación se mide de dos formas: `pin` (pide PIN) y `acepta` (deja pasar).
+Vuelve a entrenar el ganador de cada dueño con su semilla y se detiene si no
+reproduce `metricas.csv` (n, AUC, EER, FAR y FRR, a 1e-9) o si los escenarios
+no son los de la corrida. Exige que los datos tengan las huellas de
+`procedencia.json` y el árbol Git limpio, y no pisa una comparación anterior.
+
+Deja en `<corrida>/regla_ubicacion/` `por_dueno.csv` (por Pxx, escenario,
+aperturas `todas` o `criticas` y variante), `resumen.csv` (media y desviación
+entre dueños, y en cuántos gana el modelo) y `procedencia.json`. Además del AUC
+y de FAR/FRR de cada uno en su punto de operación, compara a igual FRR en los
+dos sentidos (`far_modelo_a_frr_regla` y `far_regla_a_frr_modelo`), interpolado
+sobre la curva ROC. Con menos de cinco dueños no hay intervalo: es descriptivo.
+
 ## M13: comparar antes de cambiar la actividad
 
 ```powershell
