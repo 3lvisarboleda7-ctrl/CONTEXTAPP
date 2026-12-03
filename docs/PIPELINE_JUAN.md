@@ -74,6 +74,28 @@ se quedan en la carpeta privada. Antes de presentar, revisar validez e
 incidencias y llevar el corte, el tamaño de la muestra y las métricas
 agregadas autorizadas por escenario. Identificar el corte como preliminar.
 
+## Comparación con la regla de solo ubicación
+
+Agregar `--comparar-ubicacion` al pipeline del corte verificado y usar una salida nueva.
+Ejemplo para repetir en la PC de Elvis el ensayo del 03/12 (desde `ml/`):
+
+```powershell
+uv run --locked python -m contextapp_ml.pipeline --datos datos/corte_2026-12-03 --salida datos/comparaciones/ensayo_2026-12-03_regla --corte 2026-12-03 --criterio todas --comparar-ubicacion
+```
+
+`comparacion_ubicacion.csv` guarda FAR y FRR por dueño y escenario. Ambos métodos usan
+las mismas aperturas y etiquetas de prueba. La regla solo deja pasar si confirma un lugar
+habitual del perfil de entrenamiento; si está fuera o falta GPS, pide PIN. Se informa el
+conteo sin GPS por separado. El modelo se mide con el umbral medio fijado en validación.
+
+FAR: fracción de impostores que pasan sin intervención. FRR: fracción de usos del dueño
+que la disparan. Menos FAR a costa de más FRR es un intercambio. ContextApp es un launcher
+para celulares Android y la app solo interviene en aperturas críticas; esta comparación
+del estudio usa todas las aperturas elegibles y no cambia el launcher. No se inventan
+escenarios A/B ausentes. La salida agregada se queda en `ml/datos/`.
+
+Para el corte oficial, sumar `--comparar-ubicacion` a `--analisis --shap` en la misma corrida.
+
 ## Corte oficial
 
 El corte oficial es el 06/12 (decidido el 02/12): la `0019` acepta hasta tres
