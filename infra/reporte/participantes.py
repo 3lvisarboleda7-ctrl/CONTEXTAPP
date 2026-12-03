@@ -104,7 +104,7 @@ ESQUEMA: dict[str, set[str]] = {
     "estado_hora": {"codigo", "dia", "estado", "hora", "n"},
     "aperturas_lugar": {"codigo", "dia", "es_critica", "estado", "n"},
     # La última corrida de control de ml/ (extraer.leer_modelos): solo métricas por Pxx.
-    "modelos_corrida": {"corte", "estado_muestra"},
+    "modelos_corrida": {"corte", "estado_muestra", "corrida"},
     "modelos_validez": {"codigo", "cobertura", "dias_con_datos", "motivo", "valido"},
     "modelos_seleccion": {"algoritmo", "auc_validacion", "calibracion", "codigo", "grupo"},
     "modelos_metricas": {"algoritmo", "auc_pr", "auc_roc", "calibracion", "codigo", "conjunto", "eer", "far_alto",
@@ -161,6 +161,7 @@ FORMATOS: dict[str, re.Pattern] = {k: re.compile(v) for k, v in {
     "estado": r"casa|trabajo|otro_lugar|parada|transito|sin_ubicacion",
     # Del modelo: la corrida de ml/ y la prueba de campo.
     "corte": _FECHA, "publicado": _FECHA, "estado_muestra": _ENUM, "motivo": r"[a-z0-9_;]{1,80}",
+    "corrida": r"control|ensayo|oficial",  # extraer.CORRIDAS
     "grupo": r"T|LT|LTM", "algoritmo": _ENUM, "conjunto": _ENUM, "calibracion": _ENUM,
     "modo": _ENUM, "nivel": _ENUM,
     # Nombre de una variable del modelo (features.nombres) o de un bloque (T, L, M).
@@ -168,6 +169,13 @@ FORMATOS: dict[str, re.Pattern] = {k: re.compile(v) for k, v in {
     # 2026-11-27-criticas-ltm-24bdf80 o ensayo-…: la fecha del corte, el grupo y 7 del commit.
     "version": r"(ensayo-)?\d{4}-\d{2}-\d{2}(-[a-z]+)?-(t|lt|ltm)-[0-9a-f]{7}",
 }.items()}
+# Cómo se nombra cada corrida de ml/ (extraer.CORRIDAS) en el PDF y en el cuaderno, que dicen lo mismo.
+TITULO_MODELO = {"control": "Resultados preliminares del modelo", "ensayo": "Resultados provisionales del modelo",
+                 "oficial": "Resultados del modelo"}
+NOMBRE_CORRIDA = {"control": "de la corrida de control", "ensayo": "del ensayo",
+                  "oficial": "de la corrida oficial"}
+# Columnas que solo pueden ser texto: un número o un booleano esquivaría FORMATOS (que mira el texto).
+TEXTO_OBLIGATORIO: dict[str, set[str]] = {"modelos_corrida": {"corte", "estado_muestra", "corrida"}}
 # Donde una columna significa otra cosa: en alertas, «codigo» es el tipo de alerta.
 FORMATOS_POR_TABLA: dict[tuple[str, str], re.Pattern] = {("alertas", "codigo"): re.compile(_ENUM)}
 
@@ -313,6 +321,8 @@ def revisar_privacidad(datos: dict) -> None:
                     raise ValueError(f"{ruta}: la columna «{k}» no está en ESQUEMA")
                 if v is not None and type(v) not in (str, int, float, bool):
                     raise ValueError(f"{ruta}: solo se permiten valores sueltos, no {type(v).__name__}")
+                if k in TEXTO_OBLIGATORIO.get(tabla, ()) and not isinstance(v, str):
+                    raise ValueError(f"{ruta}: tiene que ser texto (TEXTO_OBLIGATORIO)")
                 if tabla in SIN_NEGATIVOS and type(v) in (int, float) and not (math.isfinite(v) and v >= 0):
                     raise ValueError(f"{ruta}: en una tabla calculada con coordenadas, un número negativo o no "
                                      "finito puede ser una coordenada (SIN_NEGATIVOS)")
@@ -777,7 +787,7 @@ def _desviacion(v: list[float]) -> float | None:
 
 
 def resumen_modelos(D: dict) -> dict | None:
-    """Los resultados preliminares de la última corrida de control de ml/, o None si no hay.
+    """Los resultados de la última corrida de ml/ (control, ensayo u oficial), o None si no hay.
 
     Todo sobre la prueba con impostores cruzados (los simulacros A y B se reportan
     aparte, nunca promediados con ella). La media de cada celda es entre dueños
@@ -818,6 +828,8 @@ def resumen_modelos(D: dict) -> dict | None:
                for m in ("auc_roc", "auc_pr", "eer", "far_medio", "frr_medio", "far_alto", "frr_alto")}
     return {
         "corte": d(corrida[0]["corte"]), "estado": estado,
+        # Un datos.json anterior al 03/12 no la trae: entonces solo se leían controles.
+        "corrida": corrida[0].get("corrida", "control"),
         "validez": validez, "validos": validos, "duenos": sorted(duenos),
         "calor": calor, "algoritmos": algoritmos, "media_grupo": media_grupo, "mejor": mejor,
         "mejor_grupo": {g: calor.get((mejor, g)) for g in GRUPOS} if mejor else {},

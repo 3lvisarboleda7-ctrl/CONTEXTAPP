@@ -454,10 +454,16 @@ def _valor(texto: str | None):
     return int(n) if n.is_integer() and "." not in texto and "e" not in texto.lower() else n
 
 
-def leer_modelos(corridas: Path) -> dict[str, list]:
-    """La última corrida de control de ml/, solo con métricas por Pxx.
+# Las corridas de ml/ que pueden llegar al reporte, por el prefijo de su carpeta (PIPELINE_JUAN):
+# los controles, el ensayo del corte (03/12) y la oficial (06/12). Las de campo (campo_*) eligen
+# el modelo de la prueba de campo con otro criterio y no son resultados del estudio.
+CORRIDAS = ("control", "ensayo", "oficial")
 
-    Lee los CSV que deja contextapp_ml.pipeline en ml/datos/corridas/control_*,
+
+def leer_modelos(corridas: Path) -> dict[str, list]:
+    """La última corrida de ml/ (control, ensayo u oficial), solo con métricas por Pxx.
+
+    Lee los CSV que deja contextapp_ml.pipeline en ml/datos/corridas/<tipo>_*,
     fuera de git. Gana la que sigue la regla de validez del plan (`validez_plan`)
     sobre una exploratoria, aunque la exploratoria sea más nueva; entre las del
     mismo tipo, la de corte más reciente, y con el mismo corte, la última escrita.
@@ -465,7 +471,11 @@ def leer_modelos(corridas: Path) -> dict[str, list]:
     solo validación y prueba con impostores cruzados.
     """
     candidatas = []
-    for c in corridas.glob("control_*"):
+    # El prefijo se compara exacto: en Windows, glob("ensayo_*") encuentra también ENSAYO_x, y su
+    # «ENSAYO» lo rechazaría la lista blanca y detendría la extracción.
+    for c in (sorted(corridas.iterdir()) if corridas.is_dir() else []):
+        if c.name.split("_", 1)[0] not in CORRIDAS or "_" not in c.name:
+            continue
         if (c / "corrida.json").is_file() and (c / "metricas.csv").is_file():
             corrida = json.loads((c / "corrida.json").read_text(encoding="utf-8"))
             if not corrida.get("corte"):
@@ -476,7 +486,8 @@ def leer_modelos(corridas: Path) -> dict[str, list]:
         return {}
     *_, carpeta, corrida = max(candidatas, key=lambda x: x[:3])
     out: dict[str, list] = {"modelos_corrida": [{"corte": corrida["corte"],
-                                                 "estado_muestra": corrida.get("estado_muestra") or "desconocido"}]}
+                                                 "estado_muestra": corrida.get("estado_muestra") or "desconocido",
+                                                 "corrida": carpeta.name.split("_", 1)[0]}]}
     for tabla, (archivo, columnas) in CSV_MODELOS.items():
         ruta = carpeta / archivo
         if not ruta.is_file():

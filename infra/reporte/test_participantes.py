@@ -1619,7 +1619,8 @@ def test_leer_modelos_toma_el_corte_mas_reciente(tmp_path):
     _corrida(tmp_path / "control_a_corte_2026-12-01", "2026-12-01", "0.93")
     _corrida(tmp_path / "campo_2026-12-02", "2026-12-02", "0.2")  # no es de control
     datos = ex.leer_modelos(tmp_path)
-    assert datos["modelos_corrida"] == [{"corte": "2026-12-01", "estado_muestra": "validez_plan"}]
+    assert datos["modelos_corrida"] == [{"corte": "2026-12-01", "estado_muestra": "validez_plan",
+                                         "corrida": "control"}]
     assert [r["conjunto"] for r in datos["modelos_metricas"]] == ["validacion", "prueba_cruzados"]
     r = datos["modelos_metricas"][1]
     assert (r["auc_roc"], r["n_dueno"], r["calibracion"]) == (0.93, 2000, None)
@@ -1638,13 +1639,23 @@ def test_leer_modelos_prefiere_la_corrida_del_plan_a_una_exploratoria(tmp_path):
     _corrida(tmp_path / "control_corte_2026-11-27", "2026-11-27", "0.91")
     _corrida(tmp_path / "control_2026-12-03", "2026-11-30", "0.4", estado="exploratorio")
     assert ex.leer_modelos(tmp_path)["modelos_corrida"][0] == {"corte": "2026-11-27",
-                                                               "estado_muestra": "validez_plan"}
+                                                               "estado_muestra": "validez_plan",
+                                                               "corrida": "control"}
     solo = tmp_path / "solo"
     _corrida(solo / "control_x", "2026-11-30", estado="exploratorio")
     assert ex.leer_modelos(solo)["modelos_corrida"][0]["estado_muestra"] == "exploratorio"
     sin = tmp_path / "sin"
     _corrida(sin / "control_y", "2026-11-30", estado=None)
     assert ex.leer_modelos(sin)["modelos_corrida"][0]["estado_muestra"] == "desconocido"
+
+
+def test_la_corrida_del_plan_gana_a_una_de_estado_desconocido(tmp_path):
+    ex = extraer_sin_base()
+    _corrida(tmp_path / "control_a", "2026-11-27", "0.9")
+    _corrida(tmp_path / "oficial_b", "2026-12-06", "0.2", estado=None)
+    assert ex.leer_modelos(tmp_path)["modelos_corrida"][0] == {"corte": "2026-11-27",
+                                                               "estado_muestra": "validez_plan",
+                                                               "corrida": "control"}
 
 
 def test_con_el_mismo_corte_gana_la_ultima_escrita(tmp_path):
@@ -1654,6 +1665,103 @@ def test_con_el_mismo_corte_gana_la_ultima_escrita(tmp_path):
     os.utime(vieja / "metricas.csv", (2_000_000_000, 2_000_000_000))
     os.utime(nueva / "metricas.csv", (1_000_000_000, 1_000_000_000))
     assert ex.leer_modelos(tmp_path)["modelos_metricas"][1]["auc_roc"] == 0.1
+
+
+def test_el_ensayo_y_la_oficial_llegan_al_reporte_y_campo_no(tmp_path):
+    """Hasta el 03/12 solo se leían las control_*: la oficial del 06/12 habría quedado fuera."""
+    ex = extraer_sin_base()
+    _corrida(tmp_path / "control_2026-12-01_corte_2026-11-27", "2026-11-27", "0.1")
+    _corrida(tmp_path / "ensayo_2026-12-03_shap", "2026-12-03", "0.6")
+    datos = ex.leer_modelos(tmp_path)
+    assert datos["modelos_corrida"][0] == {"corte": "2026-12-03", "estado_muestra": "validez_plan",
+                                           "corrida": "ensayo"}
+    assert datos["modelos_metricas"][1]["auc_roc"] == 0.6
+    _corrida(tmp_path / "oficial_2026-12-06", "2026-12-06", "0.8")
+    _corrida(tmp_path / "campo_2026-12-07", "2026-12-07", "0.2")
+    _corrida(tmp_path / "diag_2026-12-08", "2026-12-08", "0.3")
+    datos = ex.leer_modelos(tmp_path)
+    assert datos["modelos_corrida"][0]["corrida"] == "oficial"
+    assert datos["modelos_metricas"][1]["auc_roc"] == 0.8
+    pa.anonimizar({"participantes": [], **datos})
+
+
+def test_el_tipo_de_corrida_tiene_forma_cerrada():
+    D = {"participantes": [], "modelos_corrida": [{"corte": "2026-12-06", "estado_muestra": "validez_plan",
+                                                    "corrida": "oficial"}]}
+    pa.anonimizar(D)
+    D["modelos_corrida"][0]["corrida"] = "otra_cosa"
+    with pytest.raises(ValueError, match="FORMATOS"):
+        pa.anonimizar(D)
+
+
+@pytest.mark.parametrize("valor, pasa", [("control", True), ("ensayo", True), ("oficial", True),
+                                         ("campo", False), ("ENSAYO", False), (None, False), (True, False),
+                                         (17, False), (12.345678, False)])
+def test_la_lista_blanca_de_la_corrida(valor, pasa):
+    D = {"participantes": [], "modelos_corrida": [{"corte": "2026-12-06", "estado_muestra": "validez_plan",
+                                                    "corrida": valor}]}
+    if pasa:
+        assert pa.anonimizar(D)["modelos_corrida"][0]["corrida"] == valor
+    else:
+        with pytest.raises(ValueError):
+            pa.anonimizar(D)
+
+
+@pytest.mark.parametrize("columna, valor", [("corte", 20261206), ("corte", True), ("corte", 2026.1206),
+                                           ("estado_muestra", 5), ("estado_muestra", True), ("corrida", 17)])
+def test_la_corrida_solo_lleva_texto_en_sus_tres_columnas(columna, valor):
+    fila = {"corte": "2026-12-06", "estado_muestra": "validez_plan", "corrida": "oficial"} | {columna: valor}
+    with pytest.raises(ValueError, match="TEXTO_OBLIGATORIO"):
+        pa.anonimizar({"participantes": [], "modelos_corrida": [fila]})
+
+
+def test_solo_cuenta_el_prefijo_exacto_de_la_carpeta(tmp_path):
+    """En Windows glob no distingue mayúsculas: ENSAYO_x coincidía con ensayo_* y detenía la extracción."""
+    ex = extraer_sin_base()
+    _corrida(tmp_path / "control_base", "2026-12-01", "0.7")
+    for nombre in ("ENSAYO_x", "controlx_x", "Oficial_y", "oficialx", "ensayo"):
+        _corrida(tmp_path / nombre, "2026-12-08", "0.1")
+    (tmp_path / "oficial_archivo").write_text("no es una carpeta", encoding="utf-8")
+    datos = ex.leer_modelos(tmp_path)
+    assert datos["modelos_corrida"][0] == {"corte": "2026-12-01", "estado_muestra": "validez_plan",
+                                           "corrida": "control"}
+    assert datos["modelos_metricas"][1]["auc_roc"] == 0.7
+    pa.anonimizar({"participantes": [], **datos})
+
+
+def test_el_corte_mas_nuevo_gana_aunque_se_haya_escrito_antes(tmp_path):
+    ex = extraer_sin_base()
+    oficial = _corrida(tmp_path / "oficial_a", "2026-12-06", "0.8")
+    control = _corrida(tmp_path / "control_b", "2026-11-27", "0.1")
+    os.utime(oficial / "metricas.csv", (1_000_000_000, 1_000_000_000))
+    os.utime(control / "metricas.csv", (2_000_000_000, 2_000_000_000))
+    datos = ex.leer_modelos(tmp_path)
+    assert datos["modelos_corrida"][0]["corrida"] == "oficial"
+    assert datos["modelos_metricas"][1]["auc_roc"] == 0.8
+
+
+def test_una_ruta_de_corridas_que_no_es_carpeta_no_trae_modelos(tmp_path):
+    ex = extraer_sin_base()
+    archivo = tmp_path / "corridas"
+    archivo.write_text("no es una carpeta", encoding="utf-8")
+    assert ex.leer_modelos(archivo) == {}
+    assert ex.leer_modelos(tmp_path / "no_existe") == {}
+
+
+def test_con_el_mismo_corte_entre_tipos_gana_la_ultima_escrita(tmp_path):
+    ex = extraer_sin_base()
+    control = _corrida(tmp_path / "control_a", "2026-12-06", "0.1")
+    oficial = _corrida(tmp_path / "oficial_a", "2026-12-06", "0.8")
+    for nueva, vieja, tipo in ((oficial, control, "oficial"), (control, oficial, "control")):
+        os.utime(nueva / "metricas.csv", (2_000_000_000, 2_000_000_000))
+        os.utime(vieja / "metricas.csv", (1_000_000_000, 1_000_000_000))
+        assert ex.leer_modelos(tmp_path)["modelos_corrida"][0]["corrida"] == tipo
+
+
+def test_un_datos_sin_tipo_de_corrida_es_de_control():
+    D = con_modelo({})
+    assert "corrida" not in D["modelos_corrida"][0]
+    assert pa.resumen_modelos(D)["corrida"] == "control"
 
 
 def test_una_corrida_sin_corte_no_se_elige(tmp_path):

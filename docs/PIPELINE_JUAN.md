@@ -85,6 +85,8 @@ uv run --locked --env-file ../infra/.env python -m contextapp_ml.congelar --cort
 uv run --locked --extra interpretabilidad python -m contextapp_ml.pipeline --datos datos/corte_2026-12-06 --salida datos/corridas/oficial_2026-12-06 --corte 2026-12-06 --analisis --shap
 ```
 
+La carpeta de salida tiene que empezar por `control_`, `ensayo_` u `oficial_`: es lo que lee el reporte (`infra/reporte/extraer.CORRIDAS`), y una con otro nombre no llega al PDF.
+
 Sin `--exploratorio`, comprueba las huellas del corte, su fecha y su grupo;
 aplica M3 (20 días y 70 % hasta el corte, #169), excluye retirados también como impostores y exige
 el árbol Git limpio. El resto de participantes se conserva como impostores.
