@@ -207,6 +207,38 @@ def con_modelo(D: dict) -> dict:
         for nivel, v, m in [("bloque", "T", 0.04), ("bloque", "L", 0.35), ("bloque", "M", 0.01),
                             ("variable", "log_distancia_knn", 0.12), ("variable", "hora_sin", 0.005),
                             ("variable", "cat_banca", 0.0), ("variable", "mov_quieto", 0.003)]]
+    # P01 midió 90 s en total; P02 no tuvo candidatos (no cuenta para la escala).
+    D["modelos_tiempos"] = [
+        {"codigo": "P01", "candidatos": 21, "filas_dueno": 2000, "filas_otros": 8000, "impostores": 1,
+         "segundos_preparar": 10.0,
+         "segundos_entrenar": 70.0, "segundos_analisis": 500.0, "segundos_prueba": 6.0, "segundos_exportar": 4.0,
+         "bytes_modelo": 250000},
+        {"codigo": "P02", "candidatos": 0, "filas_dueno": 0, "filas_otros": 0, "impostores": 0,
+         "segundos_preparar": 1.0,
+         "segundos_entrenar": 2.0, "segundos_analisis": 0.0, "segundos_prueba": 0.0, "segundos_exportar": 0.0,
+         "bytes_modelo": None}]
+    D["modelos_regla"] = [
+        {"conjunto": "prueba_cruzados", "aperturas": a, "variante": v, "participantes": 1,
+         "auc_modelo_mean": 0.90 if a == "todas" else 0.91, "frr_modelo_mean": 0.092, "far_modelo_mean": 0.396,
+         "auc_regla_mean": 0.805 if v == "pin" else 0.561, "frr_regla_mean": 0.455 if v == "pin" else 0.28,
+         "far_regla_mean": 0.037 if v == "pin" else 0.53, "far_regla_a_frr_modelo_mean": 0.66 if v == "pin" else 0.75,
+         "far_modelo_a_frr_regla_mean": 0.009}
+        for a in ("todas", "criticas") for v in ("pin", "acepta")]
+    D["modelos_regla_dueno"] = [
+        {"codigo": "P01", "conjunto": "prueba_cruzados", "aperturas": a, "variante": v, "auc_modelo": 0.9,
+         "auc_regla": 0.8 if a == "todas" else 0.95, "far_modelo": 0.4, "frr_modelo": 0.09, "far_regla": 0.04,
+         "frr_regla": 0.45, "sin_ubicacion_dueno": 0.15, "sin_ubicacion_otros": 0.5}
+        for a in ("todas", "criticas") for v in ("pin", "acepta")]
+    # Correlación entre variables (contextapp_ml.correlaciones): dos pares fuertes por los datos, tres por
+    # su cálculo y dos débiles; velocidad_ms no tiene ningún par (constante en todos los dueños).
+    D["modelos_correlacion"] = [
+        {"variable_a": a, "variable_b": b, "rho_media": r, "rho_desviacion": None, "rho_min": r, "rho_max": r,
+         "duenos": 1}
+        for a, b, r in [("hora_sin", "hora_cos", 0.25), ("dia_cos", "es_habil", -0.74),
+                        ("es_critica", "criticas_en_sesion", 0.71), ("cat_banca", "cat_redes", -0.12),
+                        ("tiene_ubicacion", "log_distancia_knn", -0.92),
+                        ("en_lugar_habitual", "frecuencia_franja_lugar", 0.81),
+                        ("log_distancia_lugar", "log_distancia_knn", 0.78)]]
     D["campo_dia"] = [
         {"codigo": "P05", "dia": "2026-11-27", "modo": "sombra", "nivel": "alto", "n": 5},
         {"codigo": "P05", "dia": "2026-11-27", "modo": "sombra", "nivel": "bajo", "n": 2},
@@ -1915,3 +1947,277 @@ if __name__ == "__main__" and len(sys.argv) in (3, 4) and sys.argv[1] == "escrib
     D = escenario(sys.argv[3] if len(sys.argv) == 4 else "normal")
     Path(sys.argv[2]).write_text(json.dumps(D, ensure_ascii=False), encoding="utf-8")
     print("ok", sys.argv[2])
+
+
+# ------------------------------------------------- la regla de solo ubicación y la escala (05/12)
+
+def test_resumen_regla_toma_la_prueba_cruzada_y_cuenta_donde_gana_el_modelo():
+    D = con_modelo({})
+    D["modelos_regla"].append({**D["modelos_regla"][0], "conjunto": "prueba_A", "auc_regla_mean": 0.1})
+    G = pa.resumen_regla(D)
+    assert set(G["filas"]) == {(a, v) for a in ("todas", "criticas") for v in ("pin", "acepta")}
+    assert G["filas"][("todas", "pin")]["auc_regla_mean"] == 0.805  # no la del simulacro A
+    # P01: el modelo (0,9) le gana a la regla en todas (0,8) y pierde en las críticas (0,95).
+    assert G["gana"] == {"todas": (1, 1), "criticas": (0, 1)}
+    assert G["participantes"] == {"todas": 1, "criticas": 1}
+
+
+def test_resumen_regla_un_empate_no_es_una_victoria_del_modelo():
+    D = con_modelo({})
+    for r in D["modelos_regla_dueno"]:
+        r["auc_regla"] = r["auc_modelo"]
+    assert pa.resumen_regla(D)["gana"] == {"todas": (0, 1), "criticas": (0, 1)}
+
+
+def test_resumen_regla_sin_gps_solo_con_todas_las_aperturas():
+    D = con_modelo({})
+    for r in D["modelos_regla_dueno"]:
+        if r["aperturas"] == "criticas":
+            r["sin_ubicacion_otros"], r["sin_ubicacion_dueno"] = 0.9, 0.7
+    assert pa.resumen_regla(D)["sin_gps"] == (pytest.approx(0.15), pytest.approx(0.5))
+
+
+def test_resumen_regla_cuenta_los_duenos_de_cada_media():
+    D = con_modelo({})
+    for r in D["modelos_regla"]:
+        r["participantes"] = 4 if r["aperturas"] == "todas" else 3
+    assert pa.resumen_regla(D)["participantes"] == {"todas": 4, "criticas": 3}
+    D["modelos_regla"] = [r for r in D["modelos_regla"] if r["aperturas"] == "criticas"]
+    assert pa.resumen_regla(D)["participantes"] == {"criticas": 3}
+
+
+def test_resumen_regla_cuenta_solo_la_variante_que_pide_pin():
+    D = con_modelo({})
+    for r in D["modelos_regla_dueno"]:
+        if r["variante"] == "acepta":
+            r["auc_regla"] = 0.1
+    assert pa.resumen_regla(D)["gana"] == {"todas": (1, 1), "criticas": (0, 1)}
+    D["modelos_regla_dueno"][0]["auc_regla"] = None
+    assert pa.resumen_regla(D)["gana"]["todas"] == (0, 0)
+
+
+def test_sin_regla_no_hay_resumen():
+    D = con_modelo({})
+    D["modelos_regla"] = []
+    assert pa.resumen_regla(D) is None and pa.resumen_regla({}) is None
+
+
+def test_resumen_escala_con_las_cuentas_a_mano():
+    D = con_modelo({})
+    E = pa.resumen_escala(D)
+    # Solo P01 (P02 no tuvo candidatos): 10 + 70 + 6 + 4 = 90 s, sin los 500 s de análisis.
+    assert (E["duenos"], E["segundos_dueno"], E["segundos_max"], E["segundos_entrenar"]) == (1, 90, 90, 70)
+    assert (E["filas"], E["filas_otros"], E["impostores"]) == (10000, 8000, (1, 1))
+    assert E["horas_fija"] == pytest.approx(1000 * 90 / 3600)
+    # Con 2 participantes en el corte, P01 tiene 1 de impostor; con 1000, 999: 2000 + 8000 × 999 filas.
+    assert E["segundos_todos"] == pytest.approx(90 * (2000 + 8000 * 999) / 10000)
+    assert E["horas_todos"] == pytest.approx(1000 * E["segundos_todos"] / 3600)
+    assert (E["bytes_modelo"], E["bytes_total"]) == (250000, 250000 * 1000)
+
+
+def test_resumen_escala_promedia_entre_duenos_y_toma_el_maximo():
+    D = con_modelo({})
+    D["modelos_tiempos"].append({**D["modelos_tiempos"][0], "codigo": "P03", "segundos_entrenar": 170.0,
+                                 "bytes_modelo": 350000})
+    E = pa.resumen_escala(D)
+    assert (E["duenos"], E["segundos_dueno"], E["segundos_max"]) == (2, 140, 190)
+    assert E["bytes_modelo"] == 300000
+
+
+def test_resumen_escala_toma_la_mediana_del_peso():
+    D = con_modelo({})
+    D["modelos_tiempos"] = [{**D["modelos_tiempos"][0], "codigo": c, "bytes_modelo": b}
+                            for c, b in (("P01", 100000), ("P03", 200000), ("P05", 900000))]
+    E = pa.resumen_escala(D)
+    assert (E["bytes_modelo"], E["bytes_total"]) == (200000, 200000 * 1000)
+
+
+def test_resumen_escala_usa_los_impostores_de_cada_dueno_y_no_solo_el_grupo():
+    """F2 del probador: la corrida oficial lista solo el grupo en validez.csv, pero los impostores son todos."""
+    D = con_modelo({})
+    D["modelos_tiempos"][0]["impostores"] = 10  # 8000 filas de 10 participantes; con 1000, de 999
+    E = pa.resumen_escala(D)
+    assert E["segundos_todos"] == pytest.approx(90 * (2000 + 8000 * 999 / 10) / 10000)
+    assert E["impostores"] == (10, 10)
+    D["modelos_tiempos"].append({**D["modelos_tiempos"][0], "codigo": "P03", "impostores": 7})
+    assert pa.resumen_escala(D)["impostores"] == (7, 10)
+
+
+def test_resumen_escala_sin_impostores_no_proyecta_todos():
+    D = con_modelo({})
+    D["modelos_tiempos"][0]["impostores"] = 0
+    E = pa.resumen_escala(D)
+    assert E["segundos_todos"] is None and E["horas_todos"] is None and E["horas_fija"] == 25
+    # Si a un dueño le faltan, tampoco: la media sería de otros dueños.
+    D["modelos_tiempos"].append({**D["modelos_tiempos"][0], "codigo": "P03", "impostores": 5})
+    assert pa.resumen_escala(D)["segundos_todos"] is None
+
+
+def test_resumen_escala_sin_tiempos_o_sin_pesos():
+    D = con_modelo({})
+    D["modelos_tiempos"][0]["bytes_modelo"] = None
+    E = pa.resumen_escala(D)
+    assert E["bytes_modelo"] is None and E["bytes_total"] is None
+    D["modelos_tiempos"] = [D["modelos_tiempos"][1]]  # solo uno sin candidatos
+    assert pa.resumen_escala(D) is None and pa.resumen_escala({}) is None
+
+
+def _tiempos_y_regla(carpeta: Path, variante: str = "pin") -> None:
+    (carpeta / "tiempos.csv").write_text(
+        "codigo,candidatos,filas_dueno,filas_otros,impostores,segundos_preparar,segundos_entrenar,segundos_analisis,"
+        "segundos_prueba,segundos_exportar,bytes_modelo\n"
+        "P01,21,2000,8000,10,10.5,70.25,500.0,6.0,4.0,250000\n", encoding="utf-8")
+    (carpeta / "regla_ubicacion").mkdir()
+    (carpeta / "regla_ubicacion" / "resumen.csv").write_text(
+        "conjunto,aperturas,variante,auc_modelo_mean,auc_modelo_std,auc_regla_mean,far_modelo_mean,frr_modelo_mean,"
+        "far_regla_mean,frr_regla_mean,far_modelo_a_frr_regla_mean,far_regla_a_frr_modelo_mean,participantes,"
+        "modelo_a\n"
+        f"prueba_cruzados,todas,{variante},0.9,0.08,0.805,0.396,0.092,0.037,0.455,0.009,0.66,4,0.5\n"
+        f"prueba_A,todas,{variante},0.7,0.08,0.6,0.3,0.092,0.1,0.455,0.009,0.5,2,0.5\n",
+        encoding="utf-8")
+    (carpeta / "regla_ubicacion" / "por_dueno.csv").write_text(
+        "codigo,grupo,algoritmo,conjunto,aperturas,variante,n_dueno,n_otros,sin_ubicacion_dueno,"
+        "sin_ubicacion_otros,auc_modelo,eer_modelo,far_modelo,frr_modelo,auc_regla,eer_regla,far_regla,frr_regla,"
+        "far_modelo_a_frr_regla,far_regla_a_frr_modelo\n"
+        f"P01,LTM,bosque,prueba_cruzados,todas,{variante},3027,19204,0.15,0.49,0.95,0.12,0.1,0.13,0.86,0.18,0.07,"
+        "0.21,0.01,0.32\n"
+        f"P01,LTM,bosque,prueba_A,todas,{variante},3027,40,0.15,0.2,0.7,0.3,0.2,0.13,0.6,0.4,0.1,0.21,0.01,0.32\n",
+        encoding="utf-8")
+
+
+def test_leer_modelos_trae_los_tiempos_y_la_regla_de_la_misma_corrida(tmp_path):
+    ex = extraer_sin_base()
+    vieja = _corrida(tmp_path / "ensayo_2026-12-03_shap", "2026-12-03", "0.6")
+    _tiempos_y_regla(vieja)
+    datos = ex.leer_modelos(tmp_path)
+    assert datos["modelos_tiempos"] == [{"codigo": "P01", "candidatos": 21, "filas_dueno": 2000, "filas_otros": 8000,
+                                         "impostores": 10, "segundos_preparar": 10.5, "segundos_entrenar": 70.25,
+                                         "segundos_analisis": 500.0, "segundos_prueba": 6.0,
+                                         "segundos_exportar": 4.0, "bytes_modelo": 250000}]
+    # F1 del probador: con simulacros la regla deja filas prueba_A, que no van al reporte.
+    assert [r["conjunto"] for r in datos["modelos_regla"] + datos["modelos_regla_dueno"]] == ["prueba_cruzados"] * 2
+    r = datos["modelos_regla"][0]
+    assert set(r) == pa.ESQUEMA["modelos_regla"]  # sin las desviaciones ni modelo_a
+    assert (r["aperturas"], r["variante"], r["far_regla_a_frr_modelo_mean"], r["participantes"]) == (
+        "todas", "pin", 0.66, 4)
+    d = datos["modelos_regla_dueno"][0]
+    assert set(d) == pa.ESQUEMA["modelos_regla_dueno"]  # sin el grupo, las filas ni los EER
+    assert (d["codigo"], d["auc_modelo"], d["auc_regla"]) == ("P01", 0.95, 0.86)
+    pa.anonimizar({"participantes": [], **datos})
+    # Una corrida más nueva sin tiempos ni regla no hereda los de la anterior.
+    _corrida(tmp_path / "oficial_2026-12-06", "2026-12-06", "0.8")
+    datos = ex.leer_modelos(tmp_path)
+    assert datos["modelos_tiempos"] == datos["modelos_regla"] == datos["modelos_regla_dueno"] == []
+
+
+@pytest.mark.parametrize("tabla, columna, valor", [
+    ("modelos_regla", "variante", "otra"), ("modelos_regla", "aperturas", "algunas"),
+    ("modelos_regla_dueno", "variante", "PIN"), ("modelos_regla_dueno", "codigo", "3f580c43-58ce-4dbc-8e66"),
+    ("modelos_tiempos", "codigo", "Juan Pérez")])
+def test_la_regla_y_los_tiempos_tienen_forma_cerrada(tabla, columna, valor):
+    pa.anonimizar(con_modelo({"participantes": []}))
+    D = con_modelo({"participantes": []})
+    D[tabla][0][columna] = valor
+    with pytest.raises(ValueError):
+        pa.anonimizar(D)
+
+
+# --- Correlación entre las variables (contextapp_ml.correlaciones) ---
+
+
+def test_resumen_correlacion_arma_la_matriz_simetrica_de_las_variables_con_nombre():
+    K = pa.resumen_correlacion(con_modelo({"participantes": []}))
+    vs, m = K["variables"], K["matriz"]
+    assert vs == pa.VARIABLES_CON_NOMBRE and len(vs) == 17 and len(m) == 17
+    i, j = vs.index("log_distancia_lugar"), vs.index("log_distancia_knn")
+    assert m[i][j] == m[j][i] == 0.78
+    assert all(m[k][k] is None for k in range(17))  # la diagonal no se dibuja
+    v = vs.index("velocidad_ms")
+    assert all(x is None for x in m[v])  # sin pares: constante para todos
+    # Las categorías binarias no entran en la matriz, aunque cuentan en los pares.
+    assert "cat_banca" not in vs and K["pares"] == 7 and K["duenos"] == 1
+    assert K["etiquetas"][vs.index("hora_sin")] == "Hora del día (seno)"
+
+
+def test_resumen_correlacion_ordena_los_pares_fuertes_y_dice_por_que_van_juntos():
+    K = pa.resumen_correlacion(con_modelo({"participantes": []}))
+    assert [(f["a"], f["b"]) for f in K["fuertes"]] == [
+        ("tiene_ubicacion", "log_distancia_knn"), ("en_lugar_habitual", "frecuencia_franja_lugar"),
+        ("log_distancia_lugar", "log_distancia_knn"), ("dia_cos", "es_habil"), ("es_critica", "criticas_en_sesion")]
+    razon = {(f["a"], f["b"]): f["construccion"] for f in K["fuertes"]}
+    assert razon[("log_distancia_lugar", "log_distancia_knn")] is None
+    assert razon[("dia_cos", "es_habil")] is None
+    assert razon[("tiene_ubicacion", "log_distancia_knn")] == pa._SIN_GPS
+    assert razon[("es_critica", "criticas_en_sesion")] == "el conteo incluye la apertura actual"
+    f = K["fuertes"][3]
+    assert (f["rho"], f["minimo"], f["maximo"], f["etiqueta_b"]) == (-0.74, -0.74, -0.74, "Día hábil")
+
+
+@pytest.mark.parametrize("rho, fuerte", [(0.7, True), (-0.7, True), (0.6999, False), (-0.6999, False)])
+def test_resumen_correlacion_el_umbral_de_fuerte_es_0_7_incluido(rho, fuerte):
+    D = {"modelos_correlacion": [{"variable_a": "hora_sin", "variable_b": "hora_cos", "rho_media": rho,
+                                  "rho_desviacion": None, "rho_min": rho, "rho_max": rho, "duenos": 2}]}
+    assert bool(pa.resumen_correlacion(D)["fuertes"]) is fuerte
+
+
+def test_resumen_correlacion_descarta_los_pares_sin_valor():
+    fila = {"variable_a": "hora_sin", "variable_b": "hora_cos", "rho_desviacion": None, "rho_min": None,
+            "rho_max": None, "duenos": 0}
+    assert pa.resumen_correlacion({}) is None
+    assert pa.resumen_correlacion({"modelos_correlacion": []}) is None
+    assert pa.resumen_correlacion({"modelos_correlacion": [{**fila, "rho_media": None}]}) is None
+    assert pa.resumen_correlacion({"modelos_correlacion": [{**fila, "rho_media": float("nan")}]}) is None
+    K = pa.resumen_correlacion({"modelos_correlacion": [{**fila, "rho_media": float("nan")},
+                                                        {**fila, "variable_b": "dia_sin", "rho_media": 0.1,
+                                                         "duenos": 3}]})
+    assert K["pares"] == 1 and K["duenos"] == 3
+    assert K["matriz"][0][1] is None and K["matriz"][0][2] == 0.1
+
+
+@pytest.mark.parametrize("a, b, razon", [
+    ("cat_banca", "cat_redes", "categorías excluyentes de una misma variable"),
+    ("ant_ninguna", "ant_banca", "categorías excluyentes de una misma variable"),
+    ("mov_quieto", "mov_a_pie", "categorías excluyentes de una misma variable"),
+    ("criticas_en_sesion", "es_critica", "el conteo incluye la apertura actual"),  # en cualquier orden
+    ("log_distancia_lugar", "tiene_ubicacion", "sin GPS, la otra toma un valor fijo"),
+    ("ant_ninguna", "posicion_en_sesion", "la primera app de la sesión no tiene anterior"),
+    ("cat_banca", "ant_banca", None),  # la categoría actual y la anterior son dos variables distintas
+    ("mov_quieto", "velocidad_ms", None),  # la velocidad no es una categoría de movimiento
+    ("hora_sin", "hora_cos", None), ("log_distancia_lugar", "log_distancia_knn", None),
+])
+def test_por_construccion(a, b, razon):
+    assert pa.por_construccion(a, b) == razon
+
+
+def test_leer_modelos_trae_la_correlacion_de_la_misma_corrida(tmp_path):
+    ex = extraer_sin_base()
+    vieja = _corrida(tmp_path / "ensayo_2026-12-03_shap", "2026-12-03", "0.6")
+    (vieja / "correlaciones").mkdir()
+    (vieja / "correlaciones" / "por_par.csv").write_text(
+        "variable_a,variable_b,rho_media,rho_desviacion,rho_min,rho_max,duenos\n"
+        "hora_sin,hora_cos,0.25,0.1,0.1,0.4,4\n"
+        "tiene_ubicacion,log_distancia_knn,-0.92,,-0.92,-0.92,1\n", encoding="utf-8")
+    datos = ex.leer_modelos(tmp_path)
+    assert datos["modelos_correlacion"] == [
+        {"variable_a": "hora_sin", "variable_b": "hora_cos", "rho_media": 0.25, "rho_desviacion": 0.1,
+         "rho_min": 0.1, "rho_max": 0.4, "duenos": 4},
+        {"variable_a": "tiene_ubicacion", "variable_b": "log_distancia_knn", "rho_media": -0.92,
+         "rho_desviacion": None, "rho_min": -0.92, "rho_max": -0.92, "duenos": 1}]
+    pa.anonimizar({"participantes": [], **datos})
+    # Una corrida más nueva sin correlación no hereda la de la anterior.
+    _corrida(tmp_path / "oficial_2026-12-06", "2026-12-06", "0.8")
+    assert ex.leer_modelos(tmp_path)["modelos_correlacion"] == []
+
+
+@pytest.mark.parametrize("columna", ["variable_a", "variable_b"])
+@pytest.mark.parametrize("valor, pasa", [("cat_banca", True), ("log_distancia_knn", True), ("T", False),
+                                         ("P01", False), ("Juan Perez", False), ("com.bcp.app", False),
+                                         ("3f580c43-58ce-4dbc-8e66-1c2d3e4f5a6b", False)])
+def test_la_correlacion_tiene_forma_cerrada(columna, valor, pasa):
+    D = con_modelo({"participantes": []})
+    D["modelos_correlacion"][0][columna] = valor
+    if pasa:
+        pa.anonimizar(D)
+    else:
+        with pytest.raises(ValueError):
+            pa.anonimizar(D)

@@ -13,6 +13,7 @@ import argparse
 import collections
 import datetime as dt
 import json
+import math
 import re
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -146,6 +147,21 @@ def pct(x: float, dec: int = 0) -> str:
 
 def num(x: float, dec: int = 1) -> str:
     return f"{x:.{dec}f}".replace(".", ",")
+
+
+def duracion(segundos: float) -> str:
+    """Segundos, minutos, horas o días, con la unidad que deja la cifra más legible.
+
+    Decide con la cifra ya redondeada: 119,96 s se escribe «2,0 min», no «120 s».
+    """
+    if segundos is None or not math.isfinite(segundos):
+        return "—"
+    for tope, divisor, unidad in ((120, 1, "s"), (120, 60, "min"), (48, 3600, "h"), (math.inf, 86400, "días")):
+        v = segundos / divisor
+        dec = 0 if round(v, 1) >= 10 else 1
+        if round(v, dec) < tope:
+            return f"{num(v, dec)} {unidad}"
+    raise AssertionError("inalcanzable")
 
 
 def lista(xs) -> str:
@@ -543,6 +559,107 @@ METRICAS = [
 ]
 
 
+# Criterio de selección de las variables (Juan, 03/12, #224; ml/README → Decisiones de las
+# variables): qué se descartó o se ajustó al prepararlas, y por qué. Pedido del profesor, 01/12.
+CRITERIO_VARIABLES = [
+    ["Decisión", "Por qué"],
+    ["No se usa el nombre ni el paquete de la app, ni su <i>hash</i>; solo su categoría",
+     "Un impostor se delataría por tener apps distintas: el modelo reconocería otro celular, no otra persona "
+     "(Stragapede et al., 2022)"],
+    ["No se usa la duración de la apertura que se evalúa; se usa la de la app anterior",
+     "El launcher decide al abrir la app, cuando esa duración todavía no existe. Ninguna variable mira el futuro"],
+    ["Las coordenadas no entran: se usan distancias a los lugares habituales del dueño",
+     "Los lugares salen solo de sus días de entrenamiento; el impostor se mide contra los lugares del dueño"],
+    ["Sin un GPS de los 15 minutos previos, la ubicación queda ausente y las distancias en su tope",
+     "Android espacia las muestras (M15); usar una muestra posterior sería mirar el futuro"],
+    ["Sin un estado de movimiento vigente, el movimiento queda «desconocido»",
+     "Pasa en buena parte de las aperturas (M13). Cambiarlo obliga a cambiar el cálculo del celular y su "
+     "paridad; en el ensayo apenas movió el AUC del modelo elegido, así que va como mejora futura"],
+    ["Se conserva la categoría de la app anterior",
+     "Podría filtrar una señal de apps que el dueño no usa (M6), pero el uso ajeno medido es de 1,6 % como máximo"],
+    ["Se entrena con todas las aperturas y los umbrales se fijan con las críticas",
+     "Las críticas son pocas para entrenar, y son las únicas que evalúa el launcher (M14)"],
+    ["La edad, el estado civil y los ingresos no entran al modelo",
+     "Solo describen a la muestra (H2, exploratoria)"],
+    ["Qué bloques usar (T, LT o LTM) lo decide la validación de cada dueño",
+     "La prueba nunca se usa para elegir; la ablación de H1 compara los tres"],
+]
+
+# Modelo de datos (pedido del 05/12): las tablas de datos de las dos bases, como el diagrama
+# docs/arquitectura/modelo_datos.puml. test_reporte comprueba que cada una existe en
+# supabase/migrations o en los create table de backend/, para que no queden desactualizadas.
+TABLAS_DATOS = [
+    ("Supabase", "participantes", "id (de Auth)", "Un participante por cuenta: código P01…, inicio de la "
+     "recolección y retiro", "Todo el sistema; ml/ lee el código y el inicio"),
+    ("", "consentimientos", "id", "Cada consentimiento otorgado o revocado, con la versión del texto",
+     "Supabase: sin consentimiento no acepta el evento"),
+    ("", "perfil_participante", "participante_id", "Rango de edad, ocupación, estado civil e ingresos",
+     "Describir la muestra (H2)"),
+    ("", "catalogo_apps", "paquete", "Categoría de cada app y si es crítica", "El celular, al clasificar cada "
+     "apertura"),
+    ("", "apps_criticas_participante", "participante_id, paquete", "Apps que el participante marca como "
+     "críticas, además del catálogo", "El launcher"),
+    ("", "eventos_entrada", "id del evento", "Bandeja de salida (<i>outbox</i>): el evento completo hasta "
+     "que la PC tiene su copia", "El relay, que lo publica en RabbitMQ"),
+    ("", "ubicaciones", "id", "Coordenadas a 4 decimales, hora y precisión", "ml/ (lugares habituales) y el "
+     "servicio de paradas"),
+    ("", "simulacros", "id", "Los periodos de simulacro A o B de cada participante", "ml/ (conjuntos de prueba A "
+     "y B)"),
+    ("", "modelos", "id", "Cada versión del modelo: ONNX, perfil, umbrales y si es la vigente", "El celular, "
+     "que descarga la vigente"),
+    ("", "eventos_riesgo", "id", "Cada decisión del launcher y la respuesta «Fui yo»", "Adaptación y la prueba "
+     "de campo"),
+    ("PC", "ingesta.eventos", "id del evento", "La copia de cada evento tal como llegó, para poder "
+     "reprocesarlo", "Ingesta; autoriza a borrarlo del outbox"),
+    ("", "ingesta.usos", "id", "Cada apertura de app: sesión, categoría, si es crítica y su contexto",
+     "ml/: cada apertura es una fila del modelo"),
+    ("", "ingesta.sesiones", "participante_id, sesion_id", "Cada sesión, del desbloqueo al bloqueo",
+     "ml/ (variables de la sesión)"),
+    ("", "ingesta.movimiento", "id", "Cada cambio de actividad (quieto, a pie, en vehículo) y la velocidad",
+     "ml/ (bloque M)"),
+    ("", "ingesta.celular", "id", "Batería, carga y tipo de red cada 15 minutos", "Calidad de la captura"),
+    ("", "paradas.puntos", "evento_id", "Copia de las ubicaciones válidas, sin simulacros ni pruebas",
+     "Servicio de paradas"),
+    ("", "paradas.paradas", "participante_id, inicio", "Las paradas de cada día", "Reporte: desde dónde se "
+     "abren las apps"),
+    ("", "paradas.lugares", "participante_id, lugar_id", "Los lugares habituales: casa, trabajo u otro",
+     "Reporte"),
+    ("", "calidad.cobertura_diaria", "participante, dia", "Ventanas de 15 minutos con datos, por día",
+     "Regla de validez de ml/ y alertas"),
+    ("", "adaptacion.evaluaciones", "evento_riesgo_id", "Cada evaluación de riesgo, con PIN o sin él",
+     "Recalibración de los umbrales"),
+    ("", "adaptacion.juicios", "participante, dia", "El juicio diario: tasa de PIN, cambio de hábitos y "
+     "umbrales propuestos", "Adaptación"),
+]
+# Las de control, que no guardan datos del estudio: se nombran en la nota de la tabla.
+TABLAS_CONTROL = ["tipos_evento", "campos_con_consentimiento", "app_config", "apk_publicadas",
+                  "calidad.alertas_enviadas", "calidad.ventanas_vistas", "adaptacion.respuestas_pendientes"]
+
+
+def seccion_modelo_datos(doc, diagrama: Path) -> None:
+    """Dónde vive cada dato: el diagrama relacional y una tabla por base (Método, tras la arquitectura)."""
+    doc.h2("Modelo de datos")
+    doc.p("Los datos viven en dos bases. <b>Supabase</b> es la fuente de verdad: identidad, consentimientos, "
+          "ubicaciones, simulacros, modelos y la bandeja de salida de los eventos. <b>El PostgreSQL de la PC del "
+          "equipo</b> guarda el histórico de uso, que es el grueso del dataset, y lo que calculan los servicios: "
+          "paradas, cobertura y adaptación. Todo se une por el identificador del participante, un UUID sin datos "
+          "personales; su código (P01…) solo vive en Supabase. Entre las dos bases no puede haber claves "
+          "foráneas, así que esas relaciones son lógicas: la misma clave, que los servicios respetan al copiar. "
+          "Ninguna tabla guarda el IMEI, y el paquete de la app, aunque se guarda, no entra al modelo.")
+    doc.figura(diagrama, "Modelo relacional de los datos de ContextApp",
+               "Línea continua: clave foránea declarada; punteada: relación lógica, sin clave foránea. Las patas "
+               "indican la cardinalidad (una raya, uno; la pata, muchos; el círculo, opcional). Solo las "
+               "tablas de datos; la fuente es docs/arquitectura/modelo_datos.puml.", alto_max=16 * cm)
+    filas = [["Base", "Tabla", "Clave primaria", "Qué guarda", "Quién la usa"]]
+    filas += [[base, nombre_variable(tabla, 16), clave, guarda, usa] for base, tabla, clave, guarda, usa in TABLAS_DATOS]
+    doc.tabla("Las tablas de datos: qué guarda cada una y quién la usa", filas, [0.10, 0.22, 0.17, 0.29, 0.22],
+              "En Supabase, esquema public. En la PC, un esquema por servicio. Hay además tablas de control, "
+              "sin datos del estudio: " + ", ".join(TABLAS_CONTROL) + " y una eventos_procesados por servicio, "
+              "para no procesar dos veces un mensaje de RabbitMQ. Las tablas usos, sesiones y movimiento de "
+              "Supabase siguen creadas, pero desde el plan 2.2 ningún servicio escribe en ellas: el histórico va "
+              "a la PC.")
+
+
 def nombre_variable(nombre: str, ancho: int = 22) -> str:
     """El nombre para una celda: «<» y «>» escapados, y uno largo cortado tras un «_».
 
@@ -596,6 +713,14 @@ def motivos(v: dict) -> str:
 
 def _n(v, dec: int = 3) -> str:
     return "—" if v is None else num(v, dec)
+
+
+def kilobytes(n: float) -> str:
+    return f"{num(n / 1e3, 0 if n >= 10e3 else 1)} kB"
+
+
+def _pct(x, dec: int = 1) -> str:
+    return "—" if x is None or not math.isfinite(x) else pct(x, dec)
 
 
 def _pm(par, dec: int = 3) -> str:
@@ -697,6 +822,113 @@ def seccion_importancia(doc, I: dict | None, figs: Path, quienes: str):
                "cinco repeticiones. Las barras de la derecha son las variables que más aportan.")
 
 
+# Hasta cuántos pares fuertes se listan: con 49 variables, las categorías excluyentes pueden ser muchos.
+PARES_EN_TABLA = 15
+
+
+def _rho(v) -> str:
+    """Una correlación con dos decimales y el signo menos tipográfico."""
+    return _n(v, 2).replace("-", "−")
+
+
+def seccion_correlacion(doc, K: dict | None, figs: Path) -> None:
+    """La correlación entre las variables («definan bien sus variables», profesor, 01/12), o nada sin ella."""
+    if K is None:
+        return
+    fuertes = K["fuertes"]
+    por_datos = [f for f in fuertes if f["construccion"] is None]
+    quienes = cuenta(K["duenos"], "dueño", "dueños")
+    doc.p("<b>Correlación entre las variables.</b> Dos variables muy correlacionadas le dicen casi lo mismo al "
+          "modelo. Se mide con la correlación de Spearman, que dice si suben juntas sin suponer una recta, porque "
+          "muchas variables son binarias, cíclicas o de colas largas: 1 es que suben juntas; −1, que una baja "
+          "cuando la otra sube, y 0, que no tienen relación. Se calcula con las aperturas de entrenamiento de "
+          "cada dueño, las suyas y las de sus impostores, que son las que ve su modelo, y se promedia entre "
+          f"{quienes}.")
+    doc.figura(g.calor_correlacion(K["etiquetas"], K["matriz"], figs),
+               "Correlación entre las variables con nombre propio",
+               f"Spearman media entre {quienes}, con las aperturas de entrenamiento. Faltan las 32 columnas "
+               "binarias de la categoría de la app, la categoría anterior y el movimiento; sus pares fuertes van "
+               "en la tabla siguiente. Una raya: una de las dos variables no cambió para ningún dueño.")
+    if not fuertes:
+        doc.p(f"Ninguno de los {K['pares']} pares de las 49 variables llega a una correlación media de 0,7: "
+              "ninguna variable repite a otra.")
+    else:
+        n_c = len(fuertes) - len(por_datos)
+        doc.p(f"De los {K['pares']} pares de las 49 variables, "
+              f"{'uno llega' if len(fuertes) == 1 else f'{len(fuertes)} llegan'} a una "
+              f"correlación media de 0,7 o más, en valor absoluto: {n_c} por cómo se calculan y "
+              f"{len(por_datos)} por los datos.")
+        filas = [["Variable", "Variable", "ρ medio", "Entre dueños", "Por qué van juntas"]]
+        for f in fuertes[:PARES_EN_TABLA]:
+            filas.append([f["etiqueta_a"], f["etiqueta_b"], _rho(f["rho"]),
+                          f"{_rho(f['minimo'])} a {_rho(f['maximo'])}",
+                          "Por su cálculo: " + f["construccion"] if f["construccion"] else "Los datos"])
+        doc.tabla("Los pares de variables más correlacionados", filas, [0.24, 0.24, 0.10, 0.14, 0.28],
+                  f"Correlación de Spearman media entre {quienes}, de 0,7 o más en valor absoluto"
+                  + (f"; los {PARES_EN_TABLA} más fuertes de {len(fuertes)}" if len(fuertes) > PARES_EN_TABLA
+                     else "")
+                  + ". «Por su cálculo»: van juntas por cómo se definen, no por la conducta de los participantes.")
+    doc.p("<b>Qué significa para la importancia.</b> Al desordenar una variable, el modelo todavía tiene a las "
+          "que se le parecen, así que la importancia por permutación se reparte entre las variables "
+          "correlacionadas: una puede parecer poco importante solo porque otra dice lo mismo. Por eso el aporte "
+          "de un bloque (T, L o M) se mide desordenándolo entero, y no es la suma de sus variables."
+          + (f" El par más correlacionado por los datos es «{por_datos[0]['etiqueta_a']}» con "
+             f"«{por_datos[0]['etiqueta_b']}» (ρ = {_rho(por_datos[0]['rho'])}): lo que aporta una depende "
+             "de que esté la otra." if por_datos else
+             " Fuera de los pares que van juntos por su cálculo, ninguno llega a 0,7: las variables no se "
+             "repiten entre sí." if fuertes else ""))
+
+
+def seccion_regla(doc, G: dict | None) -> None:
+    """¿Para qué un modelo? La comparación con una regla de solo ubicación (pedido del profesor, 01/12)."""
+    if G is None:
+        return
+    f = G["filas"]
+    n = G["participantes"]
+    quienes = cuenta(n.get("todas") or n.get("criticas") or 0, "dueño", "dueños")
+    if "todas" in n and "criticas" in n and n["criticas"] != n["todas"]:
+        quienes += f" ({n['criticas']} en las críticas)"
+    doc.h2("Comparación con una regla de solo ubicación", reserva=12 * cm)
+    doc.p("Para saber si hace falta un modelo, se lo compara con la regla más simple que usa la misma idea que "
+          "H1: <b>«fuera de un lugar habitual del dueño, pedir el PIN»</b>. Se mide sobre la misma prueba y con "
+          "los mismos dueños que el modelo, al umbral que usa la app. Sin un GPS reciente la regla no sabe dónde "
+          "está el celular, y se prueban sus dos salidas posibles: pedir el PIN o dejar pasar.")
+    filas = [["Aperturas", "Decisión", "AUC-ROC", "PIN al dueño", "Impostor sin PIN",
+              "Impostor sin PIN, con el PIN al dueño del modelo"]]
+    for aperturas, rotulo in (("todas", "Todas"), ("criticas", "Críticas")):
+        base = f.get((aperturas, "pin")) or f.get((aperturas, "acepta"))
+        if base is None:
+            continue
+        filas.append([rotulo, "Modelo", _n(base["auc_modelo_mean"]), _pct(base["frr_modelo_mean"]),
+                      _pct(base["far_modelo_mean"]), "—"])
+        for variante, decision in (("pin", "Regla; sin GPS, pide el PIN"), ("acepta", "Regla; sin GPS, deja pasar")):
+            r = f.get((aperturas, variante))
+            if r is not None:
+                filas.append(["", decision, _n(r["auc_regla_mean"]), _pct(r["frr_regla_mean"]),
+                              _pct(r["far_regla_mean"]), _pct(r["far_regla_a_frr_modelo_mean"])])
+    doc.tabla("El modelo frente a la regla de solo ubicación, en la prueba", filas,
+              [0.12, 0.24, 0.13, 0.12, 0.14, 0.25],
+              f"Media de {quienes}; prueba con impostores cruzados. La "
+              "última columna mueve el umbral de la regla hasta que le pida el PIN al dueño tanto como el modelo, "
+              "para comparar a igual molestia.")
+    t, c = f.get(("todas", "pin")), f.get(("criticas", "pin"))
+    if t is not None:
+        frase = (f"La regla que pide el PIN sin GPS deja pasar al {_pct(t['far_regla_mean'])} de los impostores y "
+                 f"le pide el PIN al dueño en el {_pct(t['frr_regla_mean'])} de sus aperturas"
+                 + (f" y en el {_pct(c['frr_regla_mean'])} de sus críticas" if c is not None else "")
+                 + f"; el modelo, al {_pct(t['far_modelo_mean'])} y en el {_pct(t['frr_modelo_mean'])}. Con el "
+                 f"mismo PIN al dueño que el modelo, la regla deja pasar al {_pct(t['far_regla_a_frr_modelo_mean'])}"
+                 f" de los impostores.")
+        k, n = G["gana"]["todas"]
+        if n:
+            frase += f" El modelo tiene mayor AUC que la regla en {k} de {cuenta(n, 'dueño', 'dueños')}."
+        dueno, otros = G["sin_gps"]
+        if dueno is not None and otros is not None and otros > dueno:
+            frase += (f" Una parte de la diferencia es del celular y no de la persona: las aperturas sin GPS reciente "
+                      f"son el {_pct(dueno, 0)} en los dueños y el {_pct(otros, 0)} en los impostores cruzados (M15).")
+        doc.p(frase)
+
+
 def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
     """Los resultados del modelo (la última corrida de ml/: control, ensayo u oficial) y la prueba de campo.
 
@@ -755,6 +987,7 @@ def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
                        "Ablación de H1: AUC-ROC por grupo de variables",
                        f"Prueba con impostores cruzados; media de {quienes}.")
         seccion_importancia(doc, pa.resumen_importancia(D, R), figs, quienes)
+        seccion_correlacion(doc, pa.resumen_correlacion(D), figs)
         if R["elegidos"]:
             r = R["resumen"]
             doc.p(f"El modelo de cada dueño se elige solo con su validación. En la prueba, el promedio entre "
@@ -786,6 +1019,7 @@ def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
                       [0.10, 0.225, 0.225, 0.225, 0.225],
                       "Todas las aperturas de la prueba, no solo las críticas. «Otra persona» son las aperturas de "
                       "los demás participantes medidas contra los lugares del dueño (impostores cruzados).")
+        seccion_regla(doc, pa.resumen_regla(D))
     if C is not None:
         doc.h2("Prueba de campo del launcher")
         lat = C["latencia"] or {}
@@ -815,7 +1049,52 @@ def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
     return R
 
 
-def seccion_implementacion(doc) -> None:
+# «Se midió en …»: pa.NOMBRE_CORRIDA dice «del ensayo», que no sirve después de «en».
+EN_CORRIDA = {"control": "en la corrida de control", "ensayo": "en el ensayo", "oficial": "en la corrida oficial"}
+
+
+def seccion_escala(doc, E: dict | None, C: dict | None, corrida: str | None) -> None:
+    """Cuánto costaría actualizar los modelos de 1000 usuarios (pedido del profesor, 01/12)."""
+    if E is None:
+        return
+    N = miles(E["usuarios"])
+    doc.h2(f"Escala a {N} usuarios", reserva=12 * cm)
+    doc.p(f"Actualizar el modelo de un usuario es lo que hace el entrenamiento con cada dueño: preparar sus "
+          f"variables, entrenar y calibrar sus 21 candidatos, medirlos y exportar el elegido. Se midió "
+          f"{EN_CORRIDA.get(corrida, 'en la corrida')}, en la PC del equipo y en un solo proceso: "
+          f"{duracion(E['segundos_dueno'])} por dueño de media ({duracion(E['segundos_max'])} el que más tardó), "
+          f"con {miles(E['filas'])} aperturas de entrenamiento, de las que {miles(E['filas_otros'])} son de los "
+          f"otros participantes, que hacen de impostores. La importancia por permutación y SHAP son análisis del "
+          f"estudio y no forman parte de la actualización.")
+    filas = [["Impostores de cada dueño", "Por dueño", f"{N} usuarios, en un proceso"],
+             ["Una muestra fija, del tamaño de la medida", duracion(E["segundos_dueno"]),
+              duracion(E["horas_fija"] * 3600)]]
+    if E["segundos_todos"] is not None:
+        filas.append(["Todas las aperturas de los demás", duracion(E["segundos_todos"]),
+                      duracion(E["horas_todos"] * 3600)])
+    doc.tabla(f"Tiempo de actualizar los modelos de {N} usuarios", filas, [0.42, 0.22, 0.36],
+              f"Medido en {cuenta(E['duenos'], 'dueño', 'dueños')}; los impostores de cada uno eran las aperturas de "
+              + (cuenta(E['impostores'][0], 'participante', 'participantes') if E['impostores'][0] == E['impostores'][1]
+                 else f"entre {E['impostores'][0]} y {E['impostores'][1]} participantes")
+              + f", y con {N} usuarios serían de {miles(E['usuarios'] - 1)}. "
+              "La segunda fila supone que el tiempo crece en proporción a las aperturas de "
+              "entrenamiento: es una cota inferior, porque algunos algoritmos crecen más rápido.")
+    texto = ("Con todos los demás como impostores, cada dueño suma las aperturas de los otros, así que el costo "
+             "total crece con el cuadrado de los usuarios. Con una muestra fija de impostores por dueño crece en "
+             "línea recta, y cada modelo es independiente de los demás: se pueden entrenar en paralelo, uno por "
+             "núcleo, y repartir el reentrenamiento a lo largo de la semana.")
+    if E["bytes_modelo"]:
+        texto += (f" Lo que descarga cada celular (el modelo, su perfil de lugares y su manifiesto) pesa "
+                  f"{kilobytes(E['bytes_modelo'])}: {num(E['bytes_total'] / 1e6, 0)} MB en total para "
+                  f"{N} usuarios, y cada uno baja solo el suyo.")
+    lat = (C or {}).get("latencia") or {}
+    texto += (" La evaluación no le cuesta nada al servidor: corre en el celular"
+              + (f", en {_n(lat.get('mediana'), 1)} ms de mediana" if lat.get("n") else "")
+              + ", así que ese costo no crece con los usuarios.")
+    doc.p(texto)
+
+
+def seccion_implementacion(doc, E: dict | None = None, C: dict | None = None, corrida: str | None = None) -> None:
     """Qué pasa después de la instalación (pedido del profesor, 01/12). Sale de infra/README y mobile/README."""
     doc.h1("Implementación y mantenimiento", nueva_pagina=True)
     doc.p("Esta sección responde qué hace falta para poner ContextApp en marcha y qué hay que hacer después de "
@@ -877,6 +1156,7 @@ def seccion_implementacion(doc) -> None:
          "devolverlo: corregir la app"],
     ], [0.27, 0.35, 0.38], "Resumen de las 16 fallas registradas, con su detección y prevención, en "
        "<i>infra/README</i> («Fallas conocidas y qué hacer»), junto con el registro de incidentes.")
+    seccion_escala(doc, E, C, corrida)
     doc.h2("Al terminar el estudio")
     doc.p("Si un participante se retira, el servidor borra todos sus datos y sus modelos, y puede pedir antes una "
           "copia completa. El 31/12/2026 las coordenadas pasan de 4 a 3 decimales (de unos 11 m a unos 110 m) en "
@@ -894,6 +1174,7 @@ def main() -> None:
     ap.add_argument("--docente", default="")
     args = ap.parse_args()
     diagrama = args.raiz / "docs" / "arquitectura" / "diagrama.png"
+    diagrama_datos = args.raiz / "docs" / "arquitectura" / "modelo_datos.png"
 
     D = json.loads(Path(args.datos).read_text(encoding="utf-8"))
     salida = Path(args.salida)
@@ -1226,6 +1507,12 @@ def main() -> None:
         "habituales se obtienen filtrando puntos atípicos del GPS (Pereira y Sofia, 2022), detectando paradas de "
         "al menos 5 minutos en un radio de 65 m y agrupándolas con DBSCAN, solo con los días de entrenamiento "
         "del dueño.")
+    doc.p("<b>Criterio de selección de las variables.</b> Se conservan solo señales que existen en el momento de "
+          "abrir la app: el tiempo y el uso de la sesión (T), la ubicación (L) y el movimiento (M). Al prepararlas "
+          "se descartó todo lo que dejaría al modelo reconocer el celular en vez de a la persona, y todo lo que "
+          "todavía no se sabe cuando el launcher tiene que decidir. La tabla siguiente resume cada decisión; los "
+          "códigos M6, M13, M14 y M15 son los hallazgos del registro del proyecto en que se midió cada una.")
+    doc.tabla("Qué se descartó o se ajustó al preparar las variables, y por qué", CRITERIO_VARIABLES, [0.45, 0.55])
 
     doc.h2("Arquitectura del sistema")
     doc.p("El sistema sigue una arquitectura orientada a eventos. El celular envía cada evento a Supabase, "
@@ -1253,6 +1540,7 @@ def main() -> None:
         ["Adaptación", "Launcher: uso normal, PIN u ocultar las apps críticas; confirmación «fui yo», detección "
                        "de cambio de hábitos y recalibración semanal"],
     ], [0.2, 0.8])
+    seccion_modelo_datos(doc, diagrama_datos)
 
     doc.h2("Modelo y protocolo de evaluación")
     doc.p("Se comparan siete algoritmos en dos familias. Los supervisados, exigidos por el curso, aprenden a "
@@ -1790,7 +2078,8 @@ def main() -> None:
              f"Hay {sum(simulacros.values())} simulacros registrados ({simulacros.get('A', 0)} del escenario A "
              f"y {simulacros.get('B', 0)} del B)."))
 
-    seccion_implementacion(doc)
+    seccion_implementacion(doc, pa.resumen_escala(D), pa.resumen_campo(D),
+                           R_modelo["corrida"] if R_modelo is not None else None)
 
     # Avance
     doc.h1("Avance frente al plan")

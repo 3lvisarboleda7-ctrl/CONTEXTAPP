@@ -101,6 +101,12 @@ La comprobación desde eventos en Kotlin/Android sigue pendiente.
 «fuera de un lugar habitual → PIN» sobre las mismas aperturas de una corrida ya hecha, también a
 igual FRR y solo en las críticas. [Comando y lectura](../docs/PIPELINE_JUAN.md#comparación-con-la-regla-de-solo-ubicación).
 
+### Correlación entre las variables
+
+`python -m contextapp_ml.correlaciones` mide la correlación de Spearman entre cada par de variables con
+las aperturas de entrenamiento de los dueños de una corrida y la resume entre ellos. Explica por qué la
+importancia por permutación se reparte entre variables parecidas. [Comando y lectura](../docs/PIPELINE_JUAN.md#correlación-entre-las-variables).
+
 ### Decisiones de las variables (`features.py`)
 
 Criterio de selección (Juan, 03/12, #224). Se conservan señales disponibles al abrir la app: tiempo y uso (T), ubicación (L) y

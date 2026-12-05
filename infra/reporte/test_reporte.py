@@ -330,8 +330,8 @@ def test_el_subtitulo_reserva_lo_que_se_le_pide():
 def test_el_reporte_llama_a_la_seccion_de_implementacion():
     import inspect
     fuente = inspect.getsource(rp.main)
-    assert fuente.index("seccion_implementacion(doc)") < fuente.index('doc.h1("Avance frente al plan")')
-    assert fuente.index('doc.h1("Validación técnica del sistema"') < fuente.index("seccion_implementacion(doc)")
+    assert fuente.index("seccion_implementacion(doc") < fuente.index('doc.h1("Avance frente al plan")')
+    assert fuente.index('doc.h1("Validación técnica del sistema"') < fuente.index("seccion_implementacion(doc")
 
 
 def _seccion(D, tmp_path):
@@ -530,7 +530,10 @@ def test_el_metodo_trae_grupos_variables_algoritmos_y_metricas(tmp_path, monkeyp
                                       str(tmp_path / "r.pdf")])
     rp.main()
     for t in ("Grupos de variables de la ablación de H1", "Especificación de las variables del modelo",
-              "Algoritmos que se comparan", "Métricas de evaluación"):
+              "Algoritmos que se comparan", "Métricas de evaluación",
+              "Qué se descartó o se ajustó al preparar las variables, y por qué",
+              "El modelo frente a la regla de solo ubicación, en la prueba",
+              "Tiempo de actualizar los modelos de 1\u202f000 usuarios"):
         assert t in titulos
     assert (tmp_path / "r.pdf").stat().st_size > 0
     # El índice del reporte real: está, se resolvió (multiBuild) y tiene secciones y subsecciones.
@@ -679,3 +682,382 @@ def test_la_seccion_lleva_la_matriz_y_los_rotulos_nuevos(tmp_path, monkeypatch):
     assert vistos["calor_modelos"][1] == esperadas and vistos["h1_barras"][0] == esperadas
     matriz = doc.tablas["Matriz de confusión al umbral de la app, en la prueba"]
     assert len(matriz) == 1 + len(rp.pa.resumen_modelos(con_modelo({}))["elegidos"]) and matriz[1][0] == "P01"
+
+
+# ------------------------------------------------- pedidos del profesor del 01/12 (05/12)
+
+@pytest.mark.parametrize("segundos, texto", [(0.4, "0,4 s"), (9.94, "9,9 s"), (9.96, "10 s"), (10, "10 s"),
+                                             (90, "90 s"), (119, "119 s"), (119.96, "2,0 min"),
+                                             (120, "2,0 min"), (600, "10 min"), (1500, "25 min"),
+                                             (7100, "118 min"), (7199, "2,0 h"), (7200, "2,0 h"),
+                                             (90000, "25 h"), (172799, "2,0 días"), (172800, "2,0 días"),
+                                             (2_000_000, "23 días"), (500_000, "5,8 días"), (float("nan"), "—"), (None, "—")])
+def test_duracion_elige_la_unidad(segundos, texto):
+    assert rp.duracion(segundos) == texto
+
+
+@pytest.mark.parametrize("n, texto", [(400, "0,4 kB"), (9_990, "10,0 kB"), (10_000, "10 kB"), (250_000, "250 kB")])
+def test_kilobytes(n, texto):
+    assert rp.kilobytes(n) == texto
+
+
+def test_un_porcentaje_ausente_o_no_finito_es_una_raya():
+    assert rp._pct(None) == rp._pct(float("nan")) == rp._pct(float("inf")) == "—"
+    assert rp._pct(0.0921) == "9,2 %"
+
+
+def test_el_criterio_de_las_variables_cita_los_hallazgos_y_la_regla_de_la_app():
+    filas = rp.CRITERIO_VARIABLES
+    assert filas[0] == ["Decisión", "Por qué"] and all(len(f) == 2 for f in filas)
+    texto = " ".join(" ".join(f) for f in filas)
+    for h in ("M6", "M13", "M14", "M15", "Stragapede", "H2", "otro celular"):
+        assert h in texto
+    assert "nunca se usa para elegir" in texto
+
+
+def _regla(D):
+    doc = _Doc()
+    rp.seccion_regla(doc, rp.pa.resumen_regla(D))
+    return doc, " ".join(doc.textos)
+
+
+def test_la_regla_pone_cada_cifra_en_su_columna():
+    from test_participantes import con_modelo
+    doc, texto = _regla(con_modelo({}))
+    assert doc.titulos == ["Comparación con una regla de solo ubicación"]
+    t = doc.tablas["El modelo frente a la regla de solo ubicación, en la prueba"]
+    assert len(t) == 7 and all(len(f) == 6 for f in t)
+    assert t[1] == ["Todas", "Modelo", "0,900", "9,2 %", "39,6 %", "—"]
+    assert t[2] == ["", "Regla; sin GPS, pide el PIN", "0,805", "45,5 %", "3,7 %", "66,0 %"]
+    assert t[3] == ["", "Regla; sin GPS, deja pasar", "0,561", "28,0 %", "53,0 %", "75,0 %"]
+    assert t[4][:3] == ["Críticas", "Modelo", "0,910"]
+    assert ("deja pasar al 3,7 % de los impostores y le pide el PIN al dueño en el 45,5 % de sus aperturas y en "
+            "el 45,5 % de sus críticas; el modelo, al 39,6 % y en el 9,2 %.") in texto
+    assert "Con el mismo PIN al dueño que el modelo, la regla deja pasar al 66,0 % de los impostores." in texto
+    assert "mayor AUC que la regla en 1 de 1 dueño." in texto
+    assert "son el 15 % en los dueños y el 50 % en los impostores cruzados (M15)." in texto
+
+
+def test_la_regla_sin_criticas_ni_por_dueno_no_inventa():
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    D["modelos_regla"] = [r for r in D["modelos_regla"] if r["aperturas"] == "todas"]
+    D["modelos_regla_dueno"] = []
+    doc, texto = _regla(D)
+    t = doc.tablas["El modelo frente a la regla de solo ubicación, en la prueba"]
+    assert [f[0] for f in t[1:]] == ["Todas", "", ""]
+    assert "de sus aperturas; el modelo" in texto and "críticas" not in texto
+    assert "mayor AUC" not in texto and "M15" not in texto
+    D["modelos_regla"] = [{**r, "variante": "acepta"} for r in D["modelos_regla"]]
+    doc, texto = _regla(D)
+    t = doc.tablas["El modelo frente a la regla de solo ubicación, en la prueba"]
+    assert [f[1] for f in t[1:]] == ["Modelo", "Regla; sin GPS, deja pasar"]
+    assert "La regla que pide el PIN sin GPS" not in texto
+    D["modelos_regla"] = []
+    doc, _ = _regla(D)
+    assert doc.titulos == [] and doc.tablas == {}
+
+
+def test_la_regla_va_en_la_seccion_del_modelo(tmp_path):
+    from test_participantes import con_modelo
+    doc, _ = _seccion(con_modelo({}), tmp_path)
+    assert "Comparación con una regla de solo ubicación" in doc.titulos
+    assert doc.titulos.index("Comparación con una regla de solo ubicación") < doc.titulos.index(
+        "Prueba de campo del launcher")
+
+
+def test_el_pie_de_la_regla_dice_cuantos_duenos_hay_en_cada_media():
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    notas = {}
+    doc = _Doc()
+    doc.tabla = lambda titulo, filas, anchos, nota=None, **k: notas.update({titulo: nota})
+    for r in D["modelos_regla"]:
+        r["participantes"] = 4 if r["aperturas"] == "todas" else 3
+    rp.seccion_regla(doc, rp.pa.resumen_regla(D))
+    assert notas["El modelo frente a la regla de solo ubicación, en la prueba"].startswith(
+        "Media de 4 dueños (3 en las críticas);")
+
+
+def test_la_frase_de_m15_solo_si_los_impostores_tienen_mas_aperturas_sin_gps():
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    for r in D["modelos_regla_dueno"]:
+        r["sin_ubicacion_otros"] = r["sin_ubicacion_dueno"]
+    _, texto = _regla(D)
+    assert "M15" not in texto and "mayor AUC que la regla en 1 de 1 dueño." in texto
+
+
+def _escala(D, C=None, corrida="ensayo"):
+    doc = _Doc()
+    rp.seccion_implementacion(doc, rp.pa.resumen_escala(D), C, corrida)
+    return doc, " ".join(doc.textos)
+
+
+def test_la_escala_va_antes_del_cierre_con_las_cifras_medidas():
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    doc, texto = _escala(D, rp.pa.resumen_campo(D))
+    assert doc.titulos[-2:] == ["Escala a 1\u202f000 usuarios", "Al terminar el estudio"]
+    t = doc.tablas["Tiempo de actualizar los modelos de 1\u202f000 usuarios"]
+    # 90 s por dueño: 25 h para 1000. Con todos de impostores: 90 × 7 994 000 / 10 000 = 71 946 s por
+    # dueño (20 h), y 1000 veces eso, 832,7 días: «833 días».
+    assert t[1] == ["Una muestra fija, del tamaño de la medida", "90 s", "25 h"]
+    assert t[2] == ["Todas las aperturas de los demás", "20 h", "833 días"]
+    assert "Se midió del ensayo" not in texto and "Se midió en la PC" not in texto
+    assert "Se midió en el ensayo, en la PC del equipo y en un solo proceso: 90 s por dueño de media (90 s el que "            "más tardó)" in texto
+    assert "con 10\u202f000 aperturas de entrenamiento, de las que 8\u202f000 son de los otros" in texto
+    assert "pesa 250 kB: 250 MB en total" in texto and "en 12,5 ms de mediana" in texto
+
+
+def test_el_pie_de_la_escala_dice_de_cuantos_eran_los_impostores():
+    from test_participantes import con_modelo
+    notas = {}
+    D = con_modelo({})
+    D["modelos_tiempos"][0]["impostores"] = 10
+    D["modelos_tiempos"].append({**D["modelos_tiempos"][0], "codigo": "P03", "impostores": 8})
+    for caso, esperado in ((D, "las aperturas de entre 8 y 10 participantes, y con 1\u202f000 usuarios serían de 999."),
+                           (con_modelo({}), "las aperturas de 1 participante, y con")):
+        doc = _Doc()
+        doc.tabla = lambda titulo, filas, anchos, nota=None, **k: notas.update({titulo: nota})
+        rp.seccion_implementacion(doc, rp.pa.resumen_escala(caso), None, "oficial")
+        assert esperado in notas["Tiempo de actualizar los modelos de 1\u202f000 usuarios"]
+
+
+def test_sin_tiempos_no_hay_escala_y_sin_campo_no_hay_latencia():
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    doc, texto = _escala(D)
+    assert "en el celular, así que ese costo no crece" in texto and "ms de mediana" not in texto
+    D["modelos_tiempos"] = []
+    doc, _ = _escala(D)
+    assert "Escala a 1\u202f000 usuarios" not in doc.titulos and doc.titulos[-1] == "Al terminar el estudio"
+
+
+def test_la_escala_sin_otros_participantes_tiene_una_sola_fila():
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    D["modelos_tiempos"][0]["impostores"] = 0
+    D["modelos_tiempos"][0]["bytes_modelo"] = None
+    doc, texto = _escala(D)
+    assert len(doc.tablas["Tiempo de actualizar los modelos de 1\u202f000 usuarios"]) == 2
+    assert "kB" not in texto
+
+
+@pytest.mark.parametrize("corrida, frase", [("control", "Se midió en la corrida de control,"),
+                                            ("oficial", "Se midió en la corrida oficial,"),
+                                            (None, "Se midió en la corrida,")])
+def test_la_escala_nombra_su_corrida(corrida, frase):
+    from test_participantes import con_modelo
+    _, texto = _escala(con_modelo({}), corrida=corrida)
+    assert frase in texto
+
+
+def test_el_reporte_pasa_la_escala_y_la_corrida_a_implementacion():
+    import inspect
+    fuente = inspect.getsource(rp.main)
+    assert "pa.resumen_escala(D)" in fuente and 'R_modelo["corrida"]' in fuente
+
+
+# --- Correlación entre las variables ---
+
+
+def _correlacion(D, tmp_path):
+    doc = _Doc()
+    doc.notas = {}
+    tabla = doc.tabla
+
+    def con_nota(titulo, filas, anchos=None, nota=None, *a, **k):
+        doc.notas[titulo] = nota
+        tabla(titulo, filas)
+
+    doc.tabla = con_nota
+    rp.seccion_correlacion(doc, rp.pa.resumen_correlacion(D), tmp_path)
+    return doc, " ".join(doc.textos)
+
+
+def test_la_correlacion_lista_los_pares_fuertes_y_dice_por_que(tmp_path):
+    from test_participantes import con_modelo
+    doc, texto = _correlacion(con_modelo({}), tmp_path)
+    assert doc.figuras == ["Correlación entre las variables con nombre propio"]
+    assert (tmp_path / "modelos_correlacion.png").is_file()
+    t = doc.tablas["Los pares de variables más correlacionados"]
+    assert t[0] == ["Variable", "Variable", "ρ medio", "Entre dueños", "Por qué van juntas"]
+    assert all(len(f) == 5 for f in t) and len(t) == 6
+    assert t[1] == ["Hay GPS reciente", "Distancia a su historial de ubicaciones", "−0,92", "−0,92 a −0,92",
+                    "Por su cálculo: sin GPS, la otra toma un valor fijo"]
+    assert t[3][4] == "Los datos" and t[4][:3] == ["Día de la semana (coseno)", "Día hábil", "−0,74"]
+    assert "De los 7 pares de las 49 variables, 5 llegan a una correlación media de 0,7 o más" in texto
+    assert "3 por cómo se calculan y 2 por los datos" in texto
+    assert ("El par más correlacionado por los datos es «Distancia al lugar habitual» con «Distancia a su "
+            "historial de ubicaciones» (ρ = 0,78)") in texto
+    assert "se promedia entre 1 dueño." in texto
+    assert "los 15 más fuertes" not in doc.notas["Los pares de variables más correlacionados"]
+
+
+def test_la_correlacion_sin_pares_fuertes_no_pone_tabla(tmp_path):
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    D["modelos_correlacion"] = [r for r in D["modelos_correlacion"] if abs(r["rho_media"]) < 0.7]
+    doc, texto = _correlacion(D, tmp_path)
+    assert doc.tablas == {}
+    assert "Ninguno de los 2 pares de las 49 variables llega a una correlación media de 0,7" in texto
+    assert "El par más correlacionado" not in texto and "Fuera de los pares" not in texto
+
+
+def test_la_correlacion_solo_por_construccion_lo_dice(tmp_path):
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    D["modelos_correlacion"] = [r for r in D["modelos_correlacion"]
+                                if rp.pa.por_construccion(r["variable_a"], r["variable_b"])]
+    doc, texto = _correlacion(D, tmp_path)
+    assert "De los 4 pares de las 49 variables, 3 llegan" in texto
+    assert "3 por cómo se calculan y 0 por los datos" in texto
+    assert "Fuera de los pares que van juntos por su cálculo, ninguno llega a 0,7" in texto
+
+
+def test_la_correlacion_con_un_solo_par_fuerte_concuerda(tmp_path):
+    D = {"modelos_correlacion": [{"variable_a": "hora_sin", "variable_b": "hora_cos", "rho_media": 0.8,
+                                  "rho_desviacion": 0.1, "rho_min": 0.7, "rho_max": 0.9, "duenos": 4}]}
+    doc, texto = _correlacion(D, tmp_path)
+    assert "uno llega a una correlación media" in texto and "se promedia entre 4 dueños." in texto
+    assert doc.tablas["Los pares de variables más correlacionados"][1][3] == "0,70 a 0,90"
+
+
+def test_la_correlacion_corta_la_tabla_a_los_mas_fuertes(tmp_path):
+    cats = [f"cat_{c}" for c in ("banca", "billetera", "pagos", "correo", "autenticador", "mensajeria", "redes")]
+    filas = [{"variable_a": a, "variable_b": b, "rho_media": -0.75 - 0.001 * k, "rho_desviacion": None,
+              "rho_min": -0.8, "rho_max": -0.7, "duenos": 2}
+             for k, (a, b) in enumerate((a, b) for i, a in enumerate(cats) for b in cats[i + 1:])]
+    assert len(filas) == 21
+    doc, _ = _correlacion({"modelos_correlacion": filas}, tmp_path)
+    t = doc.tablas["Los pares de variables más correlacionados"]
+    assert len(t) == 1 + rp.PARES_EN_TABLA == 16
+    assert t[1][2] == "−0,77"  # el más fuerte primero
+    assert "los 15 más fuertes de 21" in doc.notas["Los pares de variables más correlacionados"]
+
+
+def test_sin_correlacion_no_hay_seccion(tmp_path):
+    doc, texto = _correlacion({}, tmp_path)
+    assert doc.figuras == [] and doc.tablas == {} and texto == ""
+
+
+def test_la_correlacion_va_despues_de_la_importancia(tmp_path):
+    from test_participantes import con_modelo
+    doc, _ = _seccion(con_modelo({}), tmp_path)
+    assert doc.figuras.index("Correlación entre las variables con nombre propio") == \
+        doc.figuras.index("Aporte de cada variable al modelo elegido") + 1
+
+
+def test_el_mapa_de_correlacion_tiene_su_leyenda(tmp_path):
+    import graficos as g
+    assert "modelos_correlacion" in g.LEYENDAS
+    K = rp.pa.resumen_correlacion({"modelos_correlacion": [
+        {"variable_a": "hora_sin", "variable_b": "hora_cos", "rho_media": -0.5, "rho_desviacion": None,
+         "rho_min": -0.5, "rho_max": -0.5, "duenos": 1}]})
+    assert g.calor_correlacion(K["etiquetas"], K["matriz"], tmp_path).is_file()
+
+
+def test_el_mapa_de_correlacion_pone_cada_par_en_su_celda_y_con_la_escala_divergente(tmp_path, monkeypatch):
+    """Probador, 05/12: sin esto, una figura con las celdas corridas o sin la paleta de signos pasaba."""
+    import graficos as g
+    import numpy as np
+    figuras = []
+    monkeypatch.setattr(g, "_guardar", lambda fig, carpeta, nombre: figuras.append(fig) or tmp_path / "x.png")
+    m = [[None, 0.5, -0.8], [0.5, None, None], [-0.8, None, None]]
+    g.calor_correlacion(["a", "b", "c"], m, tmp_path)
+    img = figuras[0].axes[0].images[0]
+    datos = img.get_array()
+    # Filas b y c; columnas a y b; solo bajo la diagonal: (b,a)=0,5, (c,a)=-0,8; (c,b) sin valor; arriba, oculto.
+    assert datos.shape == (2, 2)
+    assert datos[0, 0] == 0.5 and datos[1, 0] == -0.8
+    assert np.ma.is_masked(datos[0, 1]) and np.ma.is_masked(datos[1, 1])
+    assert img.get_cmap().name == "divergente" and img.get_clim() == (-1, 1)
+    rojo, blanco, azul = (img.get_cmap()(v) for v in (1.0, 0.5, 0.0))
+    assert rojo[0] > rojo[2] and azul[2] > azul[0] and min(blanco[:3]) > 0.95
+    textos = {t.get_text() for t in figuras[0].axes[0].texts}
+    assert {"0,50", "−0,80", "–"} <= textos  # el par sin valor lleva una raya
+
+
+# --- Modelo de datos ---
+
+RAIZ = Path(__file__).resolve().parents[2]
+
+
+def _tablas_creadas() -> set[str]:
+    """Cada tabla que crean las migraciones de Supabase (public) o los servicios de la PC (esquema.tabla)."""
+    import re
+    creadas = set()
+    for f in (RAIZ / "supabase" / "migrations").glob("*.sql"):
+        for m in re.finditer(r"(?i)create table (?:if not exists )?(?:public\.)?(\w+)", f.read_text(encoding="utf-8")):
+            creadas.add(m.group(1))
+    for f in (RAIZ / "backend").glob("*/*_svc/*.py"):
+        # «{ESQUEMA}.tabla»: el esquema del servicio es el de su paquete (ingesta_svc → ingesta), y
+        # tiene que ser el que declara el paquete (ESQUEMA = "ingesta", en alguno de sus archivos).
+        esquema = f.parent.name.removesuffix("_svc")
+        declarados = {m for g in f.parent.glob("*.py")
+                      for m in re.findall(r'(?m)^ESQUEMA = "(\w+)"', g.read_text(encoding="utf-8"))}
+        for m in re.finditer(r"(?i)create table (?:if not exists )?(\{ESQUEMA\}|\w+)\.(\w+)",
+                             f.read_text(encoding="utf-8")):
+            if m.group(1) == "{ESQUEMA}":
+                assert declarados == {esquema}, (f, declarados)
+                creadas.add(f"{esquema}.{m.group(2)}")
+            else:
+                creadas.add(f"{m.group(1)}.{m.group(2)}")
+    return creadas
+
+
+def test_cada_tabla_del_modelo_de_datos_existe():
+    creadas = _tablas_creadas()
+    nombres = [t for _, t, *_ in rp.TABLAS_DATOS] + rp.TABLAS_CONTROL
+    assert len(nombres) == len(set(nombres))
+    assert [n for n in nombres if n not in creadas] == []
+    assert {"participantes", "ingesta.usos", "paradas.lugares", "adaptacion.juicios"} <= creadas
+    assert {"participantes", "ingesta.usos", "paradas.lugares"} <= set(nombres)
+
+
+def test_las_tablas_del_diagrama_son_las_de_la_tabla():
+    import re
+    fuente = (RAIZ / "docs" / "arquitectura" / "modelo_datos.puml").read_text(encoding="utf-8")
+    entidades = {re.sub(r" \(.*\)$", "", m) for m in re.findall(r'entity "([^"]+)"', fuente)}
+    assert entidades == {t for _, t, *_ in rp.TABLAS_DATOS}
+
+
+def test_el_png_del_diagrama_es_el_del_puml():
+    """PlantUML guarda su fuente en el PNG: si se cambió el .puml sin volver a renderizar, falla aquí."""
+    import struct
+    import zlib
+    b = (RAIZ / "docs" / "arquitectura" / "modelo_datos.png").read_bytes()
+    incrustada, i = None, 8
+    while i < len(b):
+        n, = struct.unpack(">I", b[i:i + 4])
+        tipo, datos = b[i + 4:i + 8], b[i + 8:i + 8 + n]
+        if tipo == b"iTXt" and datos.startswith(b"plantuml\0"):
+            resto = datos[len(b"plantuml\0"):]
+            comprimido, resto = resto[0], resto[2:]
+            resto = resto.split(b"\0", 2)[2]
+            incrustada = (zlib.decompress(resto) if comprimido else resto).decode("utf-8")
+        i += 12 + n
+    fuente = (RAIZ / "docs" / "arquitectura" / "modelo_datos.puml").read_text(encoding="utf-8")
+    assert incrustada is not None
+    assert incrustada.split("@enduml")[0].strip() == fuente.split("@enduml")[0].strip()
+
+
+def test_la_seccion_del_modelo_de_datos_trae_el_diagrama_y_la_tabla():
+    doc = _Doc()
+    rp.seccion_modelo_datos(doc, RAIZ / "docs" / "arquitectura" / "modelo_datos.png")
+    assert doc.titulos == ["Modelo de datos"]
+    assert doc.figuras == ["Modelo relacional de los datos de ContextApp"]
+    t = doc.tablas["Las tablas de datos: qué guarda cada una y quién la usa"]
+    assert len(t) == 1 + len(rp.TABLAS_DATOS) and all(len(f) == 5 for f in t)
+    assert [f[0] for f in t[1:] if f[0]] == ["Supabase", "PC"]
+    texto = " ".join(doc.textos)
+    assert "no entra al modelo" in texto and "IMEI" in texto
+
+
+def test_el_reporte_llama_al_modelo_de_datos_tras_la_arquitectura():
+    import inspect
+    fuente = inspect.getsource(rp.main)
+    i = fuente.index("seccion_modelo_datos(doc, diagrama_datos)")
+    assert fuente.index('doc.h2("Arquitectura del sistema")') < i < fuente.index('doc.h2("Modelo y protocolo')
+    assert '"modelo_datos.png"' in fuente

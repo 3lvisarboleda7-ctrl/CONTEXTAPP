@@ -438,6 +438,13 @@ CSV_MODELOS = {
     "modelos_metricas": ("metricas.csv", tuple(sorted(pa.ESQUEMA["modelos_metricas"]))),
     # Solo con `pipeline --analisis`: caída de AUC al permutar cada variable y cada bloque.
     "modelos_importancias": ("importancias.csv", tuple(sorted(pa.ESQUEMA["modelos_importancias"]))),
+    # Desde el 05/12: lo que costó cada dueño, para la escala a 1000 usuarios.
+    "modelos_tiempos": ("tiempos.csv", tuple(sorted(pa.ESQUEMA["modelos_tiempos"]))),
+    # Solo si se corrió contextapp_ml.regla_ubicacion sobre esta misma corrida.
+    "modelos_regla": ("regla_ubicacion/resumen.csv", tuple(sorted(pa.ESQUEMA["modelos_regla"]))),
+    "modelos_regla_dueno": ("regla_ubicacion/por_dueno.csv", tuple(sorted(pa.ESQUEMA["modelos_regla_dueno"]))),
+    # Solo si se corrió contextapp_ml.correlaciones sobre esta misma corrida: agregados por par, sin Pxx.
+    "modelos_correlacion": ("correlaciones/por_par.csv", tuple(sorted(pa.ESQUEMA["modelos_correlacion"]))),
 }
 
 
@@ -497,6 +504,10 @@ def leer_modelos(corridas: Path) -> dict[str, list]:
             out[tabla] = [{k: _valor(r.get(k)) for k in columnas} for r in csv.DictReader(f)]
     out["modelos_metricas"] = [r for r in out["modelos_metricas"]
                                if r["conjunto"] in ("validacion", "prueba_cruzados")]
+    # La regla también se mide en los simulacros (prueba_A y prueba_B); el reporte compara solo
+    # con impostores cruzados, y «prueba_A» no pasaría la forma de «conjunto».
+    for tabla in ("modelos_regla", "modelos_regla_dueno"):
+        out[tabla] = [r for r in out[tabla] if r["conjunto"] == "prueba_cruzados"]
     # De las importancias, solo las del modelo elegido de cada dueño: las de los otros 20
     # candidatos no se reportan y harían el datos.json mucho más grande.
     elegidos = {(r["codigo"], r["grupo"], r["algoritmo"]) for r in out["modelos_seleccion"]}

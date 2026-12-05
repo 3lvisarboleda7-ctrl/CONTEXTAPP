@@ -57,6 +57,9 @@ plt.rcParams.update({
 })
 
 MAPA_AZUL = LinearSegmentedColormap.from_list("azul", AZUL)
+# De -1 a 1 con el blanco en 0: azul, una baja cuando la otra sube; rojo, suben juntas.
+MAPA_DIVERGENTE = LinearSegmentedColormap.from_list(
+    "divergente", [AZUL[6], AZUL[2], "#ffffff", "#f4b4a8", "#b8322a"])
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 
@@ -127,6 +130,9 @@ LEYENDAS: dict[str, tuple[str, str]] = {
                       "aplicación; L: lugar; M: movimiento."),
     "modelos_h1": ("Cuánto mejora la detección al sumar el lugar y el movimiento (H1)",
                    "AUC-ROC con cada grupo de variables: más alto, mejor; 0,5 es el azar."),
+    "modelos_correlacion": ("Qué variables del modelo dicen casi lo mismo",
+                            "Correlación de Spearman media entre dueños: rojo, suben juntas; azul, una baja cuando "
+                            "la otra sube; blanco, sin relación. Se escribe el valor desde 0,3."),
     "modelos_importancia": ("Cuánto aporta cada variable al modelo",
                             "Cuánto cae el AUC-ROC si se desordena la variable (o el bloque entero): más larga la "
                             "barra, más depende el modelo de ella."),
@@ -872,6 +878,40 @@ def calor_modelos(algoritmos: list[str], grupos: list[str], m: np.ndarray, carpe
     if arriba > 0.99:
         fig.subplots_adjust(top=fig.subplotpars.top - (arriba - 0.99))
     return _guardar(fig, carpeta, "modelos_calor")
+
+
+def calor_correlacion(etiquetas: list[str], m: list[list[float | None]], carpeta: Path) -> Path:
+    """La correlación entre cada par de variables, solo bajo la diagonal (arriba se repite).
+
+    Las filas llevan el nombre con su número y las columnas solo el número, para que
+    17 nombres largos quepan en el ancho de la página. Un par sin valor (constante en
+    todos los dueños) lleva una raya.
+    """
+    n = len(etiquetas)
+    datos = np.array([[np.nan if v is None else v for v in fila] for fila in m], dtype=float).reshape(n, n)
+    sub = datos[1:, :-1]  # la primera fila y la última columna quedan vacías bajo la diagonal
+    arriba = np.triu(np.ones_like(sub, dtype=bool), 1)
+    fig, ax = plt.subplots(figsize=(ANCHO, 0.33 * max(1, n - 1) + 1.0))
+    ax.imshow(np.ma.masked_array(sub, arriba | ~np.isfinite(sub)), cmap=MAPA_DIVERGENTE, vmin=-1, vmax=1,
+              aspect="auto")
+    for i in range(sub.shape[0]):
+        for j in range(i + 1):
+            v = sub[i, j]
+            if not np.isfinite(v):
+                ax.text(j, i, "–", ha="center", va="center", fontsize=8, color=GRIS)
+            elif abs(v) >= 0.3:
+                ax.text(j, i, _coma(v, 2).replace("-", "−"), ha="center", va="center", fontsize=7,
+                        color="white" if abs(v) >= 0.7 else TINTA)
+    ax.set_yticks(range(n - 1), [f"{k}. {e}" for k, e in enumerate(etiquetas[1:], start=2)], fontsize=8.5)
+    ax.set_xticks(range(n - 1), [str(k) for k in range(1, n)], fontsize=8.5)
+    ax.xaxis.tick_top()
+    ax.tick_params(length=0)
+    for lado in ax.spines.values():
+        lado.set_visible(False)
+    # La variable 1 no tiene fila (no hay nada a su izquierda): se nombra en la esquina libre.
+    if n > 1:
+        ax.text(n - 2, 0, f"1. {etiquetas[0]}", ha="right", va="center", fontsize=8.5, color=TINTA_2)
+    return _guardar(fig, carpeta, "modelos_correlacion")
 
 
 def h1_barras(grupos: list[str], series: list[tuple[str, list[float | None]]], carpeta: Path) -> Path:
