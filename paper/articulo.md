@@ -16,16 +16,12 @@ En los robos al paso y los secuestros express, el delincuente obliga a la vícti
 
 La autenticación continua basada en comportamiento propone esa segunda capa (Podapati et al., 2025; Gali et al., 2026). Fridman et al. (2017), con 200 personas durante al menos 30 días, encontraron que la ubicación era la señal que más ayudaba a identificar al dueño. Sin embargo, la competencia MobileB2C (Stragapede et al., 2022) mostró que, en condiciones reales y sin supervisión, los mejores sistemas logran un AUC de solo 0,58 a 0,66, y que evaluar con impostores «cruzados» (otros usuarios con otros celulares) infla los resultados.
 
-Este trabajo pregunta si un modelo que correlaciona **ubicación, tiempo y aplicación** puede distinguir el uso del dueño del uso de otra persona con tasas de error aceptables para proteger las aplicaciones críticas, y lo evalúa:
+Este trabajo pregunta si un modelo que correlaciona **ubicación, tiempo y aplicación** puede distinguir el uso del dueño del uso de otra persona con tasas de error aceptables para proteger las aplicaciones críticas. Se recogieron datos de [PENDIENTE: n] participantes en Lima durante un máximo de 30 días por persona, con cierre el 02/12. La evaluación usó impostores cruzados y se probó la ejecución del modelo en el propio celular. También se prepararon simulacros para dos contextos de uso ajeno. La recolección cerró sin rondas válidas de esos simulacros.
 
-- con datos de campo de [PENDIENTE: n] participantes en Lima, durante un máximo de 30 días por persona, con cierre el 02/12;
-- con simulacros de uso ajeno controlados, además de impostores cruzados;
-- con el modelo ejecutándose en el propio celular.
+**Contribuciones**
 
-**Contribuciones:**
-
-1. Un protocolo de recolección y evaluación honesto con la literatura: división temporal por participante, umbrales fijados en validación y tres conjuntos de prueba reportados por separado.
-2. Una ablación de la ubicación (H1) con intervalos de confianza por *bootstrap*.
+1. Un protocolo de recolección y evaluación con división temporal por participante, umbrales fijados en validación y registro de los escenarios con datos de prueba.
+2. Una comparación del aporte de la ubicación (H1) con intervalos por *bootstrap* cuando hay suficientes participantes emparejados.
 3. La comparación entre modelos supervisados y de una clase, que son los realistas para un producto.
 4. La demostración de una política de protección gradual (PIN u ocultar) en un *launcher* prototipo, con inferencia local en ONNX.
 
@@ -104,11 +100,8 @@ Un modelo por participante, con tres grupos de variables (T, LT, LTM).
 
 - **División temporal por fechas, iguales para todos:** hasta el 16/11 para entrenar, del 17 al 23/11 para validar y fijar umbrales, y desde el 24/11 hasta el último día autorizado de cada participante para probar (tope del 02/12). Nunca aleatoria.
 - **Umbrales por participante:** el percentil 95 (pedir PIN) y el 99 (ocultar) de los puntajes del dueño en validación. Así el FRR queda controlado por diseño.
-- **Tres conjuntos de prueba, reportados por separado:**
-  - *impostores cruzados*: otros participantes en los mismos días, sin las categorías que el dueño nunca usa;
-  - *simulacros A*: otra persona, en un lugar u horario inusual;
-  - *simulacros B*: otra persona, en la ruta y el horario habituales.
-- **Simulacros:** en los días 24 a 30 de cada participante, con el dueño presente, de día y sin iniciar sesión en ninguna app.
+- **Conjuntos de prueba.** La evaluación usó aperturas de otros participantes en los mismos días, con categorías de uso conocidas por el dueño (*impostores cruzados*).
+- **Simulacros previstos.** El protocolo contempló a otra persona usando el teléfono en un lugar u horario inusual (A) o en la ruta y el horario habituales (B), con el dueño presente. La ventana cerró el 02/12 sin rondas válidas.
 - **Métricas:** FAR y FRR en los umbrales, EER, AUC-ROC y AUC-PR. La *accuracy* se reporta, pero no elige el modelo.
 - **H1:** diferencia de AUC entre T, LT y LTM por participante, con IC 95 % por *bootstrap*.
 - **H2:** solo descriptiva.
@@ -138,12 +131,15 @@ Si el modelo no se puede ejecutar, la app crítica pide el PIN.
 
 ## 5. Discusión
 
-[PENDIENTE. Puntos a cubrir:]
+En el ensayo del 3 de diciembre, incorporar la ubicación ayudó a distinguir el uso del dueño del uso de otros participantes. En el bosque aleatorio, elegido para los cuatro participantes válidos del ensayo, el AUC-ROC medio pasó de 0,689 con T a 0,898 con LT. Es un resultado descriptivo a favor de H1 en la prueba con impostores cruzados. El ensayo tuvo cuatro pares y el protocolo requiere al menos cinco para calcular el intervalo de confianza. La estimación del corte oficial se informará con el número de pares disponibles. [Registro del ensayo](../docs/PENDIENTES.md#juan) · [Procedimiento de H1](../docs/HIPOTESIS_JUAN.md#h1-comparación-pareada-de-variables)
 
-- La brecha entre impostores cruzados y simulacros.
-- La brecha entre los modelos supervisados y los de una clase (Hu, He y Lee, 2021).
-- Lo que aporta la ubicación, sea positivo o no.
-- El escenario B, donde se espera una detección baja.
+La comparación con una regla de solo ubicación muestra el costo de pedir PIN cada vez que el contexto parece inusual. En el ensayo, esa regla habría pedido PIN en el 45,5 % de las aperturas del dueño. Al comparar ambos métodos con la misma tasa de error para el dueño (FRR de 9,2 %), la regla aceptó el 66,0 % de los usos ajenos y el modelo el 39,6 %. Esta comparación preliminar, hecha con impostores cruzados, permite examinar la detección de uso ajeno con el mismo nivel de fricción para el dueño. [Comparación con la regla de ubicación](../docs/HALLAZGOS.md#registro)
+
+La recolección cerró sin rondas válidas de los simulacros A y B. Por eso, los resultados reflejan una comparación entre personas que usaban sus propios celulares. Parte de la diferencia puede deberse al dispositivo, por ejemplo, a la frecuencia con que Android registra una ubicación. Queda por medir qué ocurre cuando otra persona usa el mismo teléfono. En particular, el escenario B, en la ruta y el horario habituales del dueño, deja menos oportunidades para que la ubicación ayude a distinguir el uso ajeno. [Registro de simulacros](../docs/HALLAZGOS.md#registro)
+
+Cuando faltaba una ubicación reciente, el modelo recibía un indicador de ausencia de GPS (M15). Separar las métricas de las aperturas con y sin ese dato ayuda a entender cuánto se sostiene el rendimiento en las condiciones que encuentra el launcher. También comparamos dos formas de asignar el estado de movimiento (M13). Con la regla alternativa, el AUC medio de LTM subió de 0,797 a 0,823 entre los siete algoritmos del ensayo. En el bosque aleatorio la diferencia fue de apenas 0,001, por lo que mantuvimos la regla de movimiento para esta versión. [Hallazgos de movimiento y GPS](../docs/HALLAZGOS.md#abiertos)
+
+Como trabajo futuro, conviene repetir los simulacros con el mismo teléfono y comparar el bosque con XGBoost (Chen y Guestrin, 2016) usando el mismo reparto temporal. También interesa repetir la comparación con los modelos de una clase, que pueden entrenarse solo con el historial del dueño. En ambos casos, importa comprobar el equilibrio entre FAR y FRR y el costo de ejecutar el modelo en el celular. [Referencia de XGBoost](https://doi.org/10.1145/2939672.2939785)
 
 ## 6. Limitaciones
 
@@ -152,11 +148,9 @@ Conocidas desde la recolección, a confirmar con los datos finales:
 - **Exclusiones declaradas.** Se quitaron 6 aperturas de un participante del equipo, hechas solo para probar la app (25/11: una suelta y un tramo de 6 minutos), y un simulacro de 73 segundos abierto para comprobar un fallo, sin otra persona. Ningún otro uso se excluyó por parecer raro.
 
 - **Captura espaciada por Android.** La captura periódica de cada 15 min se ejecutó, en la práctica, de 4 a 76 veces al día por participante (M15). Entre el 10 % y el 92 % de las aperturas críticas no tuvieron una ubicación de los 15 min previos, lo que reduce la potencia de H1. Corregirlo habría exigido un servicio en primer plano y un permiso nuevo, y los permisos se congelaron antes de reclutar.
-- **Muestra:** n ≈ 20 de una sola facultad y una sola ciudad, sin aleatorizar. H2 es solo descriptiva.
-- **Escenario B:** se declara de antemano como de detección baja (PLAN §3.1).
-- **Impostores cruzados:** inflan el resultado, porque son otro celular además de otra persona.
-- **Simulacros:** son pocos (2 del escenario A y 2 del B por participante), cortos y con el dueño presente.
-- **Prueba de campo:** pocos voluntarios y 5 días, en un proyecto de pruebas separado del estudio.
+- **Muestra:** se reclutó por conveniencia en una sola facultad de Lima. H2 se limita a describir los grupos que alcancen el mínimo de tamaño previsto.
+- **Escenarios de uso ajeno:** se evaluaron impostores cruzados. La ventana cerró sin simulacros A o B válidos, por lo que falta evaluar el uso ajeno en el mismo teléfono.
+- **Prueba de campo:** se hizo con integrantes del equipo en el entorno de pruebas, con una ventana del 29/11 al 05/12.
 
 ## 7. Conclusiones
 
