@@ -14,7 +14,7 @@ Aquí están los dos documentos para abrir o imprimir:
 | [Consentimiento informado](CONSENTIMIENTO.pdf) | Dos páginas, para imprimir una por participante (una hoja por ambas caras). Generado desde [CONSENTIMIENTO.md](../CONSENTIMIENTO.md), sin la nota del equipo; si el texto cambia, se vuelve a generar y cambia la versión |
 | [Historias de usuario y sprints](HISTORIAS_DE_USUARIO.md) | Para la presentación final (Steven): roles, épicas, desglose con las 10 estrategias del curso, estimación con Planning Poker, MoSCoW, product backlog (27 historias y 5 técnicas, 153 puntos), tarjetas en Gherkin, Definición de Hecho, INVEST, 9 sprints con review, retrospectiva y tareas. Los puntos y el valor son retrospectivos |
 | [Mapa de stakeholders](MAPA_STAKEHOLDERS.md) | Para la presentación final (Steven): matriz de poder e interés ([imagen](MAPA_STAKEHOLDERS.png)) con 13 personas, grupos y organizaciones, qué espera cada uno, cuánto poder tiene y cómo se le gestionó en el proyecto, con un guion de 1 minuto |
-| [Mediciones en el celular](MEDICIONES_CELULAR.md) | Latencia de la decisión del launcher (mediana de 15 ms en 11 aperturas) y consumo de batería de ContextApp Dev (≈ 0,6 % al día), medidos por Steven en un motorola edge 50 el 04 y 05/12 |
+| [Mediciones en el celular](MEDICIONES_CELULAR.md) | Latencia de la decisión del launcher (mediana de 16 ms en 13 aperturas) y consumo de batería de ContextApp Dev (≈ 0,6 % al día), medidos por Steven en un motorola edge 50 el 04 y 05/12 |
 
 Ambos usan Times New Roman y el formato académico solicitado. La guía documenta la prueba manual en TECNO KJ5 / Android 13; falta completar el piloto en los otros dos celulares y verificar segundo plano, ausencia de red y reinicio.
 

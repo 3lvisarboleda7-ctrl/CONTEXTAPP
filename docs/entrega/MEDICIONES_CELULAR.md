@@ -11,16 +11,16 @@ Son mediciones de **un solo celular**, con uso normal. Las cifras de todos los p
 | Fecha | Aperturas | Latencias (ms) |
 |---|---|---|
 | 04/12 | 3 | 11, 18, 20 |
-| 05/12 | 8 | 13, 11, 12, 18, 9, 16, 15, 30 |
+| 05/12 | 10 | 13, 11, 12, 18, 9, 16, 15, 30, 36, 30 |
 
-| Resultado (11 aperturas) | ms |
+| Resultado (13 aperturas) | ms |
 |---|---|
-| **Mediana** | **15** |
+| **Mediana** | **16** |
 | Mínimo | 9 |
-| Máximo | 30 |
+| Máximo | 36 |
 
-- **30 ms es imperceptible:** un parpadeo dura unos 100 ms. La decisión no necesita internet: el modelo y los umbrales ya están en el celular.
-- **Observación:** 1 de las 8 aperturas del 05/12 no tuvo un punto de ubicación de los 15 minutos anteriores con 100 m de error o menos, y el modelo le dio nivel PIN (en sombra, sin pedirlo). La ubicación estaba activada en alta precisión y con todos los permisos: el GPS no tenía un punto así en ese momento, por estar bajo techo o con el celular quieto.
+- **36 ms es imperceptible:** un parpadeo dura unos 100 ms. La decisión no necesita internet: el modelo y los umbrales ya están en el celular.
+- **Observación:** 2 de las 10 aperturas del 05/12 no tuvieron un punto de ubicación de los 15 minutos anteriores con 100 m de error o menos, y fueron justo las dos de riesgo alto: una con nivel PIN y otra con nivel ocultar (en sombra, sin aplicarlos). Las 8 con ubicación fueron normales. La ubicación estaba activada en alta precisión y con todos los permisos: el GPS no tenía un punto así en ese momento, por estar bajo techo o con el celular quieto.
 
 ## Consumo de batería
 
@@ -42,5 +42,5 @@ Son mediciones de **un solo celular**, con uso normal. Las cifras de todos los p
 
 ## Limitaciones
 
-- Un solo celular: 11 aperturas para la latencia y unas 8 horas para la batería.
+- Un solo celular: 13 aperturas para la latencia y unas 8 horas para la batería.
 - La batería es la estimación de Android a partir del perfil de consumo del fabricante, no una medición con instrumento.
