@@ -1,6 +1,6 @@
 # Informe técnico y de arquitectura — ContextApp v2
 
-**BORRADOR EDITABLE** · 08/11/2026 · Responsable: Elvis (con Steven y Juan en sus secciones)
+**BORRADOR EDITABLE** · 08/11/2026, actualizado el 05/12/2026 · Responsable: Elvis (con Steven y Juan en sus secciones)
 
 > **Para el equipo.** Es el entregable del 06/12 (PLAN §13.4). El borrador de arquitectura se adelantó a S7. Reemplaza al `ARQUITECTURA.md` que figuraba como pendiente en el índice. Describe **cómo está hecho y por qué**; el detalle vivo sigue en los README de cada carpeta y en el código, así que aquí se resume y se enlaza, no se copia. Lo marcado **[PENDIENTE]** se completa con los datos o las pruebas finales.
 
@@ -119,13 +119,29 @@ Celular ◀── ONNX + umbrales ── Supabase Storage (bucket privado `model
   - J, prueba de campo en dev;
   - K, degradación sin ubicación con el mismo modelo;
   - L, qué cuenta de la pausa.
+- **Umbrales del dueño (01/12, M19):** el P92 de sus aperturas críticas en validación pide el PIN y el P95 las oculta; con menos de 50 críticas, el P95 y el P99 de todas sus aperturas. Se comparó con P90/P95 sobre los mismos modelos: el nivel alto deja pasar a los mismos impostores, y el PIN del dueño no sube hasta el límite de la sombra (10 %). [Registro](HALLAZGOS.md#registro).
+- **Elección del modelo de cada dueño:** el de mayor AUC en validación; ante un empate, menor EER, FAR y FRR, en ese orden. La prueba no interviene en la elección.
+- **Sin simulacros:** la ventana cerró el 02/12 sin simulacros A o B válidos, así que la evaluación usa solo impostores cruzados, y el uso ajeno en el mismo teléfono queda como limitación.
 - **Falla segura del launcher (25/11):** con un modelo publicado que no se puede usar, una app crítica pide el PIN. Abrirla dejaría pasar a cualquiera justo cuando algo falla; ocultarla castigaría al dueño por un error técnico. Un puntaje que no es número sigue siendo riesgo alto (M4).
 
-## 9. Pendientes del informe
+## 9. Cierre de la operación
 
-[PENDIENTE: completar al cerrar la recolección.]
+- **Capacidad usada** (medida el 05/12; la captura cerró el 02/12):
+  - **Supabase real:** 41 MB de los 500 MB del plan gratuito (8 %). Tiene 24 participantes, 16 808 ubicaciones (4,1 MB) y 4086 eventos en el outbox (22 MB).
+  - **PC del equipo:** 238 MB. `ingesta.eventos` tiene 128 454 sobres (143 MB); además, 54 700 usos, 22 604 sesiones y 9730 registros de movimiento. El respaldo comprimido pesa 31 MB.
+  - **Lectura:** pasar el histórico a la PC (PLAN §8.5) dejó a Supabase con margen de sobra. Con todo en Supabase, ese plan se habría llenado en unos 9 días con 80 personas.
+- **Incidentes de operación:** 12 en el [registro](../infra/README.md#registro-de-incidentes), del 25/10 al 14/11; después no se registró otro. Ninguno perdió datos de forma definitiva, porque el outbox y el celular guardaron lo pendiente hasta que la PC lo recibió.
+  - **Causas:** Docker Desktop colgado, suspensiones y apagados de la PC, cortes de internet, sesiones revocadas por Supabase y dos errores de código. Uno era la ingesta concurrente sobre una sola conexión (#57). El otro, un consumidor cancelado que no se reiniciaba (#89).
+  - **Lección:** un contenedor *healthy* no garantiza que lleguen los datos. Por eso `proyecto.ps1` compara los conteos del outbox con los de la PC y avisa de las sesiones caídas.
+- **Prueba de campo** (29/11 al 05/12, con los tres del equipo; la completa Steven el 06/12): [PENDIENTE]. Hay que informar:
+  - el FRR real **por persona y con intervalo**, porque P04 aporta unas tres de cada cuatro aperturas críticas (medido en 14 días: 23,2 al día, contra 5,9 de P02 y 1,9 de P11);
+  - la latencia;
+  - la batería del 03 al 05/12, cuando la app de recolección ya no captura.
 
-- Resultados de la prueba de campo (29/11 al 05/12, los tres del equipo): FRR real **por persona y con intervalo**, porque P04 aporta unas tres de cada cuatro aperturas críticas (medido en 14 días: 23,2 al día, contra 5,9 de P02 y 1,9 de P11); latencia, y batería del 03 al 05/12, cuando la app de recolección ya no captura. Salen de `python -m adaptacion_svc.resultados`, que cuenta como FRR todo nivel medio o alto del dueño, también en sombra y en pausa; las fallas del modelo piden el PIN sin enviar evaluación y no se ven ahí.
-- Capacidad usada al final.
-- Incidentes de operación.
-- Qué quedó para la Fase 2.
+  Salen de `python -m adaptacion_svc.resultados`, que cuenta como FRR todo nivel medio o alto del dueño, también en sombra y en pausa. Las fallas del modelo piden el PIN sin enviar evaluación, así que no aparecen ahí.
+- **Lo que quedó para la Fase 2:**
+  - Desplegar cada consumidor en su propio contenedor ([docker-compose.fase2.yml](../infra/docker-compose.fase2.yml)). No cambia el código. Si una réplica tuviera que recargar el modelo vigente, cada una necesitaría su propia cola exclusiva ([infra/README](../infra/README.md#pendiente-para-la-fase-2)).
+  - Repetir los simulacros A y B con el mismo teléfono.
+  - Comparar el bosque con XGBoost usando el mismo reparto temporal.
+  - Decidir si la actualización dentro de la app llega a recolección.
+- **Después del 31/12:** reducir las coordenadas a 3 decimales en Supabase y en la PC, rehacer el respaldo y borrar los parquet de cada máquina (decisión D).
