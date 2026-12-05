@@ -652,7 +652,8 @@ def seccion_modelo_datos(doc, diagrama: Path) -> None:
                "tablas de datos; la fuente es docs/arquitectura/modelo_datos.puml.", alto_max=16 * cm)
     filas = [["Base", "Tabla", "Clave primaria", "Qué guarda", "Quién la usa"]]
     filas += [[base, nombre_variable(tabla, 16), clave, guarda, usa] for base, tabla, clave, guarda, usa in TABLAS_DATOS]
-    doc.tabla("Las tablas de datos: qué guarda cada una y quién la usa", filas, [0.10, 0.22, 0.17, 0.29, 0.22],
+    # «Supabase» y «evento_riesgo_id» enteros: con 0,10 y 0,17 se partían en la última letra (05/12).
+    doc.tabla("Las tablas de datos: qué guarda cada una y quién la usa", filas, [0.13, 0.22, 0.19, 0.26, 0.20],
               "En Supabase, esquema public. En la PC, un esquema por servicio. Hay además tablas de control, "
               "sin datos del estudio: " + ", ".join(TABLAS_CONTROL) + " y una eventos_procesados por servicio, "
               "para no procesar dos veces un mensaje de RabbitMQ. Las tablas usos, sesiones y movimiento de "
@@ -661,17 +662,16 @@ def seccion_modelo_datos(doc, diagrama: Path) -> None:
 
 
 def nombre_variable(nombre: str, ancho: int = 22) -> str:
-    """El nombre para una celda: «<» y «>» escapados, y uno largo cortado tras un «_».
+    """El nombre para una celda: «<» y «>» escapados, y uno largo cortado tras un «_» o un «.».
 
     reportlab solo corta en los espacios: sin esto, «log_segundos_desde_desbloqueo»
-    se partía a mitad de palabra.
+    se partía a mitad de palabra, y «adaptacion.evaluaciones» también (05/12).
     """
     lineas = [""]
-    for i, trozo in enumerate(nombre.split("_")):
-        pieza = trozo if i == 0 else "_" + trozo
-        if lineas[-1] and len(lineas[-1]) + len(pieza) > ancho:
-            lineas[-1] += "_"
-            lineas.append(trozo)
+    for pieza in re.split(r"(?<=[_.])", nombre):
+        # Un trozo hecho solo de separadores se pega a la línea: nunca abre una vacía (probador, 05/12).
+        if lineas[-1] and pieza.rstrip("_.") and len(lineas[-1]) + len(pieza.rstrip("_.")) > ancho:
+            lineas.append(pieza)
         else:
             lineas[-1] += pieza
     return "<br/>".join(x.replace("<", "&lt;").replace(">", "&gt;") for x in lineas)

@@ -495,6 +495,27 @@ def test_el_nombre_de_una_variable_se_escapa_y_se_corta_en_un_guion_bajo():
         assert rp.nombre_variable(n).replace("<br/>", "") == n
 
 
+def test_el_nombre_de_una_tabla_se_corta_tras_el_esquema():
+    # «adaptacion.evaluaciones» no tiene «_»: sin cortar en el punto se partía a mitad de palabra (05/12).
+    assert rp.nombre_variable("adaptacion.evaluaciones", 16) == "adaptacion.<br/>evaluaciones"
+    assert rp.nombre_variable("calidad.cobertura_diaria", 16) == "calidad.<br/>cobertura_diaria"
+    assert rp.nombre_variable("ingesta.eventos", 16) == "ingesta.eventos"
+    assert rp.nombre_variable("x" * 15 + ".y", 16) == "x" * 15 + ".<br/>y"
+    assert rp.nombre_variable("x" * 14 + ".y", 16) == "x" * 14 + ".y"  # 16 caracteres: entra justo
+    # El separador final de un trozo intermedio no cuenta para el ancho.
+    assert rp.nombre_variable("aaaaaaa.bbbbbbbb.c", 16) == "aaaaaaa.bbbbbbbb.<br/>c"
+    assert rp.nombre_variable("aaaaaaa_bbbbbbbb_c", 16) == "aaaaaaa_bbbbbbbb_<br/>c"
+
+
+@pytest.mark.parametrize("nombre, ancho", [("x" * 22 + ".", 16), ("a" * 30 + "_", 22), ("a" * 16 + "..", 16),
+                                           ("_" * 40, 22), ("." * 40, 16), ("a" * 20 + "__b", 16)])
+def test_un_separador_suelto_no_abre_una_linea(nombre, ancho):
+    # Antes, «xxx…x.» terminaba en «<br/>» y «aaa…a..» dejaba un «.» solo en la línea siguiente.
+    lineas = rp.nombre_variable(nombre, ancho).split("<br/>")
+    assert "".join(lineas) == nombre
+    assert all(x.strip("_.") for x in lineas[1:])
+
+
 def test_el_indice_toma_solo_los_titulos_de_seccion(tmp_path):
     from reportlab.platypus import Paragraph
     from reportlab.platypus.tableofcontents import TableOfContents

@@ -74,15 +74,15 @@ Tareas del [cronograma semanal (PLAN §13.2)](PLAN.md#132-detalle-semanal) por i
 | **Juan** | 17 | 15 (88 %) | 15,5 (**91 %**) | 6,5 (38 %) | 15 de 15 (**100 %**); las corridas sobre datos reales las hace Elvis en la PC |
 | **Equipo** | ≥ 20 participantes con datos | 20 | **14** con día 1 de 24 cuentas (**70 %** de la meta) | — | La recolección cerró el 02/12. En el ensayo del corte (03/12) hay 4 dueños válidos; la meta del plan era 18 |
 
-**Aporte real de cada uno** (03/12; los «trabajos fuera del plan» siguen contados al 10/11). La tabla de arriba mide si **las tareas de cada uno** van al día, y se las acredita a su dueño aunque las haya hecho otro. Esta mide **quién hizo el trabajo**, incluido lo que está fuera del plan: configuraciones, despliegues, migraciones aplicadas, cuentas, seguridad y soporte.
+**Aporte real de cada uno** (05/12; los «trabajos fuera del plan» siguen contados al 10/11). La tabla de arriba mide si **las tareas de cada uno** van al día, y se las acredita a su dueño aunque las haya hecho otro. Esta mide **quién hizo el trabajo**, incluido lo que está fuera del plan: configuraciones, despliegues, migraciones aplicadas, cuentas, seguridad y soporte.
 
 | Integrante | Tareas del plan que hizo (de cualquiera) | Trabajos fuera del plan | Casillas cumplidas en esta lista | PR fusionados | Commits en `main` |
 |---|---|---|---|---|---|
-| **Elvis** | 30,8 de 42,5 (**72 %**) | 25 | 148 | 155 de 192 (**81 %**) | 171 de 222 (**77 %**) |
-| **Steven** | 5,3 de 42,5 (**12 %**) | 9 | 23 | 25 de 192 (**13 %**) | 23 de 222 (**10 %**) |
-| **Juan** | 6,5 de 42,5 (**15 %**) | 6 | 16 | 12 de 192 (**6 %**) | 28 de 222 (**13 %**) |
+| **Elvis** | 30,8 de 42,5 (**72 %**) | 25 | 154 | 157 de 194 (**81 %**) | 173 de 224 (**77 %**) |
+| **Steven** | 5,3 de 42,5 (**12 %**) | 9 | 23 | 25 de 194 (**13 %**) | 23 de 224 (**10 %**) |
+| **Juan** | 6,5 de 42,5 (**15 %**) | 6 | 17 | 12 de 194 (**6 %**) | 28 de 224 (**13 %**) |
 
-De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compartida se reparte en partes iguales); los «Fuera del plan» de cada uno; las casillas `[x]` de su sección (las de «Lo que hace Claude» llevan la autoría de Elvis); y `gh pr list` y `git log` sobre `main`. Las operaciones que no dejan commit (aplicar migraciones, desplegar, crear cuentas, escribir a los participantes) solo aparecen en las casillas. Las casillas de Elvis suman las de su sección (87), las de «Lo que hace Claude» (59) y las 2 de «Pedidos del profesor». Uno de los 222 commits lo firma Codex por encargo de Elvis y se cuenta como suyo.
+De dónde sale cada columna: «Lo hizo» de las tablas de abajo (una tarea compartida se reparte en partes iguales); los «Fuera del plan» de cada uno; las casillas `[x]` de su sección (las de «Lo que hace Claude» llevan la autoría de Elvis); y `gh pr list` y `git log` sobre `main`. Las operaciones que no dejan commit (aplicar migraciones, desplegar, crear cuentas, escribir a los participantes) solo aparecen en las casillas. Las casillas de Elvis suman las de su sección (87), las de «Lo que hace Claude» (59) y las 8 de «Pedidos del profesor». Uno de los 224 commits lo firma Codex por encargo de Elvis y se cuenta como suyo.
 
 **Por semana** (hechas / tareas del plan; ◐ cuenta 0,5). Las tablas por integrante, abajo, dicen qué falta y quién lo hizo. Desde el 08/11 se adelanta todo lo que no depende de los datos reales ni de fechas fijas: qué se adelanta y a qué semana está en [PLAN §13.2](PLAN.md#132-detalle-semanal). Las filas conservan la semana y el avance del recuento original. Desde S7, las fechas junto a cada tarea siguen el §13.4.
 
@@ -503,3 +503,4 @@ Para la presentación del 08/12 el profesor pidió mostrar qué decide ContextAp
 - [ ] Copia de respaldo en OneDrive, por si falla el disco. **Solo cifrada antes de subirla**, porque lleva coordenadas: 7-Zip con AES-256 y la clave fuera de OneDrive. Esas copias también hay que borrarlas el 31/12, incluida la papelera.
 - [ ] Cifrar el disco. La PC no sale de casa, así que no es urgente.
 - [ ] Revisar las dependencias de Gradle.
+- [ ] Reporte: `miles()` separa los miles con un espacio fino (U+202F), y reportlab puede cortar la línea ahí. En la nota de «Escala a 1000 usuarios» quedó «1» al final de una línea y «000» al principio de la siguiente (05/12). Usar un espacio que no corte y revisar las 15 llamadas; de paso, «1836 kB» sin separador de miles. No cambia ninguna cifra.
