@@ -99,7 +99,8 @@ Un modelo por participante, con tres grupos de variables (T, LT, LTM).
 ### 3.5 Protocolo de evaluación
 
 - **División temporal por fechas, iguales para todos:** hasta el 16/11 para entrenar, del 17 al 23/11 para validar y fijar umbrales, y desde el 24/11 hasta el último día autorizado de cada participante para probar (tope del 02/12). Nunca aleatoria.
-- **Umbrales por participante:** el percentil 95 (pedir PIN) y el 99 (ocultar) de los puntajes del dueño en validación. Así el FRR queda controlado por diseño.
+- **Umbrales por participante**, de los puntajes del dueño en validación: el percentil 92 (pedir PIN) y el 95 (ocultar) de sus aperturas críticas, que son las que evalúa el *launcher*. Si tiene menos de 50 críticas en validación, el 95 y el 99 de todas sus aperturas. Así el FRR queda controlado por diseño (8 % y 5 %, respectivamente).
+- **Elección del modelo de cada dueño:** entre los 21 candidatos (7 algoritmos por 3 grupos), el de mayor AUC en validación; los empates se resuelven por EER, FAR y FRR. La prueba no interviene.
 - **Conjuntos de prueba.** La evaluación usó aperturas de otros participantes en los mismos días, con categorías de uso conocidas por el dueño (*impostores cruzados*).
 - **Simulacros previstos.** El protocolo contempló a otra persona usando el teléfono en un lugar u horario inusual (A) o en la ruta y el horario habituales (B), con el dueño presente. La ventana cerró el 02/12 sin rondas válidas.
 - **Métricas:** FAR y FRR en los umbrales, EER, AUC-ROC y AUC-PR. La *accuracy* se reporta, pero no elige el modelo.
@@ -119,15 +120,132 @@ Si el modelo no se puede ejecutar, la app crítica pide el PIN.
 
 ## 4. Resultados
 
-[PENDIENTE, con los datos congelados. Tablas y figuras previstas:]
+> **Para el equipo: cifras del ensayo.** Todo lo de esta sección sale del ensayo del corte (03/12, corrida `ensayo_2026-12-03_tiempos`). El 06/12 se reemplaza con el corte oficial, con la misma estructura: cambian los números, no las tablas. Si el corte oficial suma un dueño válido, cambian también los conteos de las frases («4 dueños», «4 de 4»).
 
-- **Tabla 1.** Participantes válidos y cobertura (captura y ubicación) por participante.
-- **Tabla 2.** FAR, FRR, EER y AUC por algoritmo y conjunto de prueba (media ± DE entre participantes).
-- **Figura 1.** Curvas ROC y PR del mejor modelo por escenario.
-- **Tabla 3 y Figura 2.** H1: diferencia de AUC LT−T y LTM−T, con IC 95 %.
-- **Tabla 4.** H2, descriptiva y sin celdas de menos de 5 personas.
-- **Tabla 5.** Prueba de campo: FRR real, latencia y batería.
-- Métricas separadas para las aperturas con y sin ubicación (M15).
+### 4.1 Participantes y datos
+
+De las 14 personas que enviaron datos desde su día 1, **4 cumplieron la regla de validez** (§3.2), y 2 de ellas también la original. De las otras 10, cinco no llegaron a 20 días con datos y cinco sí, pero con una cobertura menor al 70 % (una, con 69,5 %). Las 10 siguen en los datos como impostores: los de cada dueño son las aperturas de otros 10 participantes en los mismos días.
+
+**No hubo simulacros.** La ventana del 24/11 al 02/12 cerró sin rondas A ni B; solo quedó un simulacro técnico de 73 s, que se excluyó. Por eso todos los resultados son con impostores cruzados, y los escenarios A y B pasan a las limitaciones (§6).
+
+**Tabla 1.** Dueños válidos y tamaño de cada periodo (aperturas del dueño; entre paréntesis, días con datos)
+
+| Dueño | Días con datos | Cobertura | Entrenamiento | Validación | Prueba | Aperturas de impostores en prueba |
+|---|---|---|---|---|---|---|
+| P02 | 30 | 80,2 % | 4438 (14) | 2400 (7) | 2722 (9) | 19 575 |
+| P04 | 30 | 82,6 % | 5084 (14) | 2370 (7) | 3027 (9) | 19 204 |
+| P16 | 23 | 70,7 % | 731 (7) | 899 (7) | 992 (9) | 21 432 |
+| P21 | 27 | 83,7 % | 3089 (11) | 2295 (7) | 3351 (9) | 18 942 |
+
+La división por fechas se comprobó dueño por dueño (M11):
+- ninguna apertura entra antes del día 1 del dueño;
+- el entrenamiento termina el 16/11;
+- la validación cubre del 17 al 23/11;
+- la prueba va del 24/11 al 02/12.
+
+P16 empezó el 10/11, así que entrenó con solo 7 días.
+
+### 4.2 Comparación de algoritmos
+
+**Tabla 2.** Impostores cruzados, en la prueba: AUC-ROC por grupo de variables y errores del grupo LT, con los umbrales fijados en validación (media ± DE entre 4 dueños; FAR y FRR en el umbral de PIN, sobre todas las aperturas)
+
+| Familia | Algoritmo | AUC T | AUC LT | AUC LTM | EER LT | FAR LT | FRR LT |
+|---|---|---|---|---|---|---|---|
+| Supervisado | Random forest | 0,689 ± 0,073 | **0,898 ± 0,083** | **0,898 ± 0,085** | 0,190 | 0,373 | 0,104 |
+| Supervisado | Regresión logística | 0,665 ± 0,016 | 0,881 ± 0,075 | 0,887 ± 0,071 | 0,212 | 0,319 | 0,160 |
+| Supervisado | MLP | 0,688 ± 0,047 | 0,883 ± 0,070 | 0,871 ± 0,082 | 0,203 | 0,579 | 0,082 |
+| Supervisado | Árbol de decisión | 0,637 ± 0,081 | 0,825 ± 0,096 | 0,820 ± 0,096 | 0,242 | 0,844 | 0,016 |
+| Una clase | Isolation forest | 0,591 ± 0,022 | 0,777 ± 0,080 | 0,742 ± 0,086 | 0,293 | 0,927 | 0,010 |
+| Una clase | *k* vecinos | 0,636 ± 0,025 | 0,731 ± 0,064 | 0,725 ± 0,063 | 0,328 | 0,867 | 0,019 |
+| Una clase | Autoencoder | 0,617 ± 0,028 | 0,636 ± 0,034 | 0,635 ± 0,038 | 0,400 | 0,908 | 0,035 |
+
+Los supervisados separan mejor al dueño que los de una clase:
+- **Supervisados:** AUC de 0,83 a 0,90 con LT.
+- **De una clase:** de 0,64 a 0,78. Con sus umbrales dejan pasar sin PIN a casi todos los impostores (FAR de 0,87 a 0,93). Su FRR bajo no es un mérito: es el mismo umbral, que casi nunca se supera.
+
+El árbol de decisión tiene el mismo problema, con FAR 0,84. El *random forest* es el mejor en AUC con LT y con LTM.
+
+### 4.3 H1: lo que aporta la ubicación
+
+**Tabla 3.** Diferencia de AUC-ROC por dueño en la prueba (impostores cruzados): media, mínimo y máximo entre los 4 dueños, y cuántos mejoran
+
+| Algoritmo | LT − T: media [mín., máx.] | Dueños con LT > T | LTM − LT: [mín., máx.] |
+|---|---|---|---|
+| Random forest | +0,209 [0,178; 0,250] | 4 de 4 | [−0,004; 0,003] |
+| Regresión logística | +0,216 [0,128; 0,265] | 4 de 4 | [0,000; 0,012] |
+| MLP | +0,196 [0,137; 0,243] | 4 de 4 | [−0,029; 0,003] |
+| Árbol de decisión | +0,188 [0,141; 0,214] | 4 de 4 | [−0,014; 0,001] |
+| Isolation forest | +0,185 [0,122; 0,304] | 4 de 4 | [−0,048; −0,023] |
+| *k* vecinos | +0,096 [0,064; 0,154] | 4 de 4 | [−0,013; 0,004] |
+| Autoencoder | +0,019 [0,005; 0,034] | 4 de 4 | [−0,008; 0,006] |
+
+Con la ubicación, el AUC sube en los 4 dueños y con los 7 algoritmos: en los supervisados, de 0,19 a 0,22 de media. Sin embargo, con 4 dueños no hay pares suficientes para el intervalo de confianza por *bootstrap* previsto (§3.5). **H1 se informa como descriptiva: la dirección es la esperada, sin un intervalo que la respalde.** El movimiento (M) no agrega nada sobre LT: la diferencia LTM − LT va de −0,048 a +0,012.
+
+### 4.4 El modelo elegido para cada dueño y sus umbrales
+
+El modelo de cada dueño se eligió solo con su validación (§3.5), y en los 4 fue un *random forest*.
+
+**Tabla 4.** Modelo elegido de cada dueño, en la prueba (impostores cruzados)
+
+| Dueño | Grupo | AUC-ROC | AUC-PR | EER | Calibración | FRR en críticas | FAR en críticas |
+|---|---|---|---|---|---|---|---|
+| P02 | LT | 0,935 | 0,989 | 0,148 | críticas (P92/P95) | 2,2 % | 50,3 % |
+| P04 | LTM | 0,953 | 0,991 | 0,121 | críticas (P92/P95) | 3,9 % | 24,2 % |
+| P16 | LT | 0,774 | 0,984 | 0,340 | todas (P95/P99) | 16,2 % | 66,5 % |
+| P21 | LTM | 0,936 | 0,986 | 0,139 | críticas (P92/P95) | 4,3 % | 23,8 % |
+
+En promedio: AUC-ROC 0,900 ± 0,084, AUC-PR 0,988 ± 0,003 y EER 0,187 ± 0,103. La meta del plan era un AUC-ROC de al menos 0,75 con impostores cruzados.
+
+**Umbrales (M2).** En las aperturas críticas, el FRR de prueba quedó por debajo del 8 % de diseño en 3 dueños. La excepción es P16, con 16,2 % contra el 5 % esperado:
+- tuvo 46 aperturas críticas en validación, menos de las 50 que pide la calibración por críticas, así que se calibró con todas sus aperturas;
+- es el dueño con menos entrenamiento: 7 días y 731 aperturas.
+
+Se informa como está; no se recalculó con la prueba. El FAR en las críticas va del 24 al 67 %: el modelo le pide PIN a unos tres de cada cuatro impostores en P04 y P21, a la mitad en P02 y a un tercio en P16.
+
+**Categoría anterior (M6).** Con las categorías que cada dueño usó en su entrenamiento, a lo sumo el 0,6 % de las aperturas de impostores llega con una categoría anterior ajena al dueño. Es menos de lo que permitía medir alguna inflación en las simulaciones (5 %).
+
+**Configuración del bosque (M8).** Para que el modelo quepa en el límite de 5 MiB del celular, el bosque usa 100 árboles con profundidad máxima 12. Se comparó con tres alternativas sobre los mismos dueños y particiones:
+- 200 árboles sin tope de profundidad, la configuración anterior;
+- 200 árboles con profundidad 12;
+- 100 árboles con profundidad 16.
+
+El AUC medio en la prueba cambia como mucho 0,002 (de 0,898 a 0,900). La configuración anterior pesa hasta 7,6 MiB y supera el límite en 3 de 4 dueños; la actual pesa de 0,8 a 2,0 MiB. Se mantiene la actual.
+
+### 4.5 Aperturas con y sin ubicación (M15)
+
+Entre el 12 y el 24 % de las aperturas de prueba de cada dueño no tuvieron ubicación en los 15 min previos. Promedios entre los 4 dueños, con su modelo elegido:
+
+| Aperturas | AUC-ROC | FAR | FRR |
+|---|---|---|---|
+| Con ubicación | 0,945 ± 0,050 | 0,230 | 0,077 |
+| Sin ubicación | 0,679 ± 0,097 | 0,576 | 0,213 |
+
+Sin ubicación, el modelo pierde casi toda la ventaja de LT y queda cerca del grupo T (Tabla 2). En las críticas sin ubicación, cada dueño tiene entre 4 y 34 aperturas, demasiado pocas para comparar.
+
+### 4.6 Qué aprende el modelo
+
+La importancia por permutación (caída del AUC de validación al desordenar) y SHAP coinciden en lo principal:
+- **Ubicación (L).** Desordenar el bloque baja el AUC entre 0,28 y 0,41. La variable más importante en los 4 dueños es la distancia al historial de ubicaciones.
+- **Tiempo y aplicación (T).** Baja entre 0,03 y 0,06.
+- **Movimiento (M).** Baja como mucho 0,02.
+
+Las cinco variables de L, desordenadas de a una, suman bastante menos que el bloque entero, porque se cubren entre sí: la distancia al lugar habitual y la distancia al historial tienen una correlación de Spearman de 0,98. En total, 9 pares de variables llegan a |ρ| ≥ 0,7, y 5 de ellos solo por cómo se definen; por ejemplo, sin ubicación las distancias toman un valor fijo.
+
+### 4.7 Comparación con una regla de solo ubicación
+
+Se probó la regla más simple posible, «fuera de un lugar habitual, pedir PIN», sobre la misma prueba y los mismos dueños. Esta regla deja pasar pocos impostores (FAR 3,7 %), pero a cambio le pide PIN al dueño en el 45,5 % de sus aperturas; con el modelo, FRR 9,2 % y FAR 39,6 %. Para comparar con el mismo costo para el dueño:
+- con el FRR del modelo, la regla deja pasar al 66,0 % de los impostores;
+- con el FRR de la regla, el modelo deja pasar al 0,9 %.
+
+El AUC medio es 0,900 para el modelo y 0,805 para la regla, y el modelo gana en 3 de 4 dueños. La ubicación es lo principal, pero no alcanza con saber si el celular está en un lugar habitual: aportan las distancias continuas y, en menor medida, el tiempo y la aplicación.
+
+### 4.8 H2
+
+Con 4 dueños válidos, toda celda por edad, estado civil o ingresos tendría menos de 5 personas, así que **H2 no se informa** (§3.1).
+
+### 4.9 Prueba de campo del *launcher*
+
+[PENDIENTE, 06/12 (Steven): activación, tasa de PIN, latencia y batería por persona.]
 
 ## 5. Discusión
 
