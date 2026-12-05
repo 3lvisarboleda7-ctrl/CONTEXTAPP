@@ -95,7 +95,13 @@ el árbol Git limpio. El resto de participantes se conserva como impostores.
 Las salidas deben ir a `ml/datos/`, `ml/modelos/` o fuera del repositorio.
 Se generan `validez.csv`, `metricas.csv`, `resumen.csv` (media y desviación
 entre personas), `seleccion.csv`, `incidencias.csv`, `corrida.json`,
-`procedencia.json` y las carpetas privadas `modelos/Pxx/`.
+`procedencia.json`, `tiempos.csv` y las carpetas privadas `modelos/Pxx/`.
+`tiempos.csv` (desde el 05/12) dice lo que costó cada dueño: sus filas de
+entrenamiento propias y de otros, los segundos de preparar, entrenar los 21
+candidatos (también los que fallan), el análisis, la prueba y la exportación, y
+el peso de lo que descarga el celular. El reporte lo usa para la escala a 1000
+usuarios; el tiempo depende de la máquina y de lo que corra a la vez, así que se
+mide con la PC sin otras cargas.
 La procedencia registra la huella de cada parquet leído; si cambian mientras
 se cargan, aborta antes de entrenar.
 El manifiesto necesita el UUID para el registro; los CSV usan Pxx y agregados.
@@ -158,6 +164,29 @@ entre dueños, y en cuántos gana el modelo) y `procedencia.json`. Además del A
 y de FAR/FRR de cada uno en su punto de operación, compara a igual FRR en los
 dos sentidos (`far_modelo_a_frr_regla` y `far_regla_a_frr_modelo`), interpolado
 sobre la curva ROC. Con menos de cinco dueños no hay intervalo: es descriptivo.
+El reporte lee `resumen.csv` y `por_dueno.csv` de la misma corrida que elige
+(`infra/reporte/extraer.leer_modelos`): sin esta comparación, la subsección se omite.
+
+## Correlación entre las variables
+
+Responde a «definan bien sus variables» (profesor, 01/12). Se corre después del
+pipeline, sobre su carpeta y el mismo corte:
+
+```powershell
+uv run --locked python -m contextapp_ml.correlaciones --datos datos/corte_2026-12-06 --corrida datos/corridas/oficial_2026-12-06
+```
+
+Calcula Spearman entre las 49 variables (grupo LTM) con las aperturas de
+entrenamiento de cada dueño de `seleccion.csv` (las suyas y las de sus
+impostores, que es lo que ve su modelo) y la resume entre dueños con la media,
+la desviación, el mínimo y el máximo. Spearman y no Pearson porque muchas
+variables son binarias, cíclicas o de colas largas. Un par constante en un dueño
+no entra en su media; uno constante en todos no sale. Como `regla_ubicacion`,
+exige las huellas de `procedencia.json` y el árbol limpio, y no pisa un cálculo
+anterior. Deja `<corrida>/correlaciones/por_par.csv`, solo con nombres de
+variables y agregados (sin Pxx), y `procedencia.json`. El reporte lo lee de la
+misma corrida que elige: el mapa de calor de las 17 variables con nombre, los
+pares con |ρ| ≥ 0,7 y cuáles van juntos por su cálculo (`participantes.POR_CONSTRUCCION`).
 
 ## M13: comparar antes de cambiar la actividad
 

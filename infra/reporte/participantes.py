@@ -113,6 +113,19 @@ ESQUEMA: dict[str, set[str]] = {
     # Solo con `pipeline --analisis`: el aporte de cada variable en el modelo elegido de cada dueño.
     "modelos_importancias": {"algoritmo", "caida_auc_desviacion", "caida_auc_media", "codigo", "grupo", "nivel",
                              "variable"},
+    # Lo que costó cada dueño en la corrida (pipeline: tiempos.csv), para la escala a 1000 usuarios.
+    "modelos_tiempos": {"bytes_modelo", "candidatos", "codigo", "filas_dueno", "filas_otros", "impostores",
+                        "segundos_analisis", "segundos_entrenar", "segundos_exportar", "segundos_preparar",
+                        "segundos_prueba"},
+    # La comparación con la regla de solo ubicación (contextapp_ml.regla_ubicacion), media y por dueño.
+    "modelos_regla": {"aperturas", "auc_modelo_mean", "auc_regla_mean", "conjunto", "far_modelo_a_frr_regla_mean",
+                      "far_modelo_mean", "far_regla_a_frr_modelo_mean", "far_regla_mean", "frr_modelo_mean",
+                      "frr_regla_mean", "participantes", "variante"},
+    "modelos_regla_dueno": {"aperturas", "auc_modelo", "auc_regla", "codigo", "conjunto", "far_modelo", "far_regla",
+                            "frr_modelo", "frr_regla", "sin_ubicacion_dueno", "sin_ubicacion_otros", "variante"},
+    # Spearman entre cada par de variables del modelo, resumida entre los dueños (contextapp_ml.correlaciones).
+    "modelos_correlacion": {"duenos", "rho_desviacion", "rho_max", "rho_media", "rho_min", "variable_a",
+                            "variable_b"},
     # La prueba de campo del launcher, en las cuentas de prueba de dev (extraer.DEV).
     # Sus códigos son los de dev: P04 de dev no es la misma persona que P04 de real.
     "campo_dia": {"codigo", "dia", "modo", "n", "nivel"},
@@ -164,8 +177,12 @@ FORMATOS: dict[str, re.Pattern] = {k: re.compile(v) for k, v in {
     "corrida": r"control|ensayo|oficial",  # extraer.CORRIDAS
     "grupo": r"T|LT|LTM", "algoritmo": _ENUM, "conjunto": _ENUM, "calibracion": _ENUM,
     "modo": _ENUM, "nivel": _ENUM,
+    # La regla de solo ubicación: en qué aperturas se mide y qué hace sin GPS (pedir PIN o dejar pasar).
+    "aperturas": r"todas|criticas", "variante": r"pin|acepta",
     # Nombre de una variable del modelo (features.nombres) o de un bloque (T, L, M).
     "variable": r"[TLM]|[a-z][a-z0-9_]{1,40}",
+    # Las dos variables de un par de la correlación: siempre variables, nunca un bloque.
+    "variable_a": r"[a-z][a-z0-9_]{1,40}", "variable_b": r"[a-z][a-z0-9_]{1,40}",
     # 2026-11-27-criticas-ltm-24bdf80 o ensayo-…: la fecha del corte, el grupo y 7 del commit.
     "version": r"(ensayo-)?\d{4}-\d{2}-\d{2}(-[a-z]+)?-(t|lt|ltm)-[0-9a-f]{7}",
 }.items()}
@@ -969,4 +986,134 @@ def resumen_importancia(D: dict, R: dict | None, n: int = 12) -> dict | None:
         "sin_aporte": sum(1 for _, (m, _) in variables if m < SIN_APORTE),
         "total": len(variables),
         "duenos": len(con_analisis),
+    }
+
+
+def resumen_regla(D: dict) -> dict | None:
+    """La comparación del modelo con la regla «fuera de un lugar habitual → PIN», o None sin ella.
+
+    Sale de `contextapp_ml.regla_ubicacion` sobre la misma corrida: la misma prueba con
+    impostores cruzados y los mismos dueños. La regla tiene dos variantes según lo que hace
+    sin ubicación reciente: pedir PIN («pin») o dejar pasar («acepta»).
+    """
+    filas = {(r["aperturas"], r["variante"]): r for r in D.get("modelos_regla") or []
+             if r["conjunto"] == "prueba_cruzados"}
+    if not filas:
+        return None
+    por_dueno = [r for r in D.get("modelos_regla_dueno") or [] if r["conjunto"] == "prueba_cruzados"
+                 and r["variante"] == "pin" and r["auc_modelo"] is not None and r["auc_regla"] is not None]
+    gana = {}
+    for aperturas in ("todas", "criticas"):
+        xs = [r for r in por_dueno if r["aperturas"] == aperturas]
+        gana[aperturas] = (sum(r["auc_modelo"] > r["auc_regla"] for r in xs), len(xs))
+    # Aperturas sin GPS reciente, del dueño y de los impostores (M15): la media entre dueños.
+    todas = [r for r in por_dueno if r["aperturas"] == "todas"]
+    sin_gps = (_media([r["sin_ubicacion_dueno"] for r in todas]), _media([r["sin_ubicacion_otros"] for r in todas]))
+    # Cuántos dueños entran en cada media: en las críticas pueden ser menos (alguno sin críticas en la prueba).
+    participantes = {a: max((r["participantes"] or 0) for (ap, _), r in filas.items() if ap == a)
+                     for a in ("todas", "criticas") if any(ap == a for ap, _ in filas)}
+    return {"filas": filas, "gana": gana, "sin_gps": sin_gps, "participantes": participantes}
+
+
+# Para cuántos usuarios se estima el costo de actualizar los modelos (pedido del profesor, 01/12).
+USUARIOS_ESCALA = 1000
+
+
+# Las variables con nombre propio, en el orden de features.nombres("LTM"): las de la figura de
+# correlación. Las otras 32 son las categorías binarias (cat_, ant_, mov_); sus pares fuertes van en la tabla.
+VARIABLES_CON_NOMBRE = [
+    "hora_sin", "hora_cos", "dia_sin", "dia_cos", "es_habil", "es_critica", "posicion_en_sesion",
+    "log_segundos_desde_desbloqueo", "ant_ninguna", "criticas_en_sesion", "log_duracion_anterior",
+    "tiene_ubicacion", "en_lugar_habitual", "log_distancia_lugar", "frecuencia_franja_lugar", "log_distancia_knn",
+    "velocidad_ms",
+]
+# Desde aquí, dos variables «dicen casi lo mismo»: el mismo número que dice el texto del PDF.
+CORRELACION_FUERTE = 0.7
+# Pares que van juntos por cómo se calculan (ml/contextapp_ml/features.py), no por la conducta de nadie.
+_SIN_GPS = "sin GPS, la otra toma un valor fijo"
+POR_CONSTRUCCION = {
+    frozenset({"es_critica", "criticas_en_sesion"}): "el conteo incluye la apertura actual",
+    frozenset({"ant_ninguna", "posicion_en_sesion"}): "la primera app de la sesión no tiene anterior",
+    frozenset({"ant_ninguna", "log_duracion_anterior"}): "sin app anterior, su duración es 0",
+    frozenset({"en_lugar_habitual", "log_distancia_lugar"}): "estar en el lugar es estar a menos de su radio",
+    frozenset({"en_lugar_habitual", "frecuencia_franja_lugar"}): "la rutina solo se cuenta dentro de un lugar",
+    **{frozenset({"tiene_ubicacion", v}): _SIN_GPS
+       for v in ("en_lugar_habitual", "log_distancia_lugar", "frecuencia_franja_lugar", "log_distancia_knn")},
+}
+
+
+def por_construccion(a: str, b: str) -> str | None:
+    """Por qué a y b van juntas por su cálculo, o None si lo que las une son los datos."""
+    if frozenset({a, b}) in POR_CONSTRUCCION:
+        return POR_CONSTRUCCION[frozenset({a, b})]
+    # Las columnas de una misma variable categórica (ant_ninguna incluida) se excluyen entre sí;
+    # velocidad_ms no es una categoría de movimiento.
+    for prefijo in ("cat_", "ant_", "mov_"):
+        if a.startswith(prefijo) and b.startswith(prefijo):
+            return "categorías excluyentes de una misma variable"
+    return None
+
+
+def resumen_correlacion(D: dict) -> dict | None:
+    """La correlación de Spearman entre las variables, media entre los dueños, o None sin calcularla.
+
+    Sale de `contextapp_ml.correlaciones` sobre la misma corrida: las aperturas de
+    entrenamiento de cada dueño (las suyas y las de sus impostores), con las 49 variables.
+    Un par constante para todos los dueños no viene y queda sin valor en la matriz.
+    """
+    filas = [r for r in D.get("modelos_correlacion") or []
+             if r["rho_media"] is not None and math.isfinite(r["rho_media"])]
+    if not filas:
+        return None
+    rho = {frozenset((r["variable_a"], r["variable_b"])): r["rho_media"] for r in filas}
+    vs = VARIABLES_CON_NOMBRE
+    matriz = [[None if i == j else rho.get(frozenset((a, b))) for j, b in enumerate(vs)] for i, a in enumerate(vs)]
+    fuertes = [{"a": r["variable_a"], "b": r["variable_b"], "etiqueta_a": etiqueta_variable(r["variable_a"]),
+                "etiqueta_b": etiqueta_variable(r["variable_b"]), "rho": r["rho_media"], "minimo": r["rho_min"],
+                "maximo": r["rho_max"], "duenos": r["duenos"],
+                "construccion": por_construccion(r["variable_a"], r["variable_b"])}
+               for r in filas if abs(r["rho_media"]) >= CORRELACION_FUERTE]
+    fuertes.sort(key=lambda f: (-abs(f["rho"]), f["a"], f["b"]))
+    return {
+        "variables": vs, "etiquetas": [etiqueta_variable(v) for v in vs], "matriz": matriz,
+        "fuertes": fuertes, "pares": len(filas), "duenos": max(int(r["duenos"] or 0) for r in filas),
+    }
+
+
+def resumen_escala(D: dict) -> dict | None:
+    """Lo que costaría actualizar los modelos de USUARIOS_ESCALA usuarios, con los tiempos de la corrida.
+
+    Actualizar a un usuario es lo que hace el pipeline con cada dueño: preparar sus
+    variables, entrenar y calibrar sus 21 candidatos, medirlos en prueba y exportar el
+    elegido. La permutación y SHAP son análisis del estudio: no entran. Con todos los
+    demás como impostores, las filas de otros crecen con los usuarios: las de cada dueño
+    vienen de sus `impostores` (los participantes que se las aportaron, que no son solo
+    los dueños del grupo) y con N usuarios vendrían de N − 1. La proyección supone que
+    el tiempo crece en proporción a las filas, así que es una cota inferior.
+    """
+    medidos = [r for r in D.get("modelos_tiempos") or [] if r["candidatos"]]
+    if not medidos:
+        return None
+    N = USUARIOS_ESCALA
+
+    def segundos(r):
+        return sum(r[f"segundos_{k}"] or 0 for k in ("preparar", "entrenar", "prueba", "exportar"))
+
+    por_dueno = [segundos(r) for r in medidos]
+    filas = [(r["filas_dueno"] or 0) + (r["filas_otros"] or 0) for r in medidos]
+    impostores = [r["impostores"] or 0 for r in medidos]
+    proyectados = [seg * ((r["filas_dueno"] or 0) + (r["filas_otros"] or 0) * (N - 1) / k) / f
+                   for seg, r, f, k in zip(por_dueno, medidos, filas, impostores) if f and k]
+    # Sin impostores en algún dueño no hay de dónde proyectar: mejor nada que una media parcial.
+    todos = _media(proyectados) if len(proyectados) == len(medidos) else None
+    pesos = [r["bytes_modelo"] for r in medidos if r["bytes_modelo"]]
+    media = _media(por_dueno)
+    return {
+        "usuarios": N, "duenos": len(medidos), "impostores": (min(impostores), max(impostores)),
+        "segundos_dueno": media, "segundos_max": max(por_dueno),
+        "segundos_entrenar": _media([r["segundos_entrenar"] or 0 for r in medidos]),
+        "filas": _media(filas), "filas_otros": _media([r["filas_otros"] or 0 for r in medidos]),
+        "horas_fija": N * media / 3600,
+        "segundos_todos": todos, "horas_todos": None if todos is None else N * todos / 3600,
+        "bytes_modelo": _mediana(pesos), "bytes_total": None if not pesos else N * _mediana(pesos),
     }

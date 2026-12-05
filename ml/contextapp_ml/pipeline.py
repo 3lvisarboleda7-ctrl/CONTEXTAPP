@@ -7,6 +7,7 @@ extraccion/congelar; el registro se ejecuta después, por separado.
 import argparse
 import json
 import re
+import time
 from datetime import date
 from pathlib import Path
 
@@ -34,6 +35,12 @@ CRITERIO = "auc_validacion_desc_eer_asc_far_asc_frr_asc_desempate_fijo"
 # El del estudio y el de la prueba de campo (M18): el launcher solo evalúa las críticas.
 CRITERIOS = {"todas": CRITERIO, "criticas": f"auc_validacion_criticas_desc_luego_{CRITERIO}"}
 CLAVES = ["codigo", "grupo", "algoritmo", "familia", "conjunto"]
+# tiempos.csv: lo que cuesta cada dueño, para estimar la escala (pedido del profesor, 01/12).
+# Las filas son las aperturas de entrenamiento del dueño y de los otros (iguales en los 3 grupos), e
+# impostores, cuántos participantes las aportan; entrenar suma el ajuste y la calibración de sus 21 candidatos.
+TIEMPOS = ["codigo", "candidatos", "filas_dueno", "filas_otros", "impostores", "segundos_preparar",
+           "segundos_entrenar", "segundos_analisis", "segundos_prueba", "segundos_exportar",
+           "bytes_modelo"]
 
 
 def elegir(candidatos, criterio="todas"):
@@ -107,6 +114,13 @@ def _metricas_criticas(y, puntajes, medio, alto):
     return metricas(y, puntajes, medio, alto)
 
 
+def _fila_tiempos(codigo, candidatos, filas_ent, reloj, bytes_modelo=None):
+    return {"codigo": codigo, "candidatos": len(candidatos), "filas_dueno": filas_ent[0],
+            "filas_otros": filas_ent[1], "impostores": filas_ent[2],
+            **{f"segundos_{k}": v for k, v in reloj.items()},
+            "bytes_modelo": bytes_modelo}
+
+
 def entrenar_candidato(grupo, algoritmo, preparados):
     conjuntos, matrices = preparados
     # El celular entrega float32. Entrenamiento, calibración y medida usan esa
@@ -161,12 +175,22 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
     informe.drop(columns="participante_id").to_csv(salida / "validez.csv", index=False)
     filas, selecciones, errores = [], [], []
     importancias, explicaciones, diagnosticos = [], [], []
+    tiempos = []
     permitidos = informe if exploratorio else informe[informe["valido"]]
     for persona in permitidos.itertuples():
         candidatos = []
+        reloj = {"preparar": 0.0, "entrenar": 0.0, "analisis": 0.0, "prueba": 0.0, "exportar": 0.0}
+        filas_ent = (0, 0, 0)
         for grupo in grupos:
+            t0 = time.perf_counter()
             preparados = preparar_dueno(tablas, persona.participante_id, grupo)
+            reloj["preparar"] += time.perf_counter() - t0
+            y_ent = np.asarray(preparados[1]["entrenamiento"][1])
+            ent = preparados[0]["entrenamiento"]
+            otros = ent.loc[ent["etiqueta"] == 1, "participante_id"].nunique() if len(ent) else 0
+            filas_ent = max(filas_ent, (int((y_ent == 0).sum()), int((y_ent == 1).sum()), int(otros)))
             for algoritmo in algoritmos:
+                t0 = time.perf_counter()
                 try:
                     c = entrenar_candidato(grupo, algoritmo, preparados)
                 except ValueError:
@@ -175,6 +199,8 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                     errores.append({"codigo": persona.codigo, "grupo": grupo,
                                     "algoritmo": algoritmo, "etapa": "ajuste_validacion"})
                     continue
+                finally:
+                    reloj["entrenar"] += time.perf_counter() - t0
                 candidatos.append(c)
                 filas.append({"codigo": persona.codigo, "grupo": grupo, "algoritmo": algoritmo,
                               "familia": c["familia"], "conjunto": "validacion",
@@ -182,6 +208,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                               "calibracion": c["calibracion"], **c["validacion"]})
         if not candidatos:
             errores.append({"codigo": persona.codigo, "etapa": "sin_candidatos"})
+            tiempos.append(_fila_tiempos(persona.codigo, candidatos, filas_ent, reloj))
             continue
         try:
             ganador = elegir(candidatos, criterio)
@@ -190,6 +217,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
             # todos, pero no se exporta ninguno.
             errores.append({"codigo": persona.codigo, "etapa": f"eleccion_{criterio}"})
             ganador = None
+        t0 = time.perf_counter()
         if analizar:
             from contextapp_ml.analisis_s7 import segmentos
             from contextapp_ml.interpretabilidad import permutacion, shap_arboles
@@ -204,6 +232,8 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                 if con_shap and c["algoritmo"] in ("arbol", "bosque", "isolation_forest"):
                     explicaciones.append(shap_arboles(c["modelo"], c["matrices"]["entrenamiento"][0],
                         x_val, c["grupo"]).assign(**claves, conjunto="validacion"))
+        reloj["analisis"] = time.perf_counter() - t0
+        t0 = time.perf_counter()
         # La elección ya está cerrada ANTES de puntuar los tres escenarios.
         pruebas_ganador = {}
         for c in candidatos:
@@ -218,7 +248,9 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                               "umbral_alto": c["alto"], "calibracion": c["calibracion"], **m})
                 if c is ganador:
                     pruebas_ganador[nombre] = m
+        reloj["prueba"] = time.perf_counter() - t0
         if ganador is None:
+            tiempos.append(_fila_tiempos(persona.codigo, candidatos, filas_ent, reloj))
             continue
         marca = "" if criterio == "todas" else f"{criterio}-"
         version = (f"{'ensayo-' if exploratorio else ''}{corte}-{marca}"
@@ -230,6 +262,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
                         ("n_dueno", "auc_roc", "far_medio", "frr_medio")},
                      "calibracion": ganador["calibracion"],
                      "version": version, "exportado": False}
+        t0 = time.perf_counter()
         try:
             d = len(features.nombres(ganador["grupo"]))
             control_validacion = comprobar(ganador["modelo"],
@@ -252,6 +285,11 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
         except ValueError:
             errores.append({"codigo": persona.codigo, "grupo": ganador["grupo"],
                             "algoritmo": ganador["algoritmo"], "etapa": "exportacion"})
+        reloj["exportar"] = time.perf_counter() - t0
+        carpeta = salida / "modelos" / persona.codigo
+        # Lo que descarga el celular: el modelo, su perfil de lugares y el manifiesto.
+        tiempos.append(_fila_tiempos(persona.codigo, candidatos, filas_ent, reloj, sum(
+            f.stat().st_size for f in carpeta.rglob("*") if f.is_file()) if seleccion["exportado"] else None))
         selecciones.append(seleccion)
     resultados = pd.DataFrame(filas, columns=[*CLAVES, "umbral_medio", "umbral_alto", "calibracion",
                            *metricas(np.array([0, 1]), np.array([0., 1.]), .5, .9)])
@@ -272,6 +310,7 @@ def ejecutar(tablas, salida, *, corte, commit, codigos=None, exploratorio=False,
     seleccionados.to_csv(salida / "seleccion.csv", index=False)
     pd.DataFrame(errores, columns=["codigo", "grupo", "algoritmo", "etapa"]).to_csv(
         salida / "incidencias.csv", index=False)
+    pd.DataFrame(tiempos, columns=TIEMPOS).to_csv(salida / "tiempos.csv", index=False)
     registro = {"corte": corte.isoformat(), "commit": commit, "estado_muestra": estado,
                 "criterio": CRITERIOS[criterio], "algoritmos": list(algoritmos), "grupos": list(grupos),
                 "duenos_candidatos": len(informe), "duenos_evaluados": len(permitidos),

@@ -503,3 +503,111 @@ def test_una_diferencia_minima_en_criticas_manda_sobre_el_criterio_del_estudio()
     b = candidato("arbol", auc=.95, criticas=.8)
     assert pipeline.elegir([a, b], "criticas") is a
     assert pipeline.elegir([b, a], "criticas") is a
+
+
+# --- tiempos.csv: lo que cuesta cada dueño, para la escala (pedido del profesor, 01/12).
+
+
+def test_tiempos_cuenta_las_filas_de_entrenamiento_y_el_peso_de_lo_que_baja_el_celular(corrida):
+    salida, *_ = corrida
+    t = pd.read_csv(salida / "tiempos.csv")
+    assert list(t.columns) == pipeline.TIEMPOS
+    assert t["codigo"].tolist() == ["P01"]
+    fila = t.iloc[0]
+    assert fila["candidatos"] == 21
+    datos = pipeline._datos_al_corte(tablas(), CORTE)
+    pid = PARTICIPANTES[0][0]
+    for grupo in ("T", "LT", "LTM"):
+        y = pipeline.preparar_dueno(datos, pid, grupo)[1]["entrenamiento"][1]
+        assert (fila["filas_dueno"], fila["filas_otros"]) == ((y == 0).sum(), (y == 1).sum())
+    assert fila["filas_dueno"] > 0 and fila["filas_otros"] > 0
+    # Los impostores son los otros participantes del dataset, aunque solo P01 sea dueño (--codigos).
+    assert fila["impostores"] == len(PARTICIPANTES) - 1
+    pesos = sum(f.stat().st_size for f in (salida / "modelos/P01").rglob("*") if f.is_file())
+    assert fila["bytes_modelo"] == pesos > 0
+    assert all(fila[f"segundos_{k}"] >= 0 for k in ("preparar", "entrenar", "analisis", "prueba", "exportar"))
+
+
+def test_tiempos_atribuye_cada_etapa_a_su_reloj(tmp_path, monkeypatch):
+    """Un reloj falso que solo avanza dentro de cada etapa: preparar 100, entrenar 1, exportar 1000."""
+    ahora = [0.0]
+    monkeypatch.setattr(pipeline.time, "perf_counter", lambda: ahora[0])
+
+    def avanza(f, segundos):
+        def envuelta(*a, **kw):
+            ahora[0] += segundos
+            return f(*a, **kw)
+        return envuelta
+
+    monkeypatch.setattr(pipeline, "preparar_dueno", avanza(pipeline.preparar_dueno, 100))
+    monkeypatch.setattr(pipeline, "entrenar_candidato", avanza(pipeline.entrenar_candidato, 1))
+    monkeypatch.setattr(pipeline, "exportar_carpeta", avanza(pipeline.exportar_carpeta, 1000))
+    pipeline.ejecutar(tablas(), tmp_path / "c", corte=CORTE, commit=COMMIT, codigos=["P01"],
+                      algoritmos=("knn", "arbol"), grupos=("T", "LT"))
+    fila = pd.read_csv(tmp_path / "c/tiempos.csv").iloc[0]
+    assert (fila["segundos_preparar"], fila["segundos_entrenar"], fila["segundos_exportar"]) == (200, 4, 1000)
+    assert (fila["segundos_analisis"], fila["segundos_prueba"]) == (0, 0)
+
+
+def test_tiempos_mide_la_prueba_y_el_analisis_aparte(tmp_path, monkeypatch):
+    """Prueba: 10 por cada puntaje; análisis: 10000 por cada permutación (2 candidatos)."""
+    ahora = [0.0]
+    monkeypatch.setattr(pipeline.time, "perf_counter", lambda: ahora[0])
+    puntajes = pipeline._puntajes
+
+    def puntajes_lentos(*a, **kw):
+        ahora[0] += 10
+        return puntajes(*a, **kw)
+
+    from contextapp_ml import interpretabilidad
+    permutacion = interpretabilidad.permutacion
+
+    def permutacion_lenta(*a, **kw):
+        ahora[0] += 10000
+        return permutacion(*a, **kw)
+
+    monkeypatch.setattr(interpretabilidad, "permutacion", permutacion_lenta)
+    pipeline.ejecutar(tablas(), tmp_path / "c", corte=CORTE, commit=COMMIT, codigos=["P01"],
+                      algoritmos=("knn", "arbol"), grupos=("T",), analizar=True)
+    monkeypatch.setattr(pipeline, "_puntajes", puntajes_lentos)
+    pipeline.ejecutar(tablas(), tmp_path / "d", corte=CORTE, commit=COMMIT, codigos=["P01"],
+                      algoritmos=("knn", "arbol"), grupos=("T",))
+    con_analisis = pd.read_csv(tmp_path / "c/tiempos.csv").iloc[0]
+    assert con_analisis["segundos_analisis"] == 20000 and con_analisis["segundos_prueba"] == 0
+    fila = pd.read_csv(tmp_path / "d/tiempos.csv").iloc[0]
+    puntuados = len(pd.read_csv(tmp_path / "d/metricas.csv").query("conjunto != 'validacion'"))
+    # Los de validación caen en entrenar; los de prueba, uno por candidato y escenario con impostores.
+    assert fila["segundos_prueba"] == 10 * puntuados > 0 and fila["segundos_analisis"] == 0
+
+
+def test_tiempos_anota_al_dueno_aunque_no_se_pueda_elegir(tmp_path, monkeypatch):
+    def sin_eleccion(*a, **kw):
+        raise ValueError("sin candidatos con dueño e impostores en validación")
+    monkeypatch.setattr(pipeline, "elegir", sin_eleccion)
+    _, s, _ = ejecutar(tablas(), tmp_path / "c")
+    fila = pd.read_csv(tmp_path / "c/tiempos.csv").iloc[0]
+    assert s.empty and fila["codigo"] == "P01" and fila["candidatos"] == 1 and pd.isna(fila["bytes_modelo"])
+
+
+def test_tiempos_cuenta_tambien_los_candidatos_que_fallan(tmp_path, monkeypatch):
+    ahora = [0.0]
+    monkeypatch.setattr(pipeline.time, "perf_counter", lambda: ahora[0])
+
+    def falla(*a, **kw):
+        ahora[0] += 7
+        raise ValueError("sin dos clases")
+
+    monkeypatch.setattr(pipeline, "entrenar_candidato", falla)
+    _, s, _ = ejecutar(tablas(), tmp_path / "c")
+    fila = pd.read_csv(tmp_path / "c/tiempos.csv").iloc[0]
+    assert s.empty and fila["candidatos"] == 0 and fila["segundos_entrenar"] == 7
+    assert pd.isna(fila["bytes_modelo"])
+
+
+def test_tiempos_sin_modelo_exportado_no_le_asigna_peso(tmp_path, monkeypatch):
+    def rechazar(*a, **kw):
+        raise ValueError("paridad fallida")
+    monkeypatch.setattr(pipeline, "exportar_carpeta", rechazar)
+    ejecutar(tablas(), tmp_path / "c")
+    fila = pd.read_csv(tmp_path / "c/tiempos.csv").iloc[0]
+    assert fila["candidatos"] == 1 and pd.isna(fila["bytes_modelo"])

@@ -1,0 +1,208 @@
+@startuml modelo_datos
+' Modelo relacional de los datos de ContextApp (estado tras la migración 0025).
+' Fuente: supabase/migrations/*.sql y los create table de backend/ (ingesta, paradas, calidad, adaptacion).
+' Solo las tablas de datos; las de control (idempotencia, APK, alertas) van en la tabla del reporte.
+' Al cambiar este archivo, volver a renderizar el PNG (infra/reporte/README: «Modelo de datos»):
+'   java -jar plantuml.jar -tpng docs/arquitectura/modelo_datos.puml
+' Línea continua: clave foránea declarada. Punteada: relación lógica, sin clave foránea (otra base o
+' tabla de un servicio). PK: clave primaria; FK: foránea; «lógica»: misma clave, sin restricción.
+!pragma layout smetana
+hide circle
+hide empty methods
+skinparam shadowing false
+skinparam dpi 170
+skinparam defaultFontName Times New Roman
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam ArrowColor #333333
+skinparam class {
+  BackgroundColor #ffffff
+  BorderColor #1c5cab
+  HeaderBackgroundColor #cde2fb
+}
+skinparam package {
+  BorderColor #8a8984
+  FontSize 14
+}
+
+package "Supabase: identidad, consentimientos, ubicaciones y modelos" {
+  entity "participantes" as participantes {
+    * id : uuid <<PK>> (= auth.users)
+    --
+    codigo : text (P01…)
+    inicio_recoleccion : timestamptz
+    retirado_en : timestamptz
+    modelo_celular, version_android
+  }
+  entity "consentimientos" as consentimientos {
+    * id <<PK>>
+    --
+    participante_id <<FK>>
+    tipo, version_texto
+    otorgado_en, revocado_en
+  }
+  entity "perfil_participante" as perfil {
+    * participante_id <<PK, FK>>
+    --
+    rango_edad, ocupacion
+    estado_civil, rango_ingresos
+  }
+  entity "catalogo_apps" as catalogo {
+    * paquete <<PK>>
+    --
+    nombre, categoria
+    es_critica : boolean
+  }
+  entity "apps_criticas_participante" as criticas {
+    * participante_id <<PK, FK>>
+    * paquete <<PK>>
+  }
+  entity "eventos_entrada (outbox)" as outbox {
+    * id : uuid <<PK>> (id del evento)
+    --
+    participante_id <<FK>>
+    tipo <<FK tipos_evento>>
+    sobre : jsonb (CloudEvents)
+    recibido_en, publicado_en
+  }
+  entity "ubicaciones" as ubicaciones {
+    * id <<PK>>
+    --
+    participante_id <<FK>>
+    evento_id : uuid
+    capturado_en
+    latitud, longitud : numeric (4 dec.)
+    precision_m, origen
+  }
+  entity "simulacros" as simulacros {
+    * id <<PK>>
+    --
+    participante_id <<FK>>
+    escenario : A | B
+    iniciado_en, terminado_en
+  }
+  entity "modelos" as modelos {
+    * id <<PK>>
+    --
+    participante_id <<FK>>
+    version, grupo_variables
+    ruta_onnx, sha256
+    umbral_medio, umbral_alto
+    vigente : boolean
+  }
+  entity "eventos_riesgo" as riesgo {
+    * id <<PK>>
+    --
+    participante_id <<FK>>
+    evento_id : uuid
+    puntaje, nivel, accion
+    fui_yo, modo
+  }
+}
+
+package "PC del equipo: histórico (Postgres de los servicios)" {
+  entity "ingesta.eventos" as eventos {
+    * id : uuid <<PK>> (id del evento)
+    --
+    participante_id «lógica»
+    tipo, sobre : jsonb
+    recibido_en, guardado_en
+  }
+  entity "ingesta.sesiones" as sesiones {
+    * participante_id <<PK>> «lógica»
+    * sesion_id <<PK>>
+    --
+    iniciada_en, terminada_en
+    apps_abiertas
+  }
+  entity "ingesta.usos" as usos {
+    * id <<PK>>
+    --
+    participante_id, sesion_id «lógica»
+    evento_id «lógica»
+    abierta_en, categoria, es_critica
+    posicion_en_sesion
+    segundos_desde_desbloqueo
+    categoria_anterior, actividad
+    paquete, paquete_hash (no entran al modelo)
+  }
+  entity "ingesta.movimiento" as movimiento {
+    * id <<PK>>
+    --
+    participante_id, evento_id «lógica»
+    cambiado_en, actividad
+    transicion, velocidad_ms
+  }
+  entity "ingesta.celular" as celular {
+    * id <<PK>>
+    --
+    participante_id, evento_id «lógica»
+    bateria_pct, cargando, red
+  }
+  entity "paradas.puntos" as puntos {
+    * evento_id <<PK>> «lógica»
+    --
+    participante_id, dia
+    latitud, longitud
+  }
+  entity "paradas.paradas" as paradas {
+    * participante_id <<PK>>
+    * inicio <<PK>>
+    --
+    fin, dia, n_puntos
+    lugar_id «lógica»
+  }
+  entity "paradas.lugares" as lugares {
+    * participante_id <<PK>>
+    * lugar_id <<PK>>
+    --
+    tipo : casa | trabajo | otro
+    visitas, tiempo_s
+  }
+  entity "calidad.cobertura_diaria" as cobertura {
+    * participante <<PK>>
+    * dia <<PK>>
+    --
+    ventanas, eventos
+  }
+  entity "adaptacion.evaluaciones" as evaluaciones {
+    * evento_riesgo_id <<PK>> «lógica»
+    --
+    participante, dia
+    con_pin, modo, puntaje
+  }
+  entity "adaptacion.juicios" as juicios {
+    * participante <<PK>>
+    * dia <<PK>>
+    --
+    cambio, umbral_medio, umbral_alto
+  }
+}
+
+participantes ||---o{ consentimientos
+participantes ||---o| perfil
+participantes ||--o{ criticas
+participantes ||--o{ outbox
+participantes ||--o{ ubicaciones
+participantes ||---o{ simulacros
+participantes ||---o{ modelos
+participantes ||--o{ riesgo
+catalogo ||..o{ criticas : paquete
+
+outbox ||..o| eventos : copia (id)
+participantes ||..o{ eventos : participante_id
+eventos ||..o| usos : evento_id
+eventos ||..o| movimiento : evento_id
+eventos ||..o| celular : evento_id
+sesiones ||..o{ usos : sesión
+ubicaciones ||..o| puntos : evento_id
+puntos }o..o| paradas : agrupa
+lugares |o..o{ paradas : lugar_id
+riesgo ||..o| evaluaciones : evento_id
+evaluaciones }o..o| juicios : día
+' Solo para el diseño: la PC debajo de Supabase, no al costado.
+perfil -[hidden]down- puntos
+simulacros -[hidden]down- lugares
+modelos -[hidden]down- sesiones
+consentimientos -[hidden]down- evaluaciones
+@enduml
