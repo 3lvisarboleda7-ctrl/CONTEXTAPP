@@ -554,7 +554,7 @@ def test_el_metodo_trae_grupos_variables_algoritmos_y_metricas(tmp_path, monkeyp
               "Algoritmos que se comparan", "Métricas de evaluación",
               "Qué se descartó o se ajustó al preparar las variables, y por qué",
               "El modelo frente a la regla de solo ubicación, en la prueba",
-              "Tiempo de actualizar los modelos de 1\u202f000 usuarios"):
+              "Tiempo de actualizar los modelos de 1\xa0000 usuarios"):
         assert t in titulos
     assert (tmp_path / "r.pdf").stat().st_size > 0
     # El índice del reporte real: está, se resolvió (multiBuild) y tiene secciones y subsecciones.
@@ -649,8 +649,8 @@ def test_la_matriz_de_confusion_cuenta_aperturas_al_umbral_de_la_app():
     e = {"codigo": "P04", "prueba": {"frr_medio": 0.13, "far_medio": 0.094, "n_dueno": 2345, "n_otros": 14225}}
     cabeza, fila = rp.filas_errores([e])
     assert cabeza[1] == "Al dueño se le pediría el PIN" and cabeza[4] == "Otra persona entra sin PIN"
-    assert fila == ["P04", "305 de 2 345<br/>(13,0 %)", "2 040 de 2 345<br/>(87,0 %)",
-                    "12 888 de 14 225<br/>(90,6 %)", "1 337 de 14 225<br/>(9,4 %)"]
+    assert fila == ["P04", "305 de 2\xa0345<br/>(13,0 %)", "2\xa0040 de 2\xa0345<br/>(87,0 %)",
+                    "12\xa0888 de 14\xa0225<br/>(90,6 %)", "1\xa0337 de 14\xa0225<br/>(9,4 %)"]
 
 
 def test_la_matriz_de_confusion_sin_datos_no_inventa_cifras():
@@ -717,9 +717,27 @@ def test_duracion_elige_la_unidad(segundos, texto):
     assert rp.duracion(segundos) == texto
 
 
-@pytest.mark.parametrize("n, texto", [(400, "0,4 kB"), (9_990, "10,0 kB"), (10_000, "10 kB"), (250_000, "250 kB")])
-def test_kilobytes(n, texto):
-    assert rp.kilobytes(n) == texto
+@pytest.mark.parametrize("n, texto", [(400, "0,4 kB"), (9_990, "10,0 kB"), (10_000, "10 kB"), (250_000, "250 kB"),
+                                      (1_000_000, "1,0 MB"), (1_836_000, "1,8 MB"), (9_990_000, "10,0 MB"),
+                                      (25_000_000, "25 MB"), (1_000_000_000, "1,0 GB"), (1_836_000_000, "1,8 GB"),
+                                      (250_000_000_000, "250 GB"), (10_000_000, "10 MB"), (10_000_000_000, "10 GB"),
+                                      # La unidad, con la cifra ya redondeada: no «1000 kB» ni «1000 MB».
+                                      (999_500, "1,0 MB"), (999_999, "1,0 MB"), (999_499, "999 kB"),
+                                      (999_950_000, "1,0 GB"), (999_999_999, "1,0 GB")])
+def test_tamano(n, texto):
+    assert rp.tamano(n) == texto
+
+
+def test_miles_no_se_parte_entre_lineas():
+    # Con el espacio fino (U+202F) reportlab cortaba «1 000» en «1» y «000» (05/12); el duro no se corta.
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph
+
+    assert rp.miles(1000) == "1\xa0000" and rp.miles(1_234_567) == "1\xa0234\xa0567" and rp.miles(999) == "999"
+    p = Paragraph("palabra palabra palabra palabra " + rp.miles(1000) + " usuarios", getSampleStyleSheet()["Normal"])
+    p.wrap(150, 1000)
+    lineas = [" ".join(w.text if hasattr(w, "text") else w for w in linea[1]) for linea in p.blPara.lines]
+    assert len(lineas) == 2 and lineas[1].startswith(rp.miles(1000))
 
 
 def test_un_porcentaje_ausente_o_no_finito_es_una_raya():
@@ -819,16 +837,26 @@ def test_la_escala_va_antes_del_cierre_con_las_cifras_medidas():
     from test_participantes import con_modelo
     D = con_modelo({})
     doc, texto = _escala(D, rp.pa.resumen_campo(D))
-    assert doc.titulos[-2:] == ["Escala a 1\u202f000 usuarios", "Al terminar el estudio"]
-    t = doc.tablas["Tiempo de actualizar los modelos de 1\u202f000 usuarios"]
+    assert doc.titulos[-2:] == ["Escala a 1\xa0000 usuarios", "Al terminar el estudio"]
+    t = doc.tablas["Tiempo de actualizar los modelos de 1\xa0000 usuarios"]
     # 90 s por dueño: 25 h para 1000. Con todos de impostores: 90 × 7 994 000 / 10 000 = 71 946 s por
     # dueño (20 h), y 1000 veces eso, 832,7 días: «833 días».
     assert t[1] == ["Una muestra fija, del tamaño de la medida", "90 s", "25 h"]
     assert t[2] == ["Todas las aperturas de los demás", "20 h", "833 días"]
     assert "Se midió del ensayo" not in texto and "Se midió en la PC" not in texto
     assert "Se midió en el ensayo, en la PC del equipo y en un solo proceso: 90 s por dueño de media (90 s el que "            "más tardó)" in texto
-    assert "con 10\u202f000 aperturas de entrenamiento, de las que 8\u202f000 son de los otros" in texto
+    assert "con 10\xa0000 aperturas de entrenamiento, de las que 8\xa0000 son de los otros" in texto
     assert "pesa 250 kB: 250 MB en total" in texto and "en 12,5 ms de mediana" in texto
+
+
+def test_el_peso_del_modelo_y_el_total_eligen_su_unidad():
+    # Con 250 kB el formato viejo («{kB}: {MB} MB») y el nuevo escriben lo mismo; con 1,8 MB no (probador, 05/12).
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    for r in D["modelos_tiempos"]:
+        r["bytes_modelo"] = 1_836_000
+    _, texto = _escala(D)
+    assert "pesa 1,8 MB: 1,8 GB en total para 1\xa0000 usuarios" in texto
 
 
 def test_el_pie_de_la_escala_dice_de_cuantos_eran_los_impostores():
@@ -837,12 +865,12 @@ def test_el_pie_de_la_escala_dice_de_cuantos_eran_los_impostores():
     D = con_modelo({})
     D["modelos_tiempos"][0]["impostores"] = 10
     D["modelos_tiempos"].append({**D["modelos_tiempos"][0], "codigo": "P03", "impostores": 8})
-    for caso, esperado in ((D, "las aperturas de entre 8 y 10 participantes, y con 1\u202f000 usuarios serían de 999."),
+    for caso, esperado in ((D, "las aperturas de entre 8 y 10 participantes, y con 1\xa0000 usuarios serían de 999."),
                            (con_modelo({}), "las aperturas de 1 participante, y con")):
         doc = _Doc()
         doc.tabla = lambda titulo, filas, anchos, nota=None, **k: notas.update({titulo: nota})
         rp.seccion_implementacion(doc, rp.pa.resumen_escala(caso), None, "oficial")
-        assert esperado in notas["Tiempo de actualizar los modelos de 1\u202f000 usuarios"]
+        assert esperado in notas["Tiempo de actualizar los modelos de 1\xa0000 usuarios"]
 
 
 def test_sin_tiempos_no_hay_escala_y_sin_campo_no_hay_latencia():
@@ -852,7 +880,7 @@ def test_sin_tiempos_no_hay_escala_y_sin_campo_no_hay_latencia():
     assert "en el celular, así que ese costo no crece" in texto and "ms de mediana" not in texto
     D["modelos_tiempos"] = []
     doc, _ = _escala(D)
-    assert "Escala a 1\u202f000 usuarios" not in doc.titulos and doc.titulos[-1] == "Al terminar el estudio"
+    assert "Escala a 1\xa0000 usuarios" not in doc.titulos and doc.titulos[-1] == "Al terminar el estudio"
 
 
 def test_la_escala_sin_otros_participantes_tiene_una_sola_fila():
@@ -861,7 +889,7 @@ def test_la_escala_sin_otros_participantes_tiene_una_sola_fila():
     D["modelos_tiempos"][0]["impostores"] = 0
     D["modelos_tiempos"][0]["bytes_modelo"] = None
     doc, texto = _escala(D)
-    assert len(doc.tablas["Tiempo de actualizar los modelos de 1\u202f000 usuarios"]) == 2
+    assert len(doc.tablas["Tiempo de actualizar los modelos de 1\xa0000 usuarios"]) == 2
     assert "kB" not in texto
 
 
