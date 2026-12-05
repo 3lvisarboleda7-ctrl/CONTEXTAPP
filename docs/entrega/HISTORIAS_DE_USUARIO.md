@@ -100,7 +100,7 @@ Persona asignada según el dueño de cada parte en el plan y quién hizo el trab
 | HU-09 | Como **participante**, quiero que la app avise de una versión nueva y se instale encima sin perder datos, para tener siempre la versión correcta | E1 | 5 | 5 | Should | Medio | TH-03 | mobile | S, E | S2 |
 | HU-10 | Como **participante**, quiero marcar mis propias apps críticas, para que el estudio sepa qué considero sensible *(referencia)* | E1 | 3 | 5 | Should | Bajo | HU-04 | mobile | S | S3 |
 | HU-11 | Como **participante**, quiero activar un «Modo simulacro», para que lo que use otra persona en mi presencia quede marcado | E1 | 5 | 8 | Should | Medio | HU-03 | mobile, supabase | S, E | S3 |
-| HU-12 | Como **participante**, quiero ver una copia de lo que el servidor tiene de mí, para ejercer mi derecho de acceso | E1 | 3 | 5 | Should | Bajo | TH-02 | supabase, mobile | E | S4 |
+| HU-12 | Como **participante**, quiero ver una copia de lo que el servidor tiene de mí, para ejercer mi derecho de acceso | E1 | 3 | 5 | Should | Bajo | TH-02 | supabase, mobile | E, S | S4 |
 | HU-13 | Como **equipo investigador**, quiero que la recolección se corte sola a los 30 días de cada participante, para no capturar de más | E1 | 3 | 5 | Should | Medio | HU-03 | supabase | E | S4 |
 | HU-14 | Como **equipo investigador**, quiero los primeros modelos (regresión logística, árbol y kNN) en un piloto interno, para probar el pipeline de punta a punta | E3 | 5 | 8 | Must | Medio | TH-02 | ml | J | S4 |
 | HU-15 | Como **dueño del celular**, quiero que se pida un PIN u oculten mis apps críticas si el uso no se parece al mío, para que nadie entre a mi banco con mi celular desbloqueado *(tarjeta completa abajo)* | E4 | 8 | 21 | Must | Alto | — | mobile | S | S4 |
@@ -108,7 +108,7 @@ Persona asignada según el dueño de cada parte en el plan y quién hizo el trab
 | HU-17 | Como **dueño del celular**, quiero que el modelo corra dentro de mi celular, para que la decisión sea inmediata y sin internet | E4 | 5 | 13 | Must | Alto | SP-01 | mobile | S | S5 |
 | HU-18 | Como **dueño del celular**, quiero que al tocar una app crítica se calculen las mismas variables que en el entrenamiento, para que el modelo decida igual que como se evaluó | E4 | 8 | 13 | Must | Alto | HU-17 | mobile | S | S6 |
 | HU-19 | Como **dueño del celular**, quiero responder «Fui yo» después del PIN, para que el sistema aprenda que se equivocó conmigo *(tarjeta completa abajo)* | E4 | 3 | 8 | Should | Bajo | HU-15, HU-20 | mobile | S | S6 |
-| HU-20 | Como **equipo investigador**, quiero que cada decisión del launcher quede registrada y que, si el PIN pasa del 10 % en 3 días, se propongan umbrales nuevos con los «Fui yo» de los últimos 30 días para revisarlos y publicarlos, para medir el error real y adaptarse | E4 | 8 | 13 | Should | Medio | HU-18 | mobile, backend | S, E | S6 |
+| HU-20 | Como **equipo investigador**, quiero que cada decisión del launcher quede registrada y que, si el PIN pasa del 10 % 3 días seguidos, se propongan umbrales nuevos con los «Fui yo» de los últimos 30 días para revisarlos y publicarlos, para medir el error real y adaptarse | E4 | 8 | 13 | Should | Medio | HU-18 | mobile, backend | S, E | S6 |
 | HU-21 | Como **dueño del celular**, quiero que el launcher solo observe hasta que un día cumpla 5 evaluaciones o más y 10 % de PIN o menos, para que no me moleste un modelo que aún no se ajustó a mí *(tarjeta completa abajo)* | E4 | 5 | 8 | Should | Medio | HU-20 | mobile | E | S7 |
 | HU-22 | Como **dueño del celular**, quiero pausar la protección o avisar que presto el celular, para que no me pida PIN cuando lo presto a propósito | E4 | 5 | 3 | Could | Medio | HU-21 | mobile | E | S7 |
 | HU-23 | Como **dueño del celular**, quiero que el launcher no delate cuáles son mis apps críticas, para que quien tenga el celular no sepa qué está protegido | E4 | 3 | 5 | Could | Bajo | HU-15 | mobile | E | S7 |
@@ -284,7 +284,7 @@ Esta Definición de Hecho **no es retrospectiva**: es la regla que el proyecto a
 | S0 | — | — |
 | S1 | — | — |
 | S2 | — | La instalación del 13/10 no se realizó → se corrió el cronograma una semana (**plan 2.1**) |
-| S3 | **27/10: instalación en clase**, con el profesor presente | Con las cifras de 27/10–01/11, la base gratuita de Supabase se llenaba en unos 9 días → el histórico pasa a la PC (**plan 2.2**) |
+| S3 | **27/10: instalación en clase**, con el profesor presente | Medido en dev con un solo celular (27/10–01/11) y proyectado a 80 personas, la base gratuita de Supabase se llenaría en unos 9 días → el histórico pasa a la PC (**plan 2.2**) |
 | S4 | — | 03/11: la ingesta llevaba horas sin escribir con el contenedor «sano» → **seguir un evento real** para comprobar la cadena. 03/11: una prueba pasaba también sin la funcionalidad → **toda prueba se comprueba rompiendo el código** (origen del probador, TH-04). 07/11: se borró la rama de producción → **vigilante automático** de la rama (probado el 08/11). 07/11: quedaron fechas viejas en los documentos → **los documentos se actualizan en el mismo PR** |
 | S5 | — | — |
 | S6 | — | — |
@@ -360,8 +360,8 @@ El **sprint backlog** es lo que el equipo se compromete a hacer en un sprint: la
 
 | Historia | Tarea | Asignada | Estado |
 |---|---|---|---|
-| HU-12 | Función `fn_exportar_datos` | E | Hecha |
-|  | Botón «Ver una copia de lo que el servidor tiene de mí» | E | Hecha |
+| HU-12 | `fn_exportar_datos` y copia completa; retirarse borra todo (#75) | E | Hecha |
+|  | Botón de la copia en Privacidad (#19, hecho en el S0) | S | Hecha |
 | HU-13 | Fijar el día 1 de cada participante | E | Hecha |
 |  | Rechazar los envíos reales después del día 30 | E | Hecha |
 | HU-14 | Extracción del dataset desde Supabase y la PC | J | Hecha |
@@ -393,8 +393,8 @@ El **sprint backlog** es lo que el equipo se compromete a hacer en un sprint: la
 | HU-19 | Diálogo «¿Fuiste tú?» después del PIN correcto | S | Hecha |
 |  | Enviar `riesgo.confirmado` | S | Hecha |
 |  | Que un error al guardar nunca bloquee la apertura | S | Hecha |
-| HU-20 | Enviar `riesgo.evaluado` en cada decisión | S, E | Hecha |
-|  | Servicio de adaptación que detecta si el PIN pasa del 10 % en 3 días y propone umbrales nuevos; una persona los revisa y publica | S, E | Hecha |
+| HU-20 | Enviar `riesgo.evaluado` en cada decisión (#176) | S | Hecha |
+|  | Juicio diario del cambio de hábitos: si el PIN pasa del 10 % 3 días seguidos, propone umbrales recalibrados con los últimos 30 días, que se publican tras revisarlos (#170) | E | Hecha |
 
 **S7**
 
@@ -419,7 +419,7 @@ El **sprint backlog** es lo que el equipo se compromete a hacer en un sprint: la
 |  | Intervalo de confianza de la comparación (pide al menos 5 pares válidos) | J, E | Pendiente de evaluación oficial (corte del 06/12) |
 | HU-26 | Regla de solo ubicación | E | Hecha |
 |  | Compararla con el modelo elegido en el reporte | E | Hecha |
-| HU-27 | Umbrales con el P92 y el P95 de las aperturas críticas (M19) | E | Hecha |
+| HU-27 | Umbrales con el P92 (PIN) y el P95 (ocultar) de las aperturas críticas del dueño en validación; con menos de 50 críticas, el P95 y el P99 de todas sus aperturas (M19) | E | Hecha |
 |  | Publicar los umbrales con el modelo | E | Hecha |
 
 **HU-16 empezó en el S5 y su selección por participante se cerró en el S8.** Sus puntos se cuentan en el S5, donde se hizo el grueso del trabajo.
