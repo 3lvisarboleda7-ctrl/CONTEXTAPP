@@ -200,7 +200,7 @@ Para la presentación del 08/12 el profesor pidió mostrar qué decide ContextAp
 - [x] **Elvis, 05/12. Modelo de datos:** diagrama relacional de las tablas de datos de Supabase y de la PC ([`docs/arquitectura/modelo_datos.puml`](arquitectura/modelo_datos.puml) y su PNG) y tabla de qué guarda cada una y quién la usa, en el Método del reporte, junto a la arquitectura. Una prueba comprueba que cada tabla existe en las migraciones o en el backend, y que el PNG es el del `.puml`.
 - [ ] **Steven, 05/12. Mapa de stakeholders.**
 - [x] **Hecho el 03/12 (Elvis), como sección del reporte** (pasos de la puesta en marcha, mantenimiento de rutina, fallas frecuentes y cierre del estudio). Falta que Steven revise la parte del celular. **Manual de implementación y mantenimiento**: qué pasa después de la instalación (se arma desde los README de `infra/` y `mobile/` y la guía de instalación).
-- [ ] **Steven, 04/12. Historias de usuario y sprints**, que el equipo mencionó como pendientes.
+- [x] **Steven, 04/12. Historias de usuario y sprints**, que el equipo mencionó como pendientes. En [entrega/HISTORIAS_DE_USUARIO.md](entrega/HISTORIAS_DE_USUARIO.md): épicas, desglose, Planning Poker, MoSCoW, backlog, Gherkin, Definición de Hecho, sprints con review, retrospectiva y tareas.
 - [ ] **Los tres; borrador el 06/12 y cifras el 07/12 (Elvis). Presentación final** en este orden: objetivo → demo con los dos casos → variables e hipótesis → comparación de modelos y errores → actualización por usuario → implementación y mantenimiento. Con las cifras del corte oficial y su fecha, tomadas del reporte (el profesor notó una fecha que no coincidía con el día de la exposición), y con los grupos rotulados como en el reporte.
 
 ## Elvis
