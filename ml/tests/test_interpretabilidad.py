@@ -194,6 +194,20 @@ def test_las_filas_de_borde_del_fondo_se_sacan_del_fondo():
     assert (r["filas_borde_float32"] == 0).all()
 
 
+def test_shap_busca_los_bordes_del_fondo_despues_de_escalar():
+    pytest.importorskip("shap")
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import FunctionTransformer
+
+    m = _ArbolDeBorde()
+    fondo = m.validacion(1, 9) / 2
+    escala = FunctionTransformer(lambda x: x * 2).fit(fondo)
+    m.tuberia = make_pipeline(escala, m.tuberia[-1])
+    r = shap_arboles(m, fondo, m.validacion(0, 10) / 2, "T", maximo=10, fondo=10)
+    assert (r["fondo_borde_float32"] == 1).all()
+    assert (r["fondo"] == 9).all()
+
+
 def test_un_fondo_todo_en_el_borde_no_se_explica():
     pytest.importorskip("shap")
     m = _ArbolDeBorde()

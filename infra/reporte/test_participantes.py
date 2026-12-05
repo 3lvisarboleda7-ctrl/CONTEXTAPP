@@ -1805,6 +1805,18 @@ def test_una_corrida_sin_corte_no_se_elige(tmp_path):
     assert ex.leer_modelos(tmp_path)["modelos_corrida"][0]["corte"] == "2026-11-27"
 
 
+@pytest.mark.parametrize("corte", [{"corte": None}, {}], ids=["nulo", "ausente"])
+def test_una_corrida_del_plan_mas_reciente_sin_corte_no_se_elige(tmp_path, corte):
+    ex = extraer_sin_base()
+    buena = _corrida(tmp_path / "control_bien", "2026-11-27")
+    rota = _corrida(tmp_path / "control_rota", "2026-12-01")
+    (rota / "corrida.json").write_text(json.dumps({"estado_muestra": "validez_plan"} | corte),
+                                       encoding="utf-8")
+    os.utime(buena / "metricas.csv", (1_000_000_000, 1_000_000_000))
+    os.utime(rota / "metricas.csv", (2_000_000_000, 2_000_000_000))
+    assert ex.leer_modelos(tmp_path)["modelos_corrida"][0]["corte"] == "2026-11-27"
+
+
 def test_las_medias_son_solo_de_los_duenos_validos():
     # F5: P02 no es válido; si sus filas entraran, el bosque LTM bajaría de 0,95 a 0,725.
     D = con_modelo({})
