@@ -138,7 +138,8 @@ class Documento(SimpleDocTemplate):
 
 
 def miles(n: float) -> str:
-    return f"{int(round(n)):,}".replace(",", "\u202f")
+    # Espacio duro: con el fino (U+202F), reportlab partía «1 000» entre dos líneas (05/12).
+    return f"{int(round(n)):,}".replace(",", "\xa0")
 
 
 def pct(x: float, dec: int = 0) -> str:
@@ -715,8 +716,17 @@ def _n(v, dec: int = 3) -> str:
     return "—" if v is None else num(v, dec)
 
 
-def kilobytes(n: float) -> str:
-    return f"{num(n / 1e3, 0 if n >= 10e3 else 1)} kB"
+def tamano(n: float) -> str:
+    """Bytes en kB, MB o GB, con un decimal por debajo de 10 de la unidad: «1836 kB» se leía mal (05/12).
+
+    La unidad se elige con la cifra ya redondeada, como en `duracion`: 999 999 B es «1,0 MB», no
+    «1000 kB» (probador, 05/12).
+    """
+    for unidad, escala in (("kB", 1e3), ("MB", 1e6), ("GB", 1e9)):
+        valor = n / escala
+        dec = 0 if valor >= 10 else 1
+        if round(valor, dec) < 1000 or unidad == "GB":
+            return f"{num(valor, dec)} {unidad}"
 
 
 def _pct(x, dec: int = 1) -> str:
@@ -1085,7 +1095,7 @@ def seccion_escala(doc, E: dict | None, C: dict | None, corrida: str | None) -> 
              "núcleo, y repartir el reentrenamiento a lo largo de la semana.")
     if E["bytes_modelo"]:
         texto += (f" Lo que descarga cada celular (el modelo, su perfil de lugares y su manifiesto) pesa "
-                  f"{kilobytes(E['bytes_modelo'])}: {num(E['bytes_total'] / 1e6, 0)} MB en total para "
+                  f"{tamano(E['bytes_modelo'])}: {tamano(E['bytes_total'])} en total para "
                   f"{N} usuarios, y cada uno baja solo el suyo.")
     lat = (C or {}).get("latencia") or {}
     texto += (" La evaluación no le cuesta nada al servidor: corre en el celular"
