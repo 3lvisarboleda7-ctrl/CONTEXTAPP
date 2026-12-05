@@ -47,7 +47,7 @@ Las épicas se dividieron **en vertical**: cada historia resultante entrega algo
 | **6. Operaciones** | «Controlar mis datos» se partió en operaciones: pausar, revocar, retirarse y ver la copia | HU-08 / HU-12 |
 | **7. Escenarios de prueba** | La evaluación se partió por los conjuntos que la prueban: impostores cruzados, simulacros A y simulacros B. Y la seguridad del launcher, por el escenario «un tercero mira el cajón» | HU-25 (H1, por conjunto) / HU-23 (no delatar las críticas) |
 | **8. Roles** | Lo mismo sirve distinto a cada rol: el participante recolecta, el dueño se protege, el equipo vigila y el profesor evalúa | HU-06 (equipo), HU-26 (profesor) |
-| **9. Optimizar ahora o más tarde** | Primero «que funcione»: 3 algoritmos para probar el pipeline completo con una semana de datos. Después «que sea completo»: los 7, con todas las métricas | HU-14 → HU-16 |
+| **9. Optimizar ahora o más tarde** | Primero «que funcione»: 3 algoritmos para probar el pipeline completo en un piloto interno (3 días de entrenamiento, 2 de validación y 2 de prueba). Después «que sea completo»: los 7, con todas las métricas | HU-14 → HU-16 |
 | **10. Navegadores** | **No aplica**: no hay una aplicación web | — |
 
 ---
@@ -102,14 +102,14 @@ Persona asignada según el dueño de cada parte en el plan y quién hizo el trab
 | HU-11 | Como **participante**, quiero activar un «Modo simulacro», para que lo que use otra persona en mi presencia quede marcado | E1 | 5 | 8 | Should | Medio | HU-03 | mobile, supabase | S, E | S3 |
 | HU-12 | Como **participante**, quiero ver una copia de lo que el servidor tiene de mí, para ejercer mi derecho de acceso | E1 | 3 | 5 | Should | Bajo | TH-02 | supabase, mobile | E | S4 |
 | HU-13 | Como **equipo investigador**, quiero que la recolección se corte sola a los 30 días de cada participante, para no capturar de más | E1 | 3 | 5 | Should | Medio | HU-03 | supabase | E | S4 |
-| HU-14 | Como **equipo investigador**, quiero los primeros modelos (regresión logística, árbol y kNN) con una semana de datos, para probar el pipeline de punta a punta | E3 | 5 | 8 | Must | Medio | TH-02 | ml | J | S4 |
+| HU-14 | Como **equipo investigador**, quiero los primeros modelos (regresión logística, árbol y kNN) en un piloto interno, para probar el pipeline de punta a punta | E3 | 5 | 8 | Must | Medio | TH-02 | ml | J | S4 |
 | HU-15 | Como **dueño del celular**, quiero que se pida un PIN u oculten mis apps críticas si el uso no se parece al mío, para que nadie entre a mi banco con mi celular desbloqueado *(tarjeta completa abajo)* | E4 | 8 | 21 | Must | Alto | — | mobile | S | S4 |
 | HU-16 | Como **equipo investigador**, quiero entrenar los 7 algoritmos por participante y medir FAR, FRR, EER y AUC, para elegir el mejor modelo de cada uno | E3 | 8 | 13 | Must | Alto | HU-14 | ml | J | S5 |
 | HU-17 | Como **dueño del celular**, quiero que el modelo corra dentro de mi celular, para que la decisión sea inmediata y sin internet | E4 | 5 | 13 | Must | Alto | SP-01 | mobile | S | S5 |
 | HU-18 | Como **dueño del celular**, quiero que al tocar una app crítica se calculen las mismas variables que en el entrenamiento, para que el modelo decida igual que como se evaluó | E4 | 8 | 13 | Must | Alto | HU-17 | mobile | S | S6 |
 | HU-19 | Como **dueño del celular**, quiero responder «Fui yo» después del PIN, para que el sistema aprenda que se equivocó conmigo *(tarjeta completa abajo)* | E4 | 3 | 8 | Should | Bajo | HU-15, HU-20 | mobile | S | S6 |
-| HU-20 | Como **equipo investigador**, quiero que cada decisión del launcher quede registrada y que los umbrales se recalibren si el PIN pasa del 10 % en 3 días, para medir el error real y adaptarse | E4 | 8 | 13 | Should | Medio | HU-18 | mobile, backend | S, E | S6 |
-| HU-21 | Como **dueño del celular**, quiero que el primer día el launcher solo observe, para que no me moleste un modelo que aún no se ajustó a mí *(tarjeta completa abajo)* | E4 | 5 | 8 | Should | Medio | HU-20 | mobile | E | S7 |
+| HU-20 | Como **equipo investigador**, quiero que cada decisión del launcher quede registrada y que, si el PIN pasa del 10 % en 3 días, se propongan umbrales nuevos con los «Fui yo» de los últimos 30 días para revisarlos y publicarlos, para medir el error real y adaptarse | E4 | 8 | 13 | Should | Medio | HU-18 | mobile, backend | S, E | S6 |
+| HU-21 | Como **dueño del celular**, quiero que el launcher solo observe hasta que un día cumpla 5 evaluaciones o más y 10 % de PIN o menos, para que no me moleste un modelo que aún no se ajustó a mí *(tarjeta completa abajo)* | E4 | 5 | 8 | Should | Medio | HU-20 | mobile | E | S7 |
 | HU-22 | Como **dueño del celular**, quiero pausar la protección o avisar que presto el celular, para que no me pida PIN cuando lo presto a propósito | E4 | 5 | 3 | Could | Medio | HU-21 | mobile | E | S7 |
 | HU-23 | Como **dueño del celular**, quiero que el launcher no delate cuáles son mis apps críticas, para que quien tenga el celular no sepa qué está protegido | E4 | 3 | 5 | Could | Bajo | HU-15 | mobile | E | S7 |
 | HU-24 | Como **dueño del celular**, quiero que el launcher tenga mi fondo, favoritos, reloj y cajón, para usarlo como mi pantalla de inicio de siempre | E4 | 5 | 3 | Could | Bajo | HU-15 | mobile | E | S7 |
@@ -126,7 +126,7 @@ El curso indica que las historias técnicas se escriben **en texto técnico**, s
 |---|---|---|---|---|---|---|
 | **SP-01** | Spike técnico | Comprobar que los modelos de scikit-learn se exportan a ONNX y corren en Android con ONNX Runtime, con el mismo puntaje que en Python (diferencia < 1e-4) y dentro de un tiempo aceptable. **Criterio:** paridad en los vectores de prueba en el emulador | 3 | Should | J | S3 |
 | **TH-01** | Infraestructura de producto | Publicar los eventos del outbox de Supabase en un exchange de RabbitMQ (relay), con una cola por consumidor, reintentos y DLQ. **Criterio:** los conteos de Supabase coinciden con los de la PC, y las colas quedan en 0 | 8 | Must | E | S1 |
-| **TH-02** | Infraestructura de producto | Guardar el histórico (`usos`, `sesiones`, `movimiento` y la copia cruda) en el Postgres de la PC, dejar en Supabase un outbox de 3 días con barrido diario y respaldar a diario. **Criterio:** Supabase bajo 500 MB con 80 personas; lo no procesado nunca se borra | 8 | Must | E | S3 |
+| **TH-02** | Infraestructura de producto | Guardar el histórico (`usos`, `sesiones`, `movimiento` y la copia cruda) en el Postgres de la PC, dejar en Supabase un outbox de 3 días con barrido cada hora y respaldar a diario. **Criterio:** Supabase bajo 500 MB con 80 personas; lo no procesado nunca se borra | 8 | Must | E | S3 |
 | **TH-03** | Infraestructura del equipo | CI con *flavors* (dev y recolección), firma fija de la APK, publicación automática con aviso en la app y permisos congelados (`permisos.yml`). **Criterio:** un cambio de permiso hace fallar el CI | 2 | Must | E | S0 |
 | **TH-04** | Infraestructura del equipo | Agente probador de mutaciones, con hooks que piden su veredicto antes de cada commit con código. **Criterio:** en rutas críticas, 0 fallos y al menos 90 % de mutaciones detectadas | 3 | Should | E | S5 |
 
@@ -200,16 +200,16 @@ El curso indica que las historias técnicas se escriben **en texto técnico**, s
 **cuando** se ingresa el PIN,
 **entonces** no se pregunta «¿Fuiste tú?».
 
-### HU-21 · Primer día en sombra
+### HU-21 · Sombra hasta que un día cumpla
 
 | Campo | Valor |
 |---|---|
-| Descripción | Como **dueño del celular**, quiero que el primer día el launcher solo observe, para que no me moleste un modelo que aún no se ajustó a mí |
+| Descripción | Como **dueño del celular**, quiero que el launcher solo observe hasta que un día cumpla 5 evaluaciones o más y 10 % de PIN o menos, para que no me moleste un modelo que aún no se ajustó a mí |
 | Estimación · Valor · Prioridad | 5 pts · 8 · Should |
 | Riesgo · Depende de · Asignada · Sprint | Medio · HU-20 · Elvis · S7 |
 
-**Escenario 1: el primer día.**
-**Dado que** es el primer día con el modelo del dueño,
+**Escenario 1: en sombra.**
+**Dado que** todavía ningún día de Lima cumplió 5 evaluaciones o más y 10 % de PIN o menos,
 **cuando** se toca una app crítica,
 **entonces** se evalúa y se registra con `modo: sombra`
 **y** la app se abre siempre.
@@ -233,7 +233,7 @@ Esta Definición de Hecho **no es retrospectiva**: es la regla que el proyecto a
 **Una historia está hecha cuando:**
 - Su código entró a `main` por *pull request*, con el CI en verde: análisis, pruebas, contratos y permisos congelados.
 - Tiene pruebas automáticas, y cada prueba nueva se comprobó **rompiendo el código**: tiene que fallar.
-- El agente probador dio un veredicto limpio. En rutas críticas (`mobile/`, `supabase/`, `contracts/`, `backend/`), eso significa **0 fallos y al menos 90 % de mutaciones detectadas**. Si después se cambia una línea de código, el veredicto se repite.
+- El agente probador dio un veredicto limpio. En rutas críticas (`mobile/`, `supabase/`, `contracts/`, `backend/`, `ml/paridad/`, `extraer.py`), eso significa **0 fallos y al menos 90 % de mutaciones detectadas**. Si después se cambia una línea de código, el veredicto se repite.
 - Se actualizó la documentación **en el mismo PR**: `PENDIENTES.md`, `HALLAZGOS.md` y el README de lo que se tocó.
 - Lo que depende del celular se probó en un celular real.
 
@@ -322,11 +322,11 @@ El **sprint backlog** es lo que el equipo se compromete a hacer en un sprint: la
 | HU-05 | Cola persistente en el celular | S | Hecha |
 |  | Reintento al volver la conexión, sin duplicar eventos | S | Hecha |
 | HU-06 | Consumidor de calidad con la cobertura por participante | E | Hecha |
-|  | Panel de Grafana y alerta de participante sin envíos | E | Hecha |
+|  | Panel de Grafana con la cobertura (la alerta de participante sin envíos se terminó en el S3) | E | Hecha |
 | HU-07 | Pedir la exclusión de optimización de batería | S | Hecha |
 |  | Guía de pasos por marca | S | Hecha |
 |  | Medir el consumo de batería | S | Hecha |
-| TH-01 | Relay del outbox con LISTEN/NOTIFY y barrido | E | Hecha |
+| TH-01 | Relay del outbox con LISTEN/NOTIFY y barrido (la lógica es del S1; su punto de entrada se terminó el 27/10, #35, y desde entonces corre) | E | Hecha |
 |  | Exchange y colas en RabbitMQ con reintentos y DLQ | E | Hecha |
 |  | Comparar conteos de Supabase con los de la PC | E | Hecha |
 
@@ -350,7 +350,7 @@ El **sprint backlog** es lo que el equipo se compromete a hacer en un sprint: la
 | HU-11 | Botón de Modo simulacro con inicio y fin | S, E | Hecha |
 |  | Tabla de simulacros y marca de los eventos de ese intervalo | S, E | Hecha |
 | TH-02 | Esquema `ingesta` en el Postgres de la PC | E | Hecha |
-|  | Outbox de 3 días con barrido diario | E | Hecha |
+|  | Outbox de 3 días con barrido cada hora | E | Hecha |
 |  | Script de respaldo diario | E | Hecha |
 | SP-01 | Exportar un modelo de scikit-learn a ONNX | J | Hecha |
 |  | Correrlo en Android con ONNX Runtime | J | Hecha |
@@ -366,7 +366,7 @@ El **sprint backlog** es lo que el equipo se compromete a hacer en un sprint: la
 |  | Rechazar los envíos reales después del día 30 | E | Hecha |
 | HU-14 | Extracción del dataset desde Supabase y la PC | J | Hecha |
 |  | Limpieza y variables | J | Hecha |
-|  | Entrenar regresión logística, árbol y kNN | J | Hecha |
+|  | Entrenar regresión logística, árbol y kNN en el piloto interno: 3 días de entrenamiento, 2 de validación y 2 de prueba. La cobertura fue desigual y solo una cuenta tuvo ambas clases en la prueba | J | Hecha |
 | HU-15 | Launcher como pantalla de inicio | S | Hecha |
 |  | PIN propio del launcher | S | Hecha |
 |  | Pedir el PIN u ocultar las críticas según el nivel | S | Hecha |
@@ -375,9 +375,8 @@ El **sprint backlog** es lo que el equipo se compromete a hacer en un sprint: la
 
 | Historia | Tarea | Asignada | Estado |
 |---|---|---|---|
-| HU-16 | Entrenar los 7 algoritmos por participante | J | Hecha |
-|  | Calcular FAR, FRR, EER y AUC | J | Hecha |
-|  | Elegir el mejor modelo de cada uno | J | Hecha |
+| HU-16 | Ensayar las 7 variantes en el piloto | J | Hecha |
+|  | Comparar los candidatos del piloto y calcular las métricas disponibles (FAR, FRR, EER y AUC) | J | Hecha |
 | HU-17 | Integrar ONNX Runtime en la app | S | Hecha |
 |  | Descargar el modelo y los umbrales desde Supabase Storage | S | Hecha |
 |  | Correr la inferencia en el celular | S | Hecha |
@@ -395,7 +394,7 @@ El **sprint backlog** es lo que el equipo se compromete a hacer en un sprint: la
 |  | Enviar `riesgo.confirmado` | S | Hecha |
 |  | Que un error al guardar nunca bloquee la apertura | S | Hecha |
 | HU-20 | Enviar `riesgo.evaluado` en cada decisión | S, E | Hecha |
-|  | Servicio de adaptación que recalibra si el PIN pasa del 10 % en 3 días | S, E | Hecha |
+|  | Servicio de adaptación que detecta si el PIN pasa del 10 % en 3 días y propone umbrales nuevos; una persona los revisa y publica | S, E | Hecha |
 
 **S7**
 
@@ -414,12 +413,16 @@ El **sprint backlog** es lo que el equipo se compromete a hacer en un sprint: la
 
 | Historia | Tarea | Asignada | Estado |
 |---|---|---|---|
-| HU-25 | Entrenar los modelos T, LT y LTM | J, E | Hecha |
-|  | Intervalos de confianza de la comparación | J, E | Hecha |
+| HU-16 | Selección preliminar del modelo de cada participante (corridas preliminares) | J | Hecha |
+|  | Revisar la selección con el corte oficial del 06/12 | J | Pendiente |
+| HU-25 | Comparar los modelos T, LT y LTM | J, E | Método implementado. Ensayo descriptivo con 4 pares |
+|  | Intervalo de confianza de la comparación (pide al menos 5 pares válidos) | J, E | Pendiente de evaluación oficial (corte del 06/12) |
 | HU-26 | Regla de solo ubicación | E | Hecha |
 |  | Compararla con el modelo elegido en el reporte | E | Hecha |
-| HU-27 | Umbrales con el P90 y el P95 de las aperturas críticas | E | Hecha |
+| HU-27 | Umbrales con el P92 y el P95 de las aperturas críticas (M19) | E | Hecha |
 |  | Publicar los umbrales con el modelo | E | Hecha |
+
+**HU-16 empezó en el S5 y su selección por participante se cerró en el S8.** Sus puntos se cuentan en el S5, donde se hizo el grueso del trabajo.
 
 **Velocidad media:** 153 puntos ÷ 9 sprints = **17 puntos por sprint**, por debajo del límite.
 
