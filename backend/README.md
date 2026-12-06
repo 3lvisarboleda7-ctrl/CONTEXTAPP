@@ -43,12 +43,14 @@ uv run python lanzador_fase1.py  # los consumidores, en un proceso
 
 Los dos últimos necesitan `infra/.env` y la Fase 1 levantada (`docker compose -f infra/docker-compose.fase1.yml up -d`).
 
-### Publicar modelos (después de cada congelamiento)
+### Publicar modelos (después de cada corrida del pipeline)
+
+Los modelos salen de la corrida (`ml/datos/corridas/<corrida>/modelos/`), no del corte.
 
 ```powershell
 cd backend
-uv run --env-file ../infra/.env python -m registro_svc.publicar ..\ml\datos\corte_2026-12-06\modelos\*          # solo valida
-uv run --env-file ../infra/.env python -m registro_svc.publicar ..\ml\datos\corte_2026-12-06\modelos\* --aplicar
+uv run --env-file ../infra/.env python -m registro_svc.publicar ..\ml\datos\corridas\oficial_2026-12-06\modelos\*          # solo valida
+uv run --env-file ../infra/.env python -m registro_svc.publicar ..\ml\datos\corridas\oficial_2026-12-06\modelos\* --aplicar
 ```
 
 Cada carpeta tiene `modelo.onnx` y `manifiesto.json` ([contrato](../contracts/archivos/manifiesto_modelo.v1.json)). Se validan todas antes de subir la primera, así que un lote con un modelo roto no se publica a medias. Con `--aplicar`, por cada modelo: sube el ONNX, lo vuelve a bajar y compara el `sha256`, emite `modelo.publicado` y espera hasta 60 s a ver la fila vigente en Supabase. Si el relay no la escribe, el comando falla: «publicado en el bus» no prueba que haya llegado.
