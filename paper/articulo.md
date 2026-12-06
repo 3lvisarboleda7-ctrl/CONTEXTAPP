@@ -1,22 +1,22 @@
 # Detección de uso ajeno del celular a partir de la correlación entre ubicación, tiempo y aplicación: un estudio de campo en Lima
 
-**BORRADOR EDITABLE** · Elvis Arboleda, Steven Cadillo, Juan Medina · FIIS–UNI · noviembre de 2026
+**BORRADOR EDITABLE** · Elvis Arboleda, Steven Cadillo, Juan Medina · FIIS–UNI · diciembre de 2026
 
 > **Para el equipo.** El cronograma de PLAN §13.4 fija dos cortes preliminares (25/11 y 27/11), un corte definitivo (06/12, con un ensayo el 03/12) y el borrador completo para el 06/12. Lo marcado **[PENDIENTE]** se completa con la evidencia correspondiente. Reportar H1 sea positiva o no (ADR 0003). Las cifras de los métodos están en PLAN §9 y en HALLAZGOS, y se actualizan aquí cuando esas fuentes cambian.
 
 ## Resumen
 
-[PENDIENTE: 200–250 palabras, al final. Problema, método (n participantes, 30 días, 7 algoritmos, tres conjuntos de prueba), resultado principal con su intervalo, y la limitación más importante.]
+El bloqueo de pantalla de Android protege el celular hasta que se desbloquea; después, quien lo tenga puede abrir las aplicaciones bancarias. Este trabajo evalúa si un modelo que correlaciona ubicación, tiempo y tipo de aplicación distingue el uso del dueño del uso de otra persona. Una aplicación Android registró en segundo plano, durante un máximo de 30 días por persona, las aperturas de aplicaciones, los desbloqueos, la ubicación y el movimiento de 14 participantes en Lima; 4 cumplieron la regla de validez. Para cada dueño se entrenaron siete algoritmos, cuatro supervisados y tres de una clase, con tres grupos de variables, una división temporal fija y umbrales fijados en validación. La prueba usó aperturas de otros participantes en los mismos días (impostores cruzados). El bosque aleatorio fue el elegido para los cuatro dueños, con un AUC-ROC medio de 0,900. Al sumar la ubicación, el AUC medio del bosque pasó de 0,689 a 0,898, y el AUC subió en los cuatro dueños con los siete algoritmos; con cuatro pares no se calculó el intervalo de confianza, así que el resultado a favor de H1 es descriptivo. Con el mismo costo para el dueño, una regla de solo ubicación dejó pasar al 66,1 % de los impostores, y el modelo, al 39,6 %. El modelo corrió en el celular con ONNX Runtime, con una mediana de 13 ms por decisión en la prueba de campo. La principal limitación es que no hubo simulacros con otra persona usando el mismo teléfono.
 
 **Palabras clave:** autenticación continua, detección de impostores, biometría de comportamiento, contexto móvil, ubicación.
 
 ## 1. Introducción
 
-En los robos al paso y los secuestros express, el delincuente obliga a la víctima a desbloquear el celular y abrir sus aplicaciones bancarias. El bloqueo de pantalla de Android es binario: una vez desbloqueado, todo queda accesible (Mayrhofer et al., 2021). No hay una segunda capa que considere *dónde*, *cuándo* y *cómo* se está usando el teléfono.
+En los robos al paso y los secuestros express, el delincuente obliga a la víctima a desbloquear el celular y abrir sus aplicaciones bancarias. El bloqueo de pantalla de Android es binario: una vez desbloqueado, todo queda accesible (Mayrhofer et al., 2024). No hay una segunda capa que considere *dónde*, *cuándo* y *cómo* se está usando el teléfono.
 
 La autenticación continua basada en comportamiento propone esa segunda capa (Podapati et al., 2025; Gali et al., 2026). Fridman et al. (2017), con 200 personas durante al menos 30 días, encontraron que la ubicación era la señal que más ayudaba a identificar al dueño. Sin embargo, la competencia MobileB2C (Stragapede et al., 2022) mostró que, en condiciones reales y sin supervisión, los mejores sistemas logran un AUC de solo 0,58 a 0,66, y que evaluar con impostores «cruzados» (otros usuarios con otros celulares) infla los resultados.
 
-Este trabajo pregunta si un modelo que correlaciona **ubicación, tiempo y aplicación** puede distinguir el uso del dueño del uso de otra persona con tasas de error aceptables para proteger las aplicaciones críticas. Se recogieron datos de [PENDIENTE: n] participantes en Lima durante un máximo de 30 días por persona, con cierre el 02/12. La evaluación usó impostores cruzados y se probó la ejecución del modelo en el propio celular. También se prepararon simulacros para dos contextos de uso ajeno. La recolección cerró sin rondas válidas de esos simulacros.
+Este trabajo pregunta si un modelo que correlaciona **ubicación, tiempo y aplicación** puede distinguir el uso del dueño del uso de otra persona con tasas de error aceptables para proteger las aplicaciones críticas. Se recogieron datos de 14 participantes en Lima durante un máximo de 30 días por persona, con cierre el 02/12; 4 cumplieron la regla de validez y son los dueños de la evaluación. La evaluación usó impostores cruzados y se probó la ejecución del modelo en el propio celular. También se prepararon simulacros para dos contextos de uso ajeno. La recolección cerró sin rondas válidas de esos simulacros.
 
 **Contribuciones**
 
@@ -32,20 +32,25 @@ Este trabajo pregunta si un modelo que correlaciona **ubicación, tiempo y aplic
 
 ## 2. Trabajos relacionados
 
-[PENDIENTE: 1–1,5 páginas. Esquema propuesto, con las referencias verificadas de PLAN §20:]
+**Autenticación continua y adaptativa.** Las revisiones recientes describen una segunda capa de autenticación que decide a partir del comportamiento y del contexto, en lugar de una sola contraseña al desbloquear (Ayeswarya y Singh, 2024; Podapati et al., 2025; Gali et al., 2026). La idea de decidir *cuándo* pedir una credencial viene de la autenticación progresiva (Riva et al., 2012). CASA usó la ubicación como factor pasivo y evitó hasta el 68 % de las autenticaciones (Hayashi et al., 2013). ContextApp aplica esa lógica al momento en que se abre una app crítica: abrir, pedir un PIN u ocultar.
 
-- **Autenticación continua por comportamiento:** Podapati et al. (2025), Gali et al. (2026), Ayeswarya y Singh (2024).
-- **Uso de apps y ubicación para identificar al dueño:** Fridman et al. (2017); Lee y Lee (2017), sobre el contexto de movimiento.
-- **Evaluación realista y sus trampas:** MobileB2C (Stragapede et al., 2022); Hu, He y Lee (2021), sobre el paso de evento a sesión.
-- **Modelos de una clase:** Hu et al. (2025), Hu, Zhang, You y Tu, Oza y Patel (2019).
-- **Movilidad y anomalías:** Wen et al. (2025), Girardini et al. (2026), Pereira y Sofia (2023).
-- **Banca móvil y fraude:** Estrela et al. (2021), AbouGrad y Sankuru (2025), Thivaios et al. (2026), Mollik y Majeed (2025).
+**Uso de apps y ubicación para reconocer al dueño.** Fridman et al. (2017), con 200 personas durante al menos 30 días, encontraron que la ubicación era la señal que más aportaba. Solo con la ubicación, PATH obtuvo un EER de 20,73 % en 45 usuarios (Mahbub y Chellappa, 2016). Con el uso de apps de 76 personas, Alotaibi et al. (2019) compararon algoritmos: *gradient boosting* tuvo un EER de 26,98 %, el bosque aleatorio de 28,70 % y *k* vecinos de 30,53 %. No todos los resultados van en la misma dirección: en la comparación de Khan et al. (2014), el esquema basado en ubicación fue el peor de seis, lo que motiva el escenario de una persona cercana que comparte lugares y horarios con el dueño. Kayacık et al. (2014) observaron que el perfil del usuario se estabiliza entre 1 y 14 días, en la mayoría en unos 9, lo que respalda entrenar con al menos una semana de datos, como el dueño que menos tuvo (§4.1). Lee y Lee (2017) combinaron sensores con contexto.
+
+**Evaluación realista.** La competencia MobileB2C (Stragapede et al., 2022) mostró que, en condiciones no supervisadas, los mejores sistemas alcanzan un AUC de 0,58 a 0,66, y que comparar al dueño con otros usuarios en otros celulares mezcla la diferencia entre personas con la diferencia entre dispositivos. Eberz et al. (2017) advierten que los promedios ocultan errores sistemáticos de algunos usuarios; por eso aquí se informa cada dueño por separado. Hu, He y Lee (2021) estudian la detección de impostores con privacidad de los datos de comportamiento.
+
+**Modelos de una clase.** En un producto solo se tienen datos del dueño, así que los modelos de una clase son los realistas. Hu et al. (2025) proponen un *autoencoder* de una clase con sensores, comparado con Isolation Forest (Liu et al., 2008) y OC-SVM; Hu, Zhang, You y Tu (2022) y Oza y Patel (2019) usan variantes del mismo enfoque. Para datos tabulares como los de este trabajo, los modelos de árboles siguen superando al aprendizaje profundo (Grinsztajn et al., 2022), y, en predicción clínica, la regresión logística resultó una línea base difícil de superar (Christodoulou et al., 2019).
+
+**Movilidad y fraude bancario.** La detección de anomalías en la movilidad (Pereira y Sofia, 2022; Wen et al., 2024) y la calibración de los datos de GPS de celulares (Girardini et al., 2026) tratan problemas parecidos al de este trabajo, pero sin la pregunta de quién usa el teléfono. En banca móvil, los trabajos se centran en la dinámica táctil (Estrela et al., 2021) y en el fraude en las transacciones (AbouGrad y Sankuru, 2025; Mollik y Majeed, 2025; Thivaios et al., 2026).
+
+**Lo que agrega este trabajo.** Evalúa la ubicación, el tiempo y el tipo de app con una división temporal fija, sin usar la identidad de la app, y ejecuta el modelo en el propio celular para aplicar la protección en el momento de la apertura.
 
 ## 3. Métodos
 
 ### 3.1 Participantes y ética
 
-[PENDIENTE: n final, cuántos válidos y el perfil agregado (sin celdas de menos de 5 personas).]
+De las 24 personas que crearon una cuenta, 14 llegaron a enviar datos (tienen día 1) y ninguna se retiró. Con la regla de validez (§3.2), 4 son válidas y son los dueños de la evaluación; las aperturas de las otras 10 sirven como impostores (§4.1).
+
+De las 14, 12 completaron el perfil: 8 tenían entre 18 y 24 años y 11 eran solteras; 6 declararon ingresos mensuales de S/ 1026 a 2500; 6 estudiaban y 5 estudiaban y trabajaban. Las demás categorías tienen menos de 5 personas y no se detallan, como tampoco el perfil de los 4 dueños válidos.
 
 - **Reclutamiento** en la FIIS–UNI. La instalación estuvo abierta del 27/10 al 16/11/2026.
 - **Consentimiento informado** por escrito y por tipo de dato (uso de apps, ubicación, movimiento, perfil, simulacros), conforme a la Ley N.° 29733 y al D.S. N.° 016-2024-JUS. Cada participante podía pausar, retirarse (con borrado de todo lo suyo), pedir una copia de sus datos o quitar un tipo de dato.
@@ -272,7 +277,13 @@ Conocidas desde la recolección, a confirmar con los datos finales:
 
 ## 7. Conclusiones
 
-[PENDIENTE.]
+1. **La ubicación es la señal que más separa al dueño de otras personas.** Con impostores cruzados, el AUC medio del bosque sube de 0,689 a 0,898 al sumarla, y desordenar ese bloque baja el AUC de validación entre 0,28 y 0,41. Con cuatro dueños, el resultado a favor de H1 es descriptivo: no tiene intervalo de confianza.
+2. **La ubicación sola no basta.** Una regla de lugar habitual le pide PIN al dueño en el 45,5 % de sus aperturas, y con el mismo costo para el dueño deja pasar al 66,1 % de los impostores, frente al 39,6 % del modelo. Aportan las distancias continuas y, en menor medida, el tiempo y el tipo de app; el movimiento no agrega nada.
+3. **Los supervisados superan a los de una clase**, que con sus umbrales dejan pasar a casi todos los impostores. Como en un producto solo hay datos del dueño, es lo que más falta resolver.
+4. **El modelo puede decidir en el celular**, sin conexión y en milisegundos: 13 ms de mediana en la prueba de campo.
+5. **La evidencia es acotada:** 4 dueños válidos de una sola facultad, sin simulacros en el mismo teléfono y con aperturas sin ubicación reciente. En la prueba de campo, con los tres autores, al dueño se le pidió el PIN en el 16,2 % de las aperturas, más que el 8 % de diseño.
+
+El siguiente paso es repetir los simulacros con el mismo teléfono, reunir los dueños necesarios para el intervalo de H1 y probar si un modelo de una clase alcanza al supervisado.
 
 ## Declaraciones
 
@@ -282,4 +293,62 @@ Conocidas desde la recolección, a confirmar con los datos finales:
 
 ## Referencias
 
-Las referencias verificadas están en [PLAN §20](../docs/PLAN.md#20-bibliografía-verificada) y en [docs/BIBLIOGRAFIA.md](../docs/BIBLIOGRAFIA.md). [PENDIENTE: darles el formato de la revista o congreso elegidos.]
+En formato APA 7 mientras no se elija la revista o el congreso. Los datos de cada una se comprobaron en [docs/BIBLIOGRAFIA.md](../docs/BIBLIOGRAFIA.md).
+
+AbouGrad, H., y Sankuru, L. (2025). Online banking fraud detection model: Decentralized machine learning framework to enhance effectiveness and compliance with data privacy regulations. *Mathematics, 13*(13), 2110. https://doi.org/10.3390/math13132110
+
+Alotaibi, S., Alruban, A., Furnell, S., y Clarke, N. (2019). A novel behaviour profiling approach to continuous authentication for mobile applications. En *Proceedings of the 5th International Conference on Information Systems Security and Privacy (ICISSP 2019)* (pp. 246–251). https://doi.org/10.5220/0007313302460251
+
+Ayeswarya, S., y Singh, K. J. (2024). A comprehensive review on secure biometric-based continuous authentication and user profiling. *IEEE Access, 12*, 82996–83021. https://doi.org/10.1109/ACCESS.2024.3411783
+
+Chen, T., y Guestrin, C. (2016). XGBoost: A scalable tree boosting system. En *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining* (pp. 785–794). https://doi.org/10.1145/2939672.2939785
+
+Christodoulou, E., Ma, J., Collins, G. S., Steyerberg, E. W., Verbakel, J. Y., y Van Calster, B. (2019). A systematic review shows no performance benefit of machine learning over logistic regression for clinical prediction models. *Journal of Clinical Epidemiology, 110*, 12–22. https://doi.org/10.1016/j.jclinepi.2019.02.004
+
+Eberz, S., Rasmussen, K. B., Lenders, V., y Martinovic, I. (2017). Evaluating behavioral biometrics for continuous authentication: Challenges and metrics. En *Proceedings of the 2017 ACM Asia Conference on Computer and Communications Security* (pp. 386–399). https://doi.org/10.1145/3052973.3053032
+
+Estrela, P. M. A. B., Albuquerque, R. de O., Amaral, D. M., Giozza, W. F., y de Sousa Júnior, R. T. (2021). A framework for continuous authentication based on touch dynamics biometrics for mobile banking applications. *Sensors, 21*(12), 4212. https://doi.org/10.3390/s21124212
+
+Fridman, L., Weber, S., Greenstadt, R., y Kam, M. (2017). Active authentication on mobile devices via stylometry, application usage, web browsing, and GPS location. *IEEE Systems Journal, 11*(2), 513–521. https://doi.org/10.1109/JSYST.2015.2472579
+
+Gali, M., Kassenkhan, A., Chinibayev, Y., Abshukirova, A., y Serbin, V. (2026). Behavioral biometric continuous authentication for mobile devices with an intelligent personal agent: A systematic review. *Technologies, 14*(7), 451. https://doi.org/10.3390/technologies14070451
+
+Girardini, N. A., Kan, U., López, E., Lepri, B., Lucchini, L., y Centellegher, S. (2026). *Behavioral calibration of mobile-phone GPS data for population-representative analyses* [Preprint]. arXiv. https://arxiv.org/abs/2609.01042
+
+Grinsztajn, L., Oyallon, E., y Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? En *Advances in Neural Information Processing Systems 35: Datasets and Benchmarks Track*. https://arxiv.org/abs/2207.08815
+
+Hayashi, E., Das, S., Amini, S., Hong, J., y Oakley, I. (2013). CASA: Context-aware scalable authentication. En *Proceedings of the Ninth Symposium on Usable Privacy and Security (SOUPS 2013)*, artículo 3. https://doi.org/10.1145/2501604.2501607
+
+Hu, G., He, Z., y Lee, R. B. (2021). *Smartphone impostor detection with behavioral data privacy and minimalist hardware support* [Preprint]. arXiv. https://arxiv.org/abs/2103.06453
+
+Hu, M., Wang, D., Li, C., Xu, Y., y Tu, B. (2025). Behavioral biometrics-based continuous authentication using a lightweight latent representation masked one-class autoencoder. *IEEE Transactions on Dependable and Secure Computing, 22*(3), 1908–1923. https://doi.org/10.1109/TDSC.2024.3472631
+
+Hu, M., Zhang, K., You, R., y Tu, B. (2022). *Relative attention-based one-class adversarial autoencoder for continuous authentication of smartphone users* [Preprint]. arXiv. https://arxiv.org/abs/2210.16819
+
+Kayacık, H. G., Just, M., Baillie, L., Aspinall, D., y Micallef, N. (2014). *Data driven authentication: On the effectiveness of user behaviour modelling with mobile device sensors* [Preprint, Mobile Security Technologies (MoST) 2014]. arXiv. https://arxiv.org/abs/1410.7743
+
+Khan, H., Atwater, A., y Hengartner, U. (2014). A comparative evaluation of implicit authentication schemes. En *Research in Attacks, Intrusions and Defenses (RAID 2014)*, LNCS 8688 (pp. 255–275). Springer. https://doi.org/10.1007/978-3-319-11379-1_13
+
+Lee, W.-H., y Lee, R. B. (2017). *Implicit smartphone user authentication with sensors and contextual machine learning* [Preprint]. arXiv. https://arxiv.org/abs/1708.09754
+
+Liu, F. T., Ting, K. M., y Zhou, Z.-H. (2008). Isolation forest. En *2008 Eighth IEEE International Conference on Data Mining* (pp. 413–422). https://doi.org/10.1109/ICDM.2008.17
+
+Mahbub, U., y Chellappa, R. (2016). *PATH: Person authentication using trace histories* [Preprint, IEEE UEMCON 2016]. arXiv. https://arxiv.org/abs/1610.07935
+
+Mayrhofer, R., Vander Stoep, J., Brubaker, C., Hackborn, D., Bonné, B., Tuncay, G. S., Piqueras Jover, R., y Specter, M. A. (2024). *The Android platform security model (2023)* [Preprint, v3]. arXiv. https://arxiv.org/abs/1904.05572v3
+
+Mollik, E., y Majeed, F. (2025). AI-driven cybersecurity in mobile financial services: Enhancing fraud detection and privacy in emerging markets. *Journal of Cybersecurity and Privacy, 5*(3), 77. https://doi.org/10.3390/jcp5030077
+
+Oza, P., y Patel, V. M. (2019). *Active authentication using an autoencoder regularized CNN-based one-class classifier* [Preprint]. arXiv. https://arxiv.org/abs/1903.01031
+
+Pereira, F. M., y Sofia, R. C. (2022). An analysis of ML-based outlier detection from mobile phone trajectories. *Future Internet, 15*(1), 4. https://doi.org/10.3390/fi15010004
+
+Podapati, V. H., Nigam, D., y Das, S. (2025). *SoK: A systematic review of context- and behavior-aware adaptive authentication in mobile environments* [Preprint]. arXiv. https://arxiv.org/abs/2507.21101
+
+Riva, O., Qin, C., Strauss, K., y Lymberopoulos, D. (2012). Progressive authentication: Deciding when to authenticate on mobile phones. En *21st USENIX Security Symposium* (pp. 301–316). USENIX Association. https://www.usenix.org/conference/usenixsecurity12/technical-sessions/presentation/riva
+
+Stragapede, G., Vera-Rodriguez, R., Tolosana, R., Morales, A., Fierrez, J., Ortega-Garcia, J., Rasnayaka, S., Seneviratne, S., Dissanayake, V., Liebers, J., Islam, A., Belhaouari, S. B., Ahmad, S., y Jabin, S. (2022). *IJCB 2022 Mobile Behavioral Biometrics Competition (MobileB2C)* [Preprint]. arXiv. https://arxiv.org/abs/2210.03072
+
+Thivaios, S., Kostopoulos, G., Stefani, A., y Kotsiantis, S. (2026). A survey of machine learning and deep learning for financial fraud detection: Architectures, data modalities, and real-world deployment challenges. *Algorithms, 19*(5), 354. https://doi.org/10.3390/a19050354
+
+Wen, H., Cao, S., Rasheed, Z., Shafique, K. H., y Akoglu, L. (2024). *Uncertainty-aware human mobility modeling and anomaly detection* [Preprint]. arXiv. https://arxiv.org/abs/2410.01281
