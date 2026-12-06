@@ -1124,11 +1124,15 @@ def seccion_implementacion(doc, E: dict | None = None, C: dict | None = None, co
          "principal y la de los participantes desde la rama de producción. Va siempre firmada con la misma clave, "
          "para instalarse encima de la anterior sin perder datos", "Steven"],
         ["4. Participante", "Descarga la APK con el código QR, sigue la guía de su marca (permisos, ahorro de "
-         "batería, autoencendido), entra con su cuenta y acepta el consentimiento. El día 1 lo fija el servidor con "
-         "el primer envío, y la captura se detiene sola a los 30 días o en la fecha tope", "Elvis y Steven"],
+         "batería, autoencendido), desactiva la pausa por desuso (sin ella, Android puede detener la app tras "
+         "semanas sin abrirla), marca sus apps críticas, entra con su cuenta y acepta el consentimiento. El día 1 "
+         "lo fija el servidor con el primer envío, y la captura se detiene sola a los 30 días o en la fecha tope",
+         "Elvis y Steven"],
         ["5. Modelo", "Se congela un corte, se entrena el modelo de cada dueño y se publica: el registro sube el "
-         "modelo ONNX y su perfil, comprueba sus huellas y lo marca vigente. El launcher lo descarga, pasa el "
-         "día 1 en sombra y se activa tras un día con 5 evaluaciones o más y 10 % de PIN o menos",
+         "modelo ONNX y su perfil, comprueba sus huellas y lo marca vigente. El launcher, que solo trae la APK "
+         "de desarrollo, se elige como pantalla de inicio y descarga el modelo. Sigue en sombra y se activa al día "
+         "siguiente del primer día de Lima con 5 evaluaciones o más y 10 % de PIN o menos. ContextApp no aparece en el cajón de apps: "
+         "el dueño entra manteniendo presionado el fondo y poniendo su PIN",
          "Juan entrena; Elvis publica"],
     ], [0.18, 0.64, 0.18])
     doc.h2("Mantenimiento de rutina", reserva=10 * cm)
@@ -1142,13 +1146,13 @@ def seccion_implementacion(doc, E: dict | None = None, C: dict | None = None, co
         ["Cada día", "Respaldo del histórico (se guardan 14) y revisión del panel de cobertura", "Tarea programada "
          "de Windows y Grafana"],
         ["Cada semana", "Reiniciar Docker Desktop, que puede quedar abierto sin responder", "A mano"],
-        ["Cuando cambian los hábitos", "El juicio diario detecta más del 10 % de PIN en 3 días y propone umbrales "
-         "nuevos con 100 puntajes «Fui yo» o más de los últimos 30 días", "Una persona los revisa y los publica "
+        ["Cuando cambian los hábitos", "El juicio diario detecta más del 10 % de PIN en 3 días seguidos con datos (un día con "
+         "menos de 5 evaluaciones no cuenta ni corta la racha) y propone umbrales nuevos con 100 puntajes «Fui yo» o más de los últimos 30 días", "Una persona los revisa y los publica "
          "con el mismo comando que el modelo"],
         ["Con una versión de la app", "Como máximo una APK al mes para los participantes, avisada al grupo. Quien "
          "no actualiza sigue con la anterior hasta su corte", "Integrar en la rama de producción"],
     ], [0.2, 0.5, 0.3])
-    doc.h2("Fallas conocidas y qué hacer", reserva=14 * cm)
+    doc.h2("Fallas conocidas y qué hacer", reserva=19 * cm)
     doc.tabla("Las fallas más frecuentes y su solución", [
         ["Falla", "Cómo se nota", "Qué hacer"],
         ["Docker Desktop colgado", "Abre, pero no responde; nada llega a la PC", "Reiniciar Docker Desktop. Los "
@@ -1164,8 +1168,18 @@ def seccion_implementacion(doc, E: dict | None = None, C: dict | None = None, co
         ["Eventos rechazados", "Una cola de error (DLQ) con mensajes: eran inválidos o no cumplían su contrato",
          "Leer el motivo. Si fue una falla ya resuelta, devolverlos a su cola; si el evento era inválido, no "
          "devolverlo: corregir la app"],
+        ["La app no avisa de una versión nueva", "Solo la APK compilada por el CI revisa si hay versión nueva; "
+         "una compilada en una laptop nunca avisa", "Instalar la del CI. Como las firmas difieren, hay que "
+         "desinstalar la otra antes, y se pierde lo que no se había enviado"],
+        ["El launcher se cierra por falta de memoria", "Una apertura crítica no muestra la decisión; Android "
+         "reinicia el launcher", "Volver al inicio y repetir la apertura. Antes de una demo, cerrar los juegos y "
+         "las apps pesadas"],
+        ["Sin un punto de GPS reciente", "El modelo pide PIN u oculta al dueño con más frecuencia: no hay un "
+         "punto de los 15 minutos previos con 100 m de error o menos", "Pasa aun con la ubicación activada. El "
+         "dueño entra con su PIN y responde «Fui yo». Es una limitación declarada (M15)"],
     ], [0.27, 0.35, 0.38], "Resumen de las 16 fallas registradas, con su detección y prevención, en "
-       "<i>infra/README</i> («Fallas conocidas y qué hacer»), junto con el registro de incidentes.")
+       "<i>infra/README</i> («Fallas conocidas y qué hacer»), junto con el registro de incidentes. Las tres "
+       "últimas son del celular: salen de <i>mobile/README</i> y de la prueba de campo.")
     seccion_escala(doc, E, C, corrida)
     doc.h2("Al terminar el estudio")
     doc.p("Si un participante se retira, el servidor borra todos sus datos y sus modelos, y puede pedir antes una "
