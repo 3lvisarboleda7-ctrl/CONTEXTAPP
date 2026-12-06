@@ -1,6 +1,6 @@
 # Informe técnico y de arquitectura — ContextApp v2
 
-**BORRADOR EDITABLE** · 08/11/2026, actualizado el 05/12/2026 · Responsable: Elvis (con Steven y Juan en sus secciones)
+**BORRADOR EDITABLE** · 08/11/2026, actualizado el 06/12/2026 · Responsable: Elvis (con Steven y Juan en sus secciones)
 
 > **Para el equipo.** Es el entregable del 06/12 (PLAN §13.4). El borrador de arquitectura se adelantó a S7. Reemplaza al `ARQUITECTURA.md` que figuraba como pendiente en el índice. Describe **cómo está hecho y por qué**; el detalle vivo sigue en los README de cada carpeta y en el código, así que aquí se resume y se enlaza, no se copia. Lo marcado **[PENDIENTE]** se completa con los datos o las pruebas finales.
 
@@ -87,7 +87,8 @@ Celular ◀── ONNX + umbrales ── Supabase Storage (bucket privado `model
 - **M15, captura espaciada:** Android espacia el trabajo periódico, y la ubicación falta en el 10 % a 92 % de las aperturas críticas. Se declara como limitación.
 - **Panel de cobertura en Grafana** y alertas por participante.
 - **Reporte de calidad y avance** en PDF, con formato APA (`bash infra/reporte/generar.sh`, desde el 10/11). Incluye la cobertura por participante en días completos, el muestreo de GPS y el avance frente al plan.
-- [PENDIENTE: informe de calidad final por participante, al congelar; se genera con ese mismo comando.]
+- **Calidad final (corte oficial del 06/12, tras los 3 días de gracia):** de las 14 personas con día 1, **4 son válidas** (P02, P04, P16 y P21, con coberturas de 70,7 % a 83,7 %) y 2 de ellas cumplen también la regla original. De las otras 10, cinco no llegaron a 20 días con datos, y cinco sí, pero con coberturas de 37,3 % a 69,5 %. Siguen en los datos como impostores. La gracia sumó 5 usos, 2 sesiones, 2 filas de movimiento y 1 ubicación. [Registro del 06/12](HALLAZGOS.md#registro).
+- **La ficha de cada participante** sale del reporte (`bash infra/reporte/generar.sh`), que se regenera el 07/12 con las cifras definitivas; el PDF queda fuera de git.
 
 ## 6. Operación
 
@@ -133,12 +134,13 @@ Celular ◀── ONNX + umbrales ── Supabase Storage (bucket privado `model
 - **Incidentes de operación:** 12 en el [registro](../infra/README.md#registro-de-incidentes), del 25/10 al 14/11; después no se registró otro. Ninguno perdió datos de forma definitiva, porque el outbox y el celular guardaron lo pendiente hasta que la PC lo recibió.
   - **Causas:** Docker Desktop colgado, suspensiones y apagados de la PC, cortes de internet, sesiones revocadas por Supabase y dos errores de código. Uno era la ingesta concurrente sobre una sola conexión (#57). El otro, un consumidor cancelado que no se reiniciaba (#89).
   - **Lección:** un contenedor *healthy* no garantiza que lleguen los datos. Por eso `proyecto.ps1` compara los conteos del outbox con los de la PC y avisa de las sesiones caídas.
-- **Prueba de campo** (29/11 al 05/12, con los tres del equipo; la completa Steven el 06/12): [PENDIENTE]. Hay que informar:
-  - el FRR real **por persona y con intervalo**, porque P04 aporta unas tres de cada cuatro aperturas críticas (medido en 14 días: 23,2 al día, contra 5,9 de P02 y 1,9 de P11);
-  - la latencia;
-  - la batería del 03 al 05/12, cuando la app de recolección ya no captura.
-
-  Salen de `python -m adaptacion_svc.resultados`, que cuenta como FRR todo nivel medio o alto del dueño, también en sombra y en pausa. Las fallas del modelo piden el PIN sin enviar evaluación, así que no aparecen ahí.
+- **Prueba de campo** (29/11 al 05/12, con los tres del equipo en dev). Sale de `python -m adaptacion_svc.resultados` sobre el outbox de dev (06/12, [#241](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/issues/241)), que cuenta como FRR todo nivel medio o alto del dueño, también en sombra y en pausa. Las fallas del modelo piden el PIN sin enviar evaluación, así que no aparecen ahí.
+  - **FRR por persona:** Elvis 13,2 % (5 de 38; IC 95 % 5,8–27,3 %), Steven 17,6 % (34 de 193; 12,9–23,6 %) y Juan 0 % (0 de 10; 0–27,8 %). Los tres juntos, 16,2 % (12,1–21,4 %), con Steven en 193 de las 241 evaluaciones. Los intervalos suponen aperturas independientes, así que son el mínimo de la incertidumbre.
+  - **Activación:** Elvis desde el 29/11 y Juan desde el 04/12. Steven no salió de la sombra: sus días tuvieron 27 %, 18 % y 15 % de PIN, y hacía falta uno con 10 % o menos. Con la protección activa se pidieron 5 PIN: 3 respondieron «Fui yo», 2 quedaron sin responder y ninguno «No fui yo».
+  - **Latencia** de la decisión en el celular: mediana de 13 ms, P95 de 58 ms y máximo de 89 ms en 241 evaluaciones.
+  - **Batería** (Steven, una ventana de 8 h el 04/12, con `dumpsys batterystats`): unos 1,2 mAh por hora de CPU y wakelocks, alrededor del 0,6 % de la batería al día ([mediciones](entrega/MEDICIONES_CELULAR.md)).
+  - **Juicio de hábitos** (días hasta el 04/12): nadie muestra un cambio de hábitos, y nadie llega a los 100 puntajes que pide la recalibración.
+  - **Lectura:** el FRR quedó por encima del 8 % de diseño, sobre todo por Steven; con 3 personas no se generaliza. En el celular de Steven, las 2 de 13 aperturas medidas por cable sin un punto de GPS reciente fueron las 2 de riesgo alto (M15).
 - **Lo que quedó para la Fase 2:**
   - Desplegar cada consumidor en su propio contenedor ([docker-compose.fase2.yml](../infra/docker-compose.fase2.yml)). No cambia el código. Si una réplica tuviera que recargar el modelo vigente, cada una necesitaría su propia cola exclusiva ([infra/README](../infra/README.md#pendiente-para-la-fase-2)).
   - Repetir los simulacros A y B con el mismo teléfono.

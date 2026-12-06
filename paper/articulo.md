@@ -120,7 +120,7 @@ Si el modelo no se puede ejecutar, la app crítica pide el PIN.
 
 ## 4. Resultados
 
-> **Para el equipo: cifras del ensayo.** Todo lo de esta sección sale del ensayo del corte (03/12, corrida `ensayo_2026-12-03_tiempos`). El 06/12 se reemplaza con el corte oficial, con la misma estructura: cambian los números, no las tablas. Si el corte oficial suma un dueño válido, cambian también los conteos de las frases («4 dueños», «4 de 4»).
+> **Para el equipo: cifras del corte oficial.** Todo lo de esta sección sale del corte oficial (06/12, corrida `oficial_2026-12-06`). El ensayo del 03/12 dio lo mismo salvo en la última cifra de unas pocas celdas y en las 5 aperturas de impostores por dueño que llegaron con la gracia ([registro del 06/12](../docs/HALLAZGOS.md#registro)).
 
 ### 4.1 Participantes y datos
 
@@ -132,10 +132,10 @@ De las 14 personas que enviaron datos desde su día 1, **4 cumplieron la regla d
 
 | Dueño | Días con datos | Cobertura | Entrenamiento | Validación | Prueba | Aperturas de impostores en prueba |
 |---|---|---|---|---|---|---|
-| P02 | 30 | 80,2 % | 4438 (14) | 2400 (7) | 2722 (9) | 19 575 |
-| P04 | 30 | 82,6 % | 5084 (14) | 2370 (7) | 3027 (9) | 19 204 |
-| P16 | 23 | 70,7 % | 731 (7) | 899 (7) | 992 (9) | 21 432 |
-| P21 | 27 | 83,7 % | 3089 (11) | 2295 (7) | 3351 (9) | 18 942 |
+| P02 | 30 | 80,2 % | 4438 (14) | 2400 (7) | 2722 (9) | 19 580 |
+| P04 | 30 | 82,6 % | 5084 (14) | 2370 (7) | 3027 (9) | 19 209 |
+| P16 | 23 | 70,7 % | 731 (7) | 899 (7) | 992 (9) | 21 437 |
+| P21 | 27 | 83,7 % | 3089 (11) | 2295 (7) | 3351 (9) | 18 947 |
 
 La división por fechas se comprobó dueño por dueño (M11):
 - ninguna apertura entra antes del día 1 del dueño;
@@ -154,9 +154,9 @@ P16 empezó el 10/11, así que entrenó con solo 7 días.
 | Supervisado | Random forest | 0,689 ± 0,073 | **0,898 ± 0,083** | **0,898 ± 0,085** | 0,190 | 0,373 | 0,104 |
 | Supervisado | Regresión logística | 0,665 ± 0,016 | 0,881 ± 0,075 | 0,887 ± 0,071 | 0,212 | 0,319 | 0,160 |
 | Supervisado | MLP | 0,688 ± 0,047 | 0,883 ± 0,070 | 0,871 ± 0,082 | 0,203 | 0,579 | 0,082 |
-| Supervisado | Árbol de decisión | 0,637 ± 0,081 | 0,825 ± 0,096 | 0,820 ± 0,096 | 0,242 | 0,844 | 0,016 |
+| Supervisado | Árbol de decisión | 0,638 ± 0,081 | 0,825 ± 0,096 | 0,820 ± 0,096 | 0,242 | 0,844 | 0,016 |
 | Una clase | Isolation forest | 0,591 ± 0,022 | 0,777 ± 0,080 | 0,742 ± 0,086 | 0,293 | 0,927 | 0,010 |
-| Una clase | *k* vecinos | 0,636 ± 0,025 | 0,731 ± 0,064 | 0,725 ± 0,063 | 0,328 | 0,867 | 0,019 |
+| Una clase | *k* vecinos | 0,636 ± 0,025 | 0,731 ± 0,064 | 0,725 ± 0,063 | 0,327 | 0,867 | 0,019 |
 | Una clase | Autoencoder | 0,617 ± 0,028 | 0,636 ± 0,034 | 0,635 ± 0,038 | 0,400 | 0,908 | 0,035 |
 
 Los supervisados separan mejor al dueño que los de una clase:
@@ -191,8 +191,8 @@ El modelo de cada dueño se eligió solo con su validación (§3.5), y en los 4 
 |---|---|---|---|---|---|---|---|
 | P02 | LT | 0,935 | 0,989 | 0,148 | críticas (P92/P95) | 2,2 % | 50,3 % |
 | P04 | LTM | 0,953 | 0,991 | 0,121 | críticas (P92/P95) | 3,9 % | 24,2 % |
-| P16 | LT | 0,774 | 0,984 | 0,340 | todas (P95/P99) | 16,2 % | 66,5 % |
-| P21 | LTM | 0,936 | 0,986 | 0,139 | críticas (P92/P95) | 4,3 % | 23,8 % |
+| P16 | LT | 0,774 | 0,984 | 0,340 | todas (P95/P99) | 16,2 % | 66,4 % |
+| P21 | LTM | 0,936 | 0,986 | 0,139 | críticas (P92/P95) | 4,3 % | 23,9 % |
 
 En promedio: AUC-ROC 0,900 ± 0,084, AUC-PR 0,988 ± 0,003 y EER 0,187 ± 0,103. La meta del plan era un AUC-ROC de al menos 0,75 con impostores cruzados.
 
@@ -200,7 +200,7 @@ En promedio: AUC-ROC 0,900 ± 0,084, AUC-PR 0,988 ± 0,003 y EER 0,187 ± 0,103.
 - tuvo 46 aperturas críticas en validación, menos de las 50 que pide la calibración por críticas, así que se calibró con todas sus aperturas;
 - es el dueño con menos entrenamiento: 7 días y 731 aperturas.
 
-Se informa como está; no se recalculó con la prueba. El FAR en las críticas va del 24 al 67 %: el modelo le pide PIN a unos tres de cada cuatro impostores en P04 y P21, a la mitad en P02 y a un tercio en P16.
+Se informa como está; no se recalculó con la prueba. El FAR en las críticas va del 24 al 66 %: el modelo le pide PIN a unos tres de cada cuatro impostores en P04 y P21, a la mitad en P02 y a un tercio en P16.
 
 **Categoría anterior (M6).** Con las categorías que cada dueño usó en su entrenamiento, a lo sumo el 0,6 % de las aperturas de impostores llega con una categoría anterior ajena al dueño. Es menos de lo que permitía medir alguna inflación en las simulaciones (5 %).
 
@@ -234,7 +234,7 @@ Las cinco variables de L, desordenadas de a una, suman bastante menos que el blo
 ### 4.7 Comparación con una regla de solo ubicación
 
 Se probó la regla más simple posible, «fuera de un lugar habitual, pedir PIN», sobre la misma prueba y los mismos dueños. Esta regla deja pasar pocos impostores (FAR 3,7 %), pero a cambio le pide PIN al dueño en el 45,5 % de sus aperturas; con el modelo, FRR 9,2 % y FAR 39,6 %. Para comparar con el mismo costo para el dueño:
-- con el FRR del modelo, la regla deja pasar al 66,0 % de los impostores;
+- con el FRR del modelo, la regla deja pasar al 66,1 % de los impostores;
 - con el FRR de la regla, el modelo deja pasar al 0,9 %.
 
 El AUC medio es 0,900 para el modelo y 0,805 para la regla, y el modelo gana en 3 de 4 dueños. La ubicación es lo principal, pero no alcanza con saber si el celular está en un lugar habitual: aportan las distancias continuas y, en menor medida, el tiempo y la aplicación.
@@ -249,9 +249,9 @@ Con 4 dueños válidos, toda celda por edad, estado civil o ingresos tendría me
 
 ## 5. Discusión
 
-En el ensayo del 3 de diciembre, incorporar la ubicación ayudó a distinguir el uso del dueño del uso de otros participantes. En el bosque aleatorio, elegido para los cuatro participantes válidos del ensayo, el AUC-ROC medio pasó de 0,689 con T a 0,898 con LT. Es un resultado descriptivo a favor de H1 en la prueba con impostores cruzados. El ensayo tuvo cuatro pares y el protocolo requiere al menos cinco para calcular el intervalo de confianza. La estimación del corte oficial se informará con el número de pares disponibles. [Registro del ensayo](../docs/PENDIENTES.md#juan) · [Procedimiento de H1](../docs/HIPOTESIS_JUAN.md#h1-comparación-pareada-de-variables)
+En el corte oficial del 6 de diciembre, incorporar la ubicación ayudó a distinguir el uso del dueño del uso de otros participantes. En el bosque aleatorio, elegido para los cuatro participantes válidos, el AUC-ROC medio pasó de 0,689 con T a 0,898 con LT. Es un resultado descriptivo a favor de H1 en la prueba con impostores cruzados: con cuatro pares, por debajo de los cinco que el protocolo requiere, no se calculó el intervalo de confianza. El ensayo del 3 de diciembre había dado las mismas cifras. [Registro del corte oficial](../docs/HALLAZGOS.md#registro) · [Procedimiento de H1](../docs/HIPOTESIS_JUAN.md#h1-comparación-pareada-de-variables)
 
-La comparación con una regla de solo ubicación muestra el costo de pedir PIN cada vez que el contexto parece inusual. En el ensayo, esa regla habría pedido PIN en el 45,5 % de las aperturas del dueño. Al comparar ambos métodos con la misma tasa de error para el dueño (FRR de 9,2 %), la regla aceptó el 66,0 % de los usos ajenos y el modelo el 39,6 %. Esta comparación preliminar, hecha con impostores cruzados, permite examinar la detección de uso ajeno con el mismo nivel de fricción para el dueño. [Comparación con la regla de ubicación](../docs/HALLAZGOS.md#registro)
+La comparación con una regla de solo ubicación muestra el costo de pedir PIN cada vez que el contexto parece inusual. En el corte oficial, esa regla habría pedido PIN en el 45,5 % de las aperturas del dueño. Al comparar ambos métodos con la misma tasa de error para el dueño (FRR de 9,2 %), la regla aceptó el 66,1 % de los usos ajenos y el modelo el 39,6 %. Esta comparación, hecha con impostores cruzados, permite examinar la detección de uso ajeno con el mismo nivel de fricción para el dueño. [Comparación con la regla de ubicación](../docs/HALLAZGOS.md#registro)
 
 La recolección cerró sin rondas válidas de los simulacros A y B. Por eso, los resultados reflejan una comparación entre personas que usaban sus propios celulares. Parte de la diferencia puede deberse al dispositivo, por ejemplo, a la frecuencia con que Android registra una ubicación. Queda por medir qué ocurre cuando otra persona usa el mismo teléfono. En particular, el escenario B, en la ruta y el horario habituales del dueño, deja menos oportunidades para que la ubicación ayude a distinguir el uso ajeno. [Registro de simulacros](../docs/HALLAZGOS.md#registro)
 

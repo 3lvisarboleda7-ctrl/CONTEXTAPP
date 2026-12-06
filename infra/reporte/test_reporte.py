@@ -274,11 +274,42 @@ def test_la_seccion_de_implementacion_tiene_sus_cuatro_partes():
     fallas = doc.tablas["Las fallas más frecuentes y su solución"]
     assert [f[0] for f in fallas[1:]] == ["Docker Desktop colgado", "Base de la PC en recuperación tras un apagado "
                                           "brusco", "Corte de internet", "Sesión revocada en un celular",
-                                          "Un participante deja de enviar", "Eventos rechazados"]
-    assert "DLQ" in fallas[-1][1] and "corregir la app" in fallas[-1][2]
-    assert "si el evento era inválido, no devolverlo" in fallas[-1][2]
+                                          "Un participante deja de enviar", "Eventos rechazados",
+                                          "La app no avisa de una versión nueva",
+                                          "El launcher se cierra por falta de memoria",
+                                          "Sin un punto de GPS reciente"]
+    rechazados = fallas[6]
+    assert "DLQ" in rechazados[1] and "corregir la app" in rechazados[2]
+    assert "si el evento era inválido, no devolverlo" in rechazados[2]
+    version, memoria, gps = fallas[7:]
+    assert "Solo la APK compilada por el CI" in version[1] and "nunca avisa" in version[1]
+    assert "Instalar la del CI" in version[2] and "desinstalar" in version[2]
+    assert "se pierde lo que no se había enviado" in version[2]
+    assert "no muestra la decisión" in memoria[1]
+    assert "Volver al inicio y repetir" in memoria[2] and "cerrar los juegos" in memoria[2]
+    assert "pide PIN u oculta al dueño" in gps[1] and "15 minutos previos con 100 m" in gps[1]
+    assert "aun con la ubicación activada" in gps[2] and "M15" in gps[2]
     pasos = doc.tablas["Pasos para poner el sistema en marcha, en orden"]
     assert [f[0][:2] for f in pasos[1:]] == ["1.", "2.", "3.", "4.", "5."]
+
+
+def test_la_puesta_en_marcha_y_el_juicio_dicen_lo_que_hace_el_celular():
+    """Revisión de Steven (#239): la sombra no dura solo el día 1, y el cambio de hábitos son 3 días seguidos."""
+    doc = _implementacion()
+    pasos = {f[0]: f[1] for f in doc.tablas["Pasos para poner el sistema en marcha, en orden"][1:]}
+    participante, modelo = pasos["4. Participante"], pasos["5. Modelo"]
+    assert "desactiva la pausa por desuso" in participante and "marca sus apps críticas" in participante
+    assert ("se activa al día siguiente del primer día de Lima con 5 evaluaciones o más y 10 % de PIN o menos"
+            in modelo)
+    assert "pasa el día 1 en sombra" not in modelo
+    assert "solo trae la APK de desarrollo" in modelo and "no aparece en el cajón" in modelo
+    assert "se elige como pantalla de inicio" in modelo
+    responsables = {f[0]: f[2] for f in doc.tablas["Pasos para poner el sistema en marcha, en orden"][1:]}
+    assert responsables["4. Participante"] == "Elvis y Steven"
+    assert "manteniendo presionado el fondo" in modelo
+    rutina = {f[0]: f[1] for f in doc.tablas["Qué se hace y cada cuánto"][1:]}
+    assert "más del 10 % de PIN en 3 días seguidos con datos" in rutina["Cuando cambian los hábitos"]
+    assert "menos de 5 evaluaciones no cuenta ni corta la racha" in rutina["Cuando cambian los hábitos"]
     assert all(len(f) == len(t[0]) for t in doc.tablas.values() for f in t)
 
 
@@ -294,13 +325,14 @@ def test_la_cifra_de_fallas_es_la_del_readme_de_infra():
     rp.seccion_implementacion(doc)
     nota = dict((t, x) for t, _, x in llamadas)["Las fallas más frecuentes y su solución"]
     assert f"las {n} fallas registradas" in nota
+    assert "Las tres últimas son del celular" in nota and "mobile/README" in nota
     assert all(abs(sum(anchos) - 1) < 1e-9 for _, anchos, _ in llamadas)
 
 
 def test_los_subtitulos_con_tabla_larga_la_reservan():
     doc = _implementacion()
     assert doc.reservas["Mantenimiento de rutina"] == 10 * rp.cm
-    assert doc.reservas["Fallas conocidas y qué hacer"] == 14 * rp.cm
+    assert doc.reservas["Fallas conocidas y qué hacer"] == 19 * rp.cm
 
 
 def test_solo_con_la_prueba_de_campo_el_titulo_es_preliminar(tmp_path):
