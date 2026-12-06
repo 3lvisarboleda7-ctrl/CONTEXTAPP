@@ -1,7 +1,7 @@
 # Mediciones en el celular: latencia y batería
 
 **Celular:** motorola edge 50 (gama media, batería de 5000 mAh), de Steven, cuenta P01 de dev. **App:** ContextApp Dev, compilación de CI, que captura los datos y además es el launcher. **Modelo del dueño:** `2026-11-27-criticas-ltm-24bdf80`.
-Son mediciones de **un solo celular**, con uso normal. Las cifras de todos los participantes de la prueba de campo salen del resumen del 06/12.
+Son mediciones de **un solo celular**, con uso normal. La latencia se completa con la prueba de campo de los tres celulares (resumen del 06/12, #241).
 
 ## Latencia de la decisión
 
@@ -19,7 +19,9 @@ Son mediciones de **un solo celular**, con uso normal. Las cifras de todos los p
 | Mínimo | 9 |
 | Máximo | 36 |
 
-- **36 ms es imperceptible:** un parpadeo dura unos 100 ms. La decisión no necesita internet: el modelo y los umbrales ya están en el celular.
+**Con la prueba de campo completa** (resumen del 06/12, #241, `adaptacion_svc.resultados` sobre el outbox de dev, 29/11–05/12): en este celular, **193 aperturas con mediana de 13 ms, P95 de 59 ms y máximo de 89 ms**. Con los celulares de los tres: 241 aperturas, mediana de 13 ms, P95 de 58 ms y máximo de 89 ms. Las 13 de arriba son las que se pudieron leer por cable; la prueba de campo las incluye y es la cifra que se presenta.
+
+- **Incluso 89 ms es imperceptible:** un parpadeo dura unos 100 ms. La decisión no necesita internet: el modelo y los umbrales ya están en el celular.
 - **Observación:** 2 de las 10 aperturas del 05/12 no tuvieron un punto de ubicación de los 15 minutos anteriores con 100 m de error o menos, y fueron justo las dos de riesgo alto: una con nivel PIN y otra con nivel ocultar (en sombra, sin aplicarlos). Las 8 con ubicación fueron normales. La ubicación estaba activada en alta precisión y con todos los permisos: el GPS no tenía un punto así en ese momento, por estar bajo techo o con el celular quieto.
 
 ## Consumo de batería
