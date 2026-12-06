@@ -8,13 +8,14 @@
 ## Antes de la presentación (el 07/12 y el mismo 08/12)
 
 1. **App:** en ContextApp Dev → Estado, comprobar que la compilación sea la más reciente.
-2. **Modelo final:** comprobar que el launcher bajó el modelo final publicado el 07/12. En Ajustes del launcher (mantener presionado el fondo y poner el PIN), el estado debe decir **«Protección activa»**. Si dice «En observación» (la sombra: al 05/12, P01 probablemente sigue así), la demo va con el plan B, y se dice con naturalidad: «mi modelo todavía está en observación, así que fuerzo el nivel para mostrarlo».
+2. **Modelo final:** comprobar que el launcher bajó el modelo final publicado el 07/12. En Ajustes del launcher (mantener presionado el fondo y poner el PIN), el estado debe decir **«Protección activa»**. Si dice «En observación» (la sombra: Steven no salió de ella, sus días tuvieron 27 %, 18 % y 15 % de PIN y hacía falta uno con 10 % o menos), la demo va con el plan B, y se dice con naturalidad: «mi modelo todavía está en observación, así que fuerzo el nivel para mostrarlo».
 3. **Nivel:** en Ajustes, **Pruebas: forzar nivel → Lo que diga el modelo**.
 4. **Pantalla de inicio:** **ContextApp Dev · Inicio**.
 5. **Celular cargado** y con la pantalla duplicada en el proyector.
 6. **Un voluntario:** un compañero que haga de «tercero».
 7. **App crítica de la demo:** comprobar que **Gmail** está entre tus críticas. Si no, usar Yape o el banco, y cambiar el nombre en el guion.
 8. **Ubicación activada** y el celular junto a una ventana unos minutos antes: sin un punto de GPS reciente, el modelo te puede desconocer a ti mismo (ver preguntas).
+9. **Cerrar los juegos y las apps pesadas** antes de empezar, para que Android no cierre el launcher por falta de memoria (#235).
 
 ---
 
@@ -32,7 +33,7 @@
 |---|---|---|---|
 | 1 | Steven | Desbloquea el celular y se lo entrega al «tercero» | «Supongamos que alguien ya tiene mi celular desbloqueado.» |
 | 2 | Tercero | Abre el cajón (desliza hacia arriba) y toca **Gmail** | «No hay ninguna señal de qué apps son críticas: todas se ven iguales. Así nadie sabe qué está protegido.» |
-| 3 | — | El launcher evalúa la apertura | «Al tocar el ícono, el launcher calcula las 49 variables de este momento y corre **mi** modelo, **dentro del celular**, sin consultar al servidor. Tarda unos milisegundos: en mi celular, la mediana fue de **16 ms** en 13 aperturas, y la más lenta, 36 ms. Un parpadeo dura 100.» |
+| 3 | — | El launcher evalúa la apertura | «Al tocar el ícono, el launcher calcula las 49 variables de este momento y corre **mi** modelo, **dentro del celular**, sin consultar al servidor. Tarda unos milisegundos: en la prueba de campo, la mediana fue de **13 ms** en 241 aperturas, y la más lenta, 89 ms. Un parpadeo dura 100.» |
 | 4 | — | Según el nivel: **abre**, **pide el PIN** o **oculta las críticas** | Explicar lo que pasó (ver abajo) |
 | 5 | Tercero | Intenta poner un PIN cualquiera | «El PIN es del launcher, no del celular. Sin él, no entra.» |
 
@@ -90,13 +91,13 @@ Es una limitación del prototipo: el launcher protege mientras es la pantalla de
 No. El modelo y los umbrales ya están en el celular; el servidor solo recibe el registro de la decisión después.
 
 **¿Qué tan seguido le pide el PIN al dueño?**
-Los umbrales salen de los puntajes del propio dueño en sus días de validación (desde el 01/12, P92 y P95 de sus aperturas críticas), así que el PIN está pensado para una parte pequeña de sus aperturas. La cifra real de la prueba de campo la da el resumen del 06/12.
+Los umbrales salen de los puntajes del propio dueño en sus días de validación (desde el 01/12, P92 y P95 de sus aperturas críticas), así que el PIN está pensado para una parte pequeña de sus aperturas. En la prueba de campo fue más de lo previsto: **16,2 %** de las aperturas de los tres dueños (IC 95 %: 12,1–21,4 %). Con la protección activa se pidieron 5 PIN: 3 respondieron «Fui yo» y ninguno «No fui yo». Es una muestra chica (3 personas, 241 aperturas), y bajar esa cifra es justo para lo que está la recalibración.
 
 **¿Cuánta batería gasta?**
 Medido en mi celular durante 8 horas: unos 1,2 mAh por hora, alrededor del **0,6 % de la batería al día**. La pantalla de inicio gasta pantalla como cualquier launcher, pero eso no es un costo extra.
 
 **¿Qué pasa si no hay GPS?**
-El modelo pierde una de sus señales y se vuelve más estricto. En mi celular, de 13 aperturas, las 2 que no tenían un punto de ubicación reciente fueron justo las 2 de riesgo alto. Es una limitación real, y a la vez muestra que la ubicación pesa en el modelo, que es lo que pregunta la hipótesis H1.
+El modelo pierde una de sus señales y se vuelve más estricto. En mi celular, de 13 aperturas medidas por cable, las 2 que no tenían un punto de ubicación reciente fueron justo las 2 de riesgo alto. Es una limitación real, y a la vez muestra que la ubicación pesa en el modelo, que es lo que pregunta la hipótesis H1.
 
 **¿El modelo aprende solo con el uso?**
 No del todo, a propósito. El servicio de adaptación detecta si el PIN pasa del 10 % 3 días seguidos y propone umbrales nuevos con los «Fui yo»; una persona los revisa y los publica. Así un impostor no puede «enseñarle» al modelo con su propio uso.
@@ -109,10 +110,10 @@ Es el escenario C: mismo lugar, hábitos parecidos. La detección es baja y lo d
 
 ---
 
-## Cifras para llenar con el resumen de Elvis (06/12)
+## Cifras de la prueba de campo (resumen de Elvis del 06/12, #241)
 
-- [ ] Evaluaciones de la prueba de campo, por persona
-- [ ] Tasa de PIN real del dueño
-- [ ] Cuándo se activó la protección de cada uno
-- [x] Latencia en mi celular: mediana de 16 ms y máximo de 36 ms en 13 aperturas (`docs/entrega/MEDICIONES_CELULAR.md`). Falta la de todos los participantes
+- [x] Evaluaciones de la prueba de campo (29/11–05/12): 241 en total; Elvis 38, Steven 193 y Juan 10 (#241)
+- [x] Tasa de PIN real del dueño (FRR): 16,2 % en total; Elvis 13,2 %, Steven 17,6 % y Juan 0 %
+- [x] Protección activa: Elvis desde el 29/11 y Juan desde el 04/12; Steven siguió en sombra
+- [x] Latencia de la prueba de campo: mediana de 13 ms, P95 de 58 ms y máximo de 89 ms en 241 aperturas. En el celular de Steven, 13, 59 y 89 ms en 193
 - [x] Batería atribuible a ContextApp: ≈ 0,6 % al día (`docs/entrega/MEDICIONES_CELULAR.md`)
