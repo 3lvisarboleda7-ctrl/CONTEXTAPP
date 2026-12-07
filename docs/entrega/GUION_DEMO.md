@@ -16,6 +16,7 @@
 7. **App crítica de la demo:** comprobar que **Gmail** está entre tus críticas. Si no, usar Yape o el banco, y cambiar el nombre en el guion.
 8. **Ubicación activada** y el celular junto a una ventana unos minutos antes: sin un punto de GPS reciente, el modelo te puede desconocer a ti mismo (ver preguntas).
 9. **Cerrar los juegos y las apps pesadas** antes de empezar, para que Android no cierre el launcher por falta de memoria (#235).
+10. **Reiniciar el celular la mañana del 08/12** (M21). El launcher no devuelve toda la memoria que reserva en cada sincronización: tras unas 33 h con el proceso vivo deja de abrir apps y Android lo cierra. Después de reiniciar, comprobar que el inicio carga y que una app crítica abre.
 
 ---
 
@@ -42,7 +43,7 @@
 - **Pide el PIN (nivel medio):** «El uso no se parecía al mío: la hora, el orden en que se abrió y el lugar no encajan con mi historial. Por eso pide un PIN adicional.»
 - **Oculta las críticas (nivel alto):** «El riesgo era alto: desaparecieron del cajón **todas** las apps críticas, no solo el correo, también el banco y Yape. Ni siquiera aparecen en el buscador.»
 - **Abre (nivel bajo):** «Aquí el modelo no vio nada raro: estamos en un lugar y a una hora en que yo uso el celular, y el modelo no puede distinguir quién lo tiene en la mano solo por eso. Es el escenario C del estudio, una persona cercana en el mismo lugar, que declaramos como limitación.» Después, pasar al plan B para mostrar el PIN.
-- **No pasa nada visible** (ni abre ni pide PIN): volver al inicio y tocar de nuevo. Android pudo cerrar el launcher por falta de memoria (pasó una vez el 04/12, issue #235).
+- **No pasa nada visible** (ni abre ni pide PIN): volver al inicio y tocar de nuevo. Android pudo cerrar el launcher por falta de memoria: es la fuga M21, y el cierre del 04/12 (#235) tuvo el mismo mensaje. Por eso se reinicia el celular esa mañana.
 
 ---
 
@@ -100,7 +101,7 @@ Medido en mi celular durante 8 horas: unos 1,2 mAh por hora, alrededor del **0,6
 El modelo pierde una de sus señales y se vuelve más estricto. En mi celular, de 13 aperturas medidas por cable, las 2 que no tenían un punto de ubicación reciente fueron justo las 2 de riesgo alto. Es una limitación real, y a la vez muestra que la ubicación pesa en el modelo, que es lo que pregunta la hipótesis H1.
 
 **¿El modelo aprende solo con el uso?**
-No del todo, a propósito. El servicio de adaptación detecta si el PIN pasa del 10 % 3 días seguidos y propone umbrales nuevos con los «Fui yo»; una persona los revisa y los publica. Así un impostor no puede «enseñarle» al modelo con su propio uso.
+No del todo, a propósito. El servicio de adaptación detecta si el PIN pasa del 10 % 3 días seguidos y propone umbrales nuevos con los «Fui yo»; una persona los revisa y los publica. Así un impostor no puede «enseñarle» al modelo con su propio uso. En la prueba de campo, el juicio detectó a 1 de 3 (a mí: 27 %, 18 % y 15 % de PIN), y fue una falsa alarma: no cambié de hábitos, mi modelo anterior pedía el PIN demasiado (M16). Por eso la revisión humana antes de publicar.
 
 **¿Dónde está la app ContextApp?**
 No aparece en el cajón, a propósito: un tercero no debe saber que hay protección. El dueño entra manteniendo presionado el fondo y poniendo su PIN.
@@ -115,5 +116,7 @@ Es el escenario C: mismo lugar, hábitos parecidos. La detección es baja y lo d
 - [x] Evaluaciones de la prueba de campo (29/11–05/12): 241 en total; Elvis 38, Steven 193 y Juan 10 (#241)
 - [x] Tasa de PIN real del dueño (FRR): 16,2 % en total; Elvis 13,2 %, Steven 17,6 % y Juan 0 %
 - [x] Protección activa: Elvis desde el 29/11 y Juan desde el 04/12; Steven siguió en sombra
+- [x] Juicio de hábitos (al 05/12): detectó a 1 de 3, Steven, y fue una falsa alarma por el FRR de su modelo anterior (M16)
+- [x] Modelo final en el launcher de Steven: `2026-12-06-ltm-a73c44b`, comprobado el 07/12 (3 a 6 ms por evaluación)
 - [x] Latencia de la prueba de campo: mediana de 13 ms, P95 de 58 ms y máximo de 89 ms en 241 aperturas. En el celular de Steven, 13, 59 y 89 ms en 193
 - [x] Batería atribuible a ContextApp: ≈ 0,6 % al día (`docs/entrega/MEDICIONES_CELULAR.md`)
