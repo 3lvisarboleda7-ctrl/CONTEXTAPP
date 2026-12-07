@@ -140,10 +140,12 @@ Celular ◀── ONNX + umbrales ── Supabase Storage (bucket privado `model
   - **Latencia** de la decisión en el celular: mediana de 13 ms, P95 de 58 ms y máximo de 89 ms en 241 evaluaciones.
   - **Batería** (Steven, una ventana de 8 h el 04/12, con `dumpsys batterystats`): unos 1,2 mAh por hora de CPU y wakelocks, alrededor del 0,6 % de la batería al día ([mediciones](entrega/MEDICIONES_CELULAR.md)).
   - **Juicio de hábitos** (días hasta el 04/12): nadie muestra un cambio de hábitos, y nadie llega a los 100 puntajes que pide la recalibración.
+  - **Estabilidad:** el launcher de Elvis se congeló la mañana del 05/12 (no abría apps ni el cajón) y Android lo cerró a las 18:34 por falta de memoria, como el 03/12. Cada sincronización de 15 min crea un motor de Flutter nuevo que no devuelve toda su memoria virtual, y con el launcher como inicio el proceso no muere: falla a las ~33 h ([M21](HALLAZGOS.md#abiertos)). Por eso Elvis tiene una sola evaluación el 05/12. La captura no perdió datos. Para la demo se reinicia el celular esa mañana.
   - **Lectura:** el FRR quedó por encima del 8 % de diseño, sobre todo por Steven; con 3 personas no se generaliza. En el celular de Steven, las 2 de 13 aperturas medidas por cable sin un punto de GPS reciente fueron las 2 de riesgo alto (M15).
 - **Lo que quedó para la Fase 2:**
   - Desplegar cada consumidor en su propio contenedor ([docker-compose.fase2.yml](../infra/docker-compose.fase2.yml)). No cambia el código. Si una réplica tuviera que recargar el modelo vigente, cada una necesitaría su propia cola exclusiva ([infra/README](../infra/README.md#pendiente-para-la-fase-2)).
   - Repetir los simulacros A y B con el mismo teléfono.
   - Comparar el bosque con XGBoost usando el mismo reparto temporal.
   - Decidir si la actualización dentro de la app llega a recolección.
+  - Reutilizar un solo motor de Flutter para la sincronización de fondo (M21), y comprobarlo con 36 h de medición.
 - **Después del 31/12:** reducir las coordenadas a 3 decimales en Supabase y en la PC, rehacer el respaldo y borrar los parquet de cada máquina (decisión D).
