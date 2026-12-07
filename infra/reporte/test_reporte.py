@@ -1142,3 +1142,182 @@ def test_el_reporte_llama_al_modelo_de_datos_tras_la_arquitectura():
     i = fuente.index("seccion_modelo_datos(doc, diagrama_datos)")
     assert fuente.index('doc.h2("Arquitectura del sistema")') < i < fuente.index('doc.h2("Modelo y protocolo')
     assert '"modelo_datos.png"' in fuente
+
+
+# ---- Cifras definitivas en los criterios, el resumen y H1 (06/12) ---------------------------------
+
+def _R(corrida="oficial", auc=0.9, frr=0.13, t=0.689, lt=0.898, validos=4):
+    """Un resumen_modelos mínimo: lo que leen filas_criterios, texto_resultado_resumen y H1."""
+    codigos = [f"P{i:02d}" for i in range(1, validos + 1)]
+    return {"corrida": corrida, "estado": "validez_plan", "validos": codigos, "duenos": codigos,
+            "elegidos": [{"codigo": c} for c in codigos],
+            "resumen": {"auc_roc": (auc, 0.02), "frr_medio": (frr, 0.05)},
+            "mejor_grupo": {"T": t, "LT": lt, "LTM": lt}}
+
+
+def _fila(filas, nombre):
+    return next(f for f in filas if f[0] == nombre)
+
+
+def test_los_criterios_sin_corrida_ni_campo_quedan_pendientes():
+    filas = rp.filas_criterios(dt.date(2026, 12, 3), 2, 2, 0.6, None, None)
+    for nombre in ("AUC-ROC en impostores cruzados", "FRR en el nivel medio", "H1: diferencia de AUC (LT − T)",
+                   "Latencia de la inferencia"):
+        assert _fila(filas, nombre)[3] == "Pendiente"
+    assert _fila(filas, "Batería atribuible a la app")[2:] == ["Sin medir", "Pendiente"]
+    assert _fila(filas, "Borrador del artículo")[2:] == ["Introducción y métodos", "En curso"]
+    assert _fila(filas, "Cobertura media de captura")[3] == "Por debajo"
+    assert filas[0] == ["Criterio", "Meta", "Al 03/12", "Estado"]
+
+
+def test_los_criterios_toman_las_cifras_de_la_corrida_oficial():
+    C = {"latencia": {"n": 363, "mediana": 13.0, "p95": 36.0, "maximo": 89.0}}
+    filas = rp.filas_criterios(dt.date(2026, 12, 6), 4, 2, 0.7, _R(), C)
+    assert _fila(filas, "AUC-ROC en impostores cruzados")[2:] == ["0,900 (media de 4 dueños)", "Cumple"]
+    assert _fila(filas, "FRR en el nivel medio")[2:] == ["13,0 % (media en la prueba)", "Por encima"]
+    assert _fila(filas, "H1: diferencia de AUC (LT − T)")[2:] == ["+0,209, sin IC (4 dueños)", "Descriptiva"]
+    assert _fila(filas, "Latencia de la inferencia")[2:] == ["13,0 ms de mediana (máx. 89 ms)", "Cumple"]
+    assert _fila(filas, "Batería atribuible a la app")[2:] == list(rp.BATERIA[1:])
+    assert _fila(filas, "Borrador del artículo")[2:] == list(rp.ARTICULO[1:])
+    assert _fila(filas, "Cobertura media de captura")[3] == "Cumple"
+
+
+def test_los_criterios_marcan_lo_que_no_cumple_y_los_bordes():
+    filas = rp.filas_criterios(dt.date(2026, 12, 6), 5, 3, 0.8, _R(auc=0.7, frr=0.05, t=0.8, lt=0.7, validos=5),
+                               {"latencia": {"n": 3, "mediana": 100.0, "maximo": 140.0}})
+    assert _fila(filas, "AUC-ROC en impostores cruzados")[3] == "Por debajo"
+    assert _fila(filas, "FRR en el nivel medio")[3] == "Cumple"
+    assert _fila(filas, "H1: diferencia de AUC (LT − T)")[2:] == ["−0,100", "IC en el artículo"]
+    assert _fila(filas, "Latencia de la inferencia")[3] == "Por encima"
+    # Justo en la meta del AUC cumple.
+    assert _fila(rp.filas_criterios(dt.date(2026, 12, 6), 4, 2, 0.7, _R(auc=0.75), None),
+                 "AUC-ROC en impostores cruzados")[3] == "Cumple"
+
+
+def test_una_corrida_que_no_es_la_oficial_da_cifras_provisionales():
+    filas = rp.filas_criterios(dt.date(2026, 12, 3), 4, 2, 0.7, _R(corrida="ensayo", auc=0.5), None)
+    for nombre in ("AUC-ROC en impostores cruzados", "FRR en el nivel medio", "H1: diferencia de AUC (LT − T)"):
+        assert _fila(filas, nombre)[3] == "Provisional"
+    assert "sin IC" not in _fila(filas, "H1: diferencia de AUC (LT − T)")[2]
+
+
+def test_un_auc_que_no_es_numero_o_sin_elegidos_queda_pendiente():
+    R = _R(auc=float("nan"))
+    assert _fila(rp.filas_criterios(dt.date(2026, 12, 6), 4, 2, 0.7, R, None),
+                 "AUC-ROC en impostores cruzados")[3] == "Pendiente"
+    R = dict(_R(), elegidos=[])
+    filas = rp.filas_criterios(dt.date(2026, 12, 6), 4, 2, 0.7, R, None)
+    assert _fila(filas, "FRR en el nivel medio")[3] == "Pendiente"
+    assert _fila(filas, "Latencia de la inferencia")[3] == "Pendiente"
+    assert _fila(rp.filas_criterios(dt.date(2026, 12, 6), 4, 2, 0.7, None, {"latencia": {"n": 0}}),
+                 "Latencia de la inferencia")[3] == "Pendiente"
+
+
+def test_h1_cierra_segun_la_corrida_y_los_duenos():
+    mg, med = {"T": 0.689, "LT": 0.898, "LTM": 0.898}, {"T": 0.646, "LT": 0.804}
+    assert rp.texto_h1("bosque", mg, med).endswith("se hace con el corte oficial.")
+    cuatro = rp.texto_h1("bosque", mg, med, 4)
+    assert "Con 4 dueños no hay pares suficientes" in cuatro and "hacen falta 5" in cuatro
+    assert cuatro.endswith("H1 se informa como descriptiva.") and "corte oficial" not in cuatro
+    assert "Con 1 dueño no hay" in rp.texto_h1("bosque", mg, med, 1)
+    assert rp.texto_h1("bosque", mg, med, 5).endswith("El intervalo de confianza por participante está en el artículo.")
+
+
+def test_la_seccion_oficial_dice_que_h1_es_descriptiva(tmp_path):
+    from test_participantes import con_modelo
+    D = con_modelo({})
+    D["modelos_corrida"][0]["corrida"] = "oficial"
+    _, texto = _seccion(D, tmp_path)
+    assert "no hay pares suficientes" in texto and "se hace con el corte oficial" not in texto
+    D["modelos_corrida"][0]["corrida"] = "ensayo"
+    _, texto = _seccion(D, tmp_path)
+    assert "se hace con el corte oficial" in texto
+
+
+def test_el_resumen_da_el_resultado_solo_con_la_corrida_oficial():
+    assert rp.texto_resultado_resumen(None).endswith("están en su sección.")
+    assert rp.texto_resultado_resumen(_R(corrida="ensayo")).endswith("están en su sección.")
+    assert rp.texto_resultado_resumen(_R(auc=float("nan"))).endswith("están en su sección.")
+    texto = rp.texto_resultado_resumen(_R())
+    assert "4 participantes cumplen la regla de validez" in texto and "AUC-ROC medio de 0,900" in texto
+    assert "1 participante cumple" in rp.texto_resultado_resumen(_R(validos=1))
+
+
+def _tablas_y_parrafos(tmp_path, monkeypatch, D):
+    datos = tmp_path / "datos.json"
+    datos.write_text(json.dumps(D), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["reporte", str(datos), str(RAIZ), str(tmp_path / "reporte.pdf")])
+    monkeypatch.setattr(rp, "g", Mock())
+    doc = Mock(ntab=0, nfig=0)
+    monkeypatch.setattr(rp, "Doc", Mock(return_value=doc))
+    monkeypatch.setattr(rp, "Documento", Mock())  # sin armar el PDF: aquí solo importa el texto
+    rp.main()
+    tablas = {c.args[0]: c.args[1] for c in doc.tabla.call_args_list}
+    parrafos = " ".join(str(c.args[0]) for c in doc.p.call_args_list if c.args)
+    return tablas, parrafos
+
+
+def test_el_reporte_despues_del_tope_habla_en_pasado_y_usa_los_criterios(tmp_path, monkeypatch):
+    from test_participantes import con_modelo
+    D = con_modelo(escenario("tope"))  # extraído el 04/12, después del tope del 02/12
+    D["modelos_corrida"][0]["corrida"] = "oficial"
+    tablas, parrafos = _tablas_y_parrafos(tmp_path, monkeypatch, D)
+    hitos = dict(map(tuple, tablas["Próximos hitos"][1:]))
+    assert hitos["07/12"] == "Cifras definitivas" and hitos["08/12"] == "Ensayo general y presentación final"
+    riesgos = {f[0].split(" (")[0]: f[2] for f in tablas["Riesgos principales y cómo se atienden"][1:]}
+    assert riesgos["Pocos participantes"].startswith("Recolección cerrada el 02/12")
+    assert riesgos["Muestra joven y homogénea"].startswith("Se declara como limitación")
+    criterios = tablas["Criterios de éxito medibles y su estado actual"]
+    assert _fila(criterios, "Latencia de la inferencia")[3] == "Cumple"
+    assert "enviaron datos reales; la meta era" in parrafos and "recogidos muestran" in parrafos
+    assert "Con el corte oficial" in parrafos and "datos congelados se presentan por separado" not in parrafos
+    # Antes del tope, el mismo reporte habla en presente.
+    tablas, parrafos = _tablas_y_parrafos(tmp_path, monkeypatch, con_modelo(escenario("normal")))
+    assert dict(map(tuple, tablas["Próximos hitos"][1:]))["08/12"] == "Ensayo general y presentación final"
+    assert "envían datos reales; la meta es" in parrafos and "que llegan ya muestran" in parrafos
+    riesgos = {f[0].split(" (")[0]: f[2] for f in tablas["Riesgos principales y cómo se atienden"][1:]}
+    assert riesgos["Pocos participantes"].startswith("Reclutamiento hasta el 16/11")
+
+
+def test_el_estado_se_decide_con_la_cifra_que_se_lee():
+    # Probador, 06/12: «5,0 %» quedaba «Por encima» de «≈ 5 %» por un error de coma flotante.
+    import numpy as np
+    def estado(nombre, **k):
+        lat = k.pop("lat", None)
+        filas = rp.filas_criterios(dt.date(2026, 12, 6), 4, 2, 0.7, _R(**k), lat and {"latencia": lat})
+        return _fila(filas, nombre)[2:]
+    assert estado("FRR en el nivel medio", frr=float(np.mean([0.04, 0.06, 0.05]))) == [
+        "5,0 % (media en la prueba)", "Cumple"]
+    assert estado("FRR en el nivel medio", frr=0.0505)[1] == "Por encima"  # se lee 5,1 %
+    assert estado("AUC-ROC en impostores cruzados", auc=0.74995) == ["0,750 (media de 4 dueños)", "Cumple"]
+    assert estado("AUC-ROC en impostores cruzados", auc=0.7494)[1] == "Por debajo"
+    assert estado("Latencia de la inferencia", lat={"n": 5, "mediana": 99.96, "maximo": 120.0})[1] == "Por encima"
+    assert estado("Latencia de la inferencia", lat={"n": 5, "mediana": 99.94, "maximo": 120.0})[1] == "Cumple"
+    assert estado("H1: diferencia de AUC (LT − T)", t=0.8004, lt=0.8)[0] == "0,000, sin IC (4 dueños)"
+    assert estado("H1: diferencia de AUC (LT − T)", t=0.8, lt=0.8)[0] == "0,000, sin IC (4 dueños)"
+
+
+def test_una_corrida_oficial_exploratoria_cuenta_los_duenos_evaluados(tmp_path):
+    # Probador, 06/12: sin validos, la tabla decía «sin IC (0 dueños)» y el resumen «0 participantes cumplen».
+    seis = [f"P{i:02d}" for i in range(1, 7)]
+    R = dict(_R(validos=0), estado="exploratoria", duenos=seis, elegidos=[{"codigo": c} for c in seis])
+    filas = rp.filas_criterios(dt.date(2026, 12, 6), 0, 2, 0.7, R, None)
+    assert _fila(filas, "H1: diferencia de AUC (LT − T)")[2:] == ["+0,209", "IC en el artículo"]
+    assert _fila(filas, "AUC-ROC en impostores cruzados")[2] == "0,900 (media de 6 dueños)"
+    assert rp.texto_resultado_resumen(R).endswith("están en su sección.")
+    filas = rp.filas_criterios(dt.date(2026, 12, 6), 0, 2, 0.7, dict(R, duenos=seis[:3]), None)
+    assert _fila(filas, "H1: diferencia de AUC (LT − T)")[2] == "+0,209, sin IC (3 dueños)"
+
+
+def test_bordes_de_la_latencia_la_bateria_y_el_tope(tmp_path, monkeypatch):
+    sin_medir = rp.filas_criterios(dt.date(2026, 12, 6), 4, 2, 0.7, None, {"latencia": {"n": 0, "mediana": 3.0}})
+    assert _fila(sin_medir, "Latencia de la inferencia")[3] == "Pendiente"
+    # La batería se midió el 04/12: ese mismo día ya cuenta.
+    assert _fila(rp.filas_criterios(dt.date(2026, 12, 4), 4, 2, 0.7, None, None),
+                 "Batería atribuible a la app")[2:] == list(rp.BATERIA[1:])
+    # El día del tope todavía se recoge: el resumen sigue en presente.
+    from test_participantes import con_modelo
+    D = con_modelo(escenario("tope"))
+    D["extraido_en"] = dt.datetime(2026, 12, 2, 20, 0, tzinfo=rp.pa.LIMA).isoformat()
+    _, parrafos = _tablas_y_parrafos(tmp_path, monkeypatch, D)
+    assert "envían datos reales; la meta es" in parrafos
