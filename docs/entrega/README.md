@@ -22,6 +22,33 @@ Ambos usan Times New Roman y el formato académico solicitado. La guía document
 
 La [bibliografía](../BIBLIOGRAFIA.md) y el [catálogo de apps críticas](../CATALOGO_APPS_CRITICAS.md) completan la documentación de las tareas de Juan. El estado de J1-J5 y las fichas están en [apoyo/](../apoyo/).
 
+## Diapositivas de Elvis (bosquejo)
+
+Para la presentación del 08/12, en el orden que pidió el profesor: objetivo → demo (Steven) → variables e hipótesis (Juan) → comparación de modelos y errores (Juan) → **actualización por usuario → implementación y mantenimiento → escala** (Elvis). Las cifras salen del reporte del **06/12/2026, 19:52** (corte oficial `corte_2026-12-06`, corrida `oficial_2026-12-06`): cada diapositiva con cifras lleva «al 06/12/2026», porque el profesor notó una fecha que no coincidía. Los grupos se rotulan como en el reporte (T, LT y LTM).
+
+1. **Objetivo** (abre la presentación)
+   - El problema: alguien ya desbloqueó el celular (un préstamo, un descuido) y abre el correo o el banco.
+   - Qué hace ContextApp: mira **dónde, cuándo y qué tipo de app** se abre, y en el mismo celular decide si dejar pasar, pedir el PIN u ocultar las apps críticas. Sin red y en 13 ms de mediana.
+   - Pipeline del curso: CONTEXTO → PROCESAMIENTO → DECISIÓN → ADAPTACIÓN.
+   - El estudio: 24 cuentas, 14 personas enviaron datos y 4 cumplieron la regla de validez (20 días y 70 % de cobertura); 160 421 eventos y 67 676 aperturas.
+2. **Actualización por usuario** (1 o 2 diapositivas)
+   - Un modelo por persona. Actualizarlo es preparar sus variables, entrenar y calibrar 21 candidatos, elegir con su validación, exportar a ONNX y publicarlo: el registro comprueba la huella (`sha256`) del modelo y de su perfil. El celular lo baja y lo usa desde la siguiente apertura, sin reiniciar ni volver a la sombra.
+   - Umbrales: percentil 92 y 95 de las aperturas críticas del dueño en validación.
+   - Adaptación: el dueño responde «Fui yo» después del PIN. Un juicio diario busca más del 10 % de PIN en 3 días con datos (cambio de hábitos) y, con 100 puntajes o más de los últimos 30 días, propone umbrales nuevos. Los revisa una persona y se publican con el mismo comando.
+   - Lo que mostró la prueba de campo: el juicio al 05/12 marcó a Steven (26,9 %, 18,0 % y 15,1 % de PIN) sin que cambiara de hábitos. El límite del 10 % supone un modelo que le pide el PIN al dueño cerca del 5 %, y el suyo pedía más (M16). Es la lección honesta de esta parte.
+   - El 06/12 se publicaron los modelos finales en las cuentas del equipo (bosque LT y LTM).
+3. **Implementación y mantenimiento** (1 o 2)
+   - Arquitectura ([diagrama](../arquitectura/diagrama.png)): celular → Supabase (fuente de verdad, outbox) → relay → RabbitMQ → ingesta, calidad y paradas → Postgres → Grafana; entrenamiento por lotes en `ml/`; el modelo vuelve al celular.
+   - Puesta en marcha en 5 pasos (tabla del reporte): servidor, PC del equipo, aplicación, participante y modelo.
+   - Mantenimiento: «prender proyecto» compara Supabase con la PC y revisa colas, sesiones y respaldo en unos 2 minutos; respaldo diario; Docker cada semana.
+   - Operación real: 12 incidentes del 25/10 al 14/11, ninguno perdió datos, porque el outbox y el celular guardaron lo pendiente. Lección: un contenedor *healthy* no garantiza que lleguen los datos.
+   - Una falla del final: el launcher se congeló tras ~33 h con el proceso vivo, por memoria virtual que no se libera en cada sincronización (M21). Se diagnosticó con el historial de cierres de Android y se mitiga reiniciando; el arreglo queda para después.
+4. **Escala a 1000 usuarios** (1)
+   - Actualizar un modelo: 3,6 min por dueño de media (5,2 min el que más tardó).
+   - Con una muestra fija de impostores: 2,5 días para 1000 usuarios en un proceso, y en paralelo se divide por los núcleos. Con todas las aperturas de los demás: 5,0 h por dueño y 210 días, porque crece con el cuadrado de los usuarios. Por eso, muestra fija.
+   - Cada celular baja 1,8 MB (1,8 GB en total para 1000) y evalúa en el celular: al servidor no le cuesta nada por apertura.
+   - Almacenamiento: Supabase usó 41 MB de 500 (8 %), porque el histórico vive en la PC (238 MB).
+
 ## Control del martes 01/12
 
 1. **Explicar la pregunta del estudio.** ContextApp estima si el uso se parece al del dueño con un modelo individual que corre en el celular. El launcher usa esa evaluación para permitir la apertura, pedir un PIN u ocultar un ícono crítico. [Alcance](ALCANCE.pdf)

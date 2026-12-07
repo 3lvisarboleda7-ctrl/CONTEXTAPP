@@ -755,8 +755,12 @@ def texto_modelo(m: dict | None) -> str | None:
     return None
 
 
-def texto_h1(mejor: str, mg: dict, med: dict) -> str:
-    """El párrafo de H1: la conclusión sigue a las cifras, no al revés."""
+def texto_h1(mejor: str, mg: dict, med: dict, duenos_oficial: int | None = None) -> str:
+    """El párrafo de H1: la conclusión sigue a las cifras, no al revés.
+
+    [duenos_oficial] es cuántos dueños tiene la corrida oficial (nulo en un ensayo o un
+    control): con menos de [MIN_PARES_H1] no hay intervalo de confianza y H1 es descriptiva.
+    """
     dif = mg["LT"] - mg["T"]
     signo = "+" if dif > 0 else ("−" if dif < 0 else "")
     if dif > 0:
@@ -770,8 +774,101 @@ def texto_h1(mejor: str, mg: dict, med: dict) -> str:
             f"Con el mejor algoritmo, {en_frase(mejor)}, el AUC-ROC pasa de {_n(mg['T'])} con solo "
             f"tiempo y aplicación a {_n(mg['LT'])} al sumar el lugar ({signo}{num(abs(dif), 3)}). Sumar el "
             f"movimiento (LTM) da {_n(mg.get('LTM'))}. En la media de todos los algoritmos, de {_n(med['T'])} a "
-            f"{_n(med['LT'])}. {lectura}; la prueba formal, con intervalos de confianza por participante, se hace "
-            "con el corte oficial.")
+            f"{_n(med['LT'])}. {lectura}" + _cierre_h1(duenos_oficial))
+
+
+def texto_resultado_resumen(R: dict | None) -> str:
+    """La última frase del resumen, después del congelamiento: el resultado del modelo, si es el oficial."""
+    auc = _media_resumen(R, "auc_roc")
+    # Una corrida exploratoria mide como dueños a quienes no cumplen la regla: su AUC no es el del estudio.
+    if R is None or R["corrida"] != "oficial" or R["estado"] != "validez_plan" or auc is None:
+        return "Los resultados del modelo con los datos congelados están en su sección."
+    return (f"Con el corte oficial, {cuenta(len(R['validos']), 'participante cumple', 'participantes cumplen')} "
+            f"la regla de validez, y el modelo de cada uno separa al dueño de las demás personas con un AUC-ROC "
+            f"medio de {_n(auc)} en la prueba con impostores cruzados, frente a una meta de 0,75.")
+
+
+# Como `ml/contextapp_ml/ablacion_h1.comparar(minimo=5)`: con menos pares no se emite el intervalo.
+MIN_PARES_H1 = 5
+
+
+def _cierre_h1(duenos_oficial: int | None) -> str:
+    if duenos_oficial is None:
+        return "; la prueba formal, con intervalos de confianza por participante, se hace con el corte oficial."
+    if duenos_oficial < MIN_PARES_H1:
+        return (f". Con {cuenta(duenos_oficial, 'dueño', 'dueños')} no hay pares suficientes para el intervalo "
+                f"de confianza por participante (hacen falta {MIN_PARES_H1}), así que H1 se informa como "
+                "descriptiva.")
+    return ". El intervalo de confianza por participante está en el artículo."
+
+
+# Lo que no sale de datos.json. La batería la midió Steven con `dumpsys batterystats`
+# (docs/entrega/MEDICIONES_CELULAR.md) y el estado del artículo lo lleva docs/PENDIENTES.md:
+# se cambian aquí cuando cambian allá.
+BATERIA = (dt.date(2026, 12, 4), "≈ 0,6 % (8 h medidas el 04/12)", "Cumple")
+ARTICULO = (dt.date(2026, 12, 6), "Completo salvo la prueba de campo (§3.6 y §4.9)", "En curso")
+
+
+def _media_resumen(R: dict | None, metrica: str) -> float | None:
+    """La media entre dueños de [metrica] en la prueba, o nula si no hay modelos elegidos."""
+    if R is None or not R["elegidos"]:
+        return None
+    media = R["resumen"][metrica][0]
+    return media if media is not None and math.isfinite(media) else None
+
+
+def filas_criterios(hoy: dt.date, validos: int, rangos_edad: int, cob_media: float, R: dict | None,
+                    C: dict | None) -> list[list[str]]:
+    """La tabla de criterios de éxito (PLAN §15): con las cifras de la corrida y de la prueba de campo.
+
+    Una corrida que no es la oficial da cifras «Provisional»: no cumplen ni dejan de cumplir. Cada
+    estado se decide con la cifra ya redondeada, la que se lee en la tabla: «5,0 %» no puede quedar
+    «Por encima» de un 5 % (probador, 06/12). Los dueños son los evaluados (`R["duenos"]`), que en
+    una corrida exploratoria no son los válidos.
+    """
+    oficial = R is not None and R["corrida"] == "oficial"
+
+    def estado(cumple: bool, si_no: str) -> str:
+        return ("Cumple" if cumple else si_no) if oficial else "Provisional"
+
+    auc = _media_resumen(R, "auc_roc")
+    fila_auc = (["AUC-ROC en impostores cruzados", "≥ 0,75", "Con el corte oficial", "Pendiente"] if auc is None
+                else ["AUC-ROC en impostores cruzados", "≥ 0,75",
+                      f"{_n(auc)} (media de {cuenta(len(R['elegidos']), 'dueño', 'dueños')})",
+                      estado(round(auc, 3) >= 0.75, "Por debajo")])
+    frr = _media_resumen(R, "frr_medio")
+    fila_frr = (["FRR en el nivel medio", "≈ 5 %", "Con el corte oficial", "Pendiente"] if frr is None
+                else ["FRR en el nivel medio", "≈ 5 %", f"{pct(frr, 1)} (media en la prueba)",
+                      estado(round(frr * 100, 1) <= 5, "Por encima")])
+    mg = R["mejor_grupo"] if R is not None else {}
+    if mg.get("T") is None or mg.get("LT") is None:
+        fila_h1 = ["H1: diferencia de AUC (LT − T)", "Reportada con IC 95 %", "Con el corte oficial", "Pendiente"]
+    else:
+        dif = round(mg["LT"] - mg["T"], 3)
+        signo = "+" if dif > 0 else ("−" if dif < 0 else "")
+        sin_ic = oficial and len(R["duenos"]) < MIN_PARES_H1
+        fila_h1 = ["H1: diferencia de AUC (LT − T)", "Reportada con IC 95 %",
+                   f"{signo}{num(abs(dif), 3)}" + (f", sin IC ({cuenta(len(R['duenos']), 'dueño', 'dueños')})"
+                                                   if sin_ic else ""),
+                   ("Descriptiva" if sin_ic else "IC en el artículo") if oficial else "Provisional"]
+    lat = (C or {}).get("latencia") or {}
+    fila_lat = (["Latencia de la inferencia", "< 100 ms", "Prueba de campo", "Pendiente"]
+                if not lat.get("n") or lat.get("mediana") is None else
+                ["Latencia de la inferencia", "< 100 ms",
+                 f"{_n(lat['mediana'], 1)} ms de mediana (máx. {_n(lat.get('maximo'), 0)} ms)",
+                 "Cumple" if round(lat["mediana"], 1) < 100 else "Por encima"])
+    bateria = BATERIA[1:] if hoy >= BATERIA[0] else ("Sin medir", "Pendiente")
+    articulo = ARTICULO[1:] if hoy >= ARTICULO[0] else ("Introducción y métodos", "En curso")
+    return [
+        ["Criterio", "Meta", f"Al {fecha(hoy)}", "Estado"],
+        ["Participantes válidos", "≥ 18", str(validos), estado_validos(validos)],
+        ["Diversidad de edades", "3 rangos con ≥ 2 personas", f"{rangos_edad} rangos", "En riesgo"],
+        ["Cobertura media de captura", "≥ 70 %", pct(cob_media), "Cumple" if cob_media >= 0.7 else "Por debajo"],
+        ["Batería atribuible a la app", "≤ 3 % al día", *bateria],
+        fila_auc, fila_frr, fila_h1, fila_lat,
+        ["Paridad Python–Kotlin", "< 0,0001", "Cumple en CI", "Cumple"],
+        ["Borrador del artículo", "Completo al 06/12", *articulo],
+    ]
 
 
 def _partir(tasa, n) -> tuple[str, str]:
@@ -989,7 +1086,7 @@ def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
                        "MLP, regresión logística y árbol; de una clase: Isolation Forest, kNN y autoencoder.")
             mg, med = R["mejor_grupo"], R["media_grupo"]
             if mg.get("T") is not None and mg.get("LT") is not None:
-                doc.p(texto_h1(R["mejor"], mg, med))
+                doc.p(texto_h1(R["mejor"], mg, med, len(R["duenos"]) if R["corrida"] == "oficial" else None))
             doc.figura(g.h1_barras(etiquetas, [(f"{pa.ALGORITMOS.get(R['mejor'], R['mejor'])} (mejor)",
                                                 [mg.get(x) for x in pa.GRUPOS]),
                                                ("Media de los algoritmos", [med[x] for x in pa.GRUPOS])],
@@ -1393,8 +1490,9 @@ def main() -> None:
         f"ContextApp busca detectar si el celular lo está usando su dueño u otra persona, a partir de "
         f"<i>dónde</i>, <i>cuándo</i> y <i>qué tipo de aplicación</i> se abre, para pedir un PIN u ocultar "
         f"las aplicaciones críticas cuando el riesgo es alto. Este reporte presenta el estado del estudio al "
-        f"{dia_txt}. De {cuentas} cuentas creadas, {len(activos)} participantes envían datos reales; la meta es "
-        f"{meta_part}. La plataforma ha recibido {miles(eventos_real)} eventos reales, entre ellos "
+        f"{dia_txt}. De {cuentas} cuentas creadas, {len(activos)} participantes "
+        + ("envían datos reales; la meta es" if hoy <= pa.TOPE else "enviaron datos reales; la meta era")
+        + f" {meta_part}. La plataforma ha recibido {miles(eventos_real)} eventos reales, entre ellos "
         f"{miles(aperturas)} aperturas de aplicaciones ({pct(criticas / aperturas, 1)} críticas), "
         f"{miles(len(sesiones))} sesiones de uso y {miles(total_gps)} puntos de ubicación. La cobertura media "
         f"de captura, medida en ventanas de 15 minutos de los días completos, es de {pct(cob_media)} frente a una "
@@ -1409,7 +1507,7 @@ def main() -> None:
         + ("El modelo, con siete algoritmos ya implementados y validados con datos sintéticos, se entrenará "
            "con los cortes preliminares del 25/11 y del 27/11 y el definitivo del 06/12."
            if hoy < CONGELA else
-           "Los resultados del modelo con los datos congelados se presentan por separado."), cuerpo_sin)
+           texto_resultado_resumen(pa.resumen_modelos(D))), cuerpo_sin)
     doc.p("<i>Palabras clave:</i> autenticación continua, detección de impostores, contexto móvil, "
           "ubicación, inferencia en el dispositivo", cuerpo)
     doc.story.append(Spacer(1, 12))
@@ -2123,33 +2221,25 @@ def main() -> None:
     doc.figura(f_int, "Tareas del plan cumplidas por integrante",
                "La marca roja indica cuántas tareas debían estar terminadas a la fecha según el cronograma; "
                "pasarla significa que el integrante va adelantado.")
-    cumple_cob = "Cumple" if cob_media >= 0.7 else "Por debajo"
     validos = sum(r["cumple"] for r in resumen.values())
     originales = sum(r["cumple_original"] for r in resumen.values())
     doc.p(texto_validez(validos, originales))
-    doc.tabla("Criterios de éxito medibles y su estado actual", [
-        ["Criterio", "Meta", f"Al {fecha(hoy)}", "Estado"],
-        ["Participantes válidos", "≥ 18", str(validos), estado_validos(validos)],
-        ["Diversidad de edades", "3 rangos con ≥ 2 personas", f"{rangos_edad} rangos", "En riesgo"],
-        ["Cobertura media de captura", "≥ 70 %", pct(cob_media), cumple_cob],
-        ["Batería atribuible a la app", "≤ 3 % al día", "Sin medir", "Pendiente"],
-        ["AUC-ROC en impostores cruzados", "≥ 0,75", "Definitiva el 06/12", "Pendiente"],
-        ["FRR en el nivel medio", "≈ 5 %", "Definitiva el 06/12", "Pendiente"],
-        ["H1: diferencia de AUC (LT − T)", "Reportada con IC 95 %", "Definitiva el 06/12", "Pendiente"],
-        ["Latencia de la inferencia", "< 100 ms", "Prueba de campo", "Pendiente"],
-        ["Paridad Python–Kotlin", "< 0,0001", "Cumple en CI", "Cumple"],
-        ["Borrador del artículo", "Completo al 06/12", "Introducción y métodos", "En curso"],
-    ], [0.34, 0.24, 0.24, 0.18])
+    doc.tabla("Criterios de éxito medibles y su estado actual",
+              filas_criterios(hoy, validos, rangos_edad, cob_media, pa.resumen_modelos(D), pa.resumen_campo(D)),
+              [0.34, 0.24, 0.24, 0.18])
 
     # Riesgos
     doc.h1("Riesgos, limitaciones y próximos pasos")
     doc.tabla("Riesgos principales y cómo se atienden", [
         ["Riesgo o limitación", "Efecto", "Qué se hace"],
         [f"Pocos participantes ({len(activos)} de {meta_part})", "Menos potencia estadística y menos impostores "
-         "cruzados", "Reclutamiento hasta el 16/11, carta del profesor, hoja informativa y copia de datos en la app"],
+         "cruzados", "Reclutamiento hasta el 16/11, carta del profesor, hoja informativa y copia de datos en la app"
+         if hoy <= pa.TOPE else "Recolección cerrada el 02/12: se declara como limitación en el artículo"],
         ["Android espacia la captura (M15)", "Aperturas críticas sin ubicación reciente; H1 pierde potencia",
          "Indicador «sin ubicación» en el modelo; se declara como limitación"],
-        ["Muestra joven y homogénea", "H2 no podrá comparar grupos", "Reclutar personas mayores; H2 solo descriptiva"],
+        ["Muestra joven y homogénea", "H2 no podrá comparar grupos",
+         "Reclutar personas mayores; H2 solo descriptiva" if hoy <= pa.TOPE
+         else "Se declara como limitación: H2 no compara grupos"],
         ["Coacción en la ruta habitual (escenario B)", "Detección baja esperada",
          "Se reporta por separado y se declara como limitación"],
         ["Un participante deja de enviar", "Días perdidos que no se recuperan",
@@ -2170,12 +2260,12 @@ def main() -> None:
         ["03/12", "Ensayo del corte con todos: cifras provisionales"],
         ["06/12", "Corte oficial tras la gracia de 3 días, evaluación definitiva de H1 y H2, informe técnico, "
                   "resultados de la prueba de campo y borrador del artículo"],
-        ["07/12", "Cifras definitivas y ensayo general"],
-        ["08/12", "Presentación final"],
+        ["07/12", "Cifras definitivas"],
+        ["08/12", "Ensayo general y presentación final"],
     ], [0.2, 0.8])
-    doc.p("En síntesis, la plataforma de recolección está completa y validada, y los datos que llegan ya "
-          "muestran patrones de uso diferenciados por hora, categoría y lugar, que son la materia prima del "
-          "modelo."
+    doc.p("En síntesis, la plataforma de recolección está completa y validada, y los datos "
+          + ("que llegan ya muestran" if hoy <= pa.TOPE else "recogidos muestran")
+          + " patrones de uso diferenciados por hora, categoría y lugar, que son la materia prima del modelo."
           + (" El cuello de botella no es técnico sino de reclutamiento: sumar participantes, sobre todo "
              "de mayor edad, antes del 16/11 es la prioridad de la semana." if hoy <= CIERRE else ""))
 
