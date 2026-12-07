@@ -288,8 +288,8 @@ El siguiente paso es repetir los simulacros con el mismo teléfono, reunir los d
 ## Declaraciones
 
 - **Ética:** consentimiento informado por escrito y por tipo de dato; datos seudonimizados; reducción de coordenadas al terminar.
-- **Disponibilidad de datos:** los datos personales no se publican. [PENDIENTE: si se publica algo agregado o sintético.]
-- **Código:** [PENDIENTE: decidir si el repositorio se hace público al terminar.]
+- **Disponibilidad de datos:** los datos personales no se publican, y tampoco datos sintéticos. Solo se publican los agregados de este artículo, anonimizados: sin coordenadas, sin códigos de participante y sin detallar grupos de menos de 5 personas.
+- **Código:** el repositorio no se hace público.
 
 ## Referencias
 
