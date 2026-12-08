@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>ContextApp: manual de instalación del sistema</title>
+<style>
+  @page { size: A4; margin: 2.54cm; }
+  html { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; }
+  body { margin: 0; line-height: 1.5; }
+  p { margin: 0 0 0.5em; text-align: left; }
+  h1, h2, h3 { font-size: 12pt; margin: 0.8em 0 0.4em; }
+  h1 { text-align: center; font-size: 13pt; break-after: avoid; }
+  h2 { font-weight: bold; break-after: avoid; }
+  h3 { font-weight: bold; font-style: italic; break-after: avoid; }
+  .salto { break-before: page; }
+  .portada { text-align: center; padding-top: 2.2cm; line-height: 2; }
+  .portada img { width: 2.6cm; display: block; margin: 0 auto 0.6cm; }
+  .portada .titulo { font-weight: bold; margin: 1.6cm 0 1.2cm; }
+  .num { font-weight: bold; margin: 0.6em 0 0; break-after: avoid; }
+  .tit { font-style: italic; margin: 0 0 0.3em; break-after: avoid; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5pt; line-height: 1.3; margin: 0.2em 0 0.4em; }
+  thead th { border-top: 1.2px solid #000; border-bottom: 1px solid #000; text-align: left; padding: 4px 5px; }
+  tbody td { padding: 3px 5px; vertical-align: top; border-bottom: 0.4px solid #bbb; }
+  tbody tr:last-child td { border-bottom: 1.2px solid #000; }
+  tr { break-inside: avoid; }
+  .nota { font-size: 10.5pt; line-height: 1.35; margin: 0.2em 0 0.9em; }
+  figure { margin: 0.3em 0 0.4em; break-inside: avoid; }
+  figure img { display: block; max-width: 100%; margin: 0 auto; border: 0.5px solid #999; }
+  .cels { display: flex; gap: 10px; justify-content: center; align-items: flex-start; }
+  .cels div { flex: 1; max-width: 32%; text-align: center; font-size: 10pt; line-height: 1.25; }
+  .cels img { width: 100%; max-height: 10cm; object-fit: contain; border: 0.5px solid #999; }
+  .bloque { break-inside: avoid; }
+  ol, ul { margin: 0 0 0.6em 0.9cm; padding: 0; }
+  li { margin: 0 0 0.25em; }
+  pre { font-family: Consolas, monospace; font-size: 9.5pt; line-height: 1.3; background: #f3f3f3; border-left: 3px solid #888; padding: 6px 8px; margin: 0.3em 0 0.7em; white-space: pre-wrap; break-inside: avoid; }
+  code { font-family: Consolas, monospace; font-size: 10pt; }
+  .aviso { border: 1px solid #000; padding: 6px 10px; margin: 0.5em 0 0.8em; font-size: 11pt; break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<section class="portada">
+  <img src="logo_uni_bn.png" alt="Escudo de la Universidad Nacional de Ingeniería">
+  <div>Universidad Nacional de Ingeniería</div>
+  <div>Facultad de Ingeniería Industrial y de Sistemas</div>
+  <div class="titulo">ContextApp: manual de instalación del sistema</div>
+  <div>Elvis Arboleda, Steven Cadillo y Juan Medina</div>
+  <div>Desarrollo Adaptativo e Integración con Software</div>
+  <div>8 de diciembre de 2026</div>
+</section>
+
+<section class="salto">
+  <h1>Manual de instalación del sistema</h1>
+  <h2>1. Propósito y a quién va dirigido</h2>
+  <p>Este manual explica cómo instalar ContextApp desde cero y comprobar que funciona. Tiene dos públicos. Las partes A a D son para el <b>equipo técnico</b>, que instala el servidor, la PC y el modelo. La parte E es para el <b>participante</b> o <b>dueño del celular</b>, que instala la aplicación. Cada parte termina con una comprobación: no se pasa a la siguiente sin cumplirla.</p>
+  <p>El sistema tiene tres zonas (Figura 1): el celular, que captura el contexto y decide; Supabase, que es la fuente de verdad; y la PC del equipo, que guarda el histórico, vigila la calidad y entrena los modelos. El orden de instalación sigue el camino de un dato: primero el servidor, después la PC, el modelo y por último el celular.</p>
+
+  <figure class="bloque">
+    <p class="num">Figura 1</p>
+    <p class="tit">Qué se instala en cada zona: celular, Supabase y PC del equipo</p>
+    <img src="informe/arquitectura.png" alt="Diagrama de arquitectura de ContextApp">
+    <p class="nota"><i>Nota.</i> El recuadro azul es el celular (parte E); el verde, Supabase (parte A), y el gris, la PC del equipo con Docker (partes B y C). Las flechas azules siguen un dato desde la captura hasta la PC y el modelo de vuelta al celular. GitHub Actions compila y publica la APK (parte D).</p>
+  </figure>
+
+  <h2>2. Requisitos</h2>
+  <div class="bloque">
+  <p class="num">Tabla 1</p>
+  <p class="tit">Requisitos de hardware, software y cuentas</p>
+  <table>
+    <thead><tr><th style="width:22%">Componente</th><th style="width:40%">Requisito</th><th>Para qué</th></tr></thead>
+    <tbody>
+      <tr><td>PC del equipo</td><td>Windows 10 u 11 de 64 bits con virtualización activada, conexión a internet y espacio para las imágenes de Docker y el histórico (250 MB al 06/12/2026)</td><td>Histórico, servicios, monitoreo y entrenamiento</td></tr>
+      <tr><td>Docker Desktop</td><td>Con WSL2 activado</td><td>RabbitMQ, PostgreSQL, Prometheus, Grafana y los servicios</td></tr>
+      <tr><td>Git y Git Bash</td><td>Cualquier versión reciente</td><td>Clonar el repositorio y correr los scripts <code>.sh</code></td></tr>
+      <tr><td>uv</td><td>Gestor de Python (instala Python 3.12 por su cuenta)</td><td>Backend y aprendizaje automático</td></tr>
+      <tr><td>Supabase CLI</td><td>Versión 2 o superior</td><td>Aplicar las migraciones</td></tr>
+      <tr><td>Flutter SDK y Android SDK</td><td>Solo si se compila la APK en la PC</td><td>Compilar la aplicación (opcional: el CI ya la publica)</td></tr>
+      <tr><td>Cuenta de Supabase</td><td>Plan gratuito, dos proyectos: real y dev</td><td>Identidad, consentimientos, outbox y modelos</td></tr>
+      <tr><td>Celular</td><td>Android 10 o superior, con GPS</td><td>Recolección y <i>launcher</i></td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> En Windows, toda dirección local se escribe <code>127.0.0.1</code> y no <code>localhost</code>: <code>localhost</code> resuelve primero a IPv6, Docker publica solo en IPv4 y la conexión de Python se queda colgada sin dar error.</p>
+  </div>
+
+  <h2>3. Obtener el código</h2>
+<pre>git clone https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP.git
+cd CONTEXTAPP</pre>
+  <p>El repositorio tiene una carpeta por módulo: <code>mobile/</code> (aplicación), <code>supabase/</code> (servidor), <code>backend/</code> (servicios), <code>infra/</code> (Docker), <code>ml/</code> (modelo) y <code>contracts/</code> (esquemas de los eventos).</p>
+</section>
+
+<section class="salto">
+  <h1>Parte A. Servidor (Supabase)</h1>
+  <ol>
+    <li>En <b>supabase.com</b>, crear dos proyectos en la región São Paulo: uno real (<code>contextapp</code>) y uno de pruebas (<code>contextapp-dev</code>).</li>
+    <li>En cada proyecto, ir a <b>Project Settings → Data API</b>, activar <i>Enable automatic RLS</i> y desactivar <i>Automatically expose new tables</i>.</li>
+    <li>En <b>Authentication → Sessions</b>, dejar activada la detección de tokens robados y fijar el <i>Refresh token reuse interval</i> en <b>300</b> segundos.</li>
+    <li>Instalar la CLI de Supabase en PowerShell, sin permisos de administrador:
+<pre>$dir = "$env:LOCALAPPDATA\supabase-cli"
+New-Item -ItemType Directory -Force $dir | Out-Null
+Invoke-WebRequest https://github.com/supabase/cli/releases/latest/download/supabase_windows_amd64.tar.gz -OutFile "$dir\cli.tar.gz"
+tar -xzf "$dir\cli.tar.gz" -C $dir; Remove-Item "$dir\cli.tar.gz"
+[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + ";$dir", 'User')</pre></li>
+    <li>Cerrar y volver a abrir la terminal. Desde la raíz del repositorio, enlazar el proyecto <b>dev</b> y aplicar las migraciones:
+<pre>supabase login
+supabase link --project-ref &lt;ref-del-proyecto-dev&gt;
+supabase db push</pre></li>
+    <li>Repetir el paso 5 con el proyecto real <b>solo después</b> de comprobar las migraciones en dev, y volver a enlazar dev al terminar.</li>
+    <li>Crear las cuentas de los participantes en <b>Authentication → Users</b>. No hay registro público: el equipo entrega el correo y la contraseña.</li>
+  </ol>
+  <div class="aviso"><b>Comprobación A.</b> Con Docker abierto, ejecutar <code>bash supabase/tests/ejecutar.sh</code>. Corre las pruebas SQL, incluida la suite de seguridad, sobre una base desechable, y deben pasar todas. Las 26 migraciones dan sus propios permisos y activan la seguridad por fila en cada tabla.</div>
+  <div class="aviso"><b>Cuidado.</b> <code>supabase db reset</code> borra los datos del proyecto enlazado. Antes de cualquier <code>db push</code>, confirmar en <code>supabase/.temp/project-ref</code> a qué proyecto se está enlazado.</div>
+</section>
+
+<section class="salto">
+  <h1>Parte B. PC del equipo (infraestructura y servicios)</h1>
+  <h2>B.1 Configuración</h2>
+  <ol>
+    <li>Abrir <b>Docker Desktop</b> y esperar a que diga <i>Engine running</i>.</li>
+    <li>Copiar la plantilla de variables y completarla:
+<pre>Copy-Item infra/.env.example infra/.env</pre>
+    Las variables obligatorias son las contraseñas de RabbitMQ, PostgreSQL y Grafana, y <code>SUPABASE_DB_URL</code>, la conexión al proyecto de Supabase con <code>?sslmode=require</code> al final. <code>infra/.env</code> nunca se sube a git.</li>
+  </ol>
+  <h2>B.2 Levantar la infraestructura y los servicios</h2>
+  <ol>
+    <li>Infraestructura (RabbitMQ, PostgreSQL, Prometheus y Grafana):
+<pre>docker compose -f infra/docker-compose.fase1.yml up -d</pre></li>
+    <li>Imagen de los servicios propios, desde la raíz del repositorio (tarda cerca de un minuto):
+<pre>docker build -t contextapp-backend -f backend/Dockerfile .</pre></li>
+    <li>Servicios (relay, ingesta, calidad, paradas, registro y adaptación):
+<pre>docker compose -f infra/docker-compose.fase1.yml --profile servicios up -d</pre></li>
+    <li>Comprobar que todos los contenedores están arriba y <i>healthy</i>:
+<pre>docker compose -f infra/docker-compose.fase1.yml --profile servicios ps</pre></li>
+  </ol>
+  <div class="bloque">
+  <p class="num">Tabla 2</p>
+  <p class="tit">Consolas de la PC del equipo, con su dirección</p>
+  <table>
+    <thead><tr><th style="width:28%">Consola</th><th style="width:32%">Dirección</th><th>Usuario</th></tr></thead>
+    <tbody>
+      <tr><td>RabbitMQ</td><td><code>http://127.0.0.1:15672</code></td><td><code>RABBITMQ_USER</code> de <code>infra/.env</code></td></tr>
+      <tr><td>Grafana</td><td><code>http://127.0.0.1:3000</code></td><td><code>admin</code>, con <code>GRAFANA_ADMIN_PASSWORD</code></td></tr>
+      <tr><td>Prometheus</td><td><code>http://127.0.0.1:9090</code></td><td>Sin usuario</td></tr>
+      <tr><td>PostgreSQL del histórico</td><td><code>127.0.0.1:5433</code>, base <code>contextapp_servicios</code></td><td><code>contextapp</code></td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> Ningún puerto se expone fuera de la propia PC: todos escuchan solo en <code>127.0.0.1</code>.</p>
+  </div>
+
+  <figure class="bloque">
+    <p class="num">Figura 2</p>
+    <p class="tit">Instalación correcta en RabbitMQ: 12 colas en estado running y ningún mensaje pendiente</p>
+    <img src="manuales/pc_rabbitmq_colas.png" alt="Consola de RabbitMQ con la lista de colas">
+    <p class="nota"><i>Nota.</i> Consola de RabbitMQ, pestaña <i>Queues and Streams</i>, el 08/12/2026. Cada servicio tiene su cola (<code>.q</code>) y su cola de mensajes muertos (<code>.dlq</code>), de tipo <i>quorum</i>. La columna <i>Ready</i> en 0 indica que no hay eventos esperando, y una <code>.dlq</code> con mensajes indica eventos rechazados que hay que revisar.</p>
+  </figure>
+
+  <figure class="bloque">
+    <p class="num">Figura 3</p>
+    <p class="tit">Instalación correcta en Grafana: el tablero de cobertura muestra datos de cada participante</p>
+    <img src="manuales/pc_grafana_1.png" alt="Tablero de cobertura de captura en Grafana">
+    <p class="nota"><i>Nota.</i> Tablero <i>Cobertura de captura</i> (carpeta ContextApp), últimos 30 días, el 08/12/2026. Si los paneles muestran cifras, la cadena celular → Supabase → relay → RabbitMQ → ingesta → PostgreSQL funciona. Los participantes aparecen con un identificador seudónimo. «Participantes con datos hoy» está en 0 porque la recolección cerró el 02/12; durante la recolección debe ser mayor que 0. El tablero usa la regla original de 28 días, por eso marca 2 participantes válidos y no 4.</p>
+  </figure>
+
+  <h2>B.3 Rutina diaria y respaldo</h2>
+  <p>Después de la primera instalación, la PC se prende y se apaga con un solo comando, que además compara los conteos de Supabase con los de la PC, revisa las colas y respalda el histórico:</p>
+<pre>powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 prender
+powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 apagar
+powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 estado</pre>
+  <p>El histórico vive solo en la PC, así que el respaldo es obligatorio: <code>bash infra/respaldos/respaldar.sh</code> lo hace y conserva los últimos 14. Apagar la PC no pierde datos: los eventos esperan en el outbox de Supabase y el relay los recupera en orden al volver.</p>
+  <div class="aviso"><b>Comprobación B.</b> Seguir un evento real: en el outbox de Supabase debe tener <code>publicado_en</code>, la cola <code>ingesta.q</code> debe quedar en 0 y el evento debe aparecer en <code>ingesta.eventos</code> de la PC. <code>proyecto.ps1 estado</code> lo resume. Un contenedor <i>healthy</i> no garantiza que los datos lleguen.</div>
+  <div class="aviso"><b>Prueba de integración completa</b> (antes de cualquier cambio): <code>bash backend/tests_integracion/levantar.sh</code> levanta RabbitMQ y dos PostgreSQL desechables y prueba los servicios de punta a punta.</div>
+</section>
+
+<section class="salto">
+  <h1>Parte C. Modelo (aprendizaje automático)</h1>
+  <ol>
+    <li>Instalar las dependencias exactas del entorno de Python:
+<pre>cd ml
+uv sync --locked
+uv run python -m pytest tests</pre></li>
+    <li>Congelar un corte de los datos, desde Supabase y la PC, en <code>ml/datos/</code>. Esa carpeta nunca entra a git, porque contiene datos personales:
+<pre>uv run --locked --env-file ../infra/.env python -m contextapp_ml.congelar --corte 2026-12-06 --codigos P01 P02 P04 P09 P11 P15 P16 P19 P20 P21 P22
+uv run --locked python -m contextapp_ml.congelar --verificar datos/corte_2026-12-06</pre></li>
+    <li>Entrenar y evaluar los 7 algoritmos con los grupos T, LT y LTM, elegir el modelo de cada dueño y exportarlo a ONNX:
+<pre>uv run --locked --extra interpretabilidad python -m contextapp_ml.pipeline --datos datos/corte_2026-12-06 --salida datos/corridas/oficial_2026-12-06 --corte 2026-12-06 --analisis --shap</pre></li>
+    <li>Publicar los modelos. El registro valida cada carpeta contra el contrato, la sube al <i>bucket</i> privado, vuelve a bajarla para comparar su huella <code>sha256</code> y la marca vigente. Sin <code>--aplicar</code>, solo valida:
+<pre>cd ../backend
+uv run --env-file ../infra/.env python -m registro_svc.publicar ..\ml\datos\corte_2026-12-06\modelos\*
+uv run --env-file ../infra/.env python -m registro_svc.publicar ..\ml\datos\corte_2026-12-06\modelos\* --aplicar</pre></li>
+  </ol>
+  <div class="aviso"><b>Comprobación C.</b> La prueba de paridad compara, en 200 vectores de <code>ml/paridad/</code>, las variables y el puntaje de Python con los de Kotlin y ONNX en Android, y la diferencia debe ser menor que 1e-4. Si no se cumple, el celular no decidiría como se evaluó el modelo.</div>
+</section>
+
+<section class="salto">
+  <h1>Parte D. Aplicación (compilación y publicación)</h1>
+  <p>La aplicación tiene dos versiones que conviven en el mismo celular (Tabla 3). Normalmente no se compila a mano: al integrar un cambio en <code>main</code>, GitHub Actions (<code>apk.yml</code>) compila la APK dev con la firma fija y la publica en Supabase Storage. La versión de recolección se publica desde la rama <code>recoleccion</code>, avisando antes al grupo.</p>
+  <div class="bloque">
+  <p class="num">Tabla 3</p>
+  <p class="tit">Las dos versiones de la aplicación</p>
+  <table>
+    <thead><tr><th style="width:17%">Versión</th><th style="width:27%">Paquete</th><th style="width:20%">Nombre en el celular</th><th>Qué hace</th></tr></thead>
+    <tbody>
+      <tr><td>Recolección</td><td><code>pe.uni.contextapp</code></td><td>ContextApp</td><td>Captura los datos del estudio. Es la que usan los participantes</td></tr>
+      <tr><td>Dev</td><td><code>pe.uni.contextapp.dev</code></td><td>ContextApp Dev (cinta «DEV»)</td><td>Pruebas del equipo y <i>launcher</i> con el modelo de cada dueño</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Para compilarla en la PC, crear <code>mobile/env.json</code> (ignorado por git) con la URL y la clave publicable del proyecto, y luego:</p>
+<pre>cd mobile
+flutter pub get
+flutter test
+flutter build apk --flavor dev -t lib/main_dev.dart --dart-define-from-file=env.json
+flutter build apk --flavor recoleccion -t lib/main.dart --dart-define-from-file=env.json</pre>
+  <p>En Windows, <code>-t</code> es obligatorio junto con <code>--flavor</code>; sin él, la compilación falla con <code>Error when reading '/main.dart'</code>. Los permisos de Android están congelados desde el 13/10: si un cambio agrega uno, el CI (<code>permisos.yml</code>) falla, porque invalidaría el consentimiento ya firmado.</p>
+</section>
+
+<section class="salto">
+  <h1>Parte E. Instalación en el celular</h1>
+  <p>Esta parte es para el participante. Se descarga la APK desde el QR de la clase o desde el enlace que entrega el equipo, y se tiene a mano el correo y la contraseña. Si Android avisa que la app es de origen desconocido, se permite instalar desde el navegador usado para descargarla. Las capturas son de la versión de pruebas («ContextApp Dev», con cinta «DEV») en un TECNO KJ5 con Android 13; en la de participantes los pasos son los mismos.</p>
+
+  <h2>E.1 Ingresar y aceptar el consentimiento</h2>
+  <ol>
+    <li>Abrir <b>ContextApp</b>, escribir el correo y la contraseña y tocar <b>Ingresar</b>.</li>
+    <li>Leer el consentimiento y deslizar hasta las opciones. Marcar solo los datos que se aceptan compartir: el uso de aplicaciones es obligatorio para participar; la ubicación, el movimiento, el perfil y los simulacros son opcionales.</li>
+    <li>Marcar la declaración y tocar <b>Aceptar</b>.</li>
+  </ol>
+  <figure class="bloque">
+    <p class="num">Figura 4</p>
+    <p class="tit">Ingreso y consentimiento por tipo de dato</p>
+    <div class="cels">
+      <div><img src="manuales/juan_02.png" alt="Pantalla de ingreso">a. Ingreso con correo y contraseña</div>
+      <div><img src="manuales/juan_01.png" alt="Consentimiento informado">b. Qué recoge y qué no recoge</div>
+      <div><img src="manuales/juan_04.png" alt="Opciones del consentimiento">c. Una casilla por tipo de dato</div>
+    </div>
+    <p class="nota"><i>Nota.</i> El consentimiento es por tipo de dato y no global: la app solo captura lo marcado en (c). La pantalla (b) dice expresamente lo que nunca se recoge: mensajes, contraseñas, contactos, el IMEI ni el nombre de apps fuera de una lista pública.</p>
+  </figure>
+
+  <h2>E.2 Dar los permisos</h2>
+  <ol>
+    <li><b>Acceso de uso.</b> Tocar <b>Abrir Ajustes</b>, buscar ContextApp, activar <b>Permitir acceso de uso</b> y volver con Atrás.</li>
+    <li><b>Ubicación</b> (si se autorizó). Tocar <b>Permitir</b> y elegir <b>Mientras la app está en uso</b>; después, en Ajustes, elegir <b>Permitir todo el tiempo</b>.</li>
+    <li><b>Movimiento</b> (si se autorizó). Tocar <b>Permitir</b> y aceptar <b>Actividad física</b>.</li>
+  </ol>
+  <figure class="bloque">
+    <p class="num">Figura 5</p>
+    <p class="tit">Los tres permisos que pide la aplicación, en orden</p>
+    <div class="cels">
+      <div><img src="manuales/juan_06.png" alt="Acceso de uso activado">a. Acceso de uso activado</div>
+      <div><img src="manuales/juan_05.png" alt="Permiso de ubicación">b. Ubicación, cada 15 min</div>
+      <div><img src="manuales/juan_07.png" alt="Permiso de movimiento">c. Actividad física</div>
+    </div>
+    <p class="nota"><i>Nota.</i> Cada pantalla explica para qué es el permiso antes de pedirlo. «Ahora no» deja el permiso pendiente sin bloquear la app; la pantalla de Estado lo recuerda después.</p>
+  </figure>
+
+  <h2>E.3 Ajustar la batería</h2>
+  <ol>
+    <li>En información de ContextApp → <b>Uso de la batería</b>, elegir <b>Sin restricciones</b>.</li>
+    <li>Si Estado dice «La optimización de batería está activa», tocar <b>Ajustes</b>, elegir <b>Todas las aplicaciones</b>, buscar ContextApp, marcar <b>No optimizado</b> y tocar <b>Hecho</b>. Son dos ajustes distintos.</li>
+  </ol>
+  <figure class="bloque">
+    <p class="num">Figura 6</p>
+    <p class="tit">Dos ajustes de batería para que Android no detenga la captura</p>
+    <div class="cels">
+      <div><img src="manuales/juan_08.png" alt="Uso de la batería sin restricciones">a. Uso de la batería: Sin restricciones</div>
+      <div><img src="manuales/juan_10.png" alt="Optimización de batería: No optimizado">b. Optimización: No optimizado</div>
+    </div>
+    <p class="nota"><i>Nota.</i> Sin estos ajustes, Android detiene el trabajo en segundo plano y faltan datos. Con ellos, la app consume cerca del 0,6 % de la batería al día. Los nombres de los menús cambian según la marca del celular.</p>
+  </figure>
+
+  <h2>E.4 Comprobar en la pantalla de Estado</h2>
+  <p>La instalación termina cuando la pantalla de Estado dice <b>«Todo en verde»</b>. Si muestra un aviso, cada punto rojo o ámbar explica qué falta y tiene un botón para arreglarlo (Figura 7).</p>
+  <figure class="bloque">
+    <p class="num">Figura 7</p>
+    <p class="tit">La pantalla de Estado guía hasta «Todo en verde»</p>
+    <div class="cels">
+      <div><img src="manuales/juan_09.png" alt="Estado con dos cosas por revisar">a. Rojo: hay cosas por revisar, cada una con su botón</div>
+      <div><img src="manuales/juan_11.png" alt="Estado funciona con un aviso">b. Ámbar: funciona, con un aviso</div>
+      <div><img src="manuales/juan_13.png" alt="Estado todo en verde">c. Verde: instalación completa</div>
+    </div>
+    <p class="nota"><i>Nota.</i> Rojo significa que la captura no funciona (por ejemplo, en pausa o con la batería optimizada); ámbar, que funciona pero algo espera, como un primer envío; verde, que la captura y el envío funcionan.</p>
+  </figure>
+
+  <!--LAUNCHER-->
+
+  <h2>E.6 Problemas frecuentes</h2>
+  <div class="bloque">
+  <p class="num">Tabla 4</p>
+  <p class="tit">Problemas frecuentes de instalación y su solución</p>
+  <table>
+    <thead><tr><th style="width:38%">Síntoma</th><th>Solución</th></tr></thead>
+    <tbody>
+      <tr><td>Android no deja instalar la APK</td><td>Permitir «Instalar apps desconocidas» para el navegador con que se descargó</td></tr>
+      <tr><td>Estado dice «La captura está en pausa»</td><td>Tocar <b>Reanudar</b> en la misma pantalla</td></tr>
+      <tr><td>«Todavía no se envió nada» por más de un día</td><td>Revisar internet y tocar <b>Enviar</b>; los datos esperan en el celular y no se pierden</td></tr>
+      <tr><td>Grafana sin datos con la PC prendida</td><td>Revisar el registro del relay (<code>docker compose … logs -f relay</code>) y que <code>SUPABASE_DB_URL</code> apunte al proyecto correcto</td></tr>
+      <tr><td><code>docker ps</code> no responde</td><td>Docker Desktop está colgado: reiniciarlo; <code>proyecto.ps1 prender</code> lo detecta</td></tr>
+      <tr><td>Se cambió <code>infra/.env</code> y nada cambió</td><td>Recrear los contenedores con <code>up -d</code>; <code>start</code> conserva el valor viejo</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+</body>
+</html>
