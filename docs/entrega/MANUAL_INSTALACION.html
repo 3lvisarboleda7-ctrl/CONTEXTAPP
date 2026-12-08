@@ -6,7 +6,7 @@
 <style>
   @page { size: A4; margin: 2.54cm; }
   html { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; }
-  body { margin: 0; line-height: 1.5; }
+  body { margin: 0; line-height: 1.35; }
   p { margin: 0 0 0.5em; text-align: left; }
   h1, h2, h3 { font-size: 12pt; margin: 0.8em 0 0.4em; }
   h1 { text-align: center; font-size: 13pt; break-after: avoid; }
@@ -27,14 +27,27 @@
   figure { margin: 0.3em 0 0.4em; break-inside: avoid; }
   figure img { display: block; max-width: 100%; margin: 0 auto; border: 0.5px solid #999; }
   .cels { display: flex; gap: 10px; justify-content: center; align-items: flex-start; }
-  .cels div { flex: 1; max-width: 32%; text-align: center; font-size: 10pt; line-height: 1.25; }
-  .cels img { width: 100%; max-height: 10cm; object-fit: contain; border: 0.5px solid #999; }
+  .cels div { flex: 0 1 32%; max-width: 32%; text-align: center; font-size: 10pt; line-height: 1.25; }
+  .cels img { width: 100%; max-height: 8.8cm; object-fit: contain; border: 0.5px solid #999; }
   .bloque { break-inside: avoid; }
   ol, ul { margin: 0 0 0.6em 0.9cm; padding: 0; }
   li { margin: 0 0 0.25em; }
   pre { font-family: Consolas, monospace; font-size: 9.5pt; line-height: 1.3; background: #f3f3f3; border-left: 3px solid #888; padding: 6px 8px; margin: 0.3em 0 0.7em; white-space: pre-wrap; break-inside: avoid; }
   code { font-family: Consolas, monospace; font-size: 10pt; }
   .aviso { border: 1px solid #000; padding: 6px 10px; margin: 0.5em 0 0.8em; font-size: 11pt; break-inside: avoid; }
+  .pasos li { break-inside: avoid; }
+  pre, code { overflow-wrap: anywhere; }
+  @page {
+    @bottom-center {
+      content: counter(page);
+      font: 10pt "Times New Roman", Times, serif;
+    }
+  }
+  @page :first {
+    @bottom-center { content: none; }
+  }
+  .parte-modelo h1 { margin-top: 1.2em; }
+  .capturas-compactas .cels img { max-height: 6.4cm; }
 </style>
 </head>
 <body>
@@ -149,16 +162,13 @@ supabase db push</pre></li>
   <figure class="bloque">
     <p class="num">Figura 2</p>
     <p class="tit">Instalación correcta en RabbitMQ: 12 colas en estado running y ningún mensaje pendiente</p>
-    <img src="manuales/pc_rabbitmq_colas.png" alt="Consola de RabbitMQ con la lista de colas">
+    <img style="max-height: 8cm; object-fit: contain" src="manuales/pc_rabbitmq_colas.png" alt="Consola de RabbitMQ con la lista de colas">
     <p class="nota"><i>Nota.</i> Consola de RabbitMQ, pestaña <i>Queues and Streams</i>, el 08/12/2026. Cada servicio tiene su cola (<code>.q</code>) y su cola de mensajes muertos (<code>.dlq</code>), de tipo <i>quorum</i>. La columna <i>Ready</i> en 0 indica que no hay eventos esperando, y una <code>.dlq</code> con mensajes indica eventos rechazados que hay que revisar.</p>
   </figure>
 
-  <figure class="bloque">
-    <p class="num">Figura 3</p>
-    <p class="tit">Instalación correcta en Grafana: el tablero de cobertura muestra datos de cada participante</p>
-    <img src="manuales/pc_grafana_1.png" alt="Tablero de cobertura de captura en Grafana">
-    <p class="nota"><i>Nota.</i> Tablero <i>Cobertura de captura</i> (carpeta ContextApp), últimos 30 días, el 08/12/2026. Si los paneles muestran cifras, la cadena celular → Supabase → relay → RabbitMQ → ingesta → PostgreSQL funciona. Los participantes aparecen con un identificador seudónimo. «Participantes con datos hoy» está en 0 porque la recolección cerró el 02/12; durante la recolección debe ser mayor que 0. El tablero usa la regla original de 28 días, por eso marca 2 participantes válidos y no 4.</p>
-  </figure>
+  <div class="aviso">
+    <b>Verificación en Grafana.</b> En la carpeta ContextApp, abrir <i>Cobertura de captura</i> y elegir un rango que tenga eventos. Comprobar que los paneles de cobertura y del <i>outbox</i> carguen. Para validar el flujo completo, seguir la Comprobación B. En el entorno del estudio, «Participantes con datos hoy» puede quedar en 0 tras el cierre del 02/12.
+  </div>
 
   <h2>B.3 Rutina diaria y respaldo</h2>
   <p>Después de la primera instalación, la PC se prende y se apaga con un solo comando, que además compara los conteos de Supabase con los de la PC, revisa las colas y respalda el histórico:</p>
@@ -166,33 +176,35 @@ supabase db push</pre></li>
 powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 apagar
 powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 estado</pre>
   <p>El histórico vive solo en la PC, así que el respaldo es obligatorio: <code>bash infra/respaldos/respaldar.sh</code> lo hace y conserva los últimos 14. Apagar la PC no pierde datos: los eventos esperan en el outbox de Supabase y el relay los recupera en orden al volver.</p>
-  <div class="aviso"><b>Comprobación B.</b> Seguir un evento real: en el outbox de Supabase debe tener <code>publicado_en</code>, la cola <code>ingesta.q</code> debe quedar en 0 y el evento debe aparecer en <code>ingesta.eventos</code> de la PC. <code>proyecto.ps1 estado</code> lo resume. Un contenedor <i>healthy</i> no garantiza que los datos lleguen.</div>
+  <div class="aviso"><b>Comprobación B.</b> Seguir un evento ya enviado en el entorno conectado al relay: en el outbox de Supabase debe tener <code>publicado_en</code>, la cola <code>ingesta.q</code> debe quedar en 0 y el evento debe aparecer en <code>ingesta.eventos</code> de la PC. <code>proyecto.ps1 estado</code> lo resume. Un contenedor <i>healthy</i> no garantiza que los datos lleguen.</div>
   <div class="aviso"><b>Prueba de integración completa</b> (antes de cualquier cambio): <code>bash backend/tests_integracion/levantar.sh</code> levanta RabbitMQ y dos PostgreSQL desechables y prueba los servicios de punta a punta.</div>
 </section>
 
-<section class="salto">
+<section class="parte-modelo">
   <h1>Parte C. Modelo (aprendizaje automático)</h1>
   <ol>
     <li>Instalar las dependencias exactas del entorno de Python:
 <pre>cd ml
 uv sync --locked
 uv run python -m pytest tests</pre></li>
-    <li>Congelar un corte de los datos, desde Supabase y la PC, en <code>ml/datos/</code>. Esa carpeta nunca entra a git, porque contiene datos personales:
-<pre>uv run --locked --env-file ../infra/.env python -m contextapp_ml.congelar --corte 2026-12-06 --codigos P01 P02 P04 P09 P11 P15 P16 P19 P20 P21 P22
+    <li>Congelar un corte de los datos, desde Supabase y la PC, en <code>ml/datos/</code>. Reemplazar <code>CODIGO_1 CODIGO_2</code> por los códigos del grupo autorizado para ese corte. Esa carpeta nunca entra a git, porque contiene datos personales:
+<pre>uv run --locked --env-file ../infra/.env python -m contextapp_ml.congelar --corte 2026-12-06 --codigos CODIGO_1 CODIGO_2
 uv run --locked python -m contextapp_ml.congelar --verificar datos/corte_2026-12-06</pre></li>
     <li>Entrenar y evaluar los 7 algoritmos con los grupos T, LT y LTM, elegir el modelo de cada dueño y exportarlo a ONNX:
 <pre>uv run --locked --extra interpretabilidad python -m contextapp_ml.pipeline --datos datos/corte_2026-12-06 --salida datos/corridas/oficial_2026-12-06 --corte 2026-12-06 --analisis --shap</pre></li>
     <li>Publicar los modelos. El registro valida cada carpeta contra el contrato, la sube al <i>bucket</i> privado, vuelve a bajarla para comparar su huella <code>sha256</code> y la marca vigente. Sin <code>--aplicar</code>, solo valida:
 <pre>cd ../backend
-uv run --env-file ../infra/.env python -m registro_svc.publicar ..\ml\datos\corte_2026-12-06\modelos\*
-uv run --env-file ../infra/.env python -m registro_svc.publicar ..\ml\datos\corte_2026-12-06\modelos\* --aplicar</pre></li>
+$modelo = '..\ml\datos\corridas\oficial_2026-12-06\modelos\CARPETA'
+uv run --env-file ../infra/.env python -m registro_svc.publicar "$modelo"
+uv run --env-file ../infra/.env python -m registro_svc.publicar "$modelo" --aplicar</pre>
+    Cambiar <code>CARPETA</code> por el nombre real que generó la corrida. El ejemplo anterior es para la PC con el relay del entorno real. Para la demo en Dev, usar el archivo de entorno de Dev y añadir <code>--directo --origen prueba</code>. Confirmar el destino antes de usar <code>--aplicar</code>.</li>
   </ol>
-  <div class="aviso"><b>Comprobación C.</b> La prueba de paridad compara, en 200 vectores de <code>ml/paridad/</code>, las variables y el puntaje de Python con los de Kotlin y ONNX en Android, y la diferencia debe ser menor que 1e-4. Si no se cumple, el celular no decidiría como se evaluó el modelo.</div>
+  <div class="aviso"><b>Comprobación C.</b> En <code>ml/paridad/</code> hay dos referencias sintéticas. La primera comprueba eventos → variables con 128 vectores de 49 variables LTM a partir de 100 secuencias. La segunda comprueba variables → puntaje ONNX con 200 entradas. En ambas, el error absoluto exigido es menor que <code>1e-4</code>.</div>
 </section>
 
 <section class="salto">
   <h1>Parte D. Aplicación (compilación y publicación)</h1>
-  <p>La aplicación tiene dos versiones que conviven en el mismo celular (Tabla 3). Normalmente no se compila a mano: al integrar un cambio en <code>main</code>, GitHub Actions (<code>apk.yml</code>) compila la APK dev con la firma fija y la publica en Supabase Storage. La versión de recolección se publica desde la rama <code>recoleccion</code>, avisando antes al grupo.</p>
+  <p>La aplicación tiene dos versiones que conviven en el mismo celular (Tabla 3). Normalmente no se compila a mano: al integrar cambios publicables de la app en <code>main</code>, GitHub Actions (<code>apk.yml</code>) compila la APK dev con la firma fija y la publica en Supabase Storage. La versión de recolección se publica desde la rama <code>recoleccion</code>, avisando antes al grupo.</p>
   <div class="bloque">
   <p class="num">Tabla 3</p>
   <p class="tit">Las dos versiones de la aplicación</p>
@@ -215,7 +227,7 @@ flutter build apk --flavor recoleccion -t lib/main.dart --dart-define-from-file=
 
 <section class="salto">
   <h1>Parte E. Instalación en el celular</h1>
-  <p>Esta parte es para el participante. Se descarga la APK desde el QR de la clase o desde el enlace que entrega el equipo, y se tiene a mano el correo y la contraseña. Si Android avisa que la app es de origen desconocido, se permite instalar desde el navegador usado para descargarla. Las capturas son de la versión de pruebas («ContextApp Dev», con cinta «DEV») en un TECNO KJ5 con Android 13; en la de participantes los pasos son los mismos.</p>
+  <p>Los pasos E.1 a E.4 describen cómo se instaló la app de recolección del estudio, que cerró el 02/12/2026. Para probar el launcher, usar ContextApp Dev y continuar en E.5. Descargar la APK correspondiente desde el enlace que entrega el equipo y tener a mano la cuenta de ese entorno. Si Android avisa que la app es de origen desconocido, se permite instalar desde el navegador usado para descargarla. Las capturas son de la versión de pruebas («ContextApp Dev», con cinta «DEV») en un TECNO KJ5 con Android 13; en la de participantes los pasos son los mismos.</p>
 
   <h2>E.1 Ingresar y aceptar el consentimiento</h2>
   <ol>
@@ -224,7 +236,7 @@ flutter build apk --flavor recoleccion -t lib/main.dart --dart-define-from-file=
     <li>Marcar la declaración y tocar <b>Aceptar</b>.</li>
   </ol>
   <figure class="bloque">
-    <p class="num">Figura 4</p>
+    <p class="num">Figura 3</p>
     <p class="tit">Ingreso y consentimiento por tipo de dato</p>
     <div class="cels">
       <div><img src="manuales/juan_02.png" alt="Pantalla de ingreso">a. Ingreso con correo y contraseña</div>
@@ -234,14 +246,14 @@ flutter build apk --flavor recoleccion -t lib/main.dart --dart-define-from-file=
     <p class="nota"><i>Nota.</i> El consentimiento es por tipo de dato y no global: la app solo captura lo marcado en (c). La pantalla (b) dice expresamente lo que nunca se recoge: mensajes, contraseñas, contactos, el IMEI ni el nombre de apps fuera de una lista pública.</p>
   </figure>
 
-  <h2>E.2 Dar los permisos</h2>
+  <h2 class="salto">E.2 Dar los permisos</h2>
   <ol>
     <li><b>Acceso de uso.</b> Tocar <b>Abrir Ajustes</b>, buscar ContextApp, activar <b>Permitir acceso de uso</b> y volver con Atrás.</li>
     <li><b>Ubicación</b> (si se autorizó). Tocar <b>Permitir</b> y elegir <b>Mientras la app está en uso</b>; después, en Ajustes, elegir <b>Permitir todo el tiempo</b>.</li>
     <li><b>Movimiento</b> (si se autorizó). Tocar <b>Permitir</b> y aceptar <b>Actividad física</b>.</li>
   </ol>
   <figure class="bloque">
-    <p class="num">Figura 5</p>
+    <p class="num">Figura 4</p>
     <p class="tit">Los tres permisos que pide la aplicación, en orden</p>
     <div class="cels">
       <div><img src="manuales/juan_06.png" alt="Acceso de uso activado">a. Acceso de uso activado</div>
@@ -251,13 +263,13 @@ flutter build apk --flavor recoleccion -t lib/main.dart --dart-define-from-file=
     <p class="nota"><i>Nota.</i> Cada pantalla explica para qué es el permiso antes de pedirlo. «Ahora no» deja el permiso pendiente sin bloquear la app; la pantalla de Estado lo recuerda después.</p>
   </figure>
 
-  <h2>E.3 Ajustar la batería</h2>
+  <h2 class="salto">E.3 Ajustar la batería</h2>
   <ol>
     <li>En información de ContextApp → <b>Uso de la batería</b>, elegir <b>Sin restricciones</b>.</li>
     <li>Si Estado dice «La optimización de batería está activa», tocar <b>Ajustes</b>, elegir <b>Todas las aplicaciones</b>, buscar ContextApp, marcar <b>No optimizado</b> y tocar <b>Hecho</b>. Son dos ajustes distintos.</li>
   </ol>
-  <figure class="bloque">
-    <p class="num">Figura 6</p>
+  <figure class="bloque capturas-compactas">
+    <p class="num">Figura 5</p>
     <p class="tit">Dos ajustes de batería para que Android no detenga la captura</p>
     <div class="cels">
       <div><img src="manuales/juan_08.png" alt="Uso de la batería sin restricciones">a. Uso de la batería: Sin restricciones</div>
@@ -266,10 +278,10 @@ flutter build apk --flavor recoleccion -t lib/main.dart --dart-define-from-file=
     <p class="nota"><i>Nota.</i> Sin estos ajustes, Android detiene el trabajo en segundo plano y faltan datos. Con ellos, la app consume cerca del 0,6 % de la batería al día. Los nombres de los menús cambian según la marca del celular.</p>
   </figure>
 
-  <h2>E.4 Comprobar en la pantalla de Estado</h2>
-  <p>La instalación termina cuando la pantalla de Estado dice <b>«Todo en verde»</b>. Si muestra un aviso, cada punto rojo o ámbar explica qué falta y tiene un botón para arreglarlo (Figura 7).</p>
-  <figure class="bloque">
-    <p class="num">Figura 7</p>
+  <h2 class="salto">E.4 Comprobar en la pantalla de Estado</h2>
+  <p>La instalación termina cuando la pantalla de Estado dice <b>«Todo en verde»</b>. Si muestra un aviso, cada punto rojo o ámbar explica qué falta y tiene un botón para arreglarlo (Figura 6).</p>
+  <figure class="bloque capturas-compactas">
+    <p class="num">Figura 6</p>
     <p class="tit">La pantalla de Estado guía hasta «Todo en verde»</p>
     <div class="cels">
       <div><img src="manuales/juan_09.png" alt="Estado con dos cosas por revisar">a. Rojo: hay cosas por revisar, cada una con su botón</div>
@@ -279,7 +291,13 @@ flutter build apk --flavor recoleccion -t lib/main.dart --dart-define-from-file=
     <p class="nota"><i>Nota.</i> Rojo significa que la captura no funciona (por ejemplo, en pausa o con la batería optimizada); ámbar, que funciona pero algo espera, como un primer envío; verde, que la captura y el envío funcionan.</p>
   </figure>
 
-  <!--LAUNCHER-->
+  <h2>E.5 Instalar y comprobar el launcher en Dev</h2>
+  <ol class="pasos">
+    <li>Instalar <b>ContextApp Dev</b> e iniciar sesión con la cuenta de pruebas asignada. Completar la configuración inicial y marcar una aplicación de prueba en <b>Privacidad → Marcar mis apps críticas</b>.</li>
+    <li>En Android, abrir <b>Ajustes → Apps predeterminadas → App de inicio</b> y seleccionar <b>ContextApp Dev · Inicio</b>. Pulsar el botón Inicio y crear un PIN de 4 a 6 dígitos.</li>
+    <li>Mantener presionado el fondo del inicio, ingresar el PIN y revisar <b>Estado de la protección</b>. Si indica «Todavía sin tu modelo», el equipo debe verificar que la cuenta tenga un modelo vigente en Dev y que el celular pueda sincronizarlo.</li>
+    <li>Con <b>Pruebas: forzar nivel → Lo que diga el modelo</b>, abrir desde el inicio la app crítica elegida. Si el estado es «En observación», el modelo evalúa las aperturas en segundo plano mientras se reúne la evidencia para activar la protección.</li>
+  </ol>
 
   <h2>E.6 Problemas frecuentes</h2>
   <div class="bloque">
@@ -290,7 +308,7 @@ flutter build apk --flavor recoleccion -t lib/main.dart --dart-define-from-file=
     <tbody>
       <tr><td>Android no deja instalar la APK</td><td>Permitir «Instalar apps desconocidas» para el navegador con que se descargó</td></tr>
       <tr><td>Estado dice «La captura está en pausa»</td><td>Tocar <b>Reanudar</b> en la misma pantalla</td></tr>
-      <tr><td>«Todavía no se envió nada» por más de un día</td><td>Revisar internet y tocar <b>Enviar</b>; los datos esperan en el celular y no se pierden</td></tr>
+      <tr><td>«Todavía no se envió nada» por más de un día</td><td>En una prueba activa, revisar internet y tocar <b>Enviar</b>. En recolección, revisar si ya terminó la ventana de captura</td></tr>
       <tr><td>Grafana sin datos con la PC prendida</td><td>Revisar el registro del relay (<code>docker compose … logs -f relay</code>) y que <code>SUPABASE_DB_URL</code> apunte al proyecto correcto</td></tr>
       <tr><td><code>docker ps</code> no responde</td><td>Docker Desktop está colgado: reiniciarlo; <code>proyecto.ps1 prender</code> lo detecta</td></tr>
       <tr><td>Se cambió <code>infra/.env</code> y nada cambió</td><td>Recrear los contenedores con <code>up -d</code>; <code>start</code> conserva el valor viejo</td></tr>
