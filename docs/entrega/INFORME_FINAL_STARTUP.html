@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>ContextApp: una segunda capa de seguridad para el celular desbloqueado</title>
+<style>
+  /* Formato APA 7 (trabajo de estudiante): A4, márgenes de 2,54 cm, Times New Roman 12,
+     doble espacio, sangría de 1,27 cm, alineado a la izquierda y número de página arriba a la derecha. */
+  @page {
+    size: A4; margin: 2.54cm;
+    @top-right { content: counter(page); font-family: "Times New Roman", Times, serif; font-size: 12pt; }
+  }
+  @page horizontal { size: A4 landscape; margin: 2.54cm; }
+  html { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; }
+  body { margin: 0; line-height: 2; }
+  p { margin: 0; text-indent: 1.27cm; text-align: left; orphans: 2; widows: 2; }
+  p.sin { text-indent: 0; }
+  h1, h2, h3 { font-size: 12pt; margin: 0; line-height: 2; break-after: avoid; }
+  h1 { text-align: center; font-weight: bold; }                       /* Nivel 1 */
+  h2 { text-align: left; font-weight: bold; }                         /* Nivel 2 */
+  h3 { text-align: left; font-weight: bold; font-style: italic; }     /* Nivel 3 */
+  .salto { break-before: page; }
+  /* Portada */
+  .portada { text-align: center; padding-top: 0.6cm; }
+  .portada img { width: 4.2cm; display: block; margin: 0 auto 1.4cm; }
+  .portada .titulo { font-weight: bold; margin: 0 0 2em; }
+  .portada div { line-height: 2; }
+  /* Tablas y figuras APA 7 */
+  .num { font-weight: bold; text-indent: 0; margin-top: 0.6em; break-after: avoid; }
+  .tit { font-style: italic; text-indent: 0; break-after: avoid; line-height: 2; margin-bottom: 0.2em; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5pt; line-height: 1.3; margin: 0.2em 0 0.3em; }
+  thead { display: table-header-group; }
+  thead th { border-top: 1.2px solid #000; border-bottom: 1px solid #000; text-align: left; padding: 4px 5px; vertical-align: bottom; font-weight: bold; }
+  tbody td { padding: 3px 5px; vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 1.2px solid #000; }
+  tr { break-inside: avoid; }
+  td.c, th.c { text-align: center; }
+  .nota { font-size: 12pt; line-height: 2; text-indent: 0; margin: 0 0 0.8em; }
+  figure { margin: 0.3em 0 0.4em; }
+  figure img { display: block; max-width: 100%; margin: 0.2em auto; }
+  .bloque { break-inside: avoid; }
+  ul, ol { margin: 0 0 0 1.27cm; padding: 0; }
+  li { margin: 0; padding-left: 0.15cm; }
+  .ref p { text-indent: -1.27cm; padding-left: 1.27cm; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 10.5pt; }
+  .clave { text-indent: 1.27cm; }
+  /* Índice */
+  .indice { line-height: 1.6; }
+  .indice .ent { display: flex; align-items: baseline; gap: 4px; break-inside: avoid; }
+  .indice .n1 { font-weight: bold; margin-top: 0.3em; }
+  .indice .n2 { padding-left: 1.27cm; }
+  .indice .d { flex: 1; border-bottom: 1px dotted #000; margin: 0 2px; transform: translateY(-4px); }
+  .indice .t { max-width: 88%; }
+  /* Capturas de pantalla: tres por fila */
+  .capturas { display: flex; justify-content: space-between; gap: 0.3cm; margin: 0.3em 0; break-inside: avoid; }
+  .capturas div { width: 32%; text-align: center; font-size: 10.5pt; line-height: 1.3; }
+  .capturas img { width: 100%; border: 0.5px solid #999; margin-bottom: 0.15cm; }
+  /* Lean Canvas */
+  table.canvas { table-layout: fixed; font-size: 9.5pt; line-height: 1.25; border: 1.2px solid #000; }
+  table.canvas td { border: 0.8px solid #000; padding: 5px 6px; vertical-align: top; }
+  table.canvas b.bl { display: block; margin-bottom: 2px; }
+  table.canvas tbody tr:last-child td { border-bottom: 0.8px solid #000; }
+  /* Página horizontal para el diagrama de eventos */
+  .horizontal { page: horizontal; break-before: page; }
+  .horizontal .num, .horizontal .tit, .horizontal .nota { line-height: 1.5; }
+  .horizontal img { width: auto; max-width: 100%; height: 11.6cm; }
+  .horizontal .nota { font-size: 11pt; }
+</style>
+</head>
+<body>
+
+<!-- ============ PORTADA (APA 7, estudiante) ============ -->
+<section class="portada">
+  <img src="informe_startup/logo_uni.png" alt="Escudo de la Universidad Nacional de Ingeniería">
+  <div class="titulo">ContextApp: una segunda capa de seguridad para el celular desbloqueado</div>
+  <div>Elvis Arnaldo Arboleda Terrores, Steven Joan Cadillo Saavedra y Juan Carlos Medina Luján</div>
+  <div>Facultad de Ingeniería Industrial y de Sistemas, Universidad Nacional de Ingeniería</div>
+  <div>SI806V: Desarrollo Adaptativo e Integración con Software</div>
+  <div>Ing. Carlos Nelson Ramos Montes</div>
+  <div>Trabajo final</div>
+  <div>8 de diciembre de 2026</div>
+</section>
+
+<!-- ============ ÍNDICE ============ -->
+<section class="salto indice" id="indice">
+<h1>Índice</h1>
+<!--INDICE-->
+<div class="ent n1"><span class="t">1. Resumen ejecutivo</span><span class="d"></span><span class="n">4</span></div>
+<div class="ent n1"><span class="t">2. Descripción de la startup</span><span class="d"></span><span class="n">5</span></div>
+<div class="ent n2"><span class="t">2.1. Descripción general</span><span class="d"></span><span class="n">5</span></div>
+<div class="ent n2"><span class="t">2.2. Problema o necesidad identificada</span><span class="d"></span><span class="n">5</span></div>
+<div class="ent n2"><span class="t">2.3. Público objetivo</span><span class="d"></span><span class="n">5</span></div>
+<div class="ent n2"><span class="t">2.4. Objetivos del proyecto</span><span class="d"></span><span class="n">6</span></div>
+<div class="ent n1"><span class="t">3. Estudio de mercado y modelo de negocio</span><span class="d"></span><span class="n">7</span></div>
+<div class="ent n2"><span class="t">3.1. Investigación realizada: encuestas, entrevistas y fuentes consultadas</span><span class="d"></span><span class="n">7</span></div>
+<div class="ent n2"><span class="t">3.2. Principales resultados y necesidades identificadas</span><span class="d"></span><span class="n">7</span></div>
+<div class="ent n2"><span class="t">3.3. Análisis de competidores</span><span class="d"></span><span class="n">8</span></div>
+<div class="ent n2"><span class="t">3.4. Propuesta de valor y diferenciación</span><span class="d"></span><span class="n">8</span></div>
+<div class="ent n2"><span class="t">3.5. Modelo de negocio: Lean Canvas</span><span class="d"></span><span class="n">9</span></div>
+<div class="ent n2"><span class="t">3.6. Estimación básica de ingresos y costos</span><span class="d"></span><span class="n">10</span></div>
+<div class="ent n1"><span class="t">4. Definición del producto y requisitos</span><span class="d"></span><span class="n">11</span></div>
+<div class="ent n2"><span class="t">4.1. Descripción de la solución propuesta</span><span class="d"></span><span class="n">11</span></div>
+<div class="ent n2"><span class="t">4.2. Alcance y funcionalidades del MVP</span><span class="d"></span><span class="n">12</span></div>
+<div class="ent n2"><span class="t">4.3. Stakeholders y roles de usuario</span><span class="d"></span><span class="n">12</span></div>
+<div class="ent n2"><span class="t">4.4. Requisitos funcionales y no funcionales</span><span class="d"></span><span class="n">14</span></div>
+<div class="ent n2"><span class="t">4.5. Historias de usuario y criterios de aceptación</span><span class="d"></span><span class="n">15</span></div>
+<div class="ent n2"><span class="t">4.6. Product Backlog estimado y priorizado</span><span class="d"></span><span class="n">17</span></div>
+<div class="ent n1"><span class="t">5. Diseño y arquitectura de la solución</span><span class="d"></span><span class="n">18</span></div>
+<div class="ent n2"><span class="t">5.1. Arquitectura seleccionada y justificación</span><span class="d"></span><span class="n">18</span></div>
+<div class="ent n2"><span class="t">5.2. Componentes principales y sus interacciones</span><span class="d"></span><span class="n">20</span></div>
+<div class="ent n2"><span class="t">5.3. Modelo de datos</span><span class="d"></span><span class="n">23</span></div>
+<div class="ent n2"><span class="t">5.4. APIs e integración con servicios externos</span><span class="d"></span><span class="n">24</span></div>
+<div class="ent n2"><span class="t">5.5. Tecnologías utilizadas</span><span class="d"></span><span class="n">24</span></div>
+<div class="ent n2"><span class="t">5.6. Prototipos de las principales interfaces</span><span class="d"></span><span class="n">25</span></div>
+<div class="ent n1"><span class="t">6. Aplicación de metodología ágil</span><span class="d"></span><span class="n">26</span></div>
+<div class="ent n2"><span class="t">6.1. Roles y organización del equipo</span><span class="d"></span><span class="n">26</span></div>
+<div class="ent n2"><span class="t">6.2. Planificación de sprints</span><span class="d"></span><span class="n">27</span></div>
+<div class="ent n2"><span class="t">6.3. Historias, tareas e incremento funcional de cada sprint</span><span class="d"></span><span class="n">28</span></div>
+<div class="ent n2"><span class="t">6.4. Revisiones, retrospectivas y mejoras aplicadas</span><span class="d"></span><span class="n">29</span></div>
+<div class="ent n2"><span class="t">6.5. Métricas de seguimiento</span><span class="d"></span><span class="n">30</span></div>
+<div class="ent n1"><span class="t">7. Implementación y validación</span><span class="d"></span><span class="n">30</span></div>
+<div class="ent n2"><span class="t">7.1. Funcionalidades implementadas y evidencias</span><span class="d"></span><span class="n">30</span></div>
+<div class="ent n2"><span class="t">7.2. Integraciones desarrolladas</span><span class="d"></span><span class="n">31</span></div>
+<div class="ent n2"><span class="t">7.3. Control de versiones e integración continua</span><span class="d"></span><span class="n">31</span></div>
+<div class="ent n2"><span class="t">7.4. Pruebas realizadas y resultados</span><span class="d"></span><span class="n">32</span></div>
+<div class="ent n2"><span class="t">7.5. Validación con usuarios y mejoras incorporadas</span><span class="d"></span><span class="n">35</span></div>
+<div class="ent n2"><span class="t">7.6. Despliegue de la aplicación</span><span class="d"></span><span class="n">36</span></div>
+<div class="ent n1"><span class="t">8. Conclusiones y trabajo futuro</span><span class="d"></span><span class="n">37</span></div>
+<div class="ent n2"><span class="t">8.1. Cumplimiento de los objetivos</span><span class="d"></span><span class="n">37</span></div>
+<div class="ent n2"><span class="t">8.2. Aprendizajes y limitaciones</span><span class="d"></span><span class="n">38</span></div>
+<div class="ent n2"><span class="t">8.3. Próximas mejoras del producto</span><span class="d"></span><span class="n">38</span></div>
+<div class="ent n1"><span class="t">Referencias</span><span class="d"></span><span class="n">40</span></div>
+<div class="ent n1"><span class="t">Anexo A. Instrumentos del estudio</span><span class="d"></span><span class="n">42</span></div>
+<div class="ent n1"><span class="t">Anexo B. Evidencias de Scrum</span><span class="d"></span><span class="n">43</span></div>
+<div class="ent n1"><span class="t">Anexo C. Pruebas y matrices de correlación</span><span class="d"></span><span class="n">44</span></div>
+<div class="ent n1"><span class="t">Anexo D. Enlaces</span><span class="d"></span><span class="n">47</span></div>
+<!--/INDICE-->
+</section>
+
+<!-- ============ 1. RESUMEN EJECUTIVO ============ -->
+<section class="salto">
+  <h1>1. Resumen ejecutivo</h1>
+  <p>El bloqueo de pantalla de un celular protege todo o nada: una vez desbloqueado, por un descuido, un préstamo o a la fuerza, cualquiera puede abrir la banca, la billetera o el correo del dueño. ContextApp agrega una segunda capa que actúa después del desbloqueo. Cada vez que se toca una aplicación crítica, un modelo propio del dueño evalúa dónde, cuándo y qué tipo de aplicación se abre, y un <i>launcher</i> (la pantalla de inicio) decide si la deja pasar, pide un PIN propio u oculta las aplicaciones críticas. El modelo corre dentro del celular, sin conexión.</p>
+  <p>El producto mínimo viable se construyó entre el 3 de octubre y el 7 de diciembre de 2026 en nueve <i>sprints</i> de una semana. Se atendieron los 32 elementos del <i>product backlog</i> (153 puntos de historia): 27 historias de usuario, 4 historias técnicas y 1 <i>spike</i>. Incluye la aplicación Android (Flutter y Kotlin), el servidor en Supabase, una cadena de eventos en la PC del equipo (RabbitMQ, PostgreSQL y Grafana), el entrenamiento de siete algoritmos por persona y la inferencia en el celular con ONNX Runtime.</p>
+  <p>La validación se hizo con usuarios reales: se crearon 24 cuentas, 14 personas enviaron datos y 4 cumplieron la regla de validez. Con el corte oficial del 6 de diciembre de 2026, el bosque aleatorio alcanzó un AUC-ROC medio de 0,689 con tiempo y uso, y de 0,898 al agregar la ubicación. Frente a una regla de solo ubicación, con la misma fricción para el dueño, el modelo dejó pasar 17,3 puntos porcentuales menos de usos ajenos. En el celular, la decisión tomó 13 ms de mediana y la aplicación consumió cerca del 0,6 % de la batería al día. La hipótesis H2, sobre diferencias por perfil del dueño, no pudo responderse por falta de participantes válidos.</p>
+  <p>Como negocio, ContextApp compite con funciones que Apple y Google incorporaron desde 2024, lo que confirma la necesidad. Su diferencia es actuar en cada apertura de una aplicación crítica, con un modelo personal y en cualquier celular Android. Validar la disposición a pagar con encuestas y entrevistas es el siguiente paso.</p>
+  <p class="clave"><i>Palabras clave:</i> autenticación implícita, seguridad móvil, arquitectura orientada a eventos, aprendizaje automático en el dispositivo, <i>launcher</i> Android</p>
+</section>
+
+<!-- ============ 2. STARTUP ============ -->
+<section class="salto">
+  <h1>2. Descripción de la startup</h1>
+  <h2>2.1. Descripción general</h2>
+  <p>ContextApp es un proyecto del curso SI806V Desarrollo Adaptativo e Integración con Software (FIIS-UNI), planteado como un modelo predictivo de seguridad móvil. El modelo es el núcleo; la aplicación es, a la vez, el instrumento para recolectar datos y el lugar donde el modelo protege al dueño. El trabajo sigue el <i>pipeline</i> del curso: <b>contexto</b> (captura en el celular), <b>procesamiento</b> (variables y lugares habituales), <b>decisión</b> (puntaje del modelo y nivel de protección) y <b>adaptación</b> (sombra inicial, «Fui yo» y recalibración de umbrales).</p>
+  <p>El 6 de octubre, tras la revisión del profesor, el proyecto cambió de enfoque: pasó de recomendar aplicaciones a la seguridad móvil (versión 2 del plan). El equipo lo forman tres integrantes, cada uno responsable de una capa (sección 6.1).</p>
+
+  <h2>2.2. Problema o necesidad identificada</h2>
+  <p>El bloqueo de pantalla de Android decide una sola vez, al desbloquear. Después, todo queda a la vista: quien tenga el celular en la mano puede abrir la banca móvil, la billetera o el correo y, desde el correo, recuperar las contraseñas de otros servicios. Esto ocurre cuando el dueño presta el celular, lo deja desbloqueado o se lo quitan después de desbloquearlo.</p>
+  <p>Las grandes plataformas ya reconocen esta necesidad. En 2024, Apple incorporó la protección de dispositivo robado, que exige Face ID o Touch ID para ciertas acciones cuando el iPhone está lejos de lugares conocidos (Apple, s. f.), y Google incorporó a Android la verificación de identidad fuera de lugares de confianza y el bloqueo por detección de robo (Google, s. f., 2025). Ambas protegen sobre todo los ajustes y las cuentas del sistema, no cada aplicación que el dueño considera crítica.</p>
+
+  <h2>2.3. Público objetivo</h2>
+  <p>Se distinguen tres segmentos (Tabla 1). El principal es el de los usuarios finales; los estudiantes universitarios de Lima, como los participantes del estudio, son los primeros usuarios.</p>
+  <div class="bloque">
+  <p class="num">Tabla 1</p>
+  <p class="tit">Segmentos del público objetivo</p>
+  <table>
+    <thead><tr><th style="width:24%">Segmento</th><th style="width:38%">Quiénes son</th><th>Qué necesitan</th></tr></thead>
+    <tbody>
+      <tr><td>Usuarios finales (segmento principal)</td><td>Personas con celular Android que usan banca móvil, billeteras (Yape, Plin) y correo en el celular</td><td>Que nadie abra sus aplicaciones críticas si toma el celular desbloqueado, sin que el PIN les moleste a ellos</td></tr>
+      <tr><td>Primeros usuarios (<i>early adopters</i>)</td><td>Estudiantes universitarios de Lima, como los participantes del estudio</td><td>Probar la protección, con control sobre sus datos y poco consumo de batería</td></tr>
+      <tr><td>Clientes institucionales (segmento futuro)</td><td>Bancos y <i>fintech</i> que quieran una capa adicional antes de que se abra su aplicación</td><td>Reducir el fraude por celular robado o prestado sin agregar fricción a sus clientes</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> El segmento institucional es una hipótesis de negocio; no se validó con entrevistas (sección 3.1).</p>
+  </div>
+
+  <h2>2.4. Objetivos del proyecto</h2>
+  <p><b>Objetivo general.</b> Construir y evaluar un modelo individual por dueño que distinga su uso del de otra persona a partir del contexto de cada apertura, y que corra en el celular sin conexión para decidir si dejar pasar, pedir un PIN u ocultar las aplicaciones críticas.</p>
+  <p class="sin"><b>Objetivos específicos.</b></p>
+  <ol>
+    <li>Recolectar, con consentimiento informado por tipo de dato, el uso de aplicaciones, las sesiones, la ubicación y el movimiento de participantes voluntarios durante un máximo de 30 días cada uno.</li>
+    <li>Procesar los datos por eventos, sin perder ninguno, y vigilar su calidad por participante.</li>
+    <li>Entrenar y comparar siete algoritmos por persona con tres grupos de variables, y responder la hipótesis H1: agregar la ubicación mejora la detección.</li>
+    <li>Ejecutar el modelo en el celular en menos de 100 ms y aplicar la protección en un <i>launcher</i>.</li>
+    <li>Adaptar la protección a cada dueño: observar antes de actuar, aprender de sus respuestas y proponer umbrales nuevos cuando cambian sus hábitos.</li>
+  </ol>
+  <p>De forma exploratoria, se planteó además la hipótesis H2: el error del modelo varía según la edad, el estado civil y el nivel de ingresos del dueño.</p>
+</section>
+
+<!-- ============ 3. MERCADO ============ -->
+<section>
+  <h1>3. Estudio de mercado y modelo de negocio</h1>
+  <h2>3.1. Investigación realizada: encuestas, entrevistas y fuentes consultadas</h2>
+  <p>El proyecto se planteó como un estudio académico del modelo y no como un lanzamiento comercial, así que <b>no se aplicaron encuestas ni entrevistas de mercado</b>. La investigación se apoyó en las cinco fuentes de la Tabla 2. Validar la disposición a pagar con encuestas y entrevistas es el primer paso del trabajo futuro (sección 8.3).</p>
+  <div class="bloque">
+  <p class="num">Tabla 2</p>
+  <p class="tit">Fuentes de la investigación</p>
+  <table>
+    <thead><tr><th style="width:30%">Fuente</th><th>Qué se obtuvo</th></tr></thead>
+    <tbody>
+      <tr><td>Revisión de literatura (autenticación implícita y contexto)</td><td>El contexto y el uso de aplicaciones sirven como factor pasivo de autenticación (Fridman et al., 2017; Hayashi et al., 2013; Riva et al., 2012), y la ubicación sola es un discriminador débil (Khan et al., 2014; Mahbub y Chellappa, 2016)</td></tr>
+      <tr><td>Análisis de productos existentes</td><td>Funciones de Apple, Google y Samsung, aplicaciones bloqueadoras y biometría de comportamiento para bancos (sección 3.3)</td></tr>
+      <tr><td>Estudio con usuarios reales (27/10 al 02/12)</td><td>24 cuentas creadas, 16 instalaciones, 14 personas con datos, 13 cuestionarios de perfil opcionales y 4 participantes válidos</td></tr>
+      <tr><td>Prueba de campo del <i>launcher</i> (29/11 al 05/12)</td><td>Uso real como pantalla de inicio por los tres integrantes: fricción para el dueño, latencia y batería</td></tr>
+      <tr><td>Revisiones con el profesor (06/10, 27/10 y 01/12)</td><td>Cambio de enfoque a la seguridad, mostrar los dos casos de uso y comparar con una regla simple</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>3.2. Principales resultados y necesidades identificadas</h2>
+  <ul>
+    <li><b>La ubicación es la señal más útil, pero no basta sola.</b> Al agregarla, el AUC medio del bosque aleatorio pasó de 0,689 a 0,898. Una regla de solo ubicación le pide el PIN al dueño en la mitad de sus aperturas críticas y, con la misma fricción, deja pasar más usos ajenos que el modelo (58,5 % frente a 41,2 %).</li>
+    <li><b>La fricción decide la adopción.</b> En la prueba de campo, el <i>launcher</i> le pidió algo al dueño en el 16,2 % de sus aperturas, por encima del 8 % de diseño. Un dueño molesto desinstala la protección; por eso el producto observa primero (sombra) y aprende con el «Fui yo».</li>
+    <li><b>La confianza es una barrera.</b> De 24 cuentas creadas, solo 14 personas enviaron datos y 4 completaron el periodo válido. Los participantes necesitan ver qué se recoge y poder pausar, revocar o retirarse.</li>
+    <li><b>El costo para el celular debe ser invisible.</b> La decisión tarda 13 ms de mediana y la aplicación consume cerca del 0,6 % de la batería al día.</li>
+  </ul>
+
+  <h2>3.3. Análisis de competidores</h2>
+  <p>La Tabla 3 compara ContextApp con seis alternativas. Ninguna decide en cada apertura de una aplicación crítica a partir del contexto del dueño.</p>
+  <p class="num">Tabla 3</p>
+  <p class="tit">Competidores y alternativas</p>
+  <table>
+    <thead><tr><th style="width:24%">Alternativa</th><th style="width:42%">Qué hace</th><th>Límite frente a la necesidad</th></tr></thead>
+    <tbody>
+      <tr><td>Protección de dispositivo robado (Apple, iOS)</td><td>Fuera de lugares conocidos, exige Face ID o Touch ID, sin código de respaldo, para acciones sensibles como usar contraseñas guardadas o cambiar la cuenta (Apple, s. f.)</td><td>Solo iPhone. Protege acciones del sistema, no la apertura de cada aplicación crítica</td></tr>
+      <tr><td>Protección contra robo (Google, Android)</td><td>Bloqueo por detección de robo, que usa un algoritmo en el dispositivo para detectar un arrebato, y verificación de identidad fuera de lugares de confianza (Google, s. f., 2025)</td><td>Requiere versiones recientes de Android y, para la verificación de identidad, biometría de clase 3; tampoco actúa por aplicación</td></tr>
+      <tr><td>Carpeta segura (Samsung)</td><td>Espacio aparte, protegido con PIN o biometría, para aplicaciones y archivos (Samsung, s. f.)</td><td>Solo Samsung. Bloqueo fijo: pide la clave siempre, sin mirar el contexto</td></tr>
+      <tr><td>Aplicaciones bloqueadoras</td><td>Piden un PIN o un patrón al abrir las aplicaciones elegidas</td><td>Piden la clave siempre, también al dueño; no distinguen quién usa el celular</td></tr>
+      <tr><td>Autenticación propia de cada banco</td><td>Clave, <i>token</i> o biometría al entrar a la aplicación del banco</td><td>Cubre solo esa aplicación; el correo y otras aplicaciones críticas quedan abiertos</td></tr>
+      <tr><td>Biometría de comportamiento (BioCatch)</td><td>Analiza cómo se teclea y se toca la pantalla dentro de la sesión bancaria para detectar fraude (BioCatch, s. f.)</td><td>Producto para bancos; actúa dentro de su aplicación, no en el celular del usuario</td></tr>
+    </tbody>
+  </table>
+
+  <h2>3.4. Propuesta de valor y diferenciación</h2>
+  <p>La propuesta de valor se resume en una frase: «Tu celular reconoce si eres tú antes de abrir tu banco: pide un PIN solo cuando el uso no se parece al tuyo». Frente a las alternativas de la Tabla 3, ContextApp se diferencia en cinco puntos:</p>
+  <ul>
+    <li><b>Actúa en cada apertura de una aplicación crítica</b>, no solo en los ajustes del sistema ni dentro de una sola aplicación.</li>
+    <li><b>Modelo personal:</b> un modelo por dueño, entrenado con su propio contexto (dónde, cuándo y qué tipo de aplicación).</li>
+    <li><b>Poca fricción por diseño:</b> los umbrales se fijan para pedirle algo al dueño en pocas aperturas; el sistema observa antes de actuar y aprende de sus «Fui yo».</li>
+    <li><b>Privado y sin red:</b> decide en el celular, nunca usa la identidad de la aplicación como variable y el participante controla cada tipo de dato.</li>
+    <li><b>Cualquier Android</b> que permita elegir la pantalla de inicio, sin depender de la marca ni de la versión más reciente.</li>
+  </ul>
+
+  <h2>3.5. Modelo de negocio: Lean Canvas</h2>
+  <p>La Figura 1 resume el modelo de negocio en un Lean Canvas. Los bloques de problema, solución, propuesta de valor, métricas y costos se apoyan en el estudio; los de canales, ingresos y ventaja diferencial son hipótesis.</p>
+  <figure class="bloque">
+  <p class="num">Figura 1</p>
+  <p class="tit">Lean Canvas de ContextApp</p>
+  <table class="canvas">
+    <colgroup><col><col><col><col><col><col><col><col><col><col></colgroup>
+    <tbody>
+      <tr>
+        <td colspan="2" rowspan="2"><b class="bl">1. Problema</b>El bloqueo de pantalla es de todo o nada. Desbloqueado, cualquiera abre la banca, la billetera o el correo. Los bloqueadores piden la clave siempre y molestan al dueño.<br><br><b>Alternativas actuales:</b> bloqueadores de aplicaciones, Carpeta segura, la clave de cada banco.</td>
+        <td colspan="2"><b class="bl">4. Solución</b>Un <i>launcher</i> que, al tocar una aplicación crítica, corre un modelo propio del dueño en el celular y abre, pide un PIN u oculta las críticas.</td>
+        <td colspan="2" rowspan="2"><b class="bl">3. Propuesta única de valor</b>Tu celular reconoce si eres tú antes de abrir tu banco: pide un PIN solo cuando el uso no se parece al tuyo.<br><br><b>Concepto de alto nivel:</b> «un segundo bloqueo que solo aparece cuando hace falta».</td>
+        <td colspan="2"><b class="bl">9. Ventaja diferencial</b>Un modelo por persona ya construido y validado con datos reales; la cadena completa de captura, entrenamiento y publicación segura del modelo.</td>
+        <td colspan="2" rowspan="2"><b class="bl">2. Segmentos de clientes</b>Usuarios de Android con banca móvil y billeteras. Bancos y <i>fintech</i> (institucional).<br><br><b>Primeros usuarios:</b> estudiantes universitarios de Lima.</td>
+      </tr>
+      <tr>
+        <td colspan="2"><b class="bl">8. Métricas clave</b>Usos ajenos aceptados (FAR), PIN pedido al dueño (FRR), dueños que activan la protección, retención a 30 días, latencia y batería.</td>
+        <td colspan="2"><b class="bl">5. Canales</b>Instalación guiada con QR en universidades; convenios con bancos o <i>fintech</i>; en el futuro, una tienda de aplicaciones.</td>
+      </tr>
+      <tr>
+        <td colspan="5"><b class="bl">7. Estructura de costos</b>Servidor (Supabase), cómputo para entrenar los modelos, desarrollo y mantenimiento de la aplicación, cumplimiento de la Ley 29733 (Congreso de la República del Perú, 2011).</td>
+        <td colspan="5"><b class="bl">6. Flujos de ingresos</b>Licencia por usuario activo al mes para bancos y <i>fintech</i> (B2B). Versión gratuita con una versión <i>premium</i> para usuarios (B2C).</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> Los números indican el orden en que se llena el lienzo. Los bloques 5, 6 y 9 son hipótesis de negocio, no validadas con clientes.</p>
+  </figure>
+
+  <h2>3.6. Estimación básica de ingresos y costos</h2>
+  <p>Los costos de la fase actual son reales y medidos; los de la escala a 1000 usuarios se estiman con los tiempos medidos en la corrida oficial (Tabla 4). Los ingresos son un supuesto ilustrativo, porque la disposición a pagar no se validó (Tabla 5).</p>
+  <p class="num">Tabla 4</p>
+  <p class="tit">Costos de operación</p>
+  <table>
+    <thead><tr><th style="width:26%">Concepto</th><th style="width:28%">Estudio actual (real)</th><th>Con 1000 usuarios (estimado)</th></tr></thead>
+    <tbody>
+      <tr><td>Base de datos y almacenamiento (Supabase)</td><td>US$ 0: plan gratuito; se usaron 43 MB de 500</td><td>Plan Pro desde US$ 25 al mes, más el uso de cómputo y almacenamiento (Supabase, s. f.)</td></tr>
+      <tr><td>Histórico y cadena de eventos</td><td>PC del equipo (250 MB), sin costo adicional</td><td>Un servidor propio o en la nube</td></tr>
+      <tr><td>Entrenamiento de modelos</td><td>PC del equipo: 3,6 min por dueño</td><td>Unas 60 h de CPU por cada actualización de los 1000 modelos, repartidas en paralelo, un modelo por núcleo</td></tr>
+      <tr><td>Distribución del modelo</td><td>1,8 MB por celular</td><td>1,8 GB en total; cada celular baja solo el suyo</td></tr>
+      <tr><td>Inferencia</td><td>En el celular: costo 0 para el servidor</td><td>Igual: no crece con los usuarios</td></tr>
+      <tr><td>Integración continua y código</td><td>GitHub, sin costo</td><td>Sin cambio</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> Cifras del reporte del 06/12/2026. Con todas las aperturas de los demás participantes como impostores, entrenar costaría 5,0 h por dueño y crecería con el cuadrado de los usuarios; con una muestra fija de impostores crece en línea recta.</p>
+  <div class="bloque">
+  <p class="num">Tabla 5</p>
+  <p class="tit">Ingresos: escenario ilustrativo</p>
+  <table>
+    <thead><tr><th style="width:45%">Supuesto</th><th>Valor</th></tr></thead>
+    <tbody>
+      <tr><td>Modelo</td><td>Licencia B2B por usuario activo al mes</td></tr>
+      <tr><td>Precio supuesto</td><td>US$ 0,10 por usuario activo al mes</td></tr>
+      <tr><td>Ingreso con 1000 usuarios</td><td>US$ 100 al mes</td></tr>
+      <tr><td>Costo base del servidor</td><td>US$ 25 al mes, más el uso</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> Supuesto no validado: sirve para mostrar que el costo variable por usuario es bajo, porque la inferencia corre en el celular. El precio real debe salir del estudio de mercado.</p>
+  </div>
+</section>
+
+<!-- ============ 4. PRODUCTO ============ -->
+<section>
+  <h1>4. Definición del producto y requisitos</h1>
+  <h2>4.1. Descripción de la solución propuesta</h2>
+  <p>ContextApp tiene tres partes. En el <b>celular</b>, una aplicación captura en segundo plano el contexto (aperturas de aplicaciones, sesiones, ubicación y movimiento) y el <i>launcher</i> protege las aplicaciones críticas. En el <b>servidor</b>, Supabase guarda la identidad, los consentimientos y los modelos, y la PC del equipo procesa los eventos, vigila la calidad y entrena. El <b>modelo</b> de cada dueño se entrena por lotes y se publica de vuelta al celular, donde decide sin red.</p>
+  <p>Al tocar una aplicación crítica, el <i>launcher</i> calcula las 49 variables de ese momento, obtiene un puntaje y lo compara con dos umbrales propios del dueño: por debajo del primero, abre; entre los dos, pide un PIN propio; por encima del segundo, oculta todas las aplicaciones críticas hasta que se ingrese el PIN. Si el modelo falla, pide el PIN.</p>
+
+  <h2>4.2. Alcance y funcionalidades del MVP</h2>
+  <p>La Tabla 6 separa lo que incluye el producto mínimo viable de lo que quedó fuera, con el motivo de cada exclusión.</p>
+  <div class="bloque">
+  <p class="num">Tabla 6</p>
+  <p class="tit">Alcance del MVP</p>
+  <table>
+    <thead><tr><th style="width:50%">Incluido</th><th>Fuera del alcance (y por qué)</th></tr></thead>
+    <tbody>
+      <tr><td>Captura en segundo plano con consentimiento por tipo de dato, pausa, revocación, retiro y copia de los datos</td><td>iOS: no permite leer el uso de otras aplicaciones</td></tr>
+      <tr><td>Envío sin pérdidas aunque no haya internet; corte automático a los 30 días</td><td>Publicar en Google Play: la recolección se distribuyó por QR</td></tr>
+      <tr><td>Siete algoritmos por persona y elección del mejor</td><td>Bloquear otras aplicaciones a nivel de sistema: Android no lo permite a una aplicación común</td></tr>
+      <tr><td>Inferencia en el celular y <i>launcher</i> con tres niveles</td><td>Usar la identidad de la aplicación como variable: el modelo aprendería a reconocer otro celular, no a otra persona</td></tr>
+      <tr><td>Sombra inicial, «Fui yo», pausa, «Voy a prestar el celular» y propuesta de umbrales nuevos</td><td>XGBoost: queda como trabajo futuro</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>4.3. Stakeholders y roles de usuario</h2>
+  <p>La Figura 2 ubica a cada interesado según su poder sobre el proyecto y su interés en él, y la Tabla 7 resume cómo se gestionó cada uno. La Tabla 8 describe los roles de usuario del sistema.</p>
+  <figure class="bloque">
+    <p class="num">Figura 2</p>
+    <p class="tit">Los participantes, el profesor y el equipo se gestionan de cerca; las reglas de Google, de la autoridad de datos y de Supabase condicionaron el diseño</p>
+    <img src="informe_startup/stakeholders.png" style="width:78%" alt="Matriz de poder e interés con los stakeholders de ContextApp">
+    <p class="nota"><i>Nota.</i> Matriz de poder e interés: cada interesado se ubica según cuánto puede afectar al proyecto (poder) y cuánto le afecta (interés). El cuadrante indica cómo se le gestionó.</p>
+  </figure>
+  <p class="num">Tabla 7</p>
+  <p class="tit">Stakeholders principales y cómo se gestionaron</p>
+  <table>
+    <thead><tr><th style="width:30%">Stakeholder</th><th style="width:18%">Cuadrante</th><th>Cómo se gestionó</th></tr></thead>
+    <tbody>
+      <tr><td>Profesor del curso</td><td>Gestionar de cerca</td><td>Puntos de control (27/10 y 01/12); sus pedidos entraron al <i>backlog</i></td></tr>
+      <tr><td>Participantes del estudio</td><td>Gestionar de cerca</td><td>Consentimiento por tipo de dato, copia de sus datos, pausa y retiro, avisos antes de cada versión</td></tr>
+      <tr><td>Equipo</td><td>Gestionar de cerca</td><td>Un responsable por módulo y revisión en cada <i>pull request</i></td></tr>
+      <tr><td>Autoridad Nacional de Protección de Datos Personales</td><td>Mantener satisfecho</td><td>Consentimiento con el contenido mínimo de la Ley 29733; minimización de datos; sin IMEI</td></tr>
+      <tr><td>Google (Android)</td><td>Mantener satisfecho</td><td>Permisos congelados en la integración continua; protección mediante un <i>launcher</i>, la vía legítima</td></tr>
+      <tr><td>Supabase</td><td>Mantener satisfecho</td><td>Histórico en la PC para caber en el plan gratuito</td></tr>
+      <tr><td>Dueños de celular, voluntarios y compañeros</td><td>Mantener informado</td><td>Guía de instalación, QR y consentimiento aparte para los simulacros</td></tr>
+      <tr><td>Fabricantes, bancos y GitHub</td><td>Monitorear</td><td>Pasos por marca; el <i>launcher</i> nunca modifica las aplicaciones del banco</td></tr>
+    </tbody>
+  </table>
+  <div class="bloque">
+  <p class="num">Tabla 8</p>
+  <p class="tit">Roles de usuario</p>
+  <table>
+    <thead><tr><th style="width:18%">Rol</th><th style="width:36%">Quién es</th><th>Qué necesita</th></tr></thead>
+    <tbody>
+      <tr><td>Participante</td><td>Una persona del estudio con la aplicación de recolección</td><td>Instalar fácil, confiar en la protección de sus datos y no gastar batería</td></tr>
+      <tr><td>Dueño del celular</td><td>Quien usa el <i>launcher</i></td><td>Proteger sus aplicaciones críticas sin que el sistema le estorbe</td></tr>
+      <tr><td>Equipo investigador</td><td>Los tres integrantes</td><td>Datos de calidad, saber quién dejó de enviar, entrenar y evaluar</td></tr>
+      <tr><td>Profesor</td><td>Evaluador del curso</td><td>Ver el modelo funcionando, la evidencia y el rigor</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>4.4. Requisitos funcionales y no funcionales</h2>
+  <p>Los requisitos funcionales se escribieron como historias de usuario (sección 4.5), agrupadas en cuatro épicas. La Tabla 9 los resume por épica; la lista completa está en el <i>backlog</i> (sección 4.6). La Tabla 10 presenta los requisitos no funcionales con su resultado medido.</p>
+  <div class="bloque">
+  <p class="num">Tabla 9</p>
+  <p class="tit">Requisitos funcionales por épica</p>
+  <table>
+    <thead><tr><th style="width:20%">Épica</th><th>Requisitos funcionales</th></tr></thead>
+    <tbody>
+      <tr><td>E1. Recolectar</td><td>Instalar y ver el estado; consentir por tipo de dato; capturar en segundo plano; no enviar nombres de aplicaciones fuera del catálogo; guardar sin internet; pasos por marca; pausar, revocar o retirarse; actualizar sin perder datos; marcar aplicaciones críticas; modo simulacro; copia de los datos; corte a los 30 días</td></tr>
+      <tr><td>E2. Procesar y vigilar</td><td>Llevar los eventos a la PC sin pérdidas; guardar el histórico y respaldarlo; medir la cobertura de cada participante y alertar si deja de enviar</td></tr>
+      <tr><td>E3. Modelo</td><td>Piloto con tres algoritmos; siete algoritmos por persona con FAR, FRR, EER y AUC; comparar T, LT y LTM (H1); comparar con una regla de solo ubicación</td></tr>
+      <tr><td>E4. Protección</td><td>Pedir PIN u ocultar las críticas; correr el modelo en el celular; calcular las mismas variables que en el entrenamiento; «Fui yo»; registrar y adaptar; sombra; pausa y préstamo; no delatar las críticas; aspecto propio; umbrales calibrados</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> FAR = tasa de usos ajenos aceptados; FRR = tasa de usos del dueño rechazados (PIN u ocultamiento); EER = tasa de error igual; AUC = área bajo la curva ROC.</p>
+  </div>
+  <p class="num">Tabla 10</p>
+  <p class="tit">Requisitos no funcionales y su resultado medido</p>
+  <table>
+    <thead><tr><th style="width:17%">Atributo</th><th style="width:38%">Requisito</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td>Privacidad</td><td>Cumplir la Ley 29733; identificador sin IMEI; cada participante ve solo sus datos</td><td>UUID y código P01…; seguridad por fila en todas las tablas, probada en SQL; retiro con borrado</td></tr>
+      <tr><td>Rendimiento</td><td>Decidir en el celular, sin red, en menos de 100 ms</td><td>13 ms de mediana, 36 ms de P95 y 89 ms de máximo en 386 evaluaciones</td></tr>
+      <tr><td>Consumo</td><td>No afectar la batería de forma perceptible</td><td>Cerca del 0,6 % de la batería al día</td></tr>
+      <tr><td>Capacidad</td><td>Atender a 80 participantes con el plan gratuito de Supabase</td><td>43 MB de 500 usados; el histórico (250 MB) vive en la PC</td></tr>
+      <tr><td>Fiabilidad</td><td>No perder datos ante fallas de la PC o de la red</td><td>12 incidentes del 25/10 al 14/11, sin pérdida de datos</td></tr>
+      <tr><td>Usabilidad</td><td>No molestar al dueño mientras el modelo se ajusta</td><td>Modo sombra; FRR de diseño de 8 %; en la prueba de campo, 16,2 %</td></tr>
+      <tr><td>Mantenibilidad</td><td>Un contrato único de eventos y pruebas por capa</td><td>13 esquemas CloudEvents validados en la integración continua</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> Cifras al 06/12/2026, salvo la batería (8 h medidas el 04/12) y los incidentes (registro de operación de la PC).</p>
+
+  <h2>4.5. Historias de usuario y criterios de aceptación</h2>
+  <p>Cada historia se escribió con el formato «Como <i>rol</i>, quiero <i>acción</i>, para <i>beneficio</i>», y sus criterios de aceptación, con la sintaxis Gherkin (Dado / Cuando / Entonces). Las historias técnicas se redactaron en lenguaje técnico. Se presentan completas las tres de mayor riesgo, que son las que se ven en la demostración.</p>
+
+  <h3>HU-15. PIN y ocultamiento (8 puntos, valor 21, Must, riesgo alto)</h3>
+  <p>Como <b>dueño del celular</b>, quiero que se pida un PIN o se oculten mis aplicaciones críticas si el uso no se parece al mío, para que nadie entre a mi banco con mi celular desbloqueado.</p>
+  <ul>
+    <li><b>Escenario 1 (nivel medio).</b> <b>Dado que</b> la protección está activa y el puntaje está entre el umbral medio y el alto, <b>cuando</b> se toca una aplicación crítica, <b>entonces</b> el <i>launcher</i> pide el PIN antes de abrirla y no la abre si el PIN es incorrecto.</li>
+    <li><b>Escenario 2 (nivel alto).</b> <b>Dado que</b> una aplicación crítica sale con un puntaje sobre el umbral alto, <b>cuando</b> se vuelve al inicio, <b>entonces</b> se ocultan todas las aplicaciones críticas, también del buscador, hasta ingresar el PIN.</li>
+    <li><b>Escenario 3 (sin número).</b> <b>Dado que</b> el modelo devuelve un valor no finito, <b>cuando</b> se toca una aplicación crítica, <b>entonces</b> se trata como nivel alto y nunca se deja pasar.</li>
+    <li><b>Escenario 4 (modelo dañado).</b> <b>Dado que</b> el modelo no carga, <b>cuando</b> se toca una aplicación crítica, <b>entonces</b> se pide el PIN con el aviso «No se pudo comprobar si este uso es del dueño».</li>
+    <li><b>Requisito no funcional.</b> Decidir en menos de 100 ms (medido: 13 ms de mediana).</li>
+  </ul>
+
+  <h3>HU-19. «Fui yo» (3 puntos, valor 8, Should, riesgo bajo)</h3>
+  <p>Como <b>dueño del celular</b>, quiero responder «Fui yo» después del PIN, para que el sistema aprenda que se equivocó conmigo.</p>
+  <ul>
+    <li><b>Escenario 1.</b> <b>Dado que</b> el <i>launcher</i> pidió el PIN y se ingresó el correcto, <b>cuando</b> el dueño toca «Fui yo», <b>entonces</b> se registra un evento <code>riesgo.confirmado</code> con <code>fuiYo: true</code> y la aplicación se abre.</li>
+    <li><b>Escenario 2.</b> Si toca «No fui yo», se registra con <code>fuiYo: false</code> y la aplicación se abre igual, porque el PIN fue correcto.</li>
+    <li><b>Escenario 3.</b> Si cierra la pregunta sin responder, no se envía nada y la aplicación se abre.</li>
+    <li><b>Escenario 4.</b> Si no hubo evaluación del modelo, no se pregunta «¿Fuiste tú?».</li>
+  </ul>
+
+  <h3>HU-21. Sombra hasta que un día cumpla (5 puntos, valor 8, Should, riesgo medio)</h3>
+  <p>Como <b>dueño del celular</b>, quiero que el <i>launcher</i> solo observe hasta que un día reúna 5 evaluaciones o más con 10 % de PIN o menos, para que no me moleste un modelo que aún no se ajustó a mí.</p>
+  <ul>
+    <li><b>Escenario 1.</b> <b>Dado que</b> ningún día cumplió la regla, <b>cuando</b> se toca una aplicación crítica, <b>entonces</b> se evalúa, se registra con <code>modo: sombra</code> y la aplicación se abre siempre.</li>
+    <li><b>Escenario 2.</b> <b>Dado que</b> un día cumplió la regla, <b>cuando</b> empieza el día siguiente, <b>entonces</b> la protección queda activa.</li>
+    <li><b>Escenario 3.</b> Las evaluaciones con nivel forzado, dentro de un simulacro o marcadas «No fui yo» no cuentan.</li>
+  </ul>
+  <p><b>Definición de Hecho.</b> Una historia está hecha cuando su código entró a <code>main</code> por <i>pull request</i> con la integración continua en verde; tiene pruebas automáticas, y cada prueba nueva se comprobó rompiendo el código; un revisor independiente dio un veredicto limpio (en rutas críticas, 0 fallos y al menos 90 % de mutaciones detectadas); la documentación se actualizó en el mismo cambio, y lo que depende del celular se probó en un celular real.</p>
+
+  <h2>4.6. Product Backlog estimado y priorizado</h2>
+  <p>Se estimó con <i>Planning Poker</i> y la escala de Fibonacci (1, 2, 3, 5, 8, 13), con HU-10, de 3 puntos, como referencia. Ninguna historia quedó en 13 puntos, porque las que llegaban a ese tamaño se dividieron. El valor de negocio también usa la escala de Fibonacci. Se priorizó con MoSCoW (13 historias Must, 11 Should y 3 Could) y, dentro de cada categoría, por dependencias y por el tiempo que no se puede comprimir: la recolección duraba 30 días, así que fue primero. Los puntos, el valor y el riesgo se estimaron de forma retrospectiva, al ordenar el trabajo ya hecho (Tabla 11).</p>
+  <p class="num">Tabla 11</p>
+  <p class="tit">Product backlog: 27 historias de usuario, 4 historias técnicas y 1 spike</p>
+  <table>
+    <thead><tr><th style="width:9%">ID</th><th>Historia</th><th class="c" style="width:7%">Épica</th><th class="c" style="width:6%">Pts</th><th class="c" style="width:7%">Valor</th><th style="width:11%">MoSCoW</th><th style="width:9%">Riesgo</th><th class="c" style="width:7%">Sprint</th></tr></thead>
+    <tbody>
+      <tr><td>HU-01</td><td>Instalar y ver el Estado</td><td class="c">E1</td><td class="c">3</td><td class="c">8</td><td>Must</td><td>Bajo</td><td class="c">S0</td></tr>
+      <tr><td>HU-02</td><td>Consentimiento por tipo de dato</td><td class="c">E1</td><td class="c">5</td><td class="c">13</td><td>Must</td><td>Medio</td><td class="c">S0</td></tr>
+      <tr><td>HU-03</td><td>Captura en segundo plano</td><td class="c">E1</td><td class="c">8</td><td class="c">21</td><td>Must</td><td>Alto</td><td class="c">S0</td></tr>
+      <tr><td>HU-04</td><td>No enviar nombres fuera del catálogo</td><td class="c">E1</td><td class="c">2</td><td class="c">8</td><td>Must</td><td>Bajo</td><td class="c">S0</td></tr>
+      <tr><td>HU-05</td><td>Esperar sin internet</td><td class="c">E1</td><td class="c">3</td><td class="c">8</td><td>Must</td><td>Medio</td><td class="c">S1</td></tr>
+      <tr><td>HU-06</td><td>Cobertura y alerta de silencio</td><td class="c">E2</td><td class="c">5</td><td class="c">8</td><td>Must</td><td>Medio</td><td class="c">S1</td></tr>
+      <tr><td>HU-07</td><td>Batería y pasos por marca</td><td class="c">E1</td><td class="c">3</td><td class="c">5</td><td>Should</td><td>Medio</td><td class="c">S1</td></tr>
+      <tr><td>HU-08</td><td>Pausar, revocar o retirarse</td><td class="c">E1</td><td class="c">5</td><td class="c">8</td><td>Must</td><td>Medio</td><td class="c">S2</td></tr>
+      <tr><td>HU-09</td><td>Actualizaciones encima</td><td class="c">E1</td><td class="c">5</td><td class="c">5</td><td>Should</td><td>Medio</td><td class="c">S2</td></tr>
+      <tr><td>HU-10</td><td>Marcar mis aplicaciones críticas</td><td class="c">E1</td><td class="c">3</td><td class="c">5</td><td>Should</td><td>Bajo</td><td class="c">S3</td></tr>
+      <tr><td>HU-11</td><td>Modo simulacro</td><td class="c">E1</td><td class="c">5</td><td class="c">8</td><td>Should</td><td>Medio</td><td class="c">S3</td></tr>
+      <tr><td>HU-12</td><td>Ver la copia de mis datos</td><td class="c">E1</td><td class="c">3</td><td class="c">5</td><td>Should</td><td>Bajo</td><td class="c">S4</td></tr>
+      <tr><td>HU-13</td><td>Corte a los 30 días</td><td class="c">E1</td><td class="c">3</td><td class="c">5</td><td>Should</td><td>Medio</td><td class="c">S4</td></tr>
+      <tr><td>HU-14</td><td>Primeros modelos en un piloto</td><td class="c">E3</td><td class="c">5</td><td class="c">8</td><td>Must</td><td>Medio</td><td class="c">S4</td></tr>
+      <tr><td>HU-15</td><td>PIN y ocultamiento</td><td class="c">E4</td><td class="c">8</td><td class="c">21</td><td>Must</td><td>Alto</td><td class="c">S4</td></tr>
+      <tr><td>HU-16</td><td>Los siete algoritmos y sus métricas</td><td class="c">E3</td><td class="c">8</td><td class="c">13</td><td>Must</td><td>Alto</td><td class="c">S5</td></tr>
+      <tr><td>HU-17</td><td>Modelo dentro del celular</td><td class="c">E4</td><td class="c">5</td><td class="c">13</td><td>Must</td><td>Alto</td><td class="c">S5</td></tr>
+      <tr><td>HU-18</td><td>Las mismas variables al tocar</td><td class="c">E4</td><td class="c">8</td><td class="c">13</td><td>Must</td><td>Alto</td><td class="c">S6</td></tr>
+      <tr><td>HU-19</td><td>«Fui yo»</td><td class="c">E4</td><td class="c">3</td><td class="c">8</td><td>Should</td><td>Bajo</td><td class="c">S6</td></tr>
+      <tr><td>HU-20</td><td>Registrar y adaptar</td><td class="c">E4</td><td class="c">8</td><td class="c">13</td><td>Should</td><td>Medio</td><td class="c">S6</td></tr>
+      <tr><td>HU-21</td><td>Sombra hasta que un día cumpla</td><td class="c">E4</td><td class="c">5</td><td class="c">8</td><td>Should</td><td>Medio</td><td class="c">S7</td></tr>
+      <tr><td>HU-22</td><td>Pausa y «Voy a prestar el celular»</td><td class="c">E4</td><td class="c">5</td><td class="c">3</td><td>Could</td><td>Medio</td><td class="c">S7</td></tr>
+      <tr><td>HU-23</td><td>No delatar las críticas</td><td class="c">E4</td><td class="c">3</td><td class="c">5</td><td>Could</td><td>Bajo</td><td class="c">S7</td></tr>
+      <tr><td>HU-24</td><td>Fondo, favoritos, reloj y cajón</td><td class="c">E4</td><td class="c">5</td><td class="c">3</td><td>Could</td><td>Bajo</td><td class="c">S7</td></tr>
+      <tr><td>HU-25</td><td>H1: comparar T, LT y LTM</td><td class="c">E3</td><td class="c">5</td><td class="c">21</td><td>Must</td><td>Alto</td><td class="c">S8</td></tr>
+      <tr><td>HU-26</td><td>Comparar con una regla de solo ubicación</td><td class="c">E3</td><td class="c">3</td><td class="c">8</td><td>Should</td><td>Bajo</td><td class="c">S8</td></tr>
+      <tr><td>HU-27</td><td>Umbrales calibrados</td><td class="c">E4</td><td class="c">5</td><td class="c">8</td><td>Should</td><td>Medio</td><td class="c">S8</td></tr>
+      <tr><td>SP-01</td><td><i>Spike</i>: ONNX en Android</td><td class="c">—</td><td class="c">3</td><td class="c">—</td><td>Should</td><td>—</td><td class="c">S3</td></tr>
+      <tr><td>TH-01</td><td>Relay y RabbitMQ</td><td class="c">—</td><td class="c">8</td><td class="c">—</td><td>Must</td><td>—</td><td class="c">S1</td></tr>
+      <tr><td>TH-02</td><td>Histórico en la PC</td><td class="c">—</td><td class="c">8</td><td class="c">—</td><td>Must</td><td>—</td><td class="c">S3</td></tr>
+      <tr><td>TH-03</td><td>Integración continua, firma fija y permisos congelados</td><td class="c">—</td><td class="c">2</td><td class="c">—</td><td>Must</td><td>—</td><td class="c">S0</td></tr>
+      <tr><td>TH-04</td><td>Agente probador</td><td class="c">—</td><td class="c">3</td><td class="c">—</td><td>Should</td><td>—</td><td class="c">S5</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> Total: 153 puntos (129 de las historias de usuario y 24 de los elementos técnicos). HU = historia de usuario; TH = historia técnica; SP = <i>spike</i>. Las historias técnicas y el <i>spike</i> no tienen valor de negocio propio ni riesgo estimado. La redacción completa de cada historia está en el repositorio (<code>docs/entrega/HISTORIAS_DE_USUARIO.md</code>).</p>
+</section>
+
+<!-- ============ 5. ARQUITECTURA ============ -->
+<section>
+  <h1>5. Diseño y arquitectura de la solución</h1>
+  <h2>5.1. Arquitectura seleccionada y justificación</h2>
+  <p>Se eligió una arquitectura <b>orientada a eventos</b> para la captura y la ingesta, <b>por lotes</b> para el entrenamiento y con <b>inferencia en el dispositivo</b> para la decisión. Las decisiones de fondo quedaron escritas en cinco registros de decisión de arquitectura (ADR 0001 a 0005); las demás, en las versiones del plan. La Tabla 12 resume cada decisión y su justificación, y la Figura 3 muestra la arquitectura completa.</p>
+  <p class="num">Tabla 12</p>
+  <p class="tit">Decisiones de arquitectura y su justificación</p>
+  <table>
+    <thead><tr><th style="width:30%">Decisión</th><th style="width:13%">Registro</th><th>Justificación</th></tr></thead>
+    <tbody>
+      <tr><td>Supabase como fuente de verdad y RabbitMQ en la PC</td><td>ADR 0001</td><td>El celular nunca es autoridad sobre la privacidad, la identidad o el modelo; RabbitMQ da reintentos, colas por consumidor y cola de mensajes muertos</td></tr>
+      <tr><td>Eventos con CloudEvents 1.0 y un contrato único</td><td>ADR 0002</td><td>Desacopla al celular de los consumidores; ningún productor ni consumidor se programa sin su esquema (Cloud Native Computing Foundation, 2019)</td></tr>
+      <tr><td>La ubicación como hipótesis a probar (H1)</td><td>ADR 0003</td><td>La literatura advierte que la ubicación sola es un discriminador débil; por eso se comparan modelos con y sin ella</td></tr>
+      <tr><td>Coordenadas en el servidor, redondeadas a 4 decimales</td><td>ADR 0004</td><td>Los lugares habituales se calculan en la PC; el redondeo (unos 11 m) reduce la precisión que se guarda</td></tr>
+      <tr><td>Identificador UUID y código P01…, sin IMEI</td><td>ADR 0005</td><td>Android 10 o superior no deja leer el IMEI, y tampoco es anónimo</td></tr>
+      <tr><td>Histórico en la PC y <i>outbox</i> de 3 días en Supabase</td><td>Plan 2.2</td><td>Con todo en Supabase, el plan gratuito se llenaba en unos 9 días con 80 participantes</td></tr>
+      <tr><td>Entrenamiento por lotes</td><td>Plan</td><td>Cada modelo se entrena sobre un corte congelado, reproducible y evaluable</td></tr>
+      <tr><td>Inferencia en el celular con ONNX</td><td>Plan</td><td>Decide sin red y en milisegundos, y al servidor no le cuesta nada cada apertura</td></tr>
+    </tbody>
+  </table>
+  <figure class="bloque">
+    <p class="num">Figura 3</p>
+    <p class="tit">Los datos van del celular a la PC por eventos, y el modelo vuelve al celular, donde se decide sin red</p>
+    <img src="informe_startup/arquitectura.png" alt="Diagrama de arquitectura con el celular, Supabase y la PC del equipo">
+    <p class="nota"><i>Nota.</i> Fila superior: el uso capturado va a Supabase por RPC, el relay lo lleva a RabbitMQ y la ingesta lo guarda en PostgreSQL. Fila inferior: el histórico se convierte en un conjunto de datos, se entrena con scikit-learn (Pedregosa et al., 2011), se exporta a ONNX y se publica en Supabase Storage, de donde el celular lo descarga.</p>
+  </figure>
+
+  <h2>5.2. Componentes principales y sus interacciones</h2>
+  <p>La Tabla 13 describe cada componente en el orden del <i>pipeline</i>, y la Figura 4, el detalle de la parte orientada a eventos.</p>
+  <p class="num">Tabla 13</p>
+  <p class="tit">Componentes del sistema, en el orden del pipeline</p>
+  <table>
+    <thead><tr><th style="width:17%">Componente</th><th style="width:16%">Etapa</th><th>Funciones</th><th style="width:18%">Tecnología</th></tr></thead>
+    <tbody>
+      <tr><td>Captura nativa</td><td>Contexto</td><td>Registra aperturas, sesiones, ubicación y movimiento en segundo plano; guarda en una cola local si no hay red</td><td>Kotlin, WorkManager</td></tr>
+      <tr><td>Aplicación de recolección</td><td>Contexto</td><td>Ingreso, consentimiento, permisos, Estado, pausa, retiro, copia de datos, simulacro y envío por RPC</td><td>Flutter, Dart</td></tr>
+      <tr><td>Supabase</td><td>Fuente de verdad</td><td>Autenticación, consentimientos, ubicaciones, modelos y <i>outbox</i>; corte a los 30 días, simulacros y retiro; seguridad por fila</td><td>PostgreSQL, 26 migraciones</td></tr>
+      <tr><td>Relay</td><td>Transporte</td><td>Lleva el <i>outbox</i> a RabbitMQ y devuelve a Supabase lo que la aplicación necesita, como <code>modelo.publicado</code></td><td>Python, RabbitMQ</td></tr>
+      <tr><td>Ingesta</td><td>Procesamiento</td><td>Valida cada evento contra su esquema, guarda el histórico y barre del <i>outbox</i> lo que ya tiene copia</td><td>Python, PostgreSQL</td></tr>
+      <tr><td>Calidad y paradas</td><td>Procesamiento</td><td>Cobertura por participante en ventanas de 15 min, validez, alertas y lugares habituales</td><td>Python</td></tr>
+      <tr><td>Aprendizaje (<code>ml/</code>)</td><td>Procesamiento y decisión</td><td>Limpieza, 49 variables, siete algoritmos, evaluación, umbrales y exportación a ONNX con paridad</td><td>Python, scikit-learn, ONNX</td></tr>
+      <tr><td>Registro de modelos</td><td>Decisión</td><td>Publica el modelo y el perfil de cada dueño y comprueba su huella SHA-256</td><td>Python, Supabase Storage</td></tr>
+      <tr><td><i>Launcher</i> e inferencia</td><td>Decisión</td><td>Pantalla de inicio; al tocar una aplicación crítica, calcula las variables, corre el modelo y abre, pide PIN u oculta</td><td>Kotlin, ONNX Runtime</td></tr>
+      <tr><td>Adaptación</td><td>Adaptación</td><td>Guarda cada evaluación y cada «Fui yo»; juicio diario de cambio de hábitos y propuesta de umbrales</td><td>Python</td></tr>
+      <tr><td>Infraestructura</td><td>Operación</td><td>RabbitMQ, PostgreSQL, Prometheus y Grafana; rutina de prender y apagar; respaldo diario</td><td>Docker Compose</td></tr>
+    </tbody>
+  </table>
+  <p>La Figura 4 muestra qué evento produce cada fuente, cómo el <i>exchange</i> <code>contextapp.eventos</code> lo copia a cada cola según su <i>routing key</i>, qué hace cada consumidor y qué pasa cuando un evento no se puede procesar. Ningún productor conoce a sus consumidores: solo comparten el contrato y el <i>exchange</i>. Por eso, agregar un servicio nuevo consiste en declarar una cola con sus <i>bindings</i>, sin tocar el celular.</p>
+</section>
+
+<section class="horizontal">
+  <figure>
+    <p class="num">Figura 4</p>
+    <p class="tit">Cada evento entra una sola vez al broker y RabbitMQ lo reparte a todas las colas interesadas</p>
+    <img src="informe_startup/arquitectura_eventos.png" alt="Topología de RabbitMQ: productores, outbox, exchange, colas, consumidores y colas de mensajes muertos">
+    <p class="nota"><i>Nota.</i> Topología real de <code>infra/rabbitmq/definitions.json</code>: 2 <i>exchanges</i> y 6 colas <i>quorum</i>, cada una con su cola de mensajes muertos, unidas por 33 <i>bindings</i> (27 del <i>exchange</i> de eventos y 6 del de mensajes muertos). C y R (<code>consentimiento.cambiado</code> y <code>participante.retirado</code>) llegan a los cinco consumidores: con R, cada uno borra lo suyo (coreografía). Calidad y Registro también publican eventos, que vuelven al celular o al equipo por <code>relay.salida.q</code>.</p>
+  </figure>
+</section>
+
+<section>
+  <h2>5.3. Modelo de datos</h2>
+  <p>Los datos se reparten entre dos bases (Figura 5). En <b>Supabase</b> quedan la identidad, los consentimientos, las ubicaciones, los simulacros, los modelos publicados y un <i>outbox</i> de tres días. En el <b>PostgreSQL de la PC</b> vive el histórico: usos, sesiones, movimiento y una copia cruda de cada evento, con respaldo diario. La ingesta borra del <i>outbox</i> solo lo que ya tiene copia en la PC.</p>
+  <figure class="bloque">
+    <p class="num">Figura 5</p>
+    <p class="tit">Supabase guarda la identidad y lo que el servidor debe controlar; la PC guarda el histórico</p>
+    <img src="informe_startup/modelo_datos.png" alt="Diagrama relacional de las tablas de Supabase y del esquema ingesta de la PC">
+    <p class="nota"><i>Nota.</i> Diagrama relacional de las tablas de datos de Supabase y del esquema <code>ingesta</code> de la PC.</p>
+  </figure>
+
+  <h2>5.4. APIs e integración con servicios externos</h2>
+  <p>La Tabla 14 lista las interfaces que conectan las partes del sistema entre sí y con servicios externos.</p>
+  <p class="num">Tabla 14</p>
+  <p class="tit">APIs e integraciones</p>
+  <table>
+    <thead><tr><th style="width:27%">Interfaz</th><th>Uso</th></tr></thead>
+    <tbody>
+      <tr><td>Supabase Auth</td><td>Inicio de sesión del participante con su cuenta</td></tr>
+      <tr><td>Funciones RPC de Supabase</td><td>El celular envía sus eventos al <i>outbox</i>, registra consentimientos, pausas, retiro y simulacros, y pide la copia de sus datos (<code>fn_exportar_datos</code>)</td></tr>
+      <tr><td>Supabase Storage</td><td><i>Bucket</i> privado con el modelo ONNX y el perfil de lugares de cada dueño; el celular comprueba la huella SHA-256 al descargarlos</td></tr>
+      <tr><td><code>LISTEN/NOTIFY</code> de PostgreSQL</td><td>Avisa al relay de cada evento nuevo del <i>outbox</i></td></tr>
+      <tr><td>RabbitMQ (<i>exchange topic</i>)</td><td>Una cola por consumidor, reintentos y cola de mensajes muertos; los consumidores son idempotentes</td></tr>
+      <tr><td>Contratos CloudEvents</td><td>13 tipos de evento con su esquema JSON y el manifiesto del modelo, validados en la integración continua</td></tr>
+      <tr><td>APIs de Android</td><td>Estadísticas de uso de aplicaciones, ubicación, reconocimiento de actividad y pantalla de inicio (rol de <i>launcher</i>)</td></tr>
+      <tr><td>GitHub Actions</td><td>Integración continua y publicación de la APK firmada</td></tr>
+    </tbody>
+  </table>
+
+  <h2>5.5. Tecnologías utilizadas</h2>
+  <div class="bloque">
+  <p class="num">Tabla 15</p>
+  <p class="tit">Tecnologías por capa</p>
+  <table>
+    <thead><tr><th style="width:27%">Capa</th><th>Tecnologías</th></tr></thead>
+    <tbody>
+      <tr><td>Celular</td><td>Flutter y Dart (interfaz), Kotlin (captura nativa y <i>launcher</i>), WorkManager, ONNX Runtime</td></tr>
+      <tr><td>Servidor</td><td>Supabase (PostgreSQL, Auth, Storage, RPC) con seguridad por fila</td></tr>
+      <tr><td>PC del equipo</td><td>Docker Compose, RabbitMQ, PostgreSQL, Prometheus, Grafana, Python (uv)</td></tr>
+      <tr><td>Aprendizaje automático</td><td>Python, scikit-learn (Pedregosa et al., 2011), ONNX</td></tr>
+      <tr><td>Contratos</td><td>JSON Schema, CloudEvents 1.0</td></tr>
+      <tr><td>Calidad y entrega</td><td>Git y GitHub, GitHub Actions, pytest, pruebas SQL, pruebas JVM, revisor por mutación</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>5.6. Prototipos de las principales interfaces</h2>
+  <p>Las Figuras 6 y 7 muestran seis pantallas de la aplicación real: el <i>launcher</i> como pantalla de inicio, el ingreso, el consentimiento informado, los ajustes de privacidad y los dos estados posibles de la pantalla principal. Al tocar una aplicación crítica, el <i>launcher</i> pide el PIN propio u oculta las críticas; esas pantallas se muestran en la demostración en vivo.</p>
+  <figure class="bloque">
+    <p class="num">Figura 6</p>
+    <p class="tit">Pantallas de inicio, de ingreso y de consentimiento informado</p>
+    <div class="capturas">
+      <div><img src="informe_startup/pantalla_launcher.png" alt="Launcher como pantalla de inicio">(a) <i>Launcher</i> como pantalla de inicio</div>
+      <div><img src="informe_startup/pantalla_ingreso.png" alt="Pantalla de ingreso">(b) Ingreso del participante</div>
+      <div><img src="informe_startup/pantalla_consentimiento.png" alt="Pantalla de consentimiento informado">(c) Consentimiento informado</div>
+    </div>
+    <p class="nota"><i>Nota.</i> Capturas de la aplicación real (APK de desarrollo).</p>
+  </figure>
+  <figure class="bloque">
+    <p class="num">Figura 7</p>
+    <p class="tit">Pantallas de privacidad y de estado de la captura</p>
+    <div class="capturas">
+      <div><img src="informe_startup/pantalla_privacidad.png" alt="Pantalla de privacidad">(a) Privacidad: qué datos acepta</div>
+      <div><img src="informe_startup/pantalla_estado_verde.png" alt="Estado con todo en verde">(b) Estado: todo en verde</div>
+      <div><img src="informe_startup/pantalla_estado_revisar.png" alt="Estado con cosas por revisar">(c) Estado: cosas por revisar</div>
+    </div>
+    <p class="nota"><i>Nota.</i> Capturas de la aplicación real (APK de desarrollo); los recuadros blancos ocultan datos personales.</p>
+  </figure>
+</section>
+
+<!-- ============ 6. SCRUM ============ -->
+<section>
+  <h1>6. Aplicación de metodología ágil</h1>
+  <h2>6.1. Roles y organización del equipo</h2>
+  <p>Se aplicó Scrum (Schwaber y Sutherland, 2020), adaptado a un equipo de tres personas a tiempo parcial. No se designaron formalmente un <i>Product Owner</i> ni un <i>Scrum Master</i>: el profesor actuó como el principal interesado, que fijaba requisitos y fechas, y el equipo decidió las prioridades en conjunto. Cada integrante fue responsable de una capa y revisó los cambios de los demás (Tabla 16).</p>
+  <div class="bloque">
+  <p class="num">Tabla 16</p>
+  <p class="tit">Roles y responsabilidades del equipo</p>
+  <table>
+    <thead><tr><th style="width:25%">Integrante</th><th style="width:22%">Rol</th><th>Qué construyó</th></tr></thead>
+    <tbody>
+      <tr><td>Arboleda Terrores, Elvis Arnaldo</td><td>Servidor, infraestructura y operación</td><td>Supabase y su seguridad por fila, servicios del <i>backend</i>, Docker, Grafana, respaldos, reporte y publicación de modelos</td></tr>
+      <tr><td>Cadillo Saavedra, Steven Joan</td><td>Aplicación móvil</td><td>Aplicación Flutter, captura nativa en Kotlin, <i>launcher</i> con inferencia ONNX, política de protección, mediciones de latencia y batería, historias de usuario y guion de la demostración</td></tr>
+      <tr><td>Medina Luján, Juan Carlos</td><td>Aprendizaje automático</td><td>Limpieza, variables, siete algoritmos, protocolo de evaluación, comparación con la regla, exportación a ONNX y bibliografía</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>6.2. Planificación de sprints</h2>
+  <p>Se trabajó en nueve <i>sprints</i> de una semana, con una capacidad de 21 puntos por <i>sprint</i> (unos 7 por persona). La velocidad media fue de 17 puntos por <i>sprint</i>, por debajo del límite (Figura 8). El cronograma se reajustó tres veces por causas externas, sin abandonar ningún entregable: la instalación del 13 de octubre no se realizó (plan 2.1), la base gratuita no alcanzaba para 80 participantes (plan 2.2) y la presentación final se adelantó al 8 de diciembre (plan 2.4).</p>
+  <figure class="bloque">
+    <p class="num">Figura 8</p>
+    <p class="tit">Todos los sprints quedaron bajo el límite de 21 puntos; el S2 se redujo porque la instalación en clase no se realizó</p>
+    <img src="informe_startup/sprints.png" style="width:85%" alt="Barras con los puntos entregados por sprint, de S0 a S8">
+    <p class="nota"><i>Nota.</i> Cada barra es un <i>sprint</i> de una semana y su altura son los puntos entregados. La línea discontinua es la capacidad del equipo. En total se entregaron 153 puntos.</p>
+  </figure>
+
+  <h2>6.3. Historias, tareas e incremento funcional de cada sprint</h2>
+  <p>La Tabla 17 presenta, para cada <i>sprint</i>, las historias atendidas y el incremento funcional que quedó disponible al cerrarlo.</p>
+  <p class="num">Tabla 17</p>
+  <p class="tit">Historias e incremento de cada sprint</p>
+  <table>
+    <thead><tr><th style="width:7%">Sprint</th><th style="width:12%">Fechas</th><th style="width:21%">Historias</th><th class="c" style="width:6%">Pts</th><th>Incremento entregado</th></tr></thead>
+    <tbody>
+      <tr><td>S0</td><td>03–12/10</td><td>HU-01 a HU-04, TH-03</td><td class="c">20</td><td>APK v0 instalable: ingreso, consentimiento por tipo, captura en segundo plano e integración continua con firma fija</td></tr>
+      <tr><td>S1</td><td>13–19/10</td><td>HU-05 a HU-07, TH-01</td><td class="c">19</td><td>Los datos llegan a la PC por RabbitMQ sin pérdidas, con cola local sin red y panel de cobertura</td></tr>
+      <tr><td>S2</td><td>20–26/10</td><td>HU-08, HU-09</td><td class="c">10</td><td>Pausar, revocar y retirarse; aviso de versión nueva</td></tr>
+      <tr><td>S3</td><td>27/10–02/11</td><td>HU-10, HU-11, TH-02, SP-01</td><td class="c">19</td><td>Instalación en clase; histórico en la PC; simulacros; ONNX probado en Android</td></tr>
+      <tr><td>S4</td><td>03–09/11</td><td>HU-12 a HU-15</td><td class="c">19</td><td>Copia de datos, corte a los 30 días, primeros modelos y <i>launcher</i> con PIN</td></tr>
+      <tr><td>S5</td><td>10–16/11</td><td>HU-16, HU-17, TH-04</td><td class="c">16</td><td>Siete algoritmos por persona y el modelo corriendo en el celular</td></tr>
+      <tr><td>S6</td><td>17–23/11</td><td>HU-18 a HU-20</td><td class="c">19</td><td>Variables en el celular con paridad, «Fui yo» y juicio de cambio de hábitos</td></tr>
+      <tr><td>S7</td><td>24–30/11</td><td>HU-21 a HU-24</td><td class="c">18</td><td><i>Launcher</i> v2: sombra, pausa, no delatar las críticas y aspecto propio</td></tr>
+      <tr><td>S8</td><td>01–07/12</td><td>HU-25 a HU-27</td><td class="c">13</td><td>Resultados de H1, comparación con la regla, umbrales calibrados y prueba de campo</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> Las tareas de cada historia (<i>sprint backlog</i>) están en <code>docs/entrega/HISTORIAS_DE_USUARIO.md</code>, sección 10.2.</p>
+
+  <h2>6.4. Revisiones, retrospectivas y mejoras aplicadas</h2>
+  <p>Las revisiones con el profesor que constan son la del cambio de enfoque (06/10), la instalación en clase (27/10), la demostración del <i>launcher</i> (01/12) y la presentación final (08/12). No hubo reuniones formales de retrospectiva; lo que sí hubo, y consta en el repositorio, es una mejora adoptada después de cada problema (Tabla 18).</p>
+  <p class="num">Tabla 18</p>
+  <p class="tit">Problemas encontrados y mejoras aplicadas</p>
+  <table>
+    <thead><tr><th style="width:8%">Sprint</th><th style="width:48%">Qué pasó</th><th>Mejora aplicada</th></tr></thead>
+    <tbody>
+      <tr><td>S2</td><td>La instalación del 13/10 no se realizó</td><td>Se corrió el cronograma una semana (plan 2.1)</td></tr>
+      <tr><td>S3</td><td>Con 80 personas, la base gratuita se llenaría en unos 9 días</td><td>El histórico pasó a la PC (plan 2.2)</td></tr>
+      <tr><td>S4</td><td>La ingesta no escribía y su contenedor seguía «sano»</td><td>Comprobar la cadena siguiendo un evento real y comparando conteos</td></tr>
+      <tr><td>S4</td><td>Una prueba pasaba también sin la funcionalidad</td><td>Toda prueba se comprueba rompiendo el código (revisor por mutación, TH-04)</td></tr>
+      <tr><td>S4</td><td>Se borró la rama de producción</td><td>Un vigilante automático la recrea</td></tr>
+      <tr><td>S4</td><td>Quedaron fechas viejas en los documentos</td><td>Los documentos se actualizan en el mismo cambio que el código</td></tr>
+      <tr><td>S7</td><td>Demostración del 01/12: el profesor pidió los dos casos, una regla de comparación y definir bien las variables</td><td>Entraron al <i>backlog</i> (HU-26) y al guion de la demostración</td></tr>
+      <tr><td>S8</td><td>Un modelo pedía el PIN de más y el juicio de hábitos dio una falsa alarma</td><td>Los umbrales nuevos los revisa una persona antes de publicarse</td></tr>
+    </tbody>
+  </table>
+
+  <h2>6.5. Métricas de seguimiento</h2>
+  <div class="bloque">
+  <p class="num">Tabla 19</p>
+  <p class="tit">Métricas de seguimiento del proyecto</p>
+  <table>
+    <thead><tr><th style="width:27%">Métrica</th><th>Valor</th></tr></thead>
+    <tbody>
+      <tr><td>Velocidad media</td><td>17 puntos por <i>sprint</i> (153 en 9 <i>sprints</i>; límite de 21)</td></tr>
+      <tr><td><i>Backlog</i> atendido</td><td>32 de 32 elementos (27 historias de usuario, 4 historias técnicas y 1 <i>spike</i>)</td></tr>
+      <tr><td>Calidad de las pruebas</td><td>En rutas críticas, 0 fallos y al menos 90 % de mutaciones detectadas antes de integrar</td></tr>
+      <tr><td>Recolección</td><td>160 421 eventos y 67 676 aperturas al 06/12; cobertura por participante en ventanas de 15 min</td></tr>
+      <tr><td>Fiabilidad de la operación</td><td>12 incidentes registrados, ninguno con pérdida de datos</td></tr>
+      <tr><td>Uso del servidor</td><td>43 MB de 500 en Supabase</td></tr>
+      <tr><td>Producto</td><td>FRR del dueño en la prueba de campo: 16,2 %; latencia: 13 ms de mediana</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- ============ 7. IMPLEMENTACIÓN ============ -->
+<section>
+  <h1>7. Implementación y validación</h1>
+  <h2>7.1. Funcionalidades implementadas y evidencias</h2>
+  <p>La Tabla 20 relaciona las funcionalidades principales con la evidencia de que funcionan.</p>
+  <p class="num">Tabla 20</p>
+  <p class="tit">Funcionalidades implementadas y su evidencia</p>
+  <table>
+    <thead><tr><th style="width:42%">Funcionalidad</th><th>Evidencia</th></tr></thead>
+    <tbody>
+      <tr><td>Instalación y estado (HU-01)</td><td>Instalación en clase del 27/10; 16 personas instalaron</td></tr>
+      <tr><td>Consentimiento por tipo de dato (HU-02)</td><td>Pruebas de seguridad SQL; pantalla de privacidad (Figura 7)</td></tr>
+      <tr><td>Captura en segundo plano (HU-03)</td><td>160 421 eventos recibidos al 06/12</td></tr>
+      <tr><td>Envío sin internet (HU-05)</td><td>Ningún dato perdido en 12 incidentes</td></tr>
+      <tr><td>Pausa, revocación y retiro (HU-08)</td><td>Retiro con borrado probado de punta a punta (04/11)</td></tr>
+      <tr><td>Corte a los 30 días (HU-13)</td><td>Migración 0019, con 3 días de gracia</td></tr>
+      <tr><td>Siete algoritmos y H1 (HU-16, HU-25)</td><td>Corte oficial del 06/12: AUC de 0,689 (T), 0,898 (LT) y 0,898 (LTM)</td></tr>
+      <tr><td>Comparación con la regla (HU-26)</td><td>FAR de 41,2 % del modelo frente a 58,5 % de la regla, con el mismo FRR de 6,7 %</td></tr>
+      <tr><td>Modelo en el celular (HU-17, HU-18)</td><td>Paridad con Python en 200 vectores (diferencia menor que 10<sup>−4</sup>); 13 ms de mediana</td></tr>
+      <tr><td>PIN, ocultamiento, sombra y «Fui yo» (HU-15, HU-19, HU-21)</td><td>Demostración del 01/12 y prueba de campo: 2 de 3 dueños activaron la protección</td></tr>
+      <tr><td>Umbrales calibrados (HU-27)</td><td>Percentiles 92 y 95 de las aperturas críticas del dueño en validación</td></tr>
+    </tbody>
+  </table>
+
+  <h2>7.2. Integraciones desarrolladas</h2>
+  <ul>
+    <li><b>Celular → Supabase:</b> envío por RPC al <i>outbox</i>, con una cola local que reintenta sin duplicar eventos.</li>
+    <li><b>Supabase → PC:</b> el relay escucha el <i>outbox</i> con <code>LISTEN/NOTIFY</code> y publica en RabbitMQ; la ingesta guarda el histórico y barre lo que ya tiene copia.</li>
+    <li><b>PC → Supabase → celular:</b> el registro de modelos publica el modelo y el perfil en Storage y emite <code>modelo.publicado</code>; el celular lo descarga y comprueba su huella SHA-256.</li>
+    <li><b>Python ↔ Kotlin:</b> las 49 variables se calculan igual en el entrenamiento y en el celular, lo que se comprobó con 200 vectores de paridad.</li>
+    <li><b>Monitoreo:</b> cada servicio expone métricas a Prometheus, y Grafana muestra la cobertura por participante.</li>
+  </ul>
+
+  <h2>7.3. Control de versiones e integración continua</h2>
+  <p>El código vive en un repositorio de GitHub con un módulo por carpeta y un responsable por módulo. Cada cambio entra a <code>main</code> por <i>pull request</i>, desde una rama con el nombre del integrante y el tema, con la integración continua en verde (Tabla 21). La rama <code>recoleccion</code> es la de producción: actualiza la APK de los participantes y solo se publica después de avisar al grupo.</p>
+  <div class="bloque">
+  <p class="num">Tabla 21</p>
+  <p class="tit">Flujos de integración continua (GitHub Actions)</p>
+  <table>
+    <thead><tr><th style="width:36%">Flujo</th><th>Qué comprueba</th></tr></thead>
+    <tbody>
+      <tr><td><code>backend</code>, <code>ml</code>, <code>kotlin</code>, <code>contratos</code></td><td>Análisis estático y pruebas de cada módulo; validez de los 13 esquemas y sus ejemplos</td></tr>
+      <tr><td><code>supabase-sql</code></td><td>Migraciones y pruebas de seguridad por fila</td></tr>
+      <tr><td><code>paridad-android</code></td><td>Que el modelo dé el mismo puntaje en Android que en Python</td></tr>
+      <tr><td><code>permisos</code></td><td>Que el manifiesto de Android no gane permisos nuevos</td></tr>
+      <tr><td><code>apk</code></td><td>Compilación, pruebas y publicación de la APK firmada</td></tr>
+      <tr><td><code>infra</code>, <code>reporte</code></td><td>Avisos de la operación y reporte sin datos de participantes</td></tr>
+      <tr><td><code>vigilar-recoleccion</code>, <code>supabase-keepalive</code></td><td>Que la rama de producción exista y que Supabase no se pause</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>7.4. Pruebas realizadas y resultados</h2>
+  <h3>Pruebas del software</h3>
+  <ul>
+    <li><b>Pruebas automáticas por capa:</b> unitarias y de integración en Python, pruebas SQL de seguridad por fila, pruebas JVM del celular y validación de los contratos.</li>
+    <li><b>Revisión por mutación:</b> un revisor independiente rompe a propósito el código; si una prueba sigue pasando, no sirve. En las rutas críticas se exigió al menos 90 % de mutaciones detectadas.</li>
+    <li><b>Paridad del modelo:</b> 200 vectores con una diferencia menor que 10<sup>−4</sup> entre Python y el celular.</li>
+  </ul>
+  <h3>Evaluación del modelo (hipótesis H1)</h3>
+  <p>Cada apertura se describe con tres grupos de variables: T (tiempo y uso), LT (agrega la ubicación) y LTM (agrega el movimiento). Se entrenaron siete algoritmos por dueño, con una división por fechas (entrenamiento hasta el 16/11, validación del 17 al 23/11 y prueba del 24/11 al 02/12) y con impostores cruzados. En los cuatro dueños válidos, el algoritmo elegido en validación fue el bosque aleatorio. Agregar la ubicación elevó su AUC de 0,689 a 0,898, y el movimiento no agregó más (Figura 9). Frente a una regla de solo ubicación, con el mismo 6,7 % de usos del dueño rechazados, el modelo aceptó un 41,2 % de usos ajenos y la regla, un 58,5 %. Con cuatro participantes, estos resultados son descriptivos y no generalizables; por eso se informan por participante, como recomiendan Eberz et al. (2017).</p>
+  <figure class="bloque">
+    <p class="num">Figura 9</p>
+    <p class="tit">Agregar la ubicación elevó el AUC del mejor modelo de 0,689 a 0,898; el movimiento no agregó más</p>
+    <img src="informe_startup/modelos_h1.png" style="width:80%" alt="Barras con el AUC-ROC de cada grupo de variables">
+    <p class="nota"><i>Nota.</i> AUC-ROC: 1 es perfecto y 0,5 es el azar. T usa tiempo y aplicación; LT agrega el lugar y LTM, el movimiento. Prueba del 24/11 al 02/12 con los 4 participantes válidos; corte oficial del 06/12/2026. Con 4 participantes el resultado es descriptivo: el intervalo de confianza pide al menos 5 pares.</p>
+  </figure>
+  <h3>Correlación entre las variables</h3>
+  <p>Dos variables muy correlacionadas le dicen casi lo mismo al modelo, y eso cambia cómo se lee su importancia. Se midió con la correlación de Spearman, que no supone una relación lineal, sobre las aperturas de entrenamiento de cada dueño válido y de sus impostores, y se promedió entre los cuatro dueños. Nueve de las 49 variables no cambiaron en ningún dueño, así que no aportan nada al modelo. Entre las otras 40 hay 780 pares, y solo 9 llegan a una correlación de 0,7 o más en valor absoluto: 5 por cómo se calculan y 4 por los datos (Tabla 22).</p>
+  <p>Esos pares están siempre dentro de un mismo bloque (tiempo, sesión o lugar), y entre bloques no hay relación fuerte: el lugar aporta información que el tiempo y el uso no tienen, que es lo que pone a prueba H1. Dentro del bloque de lugar, en cambio, la distancia al lugar habitual y la distancia al historial dicen casi lo mismo (0,98). Por eso el aporte de la ubicación se midió desordenando el bloque entero y no variable por variable: con la importancia por permutación, una variable puede parecer poco útil solo porque otra dice lo mismo (Strobl et al., 2007). Las matrices completas están en el Anexo C.</p>
+  <div class="bloque">
+  <p class="num">Tabla 22</p>
+  <p class="tit">Pares de variables con una correlación de 0,7 o más en valor absoluto</p>
+  <table>
+    <thead><tr><th style="width:24%">Variable</th><th style="width:25%">Variable</th><th class="c" style="width:9%">ρ medio</th><th class="c" style="width:15%">Rango entre dueños</th><th>Por qué van juntas</th></tr></thead>
+    <tbody>
+      <tr><td>Distancia al lugar habitual</td><td>Distancia a su historial de ubicaciones</td><td class="c">0,98</td><td class="c">0,96 a 1,00</td><td>Los datos</td></tr>
+      <tr><td>Está en un lugar habitual</td><td>Rutina: ese lugar a esa hora</td><td class="c">0,98</td><td class="c">0,93 a 1,00</td><td>Su cálculo: la rutina solo se cuenta dentro de un lugar</td></tr>
+      <tr><td>Posición en la sesión</td><td>Tiempo desde el desbloqueo</td><td class="c">0,87</td><td class="c">0,87 a 0,87</td><td>Los datos</td></tr>
+      <tr><td>Día de la semana (seno)</td><td>Día hábil</td><td class="c">0,84</td><td class="c">0,82 a 0,86</td><td>Los datos</td></tr>
+      <tr><td>Hay GPS reciente</td><td>Distancia a su historial de ubicaciones</td><td class="c">−0,82</td><td class="c">−0,82 a −0,81</td><td>Su cálculo: sin GPS, la otra toma un valor fijo</td></tr>
+      <tr><td>Hay GPS reciente</td><td>Distancia al lugar habitual</td><td class="c">−0,82</td><td class="c">−0,82 a −0,81</td><td>Su cálculo: sin GPS, la otra toma un valor fijo</td></tr>
+      <tr><td>Posición en la sesión</td><td>Primera aplicación de la sesión</td><td class="c">−0,78</td><td class="c">−0,78 a −0,77</td><td>Su cálculo: la primera no tiene anterior</td></tr>
+      <tr><td>Primera aplicación de la sesión</td><td>Duración de la aplicación anterior</td><td class="c">−0,72</td><td class="c">−0,72 a −0,72</td><td>Su cálculo: sin anterior, su duración es 0</td></tr>
+      <tr><td>Tiempo desde el desbloqueo</td><td>Primera aplicación de la sesión</td><td class="c">−0,70</td><td class="c">−0,71 a −0,70</td><td>Los datos</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> ρ = correlación de Spearman media entre los 4 dueños válidos, con las aperturas de entrenamiento. «Su cálculo»: van juntas por cómo se definen, no por la conducta de los participantes. Corte oficial del 06/12/2026.</p>
+  </div>
+  <h3>Hipótesis H2: no se pudo responder</h3>
+  <p>H2 proponía, de forma exploratoria, que el error del modelo varía según la edad, el estado civil y el nivel de ingresos del dueño. No se respondió, ni a favor ni en contra. Antes de recolectar se fijó un mínimo de cinco personas por grupo: con menos, la tasa de error de un grupo depende de una o dos personas y, además, alguien podría ser reconocido por su perfil. Con 4 dueños válidos, cualquier grupo queda por debajo de ese mínimo. Del perfil de los 14 participantes con datos, 12 lo completaron: 8 tenían entre 18 y 24 años, 11 eran personas solteras y 6 declararon ingresos mensuales de S/ 1026 a 2500; las demás categorías tienen menos de cinco personas y no se detallan.</p>
+
+  <h2>7.5. Validación con usuarios y mejoras incorporadas</h2>
+  <p>La Figura 10 muestra cuántas personas llegaron a cada paso del estudio. Un participante es válido si reúne al menos 20 días con datos y el 70 % de las ventanas de 15 min cubiertas; los otros 10 participantes con datos sirvieron como impostores para los demás. La Tabla 23 resume la prueba de campo del <i>launcher</i>, en la que los tres integrantes lo usaron como pantalla de inicio con su propio modelo.</p>
+  <figure class="bloque">
+    <p class="num">Figura 10</p>
+    <p class="tit">De 24 cuentas creadas, 14 enviaron datos reales y 4 cumplieron la regla de validez</p>
+    <img src="informe_startup/embudo.png" style="width:80%" alt="Barras horizontales con el número de cuentas en cada paso del estudio">
+    <p class="nota"><i>Nota.</i> Cada barra cuenta las cuentas que llegaron a ese paso; la línea roja es la meta de 20 participantes. Corte oficial del 06/12/2026.</p>
+  </figure>
+  <div class="bloque">
+  <p class="num">Tabla 23</p>
+  <p class="tit">Prueba de campo del launcher (29/11 al 05/12)</p>
+  <table>
+    <thead><tr><th style="width:16%">Integrante</th><th class="c" style="width:16%">Evaluaciones</th><th style="width:36%">PIN u ocultamiento al dueño</th><th>Protección activa</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class="c">38</td><td>13,2 %</td><td>Desde el 29/11</td></tr>
+      <tr><td>2</td><td class="c">193</td><td>17,6 %</td><td>No salió de la sombra</td></tr>
+      <tr><td>3</td><td class="c">10</td><td>0,0 %</td><td>Desde el 04/12</td></tr>
+      <tr><td><b>Total</b></td><td class="c"><b>241</b></td><td><b>16,2 %</b> (IC 95 %: 12,1 % a 21,4 %)</td><td><b>2 de 3</b></td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> El porcentaje es la proporción de evaluaciones del dueño en las que el <i>launcher</i> pidió el PIN u ocultó las críticas (FRR). IC = intervalo de confianza de Wilson.</p>
+  </div>
+  <p>A partir de la validación se incorporaron cuatro mejoras:</p>
+  <ul>
+    <li>El primer umbral alto quedaba en 1,0 con modelos saturados y nunca ocultaba: se pasó del percentil 98 al 95.</li>
+    <li>Los umbrales se calibran con las aperturas <b>críticas</b> del dueño, que son las que evalúa el <i>launcher</i>.</li>
+    <li>Por el pedido del profesor del 01/12, se agregaron la comparación con una regla de solo ubicación y los dos casos de la demostración.</li>
+    <li>El juicio de hábitos dio una falsa alarma con un modelo que pedía el PIN de más: los umbrales nuevos los revisa una persona antes de publicarse.</li>
+  </ul>
+
+  <h2>7.6. Despliegue de la aplicación</h2>
+  <p>Cada parte del sistema se despliega por una vía distinta (Tabla 24).</p>
+  <div class="bloque">
+  <p class="num">Tabla 24</p>
+  <p class="tit">Despliegue de cada parte</p>
+  <table>
+    <thead><tr><th style="width:17%">Parte</th><th>Cómo se despliega</th></tr></thead>
+    <tbody>
+      <tr><td>Servidor</td><td>Migraciones de Supabase, cada una con sus permisos y su seguridad por fila, en los proyectos de desarrollo y real</td></tr>
+      <tr><td>PC del equipo</td><td>Docker Compose con RabbitMQ, PostgreSQL, Prometheus, Grafana y los servicios; rutina «prender proyecto» que compara conteos y respalda</td></tr>
+      <tr><td>Aplicación</td><td>GitHub Actions compila y publica la APK con la misma firma, para que se instale encima sin perder datos; hay dos versiones: desarrollo y recolección</td></tr>
+      <tr><td>Participantes</td><td>Instalación con QR, guía por marca y consentimiento dentro de la aplicación</td></tr>
+      <tr><td>Modelo</td><td>Corte de los datos, entrenamiento en la PC y publicación con huella comprobada; el celular lo usa desde la siguiente apertura</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> El paso a paso está en el manual de instalación (<code>docs/entrega/MANUAL_INSTALACION.html</code>).</p>
+  </div>
+</section>
+
+<!-- ============ 8. CONCLUSIONES ============ -->
+<section>
+  <h1>8. Conclusiones y trabajo futuro</h1>
+  <h2>8.1. Cumplimiento de los objetivos</h2>
+  <p>Se cumplieron los cinco objetivos específicos, con dos salvedades: la meta de 20 participantes no se alcanzó y la fricción para el dueño quedó por encima de la de diseño (Tabla 25). La hipótesis exploratoria H2 quedó sin responder.</p>
+  <div class="bloque">
+  <p class="num">Tabla 25</p>
+  <p class="tit">Cumplimiento de los objetivos específicos</p>
+  <table>
+    <thead><tr><th style="width:22%">Objetivo</th><th style="width:44%">Resultado</th><th>Estado</th></tr></thead>
+    <tbody>
+      <tr><td>Recolectar con consentimiento</td><td>24 cuentas, 14 personas con datos, 160 421 eventos</td><td>Cumplido; la meta de 20 participantes no se alcanzó</td></tr>
+      <tr><td>Procesar sin pérdidas</td><td>12 incidentes sin pérdida; conteos de Supabase iguales a los de la PC</td><td>Cumplido</td></tr>
+      <tr><td>Siete algoritmos y H1</td><td>Bosque aleatorio elegido en los 4 dueños; AUC de 0,689 a 0,898 con la ubicación</td><td>Cumplido, con resultado descriptivo</td></tr>
+      <tr><td>Inferencia en el celular</td><td>13 ms de mediana, sin red</td><td>Cumplido</td></tr>
+      <tr><td>Adaptación al dueño</td><td>Sombra, «Fui yo» y propuesta de umbrales funcionando; 2 de 3 dueños activaron la protección</td><td>Cumplido; FRR de 16,2 %, por encima del 8 % de diseño</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>8.2. Aprendizajes y limitaciones</h2>
+  <h3>Aprendizajes</h3>
+  <ul>
+    <li><b>Lo largo va primero:</b> la recolección duraba 30 días, así que la APK instalable se priorizó sobre el <i>launcher</i>, aunque el núcleo era el modelo.</li>
+    <li><b>Que un servicio esté sano no significa que los datos lleguen:</b> la cadena se comprueba siguiendo un evento real.</li>
+    <li><b>Una prueba solo vale si falla cuando el código está mal.</b></li>
+    <li><b>Medir antes de escalar:</b> medir un solo celular mostró a tiempo que la base gratuita no alcanzaría.</li>
+    <li><b>Cada gráfico debe hablar por sí solo:</b> título con la conclusión, ejes con su unidad y la fecha de los datos.</li>
+    <li><b>Una falla segura se elige a conciencia:</b> si el modelo falla, se pide el PIN; ni se abre ni se castiga al dueño.</li>
+  </ul>
+  <h3>Limitaciones</h3>
+  <ul>
+    <li>Con cuatro participantes válidos, los resultados son descriptivos: no permiten el intervalo de confianza de H1 ni la comparación por perfil de H2.</li>
+    <li>No hubo simulacros válidos: la evaluación usó impostores cruzados (otra persona en su propio celular), no el uso ajeno en el mismo teléfono.</li>
+    <li>A una parte de las aperturas críticas le faltó una ubicación reciente, y sin ella el modelo es más estricto con el dueño.</li>
+    <li>No se hizo un estudio de mercado formal: la propuesta de negocio no está validada con clientes.</li>
+    <li>El <i>launcher</i> acumula memoria mientras su proceso sigue vivo y se congela tras unas 33 h; se mitiga reiniciándolo.</li>
+  </ul>
+
+  <h2>8.3. Próximas mejoras del producto</h2>
+  <ol>
+    <li><b>Validar el mercado:</b> encuestas a usuarios de banca móvil y entrevistas con bancos o <i>fintech</i> sobre la disposición a pagar.</li>
+    <li><b>Repetir los simulacros</b> con otra persona usando el mismo teléfono, para medir el caso real.</li>
+    <li><b>Bajar la fricción</b> hacia el 8 % de diseño, con más datos por dueño y la recalibración de umbrales.</li>
+    <li><b>Corregir el congelamiento</b> reutilizando un solo motor de Flutter en la sincronización de fondo.</li>
+    <li><b>Comparar con XGBoost</b> (Chen y Guestrin, 2016) con el mismo reparto temporal.</li>
+    <li><b>Escalar:</b> un contenedor por consumidor (fase 2) y una muestra fija de impostores, para que el costo de entrenar crezca en línea recta.</li>
+    <li><b>Responder H2</b> con al menos cinco dueños válidos por grupo, en una muestra mayor y más diversa que una sola facultad.</li>
+  </ol>
+</section>
+
+<!-- ============ REFERENCIAS ============ -->
+<section class="salto ref">
+  <h1>Referencias</h1>
+  <p>Apple. (s. f.). <i>About Stolen Device Protection for iPhone</i>. Recuperado el 8 de diciembre de 2026, de https://support.apple.com/120340</p>
+  <p>BioCatch. (s. f.). <i>What is behavioral biometrics?</i> Recuperado el 8 de diciembre de 2026, de https://www.biocatch.com/what-is-behavioral-biometrics</p>
+  <p>Chen, T. y Guestrin, C. (2016). XGBoost: A scalable tree boosting system. En <i>Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining</i> (pp. 785–794). ACM. https://doi.org/10.1145/2939672.2939785</p>
+  <p>Cloud Native Computing Foundation. (2019). <i>CloudEvents specification</i> (versión 1.0). https://github.com/cloudevents/spec</p>
+  <p>Congreso de la República del Perú. (2011). <i>Ley N.° 29733, Ley de Protección de Datos Personales</i>. https://www.gob.pe/institucion/congreso-de-la-republica/normas-legales/243470</p>
+  <p>Eberz, S., Rasmussen, K. B., Lenders, V. y Martinovic, I. (2017). Evaluating behavioral biometrics for continuous authentication: Challenges and metrics. En <i>Proceedings of the 2017 ACM Asia Conference on Computer and Communications Security</i> (pp. 386–399). ACM. https://doi.org/10.1145/3052973.3053032</p>
+  <p>Fridman, L., Weber, S., Greenstadt, R. y Kam, M. (2017). Active authentication on mobile devices via stylometry, application usage, web browsing, and GPS location. <i>IEEE Systems Journal, 11</i>(2), 513–521. https://doi.org/10.1109/JSYST.2015.2472579</p>
+  <p>Google. (s. f.). <i>Protect your personal data against theft</i>. Ayuda de Android. Recuperado el 8 de diciembre de 2026, de https://support.google.com/android/answer/15146908</p>
+  <p>Google. (2025). <i>Android enhances theft protection with Identity Check and expanded features</i>. The Keyword. https://blog.google/security/android-theft-protection-identity-check-expanded-features/</p>
+  <p>Hayashi, E., Das, S., Amini, S., Hong, J. y Oakley, I. (2013). CASA: Context-aware scalable authentication. En <i>Proceedings of the Ninth Symposium on Usable Privacy and Security</i> (artículo 3). ACM. https://doi.org/10.1145/2501604.2501607</p>
+  <p>Khan, H., Atwater, A. y Hengartner, U. (2014). A comparative evaluation of implicit authentication schemes. En <i>Research in Attacks, Intrusions and Defenses</i> (LNCS 8688, pp. 255–275). Springer. https://doi.org/10.1007/978-3-319-11379-1_13</p>
+  <p>Mahbub, U. y Chellappa, R. (2016). <i>PATH: Person authentication using trace histories</i> [Preprint]. arXiv. https://arxiv.org/abs/1610.07935</p>
+  <p>Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., Blondel, M., Prettenhofer, P., Weiss, R., Dubourg, V., Vanderplas, J., Passos, A., Cournapeau, D., Brucher, M., Perrot, M. y Duchesnay, É. (2011). Scikit-learn: Machine learning in Python. <i>Journal of Machine Learning Research, 12</i>, 2825–2830. https://jmlr.org/papers/v12/pedregosa11a.html</p>
+  <p>Riva, O., Qin, C., Strauss, K. y Lymberopoulos, D. (2012). Progressive authentication: Deciding when to authenticate on mobile phones. En <i>Proceedings of the 21st USENIX Security Symposium</i> (pp. 301–316). USENIX Association. https://www.usenix.org/conference/usenixsecurity12/technical-sessions/presentation/riva</p>
+  <p>Samsung. (s. f.). <i>Use the Secure Folder on your Galaxy phone or tablet</i>. Recuperado el 8 de diciembre de 2026, de https://www.samsung.com/us/support/answer/ANS10001401</p>
+  <p>Schwaber, K. y Sutherland, J. (2020). <i>La Guía de Scrum</i>. https://scrumguides.org</p>
+  <p>Strobl, C., Boulesteix, A.-L., Zeileis, A. y Hothorn, T. (2007). Bias in random forest variable importance measures: Illustrations, sources and a solution. <i>BMC Bioinformatics, 8</i>, Artículo 25. https://doi.org/10.1186/1471-2105-8-25</p>
+  <p>Supabase. (s. f.). <i>Pricing</i>. Recuperado el 8 de diciembre de 2026, de https://supabase.com/pricing</p>
+</section>
+
+<!-- ============ ANEXOS ============ -->
+<section class="salto">
+  <h1>Anexo A</h1>
+  <h1>Instrumentos del estudio</h1>
+  <p>No se aplicaron instrumentos de estudio de mercado (sección 3.1). Los instrumentos del estudio con usuarios fueron dos:</p>
+  <ul>
+    <li><b>Consentimiento informado</b> dentro de la aplicación, versión 2026-10, con aceptación por tipo de dato: uso de aplicaciones, ubicación, movimiento, perfil y simulacros (Figura 6).</li>
+    <li><b>Cuestionario de perfil</b>, opcional: rango de edad, estado civil, rango de ingresos y ocupación; todas las preguntas admiten «prefiero no responder». Se informa solo de forma agregada, sin grupos de menos de cinco personas.</li>
+  </ul>
+</section>
+
+<section class="salto">
+  <h1>Anexo B</h1>
+  <h1>Evidencias de Scrum</h1>
+  <ul>
+    <li><i>Product backlog</i> con historias, criterios de aceptación, estimación, priorización, <i>sprints</i>, tareas, revisiones y retrospectiva: <code>docs/entrega/HISTORIAS_DE_USUARIO.md</code>.</li>
+    <li>Mapa de stakeholders: <code>docs/entrega/MAPA_STAKEHOLDERS.md</code>.</li>
+    <li>Lista de tareas con casillas, responsables y fechas: <code>docs/PENDIENTES.md</code>; registro de hallazgos: <code>docs/HALLAZGOS.md</code>.</li>
+    <li>Historial de <i>pull requests</i> e <i>issues</i> del repositorio (hasta el #261 al 08/12/2026).</li>
+  </ul>
+</section>
+
+<section class="salto">
+  <h1>Anexo C</h1>
+  <h1>Pruebas y matrices de correlación</h1>
+  <ul>
+    <li>Flujos de integración continua en <code>.github/workflows/</code> (Tabla 21).</li>
+    <li>Vectores de paridad del modelo en <code>ml/paridad/</code> y pruebas de seguridad en <code>supabase/tests/</code>.</li>
+    <li>Mediciones de latencia y batería en el celular: <code>docs/entrega/MEDICIONES_CELULAR.md</code>.</li>
+  </ul>
+  <figure class="bloque">
+    <p class="num">Figura C1</p>
+    <p class="tit">Las variables que dicen casi lo mismo están dentro de un mismo bloque; entre tiempo, sesión y lugar no hay relación fuerte</p>
+    <img src="informe_startup/correlacion_17.png" style="width:88%" alt="Matriz de correlación entre las 17 variables con nombre propio">
+    <p class="nota"><i>Nota.</i> Cada celda es la correlación de Spearman media entre los 4 dueños válidos para un par de variables, con las aperturas de entrenamiento: rojo, suben juntas; azul, una baja cuando la otra sube; blanco, sin relación. Se escribe el valor desde 0,3. Las variables 1 a 5 son de tiempo; 6 a 11, de la aplicación y la sesión, y 12 a 16, de lugar. La velocidad (17) no cambió en ningún dueño. Faltan las 32 columnas binarias de categoría y de movimiento, que están en la Figura C2. Corte oficial del 06/12/2026.</p>
+  </figure>
+  <figure class="bloque">
+    <p class="num">Figura C2</p>
+    <p class="tit">De las 49 variables del modelo, 9 no cambiaron nunca (franjas grises) y solo 9 pares superan 0,7 en valor absoluto (recuadros)</p>
+    <img src="informe_startup/correlacion_49.png" style="width:88%" alt="Matriz de correlación entre las 49 variables del modelo">
+    <p class="nota"><i>Nota.</i> Las mismas correlaciones que la Figura C1, para las 49 variables en el orden en que las recibe el modelo. Las líneas separan los bloques: tiempo (1–5), categoría de la aplicación (6–19), sesión (20–22), categoría anterior (23–37), sesión (38–39), lugar (40–44) y movimiento (45–49). Un recuadro marca un par de 0,7 o más en valor absoluto. Gris: el par no tiene valor, porque ninguno de los 4 dueños tuvo las dos variables cambiando a la vez. Corte oficial del 06/12/2026.</p>
+  </figure>
+</section>
+
+<section class="salto">
+  <h1>Anexo D</h1>
+  <h1>Enlaces</h1>
+  <ul>
+    <li>Repositorio: https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP (acceso privado; se comparte a pedido).</li>
+    <li>Manual de instalación y manual de uso: <code>docs/entrega/MANUAL_INSTALACION.html</code> y <code>docs/entrega/MANUAL_USO.html</code>.</li>
+    <li>Aplicación: APK de recolección distribuida a los participantes por QR desde la rama <code>recoleccion</code>.</li>
+  </ul>
+</section>
+</body>
+</html>
