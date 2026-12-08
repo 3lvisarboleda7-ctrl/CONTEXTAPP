@@ -1,5 +1,6 @@
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 import nbformat
@@ -81,6 +82,52 @@ def test_cuadernos_rechazan_datos_ausentes_y_algoritmos_ajenos(tmp_path):
         cuadernos.evaluar_algoritmo("knn", datos=tmp_path)
     with pytest.raises(ValueError, match="desconocido"):
         cuadernos.evaluar_algoritmo("xgboost", datos=tmp_path)
+
+
+def _corte(raiz, fecha, preliminar):
+    carpeta = raiz / f"corte_{fecha}"
+    (carpeta / "P01").mkdir(parents=True)
+    (carpeta / "registro.json").write_text(
+        json.dumps({"corte": fecha, "preliminar": preliminar}), encoding="utf8")
+    return carpeta
+
+
+def test_sin_carpeta_declarada_usa_el_corte_mas_reciente(tmp_path, monkeypatch):
+    monkeypatch.delenv("CONTEXTAPP_DATOS", raising=False)
+    monkeypatch.delenv("CONTEXTAPP_CORTE", raising=False)
+    monkeypatch.setattr(cuadernos, "DATOS", tmp_path)
+    leidas = []
+    cortes = []
+    monkeypatch.setattr(cuadernos, "_datos_al_corte", lambda t, c: cortes.append(c) or t)
+    # Sin cortes ni dataset suelto: lee ml/datos y lo dice con el error de siempre.
+    monkeypatch.setattr(cuadernos, "leer", lambda p: leidas.append(p) or {})
+    with pytest.raises(ValueError, match="dataset"):
+        cuadernos.evaluar_algoritmo("knn")
+    assert leidas[-1] == tmp_path
+    monkeypatch.setattr(cuadernos, "leer", lambda p: leidas.append(p) or tablas())
+    # Carpetas que no son cortes (sin registro.json) no cuentan.
+    (tmp_path / "corridas" / "x").mkdir(parents=True)
+    _corte(tmp_path, "2026-11-25", True)
+    final = _corte(tmp_path, "2026-12-06", False)
+    _corte(tmp_path, "2026-12-03", False)
+    cuadernos.evaluar_algoritmo("knn", exploratorio=True)
+    assert leidas[-1] == final and cortes == []
+    # Un corte preliminar se mide hasta su fecha, salvo que se declare otra.
+    preliminar = _corte(tmp_path, "2026-12-10", True)
+    cuadernos.evaluar_algoritmo("knn", exploratorio=True)
+    assert leidas[-1] == preliminar and cortes == [date(2026, 12, 10)]
+    cuadernos.evaluar_algoritmo("knn", exploratorio=True, corte="2026-12-08")
+    assert cortes[-1] == date(2026, 12, 8)
+    # La carpeta declarada manda sobre el corte por defecto, y no hereda su fecha.
+    monkeypatch.setenv("CONTEXTAPP_DATOS", str(final))
+    cuadernos.evaluar_algoritmo("knn", exploratorio=True)
+    assert leidas[-1] == final and len(cortes) == 2
+    monkeypatch.delenv("CONTEXTAPP_DATOS")
+    # Un dataset suelto en ml/datos (extraccion.py) manda sobre los cortes.
+    (tmp_path / "P02").mkdir()
+    (tmp_path / "P02" / "usos.parquet").write_bytes(b"")
+    cuadernos.evaluar_algoritmo("knn", exploratorio=True)
+    assert leidas[-1] == tmp_path and len(cortes) == 2
 
 
 def test_cuadernos_no_miden_retirados_ni_los_usan_como_impostores(monkeypatch):

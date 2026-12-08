@@ -9,7 +9,8 @@ permutación, SHAP opcional, H1/H2, figuras y diagnósticos M14/M15.
 `experimento_movimiento` compara M13 sin cambiar las variables del launcher.
 Los siete cuadernos de `notebooks/` importan `cuadernos.evaluar_algoritmo` (tabla) y
 `cuadernos.graficar` (barras T/LT/LTM por escenario de prueba), y
-se versionan sin salidas. Todo está probado con datos sintéticos; falta la
+se versionan sin salidas. Leen `CONTEXTAPP_DATOS` o, si no está definida, el corte
+más reciente de `ml/datos/corte_*` (en uno preliminar, hasta su fecha). Todo está probado con datos sintéticos; falta la
 corrida con el histórico real y el ensayo completo con Elvis y Steven.
 
 ```

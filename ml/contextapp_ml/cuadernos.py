@@ -1,5 +1,6 @@
 """Los siete cuadernos importan esta función; no copian lógica de entrenamiento."""
 
+import json
 import os
 from datetime import date
 from pathlib import Path
@@ -14,20 +15,37 @@ from contextapp_ml.modelos import ALGORITMOS
 from contextapp_ml.pipeline import _datos_al_corte, datos_vigentes
 
 
+def _corte_por_defecto():
+    """Sin CONTEXTAPP_DATOS: el corte congelado más reciente de ml/datos (congelar.py).
+
+    Devuelve la carpeta y, si ese corte es preliminar, su fecha (sin ella se
+    medirían días que el corte no cubre). Un dataset suelto en ml/datos manda.
+    """
+    if any(DATOS.glob("*/usos.parquet")):
+        return DATOS, None
+    registros = sorted(DATOS.glob("corte_*/registro.json"))
+    if not registros:
+        return DATOS, None
+    registro = json.loads(registros[-1].read_text(encoding="utf8"))
+    return registros[-1].parent, registro["corte"] if registro.get("preliminar") else None
+
+
 def evaluar_algoritmo(algoritmo, datos=None, *, exploratorio=None, corte=None):
     """Devuelve solo métricas agregadas por Pxx, algoritmo, escenario y grupo.
 
     Por defecto aplica M3. Para el ensayo se debe declarar expresamente
     CONTEXTAPP_EXPLORATORIO=1; jamás convierte eventos de prueba en reales.
     En un corte preliminar hace falta su fecha (CONTEXTAPP_CORTE=AAAA-MM-DD).
+    Sin `datos` ni CONTEXTAPP_DATOS usa el corte más reciente de ml/datos.
     """
     if algoritmo not in ALGORITMOS:
         raise ValueError("Algoritmo desconocido")
-    ruta = Path(datos or os.environ.get("CONTEXTAPP_DATOS", str(DATOS)))
+    elegida = datos or os.environ.get("CONTEXTAPP_DATOS")
+    ruta, corte_registro = (Path(elegida), None) if elegida else _corte_por_defecto()
     tablas = leer(ruta)
     if "usos" not in tablas:
         raise ValueError("No hay dataset extraído: configura CONTEXTAPP_DATOS con la carpeta privada")
-    corte = corte or os.environ.get("CONTEXTAPP_CORTE")
+    corte = corte or os.environ.get("CONTEXTAPP_CORTE") or corte_registro
     corte = date.fromisoformat(str(corte)) if corte else None
     tablas = (limpiar(datos_vigentes(tablas)) if corte is None
               else _datos_al_corte(tablas, corte))
