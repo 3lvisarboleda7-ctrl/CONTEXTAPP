@@ -1459,3 +1459,11 @@ def test_bordes_de_la_latencia_la_bateria_y_el_tope(tmp_path, monkeypatch):
     D["extraido_en"] = dt.datetime(2026, 12, 2, 20, 0, tzinfo=rp.pa.LIMA).isoformat()
     _, parrafos = _tablas_y_parrafos(tmp_path, monkeypatch, D)
     assert "envían datos reales; la meta es" in parrafos
+
+
+def test_h2_no_se_responde_si_los_duenos_no_llegan_al_minimo_por_grupo():
+    cuatro = rp.texto_h2(4)
+    assert "no se responde" in cuatro and "4 dueños válidos" in cuatro and "al menos 5" in cuatro
+    assert "no se responde" in rp.texto_h2(1) and "1 dueño válido" in rp.texto_h2(1)
+    cinco = rp.texto_h2(5)
+    assert "no se responde" not in cinco and "está en el artículo" in cinco

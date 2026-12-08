@@ -802,6 +802,24 @@ def _cierre_h1(duenos_oficial: int | None) -> str:
     return ". El intervalo de confianza por participante está en el artículo."
 
 
+# Mínimo de personas por grupo para comparar el error en H2 (por edad, estado civil o ingresos):
+# con menos, la tasa de un grupo depende de una o dos personas y alguien podría reconocerse.
+MIN_GRUPO_H2 = 5
+
+
+def texto_h2(duenos_oficial: int) -> str:
+    """El párrafo de H2 con el corte oficial: si los dueños no alcanzan para un grupo, no se responde."""
+    if duenos_oficial < MIN_GRUPO_H2:
+        return (f"<b>H2.</b> El error del modelo según la edad, el estado civil y el nivel de ingresos del dueño "
+                f"<b>no se responde, ni a favor ni en contra</b>. Para comparar grupos hacen falta al menos "
+                f"{MIN_GRUPO_H2} personas en cada uno: con menos, la tasa de un grupo depende de una o dos "
+                f"personas y alguien podría reconocerse por su perfil. Con "
+                f"{cuenta(duenos_oficial, 'dueño válido', 'dueños válidos')}, ningún grupo llega a ese mínimo, "
+                "así que H2 queda como limitación del estudio. El perfil solo describe a la muestra (Figura 13).")
+    return (f"<b>H2.</b> La comparación del error por edad, estado civil e ingresos, solo con los grupos de "
+            f"{MIN_GRUPO_H2} dueños o más, está en el artículo.")
+
+
 # Lo que no sale de datos.json. La batería la midió Steven con `dumpsys batterystats`
 # (docs/entrega/MEDICIONES_CELULAR.md) y el estado del artículo lo lleva docs/PENDIENTES.md:
 # se cambian aquí cuando cambian allá.
@@ -1111,6 +1129,8 @@ def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
                                    figs),
                        "Ablación de H1: AUC-ROC por grupo de variables",
                        f"Prueba con impostores cruzados; media de {quienes}.")
+            if R["corrida"] == "oficial":
+                doc.p(texto_h2(len(R["duenos"])))
         seccion_importancia(doc, pa.resumen_importancia(D, R), figs, quienes)
         seccion_correlacion(doc, pa.resumen_correlacion(D), figs)
         if R["elegidos"]:
@@ -1892,7 +1912,8 @@ def main() -> None:
                     "divorciado_o_separado": "divorciados o separados", "viudo": "viudos",
                     "prefiero_no_responder": "de estado civil no declarado"}
     recluta = " y se buscará reclutar personas mayores hasta el 16/11" if hoy <= CIERRE else ""
-    doc.p(f"De los {n_perfil} participantes que completaron el perfil, {edad_top['n']} tienen entre "
+    doc.p(f"De las {n_perfil} personas que completaron el perfil (se cuentan todas las cuentas, también las que no "
+          f"llegaron a enviar datos), {edad_top['n']} tienen entre "
           f"{ETIQ_PERFIL[edad_top['valor']].replace(' a ', ' y ')} años y {quien_civil} "
           f"{plural_civil[civil_top['valor']]} (Figura 13). El plan pide al menos tres rangos de edad con "
           f"dos personas o más, y hoy se cumple{'n' if rangos_edad != 1 else ''} {rangos_edad}."

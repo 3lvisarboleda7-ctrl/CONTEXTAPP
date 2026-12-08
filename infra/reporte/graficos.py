@@ -256,7 +256,13 @@ def eventos_por_dia(dias: list[dt.date], series: dict[str, list[int]], carpeta: 
     pico = int(np.argmax(base))
     ax.text(x[pico], base[pico] * 1.02, f"{int(base[pico]):,}".replace(",", " "),
             ha="center", va="bottom", fontsize=11)
-    ax.xaxis.set_major_locator(mdates.DayLocator(interval=3))
+    # Una fecha cada 3 días entra hasta ~3 semanas; con más días las etiquetas
+    # se pisaban (08/12: 44 días). Entonces una por semana, el lunes.
+    if len(dias) > 21:
+        ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=mdates.MO))
+        ax.xaxis.set_minor_locator(mdates.DayLocator())
+    else:
+        ax.xaxis.set_major_locator(mdates.DayLocator(interval=3))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
     ax.set_ylabel("Eventos por día")
     ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{int(v):,}".replace(",", " ")))
