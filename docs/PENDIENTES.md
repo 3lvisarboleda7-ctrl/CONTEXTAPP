@@ -2,7 +2,7 @@
 
 La lista viva del proyecto, por integrante. Se marca `[x]` al terminar, y lo terminado se queda para ver el avance. El detalle de cada hallazgo (`S1`, `M2`…) está en [HALLAZGOS.md](HALLAZGOS.md).
 
-Marcar una casilla cambia este archivo, así que entra con el siguiente PR o directo en la rama de trabajo. Última revisión: 07/12/2026.
+Marcar una casilla cambia este archivo, así que entra con el siguiente PR o directo en la rama de trabajo. Última revisión: 08/12/2026.
 
 ## Fechas que no se mueven
 
@@ -252,7 +252,7 @@ Para la presentación del 08/12 el profesor pidió mostrar qué decide ContextAp
   - [x] Un doble toque en una crítica registra una evaluación y pide el PIN una sola vez (28/11, Elvis).
   - Cancelar o volver mientras se guarda un PIN nuevo deja el PIN cambiado (se tocó Guardar), aunque el cuadro devuelva falso.
   - [x] En `pin_dialogos.dart`, separar el comentario de `_alFrente` del de `pedirPin` (28/11, Elvis).
-- [ ] **Demostración del launcher, martes 01/12.** El día de sombra lo cuenta el celular desde la primera crítica evaluada con el modelo del dueño, y se activa tras un día con 5 evaluaciones o más y 10 % o menos de PIN: el launcher tiene que estar en uso con el modelo publicado **a más tardar el lunes 30/11**, mejor desde el sábado. Plan B: «Pruebas: forzar nivel» en Ajustes, que actúa también en sombra.
+- [x] **Demostración del launcher, martes 01/12.** Hecha ese día (cerrada el 08/12); los pedidos del profesor quedaron en el reparto del 03/12. El día de sombra lo cuenta el celular desde la primera crítica evaluada con el modelo del dueño, y se activa tras un día con 5 evaluaciones o más y 10 % o menos de PIN: el launcher tiene que estar en uso con el modelo publicado **a más tardar el lunes 30/11**, mejor desde el sábado. Plan B: «Pruebas: forzar nivel» en Ajustes, que actúa también en sombra.
   - [x] Preparar el ensayo sin un build nuevo: APK Dev 152 para ARM64 descargada y firma Android verificada. Pasaron 293 pruebas locales de Flutter y 101 pruebas JVM de Dev (28/11, Elvis). Pasos del ensayo y de la presentación en [AGENTS.md](../AGENTS.md#8-la-demo-del-martes-0112).
   - [x] Ensayar «Medio: pedir PIN» y «Alto: ocultar las críticas» en el Xiaomi como plan B (28/11, Elvis).
   - [x] Salir de la sombra antes del martes. En dev (P05), el 28/11 hubo 13 evaluaciones en sombra con 1 de nivel alto, lo que da 7,7 % de PIN. La protección quedó activa el 29/11. Ese día hubo 6 evaluaciones activas, 1 PIN pedido y 1 «fui yo». El 30/11 hubo 4 activas, todas de nivel bajo. Consultado en `eventos_entrada` de dev el 01/12. Ver el [registro](HALLAZGOS.md#registro).
@@ -322,8 +322,8 @@ Para la presentación del 08/12 el profesor pidió mostrar qué decide ContextAp
 - [x] Poner el intervalo de reutilización de tokens en el proyecto dev (14/11): panel de Supabase → **Authentication → Sessions → Refresh token reuse interval** = `300`, el máximo que acepta (se había planeado 86400), con la detección de tokens robados activada. Habría evitado 2 de las 8 caídas medidas.
 - [x] Actualizar la app dev desde el aviso (15/11: la de #143 por el navegador, la de #144 y las siguientes desde la app). Queda: dejar la depuración USB activada; si la sesión dev de P05 muere, conectar el celular y leer `adb logcat -v time -s flutter | grep ContextApp.Sesion`.
 - [x] Poner el mismo valor (300 s) en **real** (15/11, sin esperar a dev: allí una caída puede tardar semanas, y el costo son 5 min más para un token viejo copiado). Cambio de configuración, sin APK.
-- [ ] Correr `proyecto.ps1 estado` a diario: avisa quién quedó sin sesión. A esa persona, pedirle que abra ContextApp y vuelva a entrar con su misma cuenta.
-- [ ] Decidir si la actualización dentro de la app llega a recolección. Pide REQUEST_INSTALL_PACKAGES, así que va con una versión nueva del consentimiento (la app la vuelve a pedir sola al abrirse) y gasta la APK del mes.
+- [x] ~~Correr `proyecto.ps1 estado` a diario: avisa quién quedó sin sesión. A esa persona, pedirle que abra ContextApp y vuelva a entrar con su misma cuenta.~~ No aplica (08/12): la recolección terminó el 02/12, ya no hay sesiones que recuperar.
+- [x] ~~Decidir si la actualización dentro de la app llega a recolección. Pide REQUEST_INSTALL_PACKAGES, así que va con una versión nueva del consentimiento (la app la vuelve a pedir sola al abrirse) y gasta la APK del mes.~~ No aplica (08/12): la recolección terminó el 02/12 y no sale otra APK de recolección.
 
 ### Seguridad
 
@@ -471,7 +471,7 @@ Para la presentación del 08/12 el profesor pidió mostrar qué decide ContextAp
 - [x] Correr `infra/test_sesiones_caidas.sh` en el CI (15/11, Claude): `.github/workflows/infra.yml`, en Ubuntu con Docker y `pwsh`. En el CI el mensaje es obligatorio: sin PowerShell la prueba falla en vez de saltarse esa parte.
 - [x] Que `permisos.yml` revise también el **manifiesto fusionado** de la APK de recolección (15/11): `.github/permisos/comparar.py` (lee el XML con un lector de XML, con 16 pruebas en `test_comparar.py`, y 5 más del 15/11 que corren el script como proceso: lo que frena el CI es su código de salida, 1 con un permiso nuevo) contra `recoleccion_fusionado.txt`, que congela los 10 permisos que ya llevaba la APK (los 6 consentidos, 3 de WorkManager y uno interno de AndroidX). También corre si cambia `pubspec.yaml` o `pubspec.lock`, que es por donde entra un plugin.
 - [x] Borradores editables del informe técnico ([INFORME_TECNICO.md](INFORME_TECNICO.md), adelantado de S11) y del artículo ([paper/articulo.md](../paper/articulo.md), con introducción, trabajos relacionados y métodos), 08/11.
-- [ ] **Elvis (resultados del artículo e informe técnico, 06/12) y Juan (discusión del artículo, 05/12; hecha en #229).** Completar las secciones **[PENDIENTE]** del artículo y del informe a medida que haya datos: métodos en S7, resultados en S8–S10.
+- [x] **Elvis (resultados del artículo e informe técnico, 06/12) y Juan (discusión del artículo, 05/12; hecha en #229).** Completar las secciones **[PENDIENTE]** del artículo y del informe a medida que haya datos: métodos en S7, resultados en S8–S10.
   - [x] Resultados del artículo (§4) redactados con las cifras del ensayo (05/12, Elvis), con tablas de participantes, algoritmos, H1, modelo elegido, ubicación, importancia, regla y M2, M6, M8 y M11. Se corrigieron en §3.5 los umbrales (P92/P95 de las críticas) y se agregó el criterio de elección.
   - [x] Cambiar las cifras por las del corte oficial (06/12, Elvis): cambian los impostores de la tabla 1 (5 aperturas más por dueño, de la gracia), cuatro celdas en la última cifra y la regla con el FRR del modelo (66,1 %); la discusión ya no habla del ensayo.
   - [x] Lo que faltaba sin dueño (06/12, Elvis): el resumen, el número de participantes y el perfil agregado (§1 y §3.1, sin celdas de menos de 5), los trabajos relacionados (§2, solo con lo comprobado en [BIBLIOGRAFIA](BIBLIOGRAFIA.md)), las conclusiones y las referencias en APA 7, hasta elegir revista.
