@@ -144,7 +144,7 @@ El curso indica que las historias técnicas se escriben **en texto técnico**, s
 | Estimación · Valor · Prioridad | 8 pts · 21 · Must |
 | Riesgo | Alto: un error deja pasar a un impostor o bloquea al dueño |
 | Depende de · Módulo · Asignada · Sprint | — · mobile · Steven · S4 |
-| Requisito no funcional | Decidir en menos de 100 ms en un celular de gama media (medido: 11 a 20 ms en un motorola edge 50) |
+| Requisito no funcional | Decidir en menos de 100 ms en un celular de gama media (medido en la prueba de campo: mediana de 13 ms, P95 de 58 ms y máximo de 89 ms en 241 aperturas) |
 
 **Escenario 1: nivel medio.**
 **Dado que** la protección está activa
@@ -414,9 +414,9 @@ El **sprint backlog** es lo que el equipo se compromete a hacer en un sprint: la
 | Historia | Tarea | Asignada | Estado |
 |---|---|---|---|
 | HU-16 | Selección preliminar del modelo de cada participante (corridas preliminares) | J | Hecha |
-|  | Revisar la selección con el corte oficial del 06/12 | J | Pendiente |
-| HU-25 | Comparar los modelos T, LT y LTM | J, E | Método implementado. Ensayo descriptivo con 4 pares |
-|  | Intervalo de confianza de la comparación (pide al menos 5 pares válidos) | J, E | Pendiente de evaluación oficial (corte del 06/12) |
+|  | Revisar la selección con el corte oficial del 06/12 | J | Hecha: el mismo elegido, un bosque, para los 4 dueños |
+| HU-25 | Comparar los modelos T, LT y LTM | J, E | Hecha: AUC medio del bosque T 0,689, LT 0,898, LTM 0,898 (corte del 06/12) |
+|  | Intervalo de confianza de la comparación (pide al menos 5 pares válidos) | J, E | No calculable: el corte oficial del 06/12 dejó 4 pares; el resultado de H1 es descriptivo |
 | HU-26 | Regla de solo ubicación | E | Hecha |
 |  | Compararla con el modelo elegido en el reporte | E | Hecha |
 | HU-27 | Umbrales con el P92 (PIN) y el P95 (ocultar) de las aperturas críticas del dueño en validación; con menos de 50 críticas, el P95 y el P99 de todas sus aperturas (M19) | E | Hecha |
