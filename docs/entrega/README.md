@@ -16,7 +16,7 @@ Aquí están los dos documentos para abrir o imprimir:
 | [Mapa de stakeholders](MAPA_STAKEHOLDERS.md) | Para la presentación final (Steven): matriz de poder e interés ([imagen](MAPA_STAKEHOLDERS.png)) con 13 personas, grupos y organizaciones, qué espera cada uno, cuánto poder tiene y cómo se le gestionó en el proyecto, con un guion de 1 minuto |
 | [Mediciones en el celular](MEDICIONES_CELULAR.md) | Latencia de la decisión del launcher (mediana de 16 ms en 13 aperturas) y consumo de batería de ContextApp Dev (≈ 0,6 % al día), medidos por Steven en un motorola edge 50 el 04 y 05/12 |
 | [Guion de la demo](GUION_DEMO.md) | Para la presentación final (Steven): los dos casos (un tercero abre el correo y el dueño en un lugar nuevo), el plan B con niveles forzados, el cierre y las preguntas probables. Ensayado en el celular el 05/12 |
-| [Presentación final del 08/12 (borrador)](PRESENTACION_FINAL_08-12_borrador.pptx) | Base de la presentación para completar entre los tres (#241). Trae la parte de Steven: producto, demo con los dos casos, stakeholders, historias y sprints (13 diapositivas, con notas del orador). La diapositiva 8 trae la prueba de campo del 06/12 (#241) |
+| [Presentación final del 08/12 (borrador)](PRESENTACION_FINAL_08-12_borrador.pptx) | La presentación de los tres, con notas del orador (24 diapositivas al 07/12). Elvis: portada, objetivo y el estudio (1–3), y actualización, implementación, mantenimiento, escala y cierre (17–24). Steven: producto, demo con los dos casos, prueba de campo del 06/12 (#241), stakeholders, historias y sprints (4–16). **Las de Juan** (variables, hipótesis y comparación de modelos) **van entre la 16 y la 17** |
 
 Ambos usan Times New Roman y el formato académico solicitado. La guía documenta la prueba manual en TECNO KJ5 / Android 13; falta completar el piloto en los otros dos celulares y verificar segundo plano, ausencia de red y reinicio.
 
@@ -24,7 +24,9 @@ La [bibliografía](../BIBLIOGRAFIA.md) y el [catálogo de apps críticas](../CAT
 
 ## Diapositivas de Elvis (bosquejo)
 
-Para la presentación del 08/12, en el orden que pidió el profesor: objetivo → demo (Steven) → variables e hipótesis (Juan) → comparación de modelos y errores (Juan) → **actualización por usuario → implementación y mantenimiento → escala** (Elvis). Las cifras salen del reporte del **06/12/2026, 19:52** (corte oficial `corte_2026-12-06`, corrida `oficial_2026-12-06`): cada diapositiva con cifras lleva «al 06/12/2026», porque el profesor notó una fecha que no coincidía. Los grupos se rotulan como en el reporte (T, LT y LTM).
+**Hechas el 07/12** en PowerPoint, dentro de la [presentación](PRESENTACION_FINAL_08-12_borrador.pptx): diapositivas 1–3 y 17–24, con el tema, la grilla y los íconos de las de Steven, y notas del orador. Sobre el bosquejo se agregaron la portada de la presentación, un separador antes de la parte final y el cierre con preguntas; la implementación quedó en dos (arquitectura, y puesta en marcha con la rutina) más una de lo que enseñó la operación.
+
+Para la presentación del 08/12, en el orden que pidió el profesor: objetivo → demo (Steven) → variables e hipótesis (Juan) → comparación de modelos y errores (Juan) → **actualización por usuario → implementación y mantenimiento → escala** (Elvis). Las cifras salen del reporte del **06/12/2026, 20:53**, el que trae los resultados del modelo (corte oficial `corte_2026-12-06`, corrida `oficial_2026-12-06`): cada diapositiva con cifras lleva «al 06/12/2026», porque el profesor notó una fecha que no coincidía. Los grupos se rotulan como en el reporte (T, LT y LTM).
 
 1. **Objetivo** (abre la presentación)
    - El problema: alguien ya desbloqueó el celular (un préstamo, un descuido) y abre el correo o el banco.
@@ -47,7 +49,7 @@ Para la presentación del 08/12, en el orden que pidió el profesor: objetivo �
    - Actualizar un modelo: 3,6 min por dueño de media (5,2 min el que más tardó).
    - Con una muestra fija de impostores: 2,5 días para 1000 usuarios en un proceso, y en paralelo se divide por los núcleos. Con todas las aperturas de los demás: 5,0 h por dueño y 210 días, porque crece con el cuadrado de los usuarios. Por eso, muestra fija.
    - Cada celular baja 1,8 MB (1,8 GB en total para 1000) y evalúa en el celular: al servidor no le cuesta nada por apertura.
-   - Almacenamiento: Supabase usó 41 MB de 500 (8 %), porque el histórico vive en la PC (238 MB).
+   - Almacenamiento: Supabase usa 43 MB de 500 (9 %), porque el histórico vive en la PC (250 MB). Son las cifras del reporte del 06/12; las del informe técnico (41 y 238 MB) son del 05/12.
 
 ## Control del martes 01/12
 
