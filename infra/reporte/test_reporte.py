@@ -960,8 +960,11 @@ def _correlacion(D, tmp_path):
 def test_la_correlacion_lista_los_pares_fuertes_y_dice_por_que(tmp_path):
     from test_participantes import con_modelo
     doc, texto = _correlacion(con_modelo({}), tmp_path)
-    assert doc.figuras == ["Correlación entre las variables con nombre propio"]
+    assert doc.figuras == ["Correlación entre las variables con nombre propio",
+                           "Correlación entre las 49 variables del modelo"]
     assert (tmp_path / "modelos_correlacion.png").is_file()
+    assert (tmp_path / "modelos_correlacion_todas.png").is_file()
+
     t = doc.tablas["Los pares de variables más correlacionados"]
     assert t[0] == ["Variable", "Variable", "ρ medio", "Entre dueños", "Por qué van juntas"]
     assert all(len(f) == 5 for f in t) and len(t) == 6
@@ -974,6 +977,19 @@ def test_la_correlacion_lista_los_pares_fuertes_y_dice_por_que(tmp_path):
             "historial de ubicaciones» (ρ = 0,78)") in texto
     assert "se promedia entre 1 dueño." in texto
     assert "los 15 más fuertes" not in doc.notas["Los pares de variables más correlacionados"]
+
+
+def test_la_figura_de_las_49_recibe_las_49_y_su_matriz(tmp_path, monkeypatch):
+    """Probador, 08/12: pasarle la matriz de 17 a la figura «de las 49» no lo veía ninguna prueba."""
+    from test_participantes import con_modelo
+    llamadas = []
+    monkeypatch.setattr(rp.g, "calor_correlacion_todas",
+                        lambda e, m, grupos, carpeta: llamadas.append((e, m, grupos)) or tmp_path / "x.png")
+    K = rp.pa.resumen_correlacion(con_modelo({}))
+    rp.seccion_correlacion(_Doc(), K, tmp_path)
+    (e, m, grupos), = llamadas
+    assert e == K["etiquetas_todas"] and len(e) == 49 and m == K["matriz_todas"] and len(m) == 49
+    assert grupos == rp.pa.GRUPOS_LTM
 
 
 def test_la_correlacion_sin_pares_fuertes_no_pone_tabla(tmp_path):
@@ -1028,6 +1044,128 @@ def test_la_correlacion_va_despues_de_la_importancia(tmp_path):
     doc, _ = _seccion(con_modelo({}), tmp_path)
     assert doc.figuras.index("Correlación entre las variables con nombre propio") == \
         doc.figuras.index("Aporte de cada variable al modelo elegido") + 1
+
+
+def test_las_49_de_la_correlacion_son_las_del_modelo_en_su_orden():
+    f = _features()
+    assert rp.pa.VARIABLES_LTM == f.nombres("LTM")
+    # Cada grupo de la figura empieza donde empieza en el modelo, y las de nombre propio están todas.
+    inicios = {nombre: k for k, nombre in reversed(rp.pa.GRUPOS_LTM)}
+    assert rp.pa.VARIABLES_LTM[:inicios["Categoría de la app"]] == f.nombres("T")[:5]
+    assert rp.pa.VARIABLES_LTM[inicios["Lugar"]:inicios["Movimiento"]] == f.nombres("LT")[len(f.nombres("T")):]
+    assert rp.pa.VARIABLES_LTM[inicios["Movimiento"]:] == f.nombres("LTM")[len(f.nombres("LT")):]
+    assert [k for k, _ in rp.pa.GRUPOS_LTM] == sorted(k for k, _ in rp.pa.GRUPOS_LTM)
+    assert all(v in rp.pa.VARIABLES_LTM for v in rp.pa.VARIABLES_CON_NOMBRE)
+
+
+def test_la_nota_de_las_49_nombra_cada_grupo_con_sus_numeros(tmp_path, monkeypatch):
+    from test_participantes import con_modelo
+    notas = {}
+    doc = _Doc()
+    doc.figura = lambda ruta, titulo, nota=None, *a, **k: notas.update({titulo: (nota, k)})
+    rp.seccion_correlacion(doc, rp.pa.resumen_correlacion(con_modelo({})), tmp_path)
+    nota, k = notas["Correlación entre las 49 variables del modelo"]
+    assert ("tiempo (1–5), categoría de la app (6–19), sesión (20–22), categoría anterior (23–37), "
+            "sesión (38–39), lugar (40–44) y movimiento (45–49).") in nota
+    assert k["alto_max"] > 17.5 * rp.cm  # ocupa más que una figura común: tiene 48 filas
+    assert "están en la figura siguiente" in notas["Correlación entre las variables con nombre propio"][0]
+
+
+def test_el_resumen_trae_la_matriz_de_las_49_con_los_mismos_valores():
+    D = {"modelos_correlacion": [
+        {"variable_a": a, "variable_b": b, "rho_media": r, "rho_desviacion": None, "rho_min": r, "rho_max": r,
+         "duenos": 2}
+        for a, b, r in [("cat_banca", "ant_banca", 0.4), ("hora_sin", "velocidad_ms", -0.2),
+                        ("mov_quieto", "mov_a_pie", -0.9)]]}
+    K = rp.pa.resumen_correlacion(D)
+    vs, M = rp.pa.VARIABLES_LTM, K["matriz_todas"]
+    assert len(M) == len(K["etiquetas_todas"]) == 49 and all(len(fila) == 49 for fila in M)
+    i, j = vs.index("cat_banca"), vs.index("ant_banca")
+    assert M[i][j] == M[j][i] == 0.4  # simétrica, en la celda de cada par
+    assert M[vs.index("mov_a_pie")][vs.index("mov_quieto")] == -0.9
+    assert M[0][vs.index("velocidad_ms")] == -0.2 and M[0][1] is None and M[5][5] is None
+    assert K["etiquetas_todas"][i] == "Categoría de la app: banca"
+    # La de 17 sigue con sus propios valores.
+    assert K["matriz"][0][rp.pa.VARIABLES_CON_NOMBRE.index("velocidad_ms")] == -0.2
+
+
+def test_la_correlacion_nombra_las_variables_que_no_cambiaron(tmp_path):
+    vs = rp.pa.VARIABLES_LTM
+    # Todos los pares entre las 49, menos los de cat_pagos y velocidad_ms: esas dos quedan sin valor.
+    filas = [{"variable_a": a, "variable_b": b, "rho_media": 0.1, "rho_desviacion": None, "rho_min": 0.1,
+              "rho_max": 0.1, "duenos": 4}
+             for i, a in enumerate(vs) for b in vs[i + 1:] if not {a, b} & {"cat_pagos", "velocidad_ms"}]
+    K = rp.pa.resumen_correlacion({"modelos_correlacion": filas})
+    assert K["constantes"] == ["cat_pagos", "velocidad_ms"] and K["pares"] == 47 * 46 // 2
+    _, texto = _correlacion({"modelos_correlacion": filas}, tmp_path)
+    assert ("De las 49 variables, 2 no cambiaron en las aperturas de entrenamiento de ningún dueño, así que no "
+            "le aportan nada al modelo: «Categoría de la app: pagos» y «Velocidad». En la figura, todos los pares de cada una van en gris.") in texto
+    _, texto = _correlacion({"modelos_correlacion": [f for f in filas if "velocidad_ms" not in f.values()]
+                             + [{**filas[0], "variable_b": "velocidad_ms"}]}, tmp_path)
+    assert "De las 49 variables, una no cambió" in texto and "le aporta nada al modelo: «Categoría de la app: " \
+        "pagos». En la figura, todos sus pares van en gris." in texto
+    _, texto = _correlacion({"modelos_correlacion": filas + [{**filas[0], "variable_b": "cat_pagos"},
+                                                             {**filas[0], "variable_b": "velocidad_ms"}]}, tmp_path)
+    assert "no cambi" not in texto
+
+
+def test_un_par_sin_valor_no_se_culpa_a_una_variable_que_si_cambio(tmp_path):
+    """Probador, 08/12: autenticador solo cambia en un dueño y billetera solo en otro; el par queda sin
+    valor sin que ninguna sea constante, y la nota decía que una de las dos no había cambiado."""
+    vs = rp.pa.VARIABLES_LTM
+    filas = [{"variable_a": a, "variable_b": b, "rho_media": 0.1, "rho_desviacion": None, "rho_min": 0.1,
+              "rho_max": 0.1, "duenos": 2}
+             for i, a in enumerate(vs) for b in vs[i + 1:] if {a, b} != {"cat_autenticador", "cat_billetera"}]
+    K = rp.pa.resumen_correlacion({"modelos_correlacion": filas})
+    assert K["constantes"] == []
+    i, j = vs.index("cat_autenticador"), vs.index("cat_billetera")
+    assert K["matriz_todas"][i][j] is None
+    notas = {}
+    doc = _Doc()
+    doc.figura = lambda ruta, titulo, nota=None, *a, **k: notas.update({titulo: nota})
+    rp.seccion_correlacion(doc, K, tmp_path)
+    for nota in notas.values():
+        assert "no cambió" not in nota
+    assert "ningún dueño tuvo las dos variables cambiando a la vez" in notas[
+        "Correlación entre las 49 variables del modelo"]
+    assert "Una raya: ningún dueño tuvo las dos variables cambiando a la vez" in notas[
+        "Correlación entre las variables con nombre propio"]
+    assert "no cambi" not in " ".join(doc.textos)
+
+
+def test_el_mapa_de_las_49_pone_cada_par_en_su_celda_marca_los_fuertes_y_los_grupos(tmp_path, monkeypatch):
+    import graficos as g
+    import numpy as np
+    figuras = []
+    monkeypatch.setattr(g, "_guardar", lambda fig, carpeta, nombre: figuras.append((fig, nombre)) or tmp_path)
+    # 4 variables, 2 grupos: (a, b) y (c, d). Pares: (b,a)=0,75; (c,a)=−0,2; (d,c)=−0,9; (d,b) y (c,b) sin valor.
+    m = [[None, 0.75, -0.2, None], [0.75, None, None, None], [-0.2, None, None, -0.9], [None, None, -0.9, None]]
+    g.calor_correlacion_todas(["a", "b", "c", "d"], m, [(0, "Uno"), (2, "Dos")], tmp_path)
+    # 0,7 justo (con cualquier signo) también lleva recuadro, como en la tabla, que usa ≥.
+    m7 = [[None, 0.7, -0.7, None], [0.7, None, None, None], [-0.7, None, None, 0.69], [None, None, 0.69, None]]
+    g.calor_correlacion_todas(["a", "b", "c", "d"], m7, [(0, "Uno"), (2, "Dos")], tmp_path)
+    assert {(round(p.get_x() + 0.5), round(p.get_y() + 0.5)) for p in figuras[1][0].axes[0].patches} ==         {(0, 0), (0, 1)}  # (x, y) = (columna, fila): (b,a) y (c,a)
+    fig, nombre = figuras[0]
+    assert nombre == "modelos_correlacion_todas" and nombre in g.LEYENDAS
+    ax = fig.axes[0]
+    gris, color = ax.images
+    datos = color.get_array()
+    assert datos.shape == (3, 3)
+    assert datos[0, 0] == 0.75 and datos[1, 0] == -0.2 and datos[2, 2] == -0.9
+    assert all(np.ma.is_masked(datos[i, j]) for i, j in [(0, 1), (0, 2), (1, 2), (1, 1), (2, 0), (2, 1)])
+    assert color.get_cmap().name == "divergente" and color.get_clim() == (-1, 1)
+    # Gris solo en los pares sin valor bajo la diagonal: (c,b) y (d,a), (d,b).
+    sin_valor = ~np.ma.getmaskarray(gris.get_array())
+    assert {tuple(x) for x in np.argwhere(sin_valor)} == {(1, 1), (2, 0), (2, 1)}
+    # Recuadro en los fuertes (|ρ| ≥ 0,7), en su celda: (b,a) en (0,0) y (d,c) en (2,2).
+    esquinas = {(round(p.get_x() + 0.5), round(p.get_y() + 0.5)) for p in ax.patches}
+    assert esquinas == {(0, 0), (2, 2)}
+    # El grupo «Dos» empieza en c (índice 2): línea bajo la fila de b y a la izquierda de la columna de c.
+    lineas = [(tuple(l.get_xdata()), tuple(l.get_ydata())) for l in ax.lines]
+    assert sorted(lineas) == sorted([((-0.5, 1.5), (0.5, 0.5)), ((1.5, 1.5), (0.5, 2.5))])  # solo entre grupos
+    rotulos = {t.get_text(): t.get_position() for t in ax.texts}
+    # En el blanco sobre la diagonal: «Dos» a la derecha de la columna de c y a la altura de su fila (b).
+    assert set(rotulos) == {"Uno", "Dos"} and rotulos["Dos"] == (2.8, 1.5) and rotulos["Uno"] == (0.8, -0.5)
 
 
 def test_el_mapa_de_correlacion_tiene_su_leyenda(tmp_path):
