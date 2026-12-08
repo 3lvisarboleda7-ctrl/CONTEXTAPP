@@ -28,6 +28,7 @@ En [apoyo/](apoyo/) se conservan las comprobaciones y pendientes del equipo:
 
 | Documento | Responsable | Estado |
 |---|---|---|
+| [material_exposicion/](material_exposicion/) | Steven | 08/12: la [presentación de la exposición por turnos](material_exposicion/Presentacion_exposicion_por_turnos.pptx) (24 diapositivas: Steven, Elvis y Juan, un turno cada uno) y su [guion](material_exposicion/Guion_exposicion_por_turnos.pdf) con lo que se dice en cada diapositiva, tiempos y preguntas probables ([editable](material_exposicion/Guion_exposicion_por_turnos.md)) |
 | [PENDIENTES.md](PENDIENTES.md) | Todos | La lista viva de lo que falta, con casillas |
 | [HALLAZGOS.md](HALLAZGOS.md) | Todos | Pruebas, hallazgos y soluciones, incluido lo que se descartó |
 | [PLAN.md](PLAN.md) | Todos | v2.0, 11/10/2026; [tareas de primera entrega](PLAN.md#14-entregables-para-el-martes-13-de-octubre) |
