@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>ContextApp: manual de uso</title>
+<style>
+  @page { size: A4; margin: 2.54cm; }
+  html { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; }
+  body { margin: 0; line-height: 1.5; }
+  p { margin: 0 0 0.5em; text-align: left; }
+  h1, h2, h3 { font-size: 12pt; margin: 0.8em 0 0.4em; }
+  h1 { text-align: center; font-size: 13pt; break-after: avoid; }
+  h2 { font-weight: bold; break-after: avoid; }
+  .salto { break-before: page; }
+  .portada { text-align: center; padding-top: 2.2cm; line-height: 2; }
+  .portada img { width: 2.6cm; display: block; margin: 0 auto 0.6cm; }
+  .portada .titulo { font-weight: bold; margin: 1.6cm 0 1.2cm; }
+  .num { font-weight: bold; margin: 0.6em 0 0; break-after: avoid; }
+  .tit { font-style: italic; margin: 0 0 0.3em; break-after: avoid; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5pt; line-height: 1.3; margin: 0.2em 0 0.4em; }
+  thead th { border-top: 1.2px solid #000; border-bottom: 1px solid #000; text-align: left; padding: 4px 5px; }
+  tbody td { padding: 3px 5px; vertical-align: top; border-bottom: 0.4px solid #bbb; }
+  tbody tr:last-child td { border-bottom: 1.2px solid #000; }
+  tr { break-inside: avoid; }
+  .nota { font-size: 10.5pt; line-height: 1.35; margin: 0.2em 0 0.9em; }
+  figure { margin: 0.3em 0 0.4em; break-inside: avoid; }
+  figure > img { display: block; max-width: 100%; margin: 0 auto; border: 0.5px solid #999; }
+  .cels { display: flex; gap: 10px; justify-content: center; align-items: flex-start; }
+  .cels div { flex: 1; max-width: 32%; text-align: center; font-size: 10pt; line-height: 1.25; }
+  .cels img { width: 100%; max-height: 10cm; object-fit: contain; border: 0.5px solid #999; }
+  .bloque { break-inside: avoid; }
+  ol, ul { margin: 0 0 0.6em 0.9cm; padding: 0; }
+  li { margin: 0 0 0.25em; }
+  pre { font-family: Consolas, monospace; font-size: 9.5pt; line-height: 1.3; background: #f3f3f3; border-left: 3px solid #888; padding: 6px 8px; margin: 0.3em 0 0.7em; white-space: pre-wrap; break-inside: avoid; }
+  code { font-family: Consolas, monospace; font-size: 10pt; }
+  .aviso { border: 1px solid #000; padding: 6px 10px; margin: 0.5em 0 0.8em; font-size: 11pt; break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<section class="portada">
+  <img src="logo_uni_bn.png" alt="Escudo de la Universidad Nacional de Ingeniería">
+  <div>Universidad Nacional de Ingeniería</div>
+  <div>Facultad de Ingeniería Industrial y de Sistemas</div>
+  <div class="titulo">ContextApp: manual de uso</div>
+  <div>Elvis Arboleda, Steven Cadillo y Juan Medina</div>
+  <div>Desarrollo Adaptativo e Integración con Software</div>
+  <div>8 de diciembre de 2026</div>
+</section>
+
+<section class="salto">
+  <h1>Manual de uso</h1>
+  <h2>1. Qué hace ContextApp y quién la usa</h2>
+  <p>ContextApp protege las aplicaciones críticas de un celular (banca, billetera, correo) cuando ya está desbloqueado. Cada vez que se toca una de ellas, un modelo propio del dueño evalúa dónde, cuándo y cómo se está usando el celular, y decide en milisegundos, sin internet, si la abre, pide un PIN o oculta todas las críticas. Este manual está dividido según quién lo usa (Tabla 1).</p>
+  <div class="bloque">
+  <p class="num">Tabla 1</p>
+  <p class="tit">Usuarios del sistema y qué parte del manual les corresponde</p>
+  <table>
+    <thead><tr><th style="width:22%">Usuario</th><th style="width:30%">Qué usa</th><th>Parte</th></tr></thead>
+    <tbody>
+      <tr><td>Participante</td><td>App de recolección «ContextApp»</td><td>Parte A: revisar el estado, pausar, controlar los datos, retirarse</td></tr>
+      <tr><td>Dueño del celular</td><td><i>Launcher</i> «ContextApp Dev · Inicio»</td><td>Parte B: abrir apps, PIN, apps ocultas, «Fui yo», pausar la protección</td></tr>
+      <tr><td>Equipo (operador)</td><td>PC del equipo, Grafana, comandos</td><td>Parte C: rutina diaria, monitoreo, reporte, actualizar modelos, atender pedidos</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>La instalación de todo el sistema está en el <i>Manual de instalación</i>. Aquí se parte de un sistema ya instalado.</p>
+</section>
+
+<section class="salto">
+  <h1>Parte A. Participante: la app de recolección</h1>
+  <h2>A.1 Revisar que todo funciona</h2>
+  <p>Al abrir ContextApp aparece la pantalla de <b>Estado</b>. Basta con mirarla de vez en cuando: si dice <b>«Todo en verde»</b>, no hay nada que hacer. La app captura en segundo plano y envía sola. Si no hay internet, los datos esperan en el celular y se envían después.</p>
+  <figure class="bloque">
+    <p class="num">Figura 1</p>
+    <p class="tit">Cómo leer la pantalla de Estado: rojo hay que actuar, verde no</p>
+    <div class="cels">
+      <div><img src="manuales/juan_15.png" alt="Estado: hay algo que revisar">a. «Hay algo que revisar»: la captura está en pausa. Tocar <b>Reanudar</b></div>
+      <div><img src="manuales/juan_11.png" alt="Estado: funciona con un aviso">b. «Funciona, con un aviso»: datos esperando envío. Tocar <b>Enviar</b> o esperar</div>
+      <div><img src="manuales/juan_13.png" alt="Estado: todo en verde">c. «Todo en verde»: captura y envío al día</div>
+    </div>
+    <p class="nota"><i>Nota.</i> Cada aviso dice qué pasa y trae el botón que lo arregla, a la derecha. «Último envío» indica cuándo llegaron los datos al servidor por última vez.</p>
+  </figure>
+
+  <h2>A.2 Controlar los datos: pausar, quitar un tipo de dato o retirarse</h2>
+  <p>Desde el ícono del escudo, arriba a la derecha de Estado, se entra a <b>Privacidad</b> (Figura 2). Ahí el participante decide sobre sus datos, sin pedir permiso a nadie:</p>
+  <ol>
+    <li><b>Pausar la captura:</b> activar «En pausa». Lo que pase durante la pausa no se recoge. Se reanuda desde la misma pantalla o desde Estado.</li>
+    <li><b>Quitar un tipo de dato:</b> desactivar su interruptor (ubicación, movimiento, perfil o simulacros). Desde ese momento deja de capturarse; lo anterior se conserva.</li>
+    <li><b>Ver una copia de los datos:</b> en «Tus datos», tocar «Ver una copia de mis datos en la nube».</li>
+    <li><b>Retirarse del estudio:</b> al final de Privacidad, tocar «Retirarme del estudio» y confirmar. El retiro borra los datos del participante en todas las bases, incluidos sus modelos.</li>
+  </ol>
+  <figure class="bloque">
+    <p class="num">Figura 2</p>
+    <p class="tit">En Privacidad, cada tipo de dato se activa o desactiva por separado</p>
+    <div class="cels">
+      <div><img src="manuales/juan_14.png" alt="Pantalla de privacidad">Privacidad: pausa, datos aceptados y copia de los datos</div>
+    </div>
+    <p class="nota"><i>Nota.</i> Un interruptor azul indica que ese dato se está compartiendo. El uso de aplicaciones no tiene interruptor porque es la base del estudio: para dejar de compartirlo, se pausa o se retira.</p>
+  </figure>
+
+  <h2>A.3 Fin de la participación</h2>
+  <p>Cada participante recolecta 30 días desde su primer envío. La app muestra el último día y, al llegar, deja de recoger datos sola: no hace falta desinstalarla ese día. Después se puede desinstalar como cualquier app.</p>
+</section>
+
+<section class="salto">
+  <h1>Parte B. Dueño del celular: el <i>launcher</i></h1>
+  <p>El <i>launcher</i> reemplaza la pantalla de inicio del celular. Se ve y se usa como cualquier inicio: reloj, fondo, favoritos y un cajón con todas las apps. La diferencia está en qué pasa al tocar una app crítica.</p>
+  <h2>B.1 Primer uso</h2>
+  <ol>
+    <li>En Ajustes de Android → <b>Apps predeterminadas</b> → <b>App de inicio</b>, elegir <b>«ContextApp Dev · Inicio»</b>.</li>
+    <li>Crear un <b>PIN de 4 a 6 dígitos</b>. Se guarda protegido solo en el celular y nunca se envía a un servidor.</li>
+    <li>En la app de recolección, entrar a Privacidad (escudo de arriba a la derecha) y tocar «Marcar mis apps críticas» y elegir las que se quieren proteger (por ejemplo, banca, billetera y correo).</li>
+  </ol>
+
+  <!--LAUNCHER_FIGURAS-->
+
+  <h2>B.3 Qué decide el <i>launcher</i> al tocar una app crítica</h2>
+  <div class="bloque">
+  <p class="num">Tabla 2</p>
+  <p class="tit">Los tres niveles de protección y qué debe hacer el dueño en cada uno</p>
+  <table>
+    <thead><tr><th style="width:16%">Nivel</th><th style="width:34%">Cuándo ocurre</th><th style="width:25%">Qué pasa</th><th>Qué hace el dueño</th></tr></thead>
+    <tbody>
+      <tr><td>Bajo</td><td>El uso se parece al del dueño</td><td>La app abre como siempre</td><td>Nada</td></tr>
+      <tr><td>Medio</td><td>El puntaje supera el percentil 92 del dueño</td><td>Pide el PIN con el motivo («el lugar o la hora no se parecen a tu uso habitual»)</td><td>Escribir el PIN y responder <b>«Sí, fui yo»</b></td></tr>
+      <tr><td>Alto</td><td>El puntaje supera el percentil 95 del dueño</td><td>Oculta <b>todas</b> las apps críticas, también del buscador</td><td>Tocar <b>Mostrar las apps ocultas</b> y escribir el PIN</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> Los percentiles son los de las aperturas críticas del propio dueño en su validación, así que fijan de antemano cuántas veces se le pide algo. Si el modelo no se puede usar (por ejemplo, un archivo dañado), la app crítica pide el PIN: es la falla segura. Después de 5 PIN incorrectos hay que esperar 30 segundos.</p>
+  </div>
+
+  <h2>B.4 Responder «¿Fuiste tú?»</h2>
+  <p>Después de un PIN correcto, el <i>launcher</i> pregunta <b>«¿Fuiste tú?»</b>. Responder <b>«Sí, fui yo»</b> le dice al sistema que se equivocó con el dueño: esas respuestas sirven para proponer umbrales nuevos, que el equipo revisa antes de publicarlos. <b>«No fui yo»</b> registra un uso ajeno y no se usa para recalibrar.</p>
+
+  <h2>B.5 Los primeros días: «En observación»</h2>
+  <p>Con un modelo nuevo, el <i>launcher</i> empieza <b>en observación</b> (sombra): evalúa cada apertura pero no pide nada. Pasa a <b>«Protección activa»</b> el día siguiente al primero que cumpla 5 evaluaciones o más y 10 % de PIN o menos. Así no molesta al dueño con un modelo que todavía no se ajusta a él. Un modelo nuevo publicado después no lo devuelve a la observación.</p>
+
+  <h2>B.6 Ajustes: pausar, prestar el celular y otras opciones</h2>
+  <p>ContextApp no aparece en el cajón, a propósito: quien tenga el celular no debe saber que hay protección. Para entrar a <b>Ajustes</b>, se <b>mantiene presionado el fondo</b> del inicio y se escribe el PIN.</p>
+  <div class="bloque">
+  <p class="num">Tabla 3</p>
+  <p class="tit">Opciones de Ajustes del launcher</p>
+  <table>
+    <thead><tr><th style="width:32%">Opción</th><th>Qué hace</th></tr></thead>
+    <tbody>
+      <tr><td>Estado de la protección</td><td>Indica «En observación (día N)», «Protección activa (día N)» o «Todavía sin tu modelo»</td></tr>
+      <tr><td>Pausar protección</td><td>Hasta la medianoche no pide el PIN; las aperturas se siguen evaluando y anotando</td></tr>
+      <tr><td>Voy a prestar el celular</td><td>Hasta la medianoche no calcula ni anota nada: lo que haga otra persona no se registra</td></tr>
+      <tr><td>Cambiar el PIN</td><td>Pide el PIN actual y uno nuevo dos veces</td></tr>
+      <tr><td>Abrir ContextApp</td><td>Lleva a la app de recolección: participación, captura y apps críticas</td></tr>
+      <tr><td>Pruebas: forzar nivel</td><td>Solo para demostraciones: Normal, Medio o Alto. Debe quedar en <b>«Lo que diga el modelo»</b></td></tr>
+      <tr><td>Cambiar la pantalla de inicio</td><td>Lleva a Ajustes de Android para volver al inicio de fábrica</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> Pausar y prestar duran hasta la medianoche, para que nadie deje la protección apagada por olvido. «Pausar» sirve cuando el PIN molesta; «prestar», cuando otra persona usará el celular con permiso.</p>
+  </div>
+</section>
+
+<section class="salto">
+  <h1>Parte C. Equipo: operación del sistema</h1>
+  <h2>C.1 Rutina diaria</h2>
+  <div class="bloque">
+  <p class="num">Tabla 4</p>
+  <p class="tit">Rutina de operación de la PC del equipo</p>
+  <table>
+    <thead><tr><th style="width:20%">Cuándo</th><th style="width:42%">Comando o acción</th><th>Qué comprueba</th></tr></thead>
+    <tbody>
+      <tr><td>Al prender la PC</td><td><code>infra\proyecto.ps1 prender</code></td><td>Abre Docker si hace falta, arranca todo, vacía el outbox, compara conteos de las últimas 48 h, revisa las DLQ y respalda si el último respaldo tiene más de 12 h. Tarda unos 2 min</td></tr>
+      <tr><td>Cuando haga falta</td><td><code>infra\proyecto.ps1 estado</code></td><td>Chequeo sin cambiar nada: contenedores, colas, pendientes, conteos, participantes sin sesión y edad del respaldo</td></tr>
+      <tr><td>Cada día</td><td>Tablero de cobertura en Grafana</td><td>Quién dejó de enviar, para contactarlo a tiempo</td></tr>
+      <tr><td>Cada día</td><td><code>bash infra/respaldos/respaldar.sh</code></td><td>Respaldo del histórico; se conservan 14</td></tr>
+      <tr><td>Cada semana</td><td>Reiniciar Docker Desktop</td><td>Puede quedar abierto sin responder</td></tr>
+      <tr><td>Antes de apagar</td><td><code>infra\proyecto.ps1 apagar</code></td><td>Respalda si hace falta y detiene todo sin perder datos</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> Los comandos de PowerShell se ejecutan como <code>powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 &lt;acción&gt;</code>. Con la PC apagada, los eventos esperan en Supabase: con 80 participantes hay unos 7 días de margen.</p>
+  </div>
+
+  <h2>C.2 Leer el tablero de cobertura</h2>
+  <figure class="bloque">
+    <p class="num">Figura 3</p>
+    <p class="tit">El tablero ordena a los participantes del peor al mejor, para saber a quién llamar primero</p>
+    <img src="manuales/pc_grafana_1.png" alt="Tablero de cobertura en Grafana">
+    <p class="nota"><i>Nota.</i> Grafana, tablero <i>Cobertura de captura</i>, últimos 30 días, el 08/12/2026. Arriba, cuatro cifras «de un vistazo». En el centro, la cobertura de cada participante (porcentaje de ventanas de 15 min con datos) y sus días con datos frente a la meta de 28, con los de menor cobertura primero. Rojo es bajo el umbral de 70 % y verde, sobre él. Abajo, la cobertura diaria y el outbox pendiente del relay: un pico que no baja indica que la PC no está recibiendo. Los participantes aparecen con un identificador seudónimo.</p>
+  </figure>
+
+  <h2>C.3 Si algo falla</h2>
+  <p>Un contenedor <i>healthy</i> no garantiza que los datos lleguen. La señal que cuenta es una cola que no baja: en la consola de RabbitMQ (<code>http://127.0.0.1:15672</code>), <code>ingesta.q</code> debe estar cerca de 0 y todas las <code>.dlq</code> en 0 (Figura 2 del <i>Manual de instalación</i>). Las fallas conocidas, con su síntoma, cómo detectarlas y qué hacer, están en <code>infra/README.md</code>, sección «Fallas conocidas y qué hacer». Una falla nueva se agrega ahí, al registro de incidentes.</p>
+
+  <h2>C.4 Generar el reporte para el profesor</h2>
+<pre>powershell -ExecutionPolicy Bypass -File infra\proyecto.ps1 prender
+bash infra/reporte/generar.sh</pre>
+  <p>Deja en <code>infra/reporte/salida/</code> un PDF en APA 7 y un cuaderno Jupyter por participante, con la fecha y la hora en el nombre. Esa carpeta no entra a git, porque contiene resultados por participante.</p>
+
+  <h2>C.5 Actualizar el modelo de un dueño</h2>
+  <ol>
+    <li>Congelar un corte de los datos y entrenar con <code>contextapp_ml.congelar</code> y <code>contextapp_ml.pipeline</code> (comandos completos en la Parte C del <i>Manual de instalación</i>). Se entrenan 21 candidatos por dueño (7 algoritmos × 3 grupos) y se elige el de mayor AUC en validación, con sus umbrales P92 y P95.</li>
+    <li>Publicar: <code>python -m registro_svc.publicar &lt;carpeta&gt;</code> valida; con <code>--aplicar</code> publica y comprueba la huella <code>sha256</code>.</li>
+    <li>El celular baja el modelo y lo usa desde la siguiente apertura, sin reiniciar.</li>
+  </ol>
+  <p>El juicio diario de cambio de hábitos corre solo, cada hora, dentro del servicio de adaptación. Si un dueño supera el 10 % de PIN en 3 días con datos y tiene 100 puntajes o más en los últimos 30 días, deja umbrales propuestos en <code>adaptacion.juicios</code>. Una persona los revisa y los publica con el mismo comando que el modelo.</p>
+
+  <h2>C.6 Atender un pedido de un participante</h2>
+  <div class="bloque">
+  <p class="num">Tabla 5</p>
+  <p class="tit">Pedidos de los participantes y cómo se atienden</p>
+  <table>
+    <thead><tr><th style="width:28%">Pedido</th><th>Cómo se atiende</th></tr></thead>
+    <tbody>
+      <tr><td>Ver sus datos</td><td>Lo hace él mismo desde Privacidad («Ver una copia»)</td></tr>
+      <tr><td>Retirarse</td><td>Lo hace él mismo desde Privacidad. El evento <code>participante.retirado</code> hace que cada servicio borre lo suyo y el registro borre sus modelos</td></tr>
+      <tr><td>Dejó de enviar</td><td>Grafana o <code>proyecto.ps1 estado</code> lo muestran; se le pide abrir la app y revisar Estado. Si su sesión cayó, vuelve a ingresar</td></tr>
+      <tr><td>Cambió de celular</td><td>Una cuenta, un celular: cerrar sesión en el anterior antes de ingresar en el nuevo</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+</body>
+</html>

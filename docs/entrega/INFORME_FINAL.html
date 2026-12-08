@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>ContextApp: informe de construcción del software y requerimientos atendidos</title>
+<style>
+  @page { size: A4; margin: 2.54cm; }
+  html { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; }
+  body { margin: 0; line-height: 2; }
+  p { margin: 0; text-indent: 1.27cm; text-align: left; }
+  p.sin { text-indent: 0; }
+  h1, h2, h3 { font-size: 12pt; margin: 0; line-height: 2; }
+  h1 { text-align: center; font-weight: bold; break-after: avoid; }
+  h2 { text-align: left; font-weight: bold; break-after: avoid; }
+  h3 { text-align: left; font-weight: bold; font-style: italic; break-after: avoid; }
+  .salto { break-before: page; }
+  /* Portada APA 7 (estudiante) */
+  .portada { text-align: center; padding-top: 2.2cm; }
+  .portada img { width: 2.6cm; display: block; margin: 0 auto 0.6cm; }
+  .portada .titulo { font-weight: bold; margin: 1.6cm 0 1.2cm; }
+  .portada div { line-height: 2; }
+  /* Tablas y figuras APA 7 */
+  .num { font-weight: bold; text-indent: 0; margin-top: 0.5em; break-after: avoid; }
+  .tit { font-style: italic; text-indent: 0; break-after: avoid; line-height: 1.5; margin-bottom: 0.3em; }
+  table { width: 100%; border-collapse: collapse; font-size: 10pt; line-height: 1.25; margin: 0.2em 0 0.4em; }
+  thead th { border-top: 1.2px solid #000; border-bottom: 1px solid #000; text-align: left; padding: 4px 5px; vertical-align: bottom; }
+  tbody td { padding: 3px 5px; vertical-align: top; border-bottom: 0.4px solid #bbb; }
+  tbody tr:last-child td { border-bottom: 1.2px solid #000; }
+  tr { break-inside: avoid; }
+  .nota { font-size: 10.5pt; line-height: 1.4; text-indent: 0; margin: 0.2em 0 0.8em; }
+  figure { margin: 0.4em 0 0.6em; break-inside: avoid; }
+  figure img { display: block; max-width: 100%; margin: 0 auto; }
+  .bloque { break-inside: avoid; }
+  ul, ol { margin: 0 0 0 1.27cm; padding: 0; }
+  li { margin: 0; }
+  .ref p { text-indent: -1.27cm; padding-left: 1.27cm; }
+  code { font-family: Consolas, monospace; font-size: 10pt; }
+  .resumen p { text-indent: 0; }
+</style>
+</head>
+<body>
+
+<!-- ============ PORTADA ============ -->
+<section class="portada">
+  <img src="logo_uni_bn.png" alt="Escudo de la Universidad Nacional de Ingeniería">
+  <div>Universidad Nacional de Ingeniería</div>
+  <div>Facultad de Ingeniería Industrial y de Sistemas</div>
+  <div class="titulo">ContextApp: informe de construcción del software y requerimientos atendidos</div>
+  <div>Elvis Arboleda, Steven Cadillo y Juan Medina</div>
+  <div>Facultad de Ingeniería Industrial y de Sistemas, Universidad Nacional de Ingeniería</div>
+  <div>Desarrollo Adaptativo e Integración con Software</div>
+  <div>8 de diciembre de 2026</div>
+</section>
+
+<!-- ============ RESUMEN ============ -->
+<section class="salto resumen">
+  <h1>Resumen</h1>
+  <p>ContextApp es un modelo predictivo de seguridad móvil que estima si quien usa un celular ya desbloqueado es su dueño, a partir de dónde, cuándo y qué tipo de aplicación se abre. Cuando el uso no se parece al del dueño, un <i>launcher</i> pide un PIN propio u oculta las aplicaciones críticas, como la banca, la billetera o el correo. Este informe describe cómo se construyó el sistema entre el 3 de octubre y el 7 de diciembre de 2026, en nueve <i>sprints</i> de una semana: la aplicación Android de recolección y protección (Flutter y Kotlin), el servidor en Supabase, la cadena de eventos de la PC del equipo (RabbitMQ, PostgreSQL, Prometheus y Grafana), el entrenamiento por lotes de siete algoritmos por persona y la inferencia en el propio celular con ONNX Runtime. Se atendieron las 27 historias de usuario y las 5 historias técnicas del <i>product backlog</i> (153 puntos). En el estudio se crearon 24 cuentas, 14 personas enviaron datos y 4 cumplieron la regla de validez. Con el corte oficial del 6 de diciembre de 2026, el bosque aleatorio alcanzó un AUC-ROC medio de 0,689 con tiempo y uso, y de 0,898 al agregar la ubicación. En el celular, la decisión tomó 13 ms de mediana. El informe cierra con los requerimientos atendidos, las lecciones aprendidas y los límites del estudio.</p>
+  <p><i>Palabras clave:</i> autenticación implícita, seguridad móvil, arquitectura orientada a eventos, aprendizaje automático en el dispositivo, <i>launcher</i> Android</p>
+</section>
+
+<!-- ============ 1. INTRODUCCIÓN ============ -->
+<section class="salto">
+  <h1>ContextApp: informe de construcción del software y requerimientos atendidos</h1>
+  <p>El bloqueo de pantalla de un celular protege todo o nada: una vez desbloqueado, por un descuido, un préstamo o a la fuerza, cualquiera puede abrir la banca o el correo del dueño. ContextApp agrega una segunda capa que actúa después del desbloqueo. Cada vez que se toca una aplicación crítica, un modelo propio del dueño evalúa el contexto de esa apertura y el <i>launcher</i> decide si la deja pasar, pide un PIN o oculta las aplicaciones críticas. La literatura respalda la idea de usar el contexto y el uso de aplicaciones como factor pasivo de autenticación (Fridman et al., 2017; Hayashi et al., 2013; Riva et al., 2012) y también advierte que la ubicación sola es un discriminador débil (Khan et al., 2014; Mahbub y Chellappa, 2016). Por eso el estudio compara modelos con y sin ubicación.</p>
+  <p>El proyecto se organizó alrededor del pipeline del curso: <b>contexto</b> (captura en el celular), <b>procesamiento</b> (variables y lugares habituales), <b>decisión</b> (puntaje del modelo y nivel de protección) y <b>adaptación</b> (sombra inicial, «Fui yo» y recalibración de umbrales). El modelo es el núcleo del trabajo; la aplicación es, a la vez, el instrumento de recolección y el lugar donde el modelo se usa.</p>
+
+  <h2>Objetivo y alcance</h2>
+  <p>El objetivo fue construir y evaluar un modelo individual por dueño que distinga su uso del de otra persona y que corra en el celular sin conexión. El alcance incluyó la recolección con participantes voluntarios durante un máximo de 30 días cada uno, el entrenamiento y la comparación de algoritmos, y una prueba de campo del <i>launcher</i> con los tres integrantes del equipo como dueños. Quedaron fuera la publicación en una tienda de aplicaciones, el bloqueo de otras aplicaciones a nivel de sistema (Android no lo permite a una aplicación común) y el uso de la identidad de la aplicación como variable del modelo, porque el modelo aprendería a reconocer otro celular y no a otra persona.</p>
+
+  <h2>Equipo y responsabilidades</h2>
+  <p>El trabajo se repartió por capas, con un responsable para cada una y revisión cruzada en cada cambio. En la Tabla 1 se resume qué hizo cada integrante.</p>
+  <div class="bloque">
+  <p class="num">Tabla 1</p>
+  <p class="tit">Responsabilidades de cada integrante del equipo</p>
+  <table>
+    <thead><tr><th style="width:18%">Integrante</th><th style="width:27%">Rol</th><th>Qué construyó</th></tr></thead>
+    <tbody>
+      <tr><td>Elvis Arboleda</td><td>Servidor, infraestructura y operación</td><td>Migraciones y seguridad por fila de Supabase, servicios del backend (relay, ingesta, calidad, paradas, registro de modelos y adaptación), infraestructura en Docker, monitoreo en Grafana, respaldos, reporte de avance y publicación de modelos</td></tr>
+      <tr><td>Steven Cadillo</td><td>Aplicación móvil</td><td>Aplicación Flutter, captura nativa en Kotlin, <i>launcher</i> con inferencia ONNX, política de protección, mediciones de latencia y batería, historias de usuario y guion de la demo</td></tr>
+      <tr><td>Juan Medina</td><td>Aprendizaje automático</td><td>Limpieza, paradas, variables, siete algoritmos, protocolo de evaluación, comparación con la regla de ubicación, exportación a ONNX, bibliografía y guía de instalación del piloto</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- ============ 2. ACCIONES REALIZADAS ============ -->
+<section class="salto">
+  <h1>Acciones realizadas para desarrollar el trabajo</h1>
+  <p>El trabajo siguió Scrum con <i>sprints</i> de una semana y un límite de 21 puntos por <i>sprint</i> (unos 7 puntos por persona a tiempo parcial). Las acciones se ordenan aquí en siete etapas, de la definición del problema a la prueba de campo.</p>
+  <ol>
+    <li><b>Redefinición del problema (6 al 11 de octubre).</b> Tras la revisión del profesor del 6 de octubre, el proyecto pasó de recomendar aplicaciones a la seguridad móvil (versión 2 del plan). Se fijaron la hipótesis H1 (la ubicación mejora la detección) y la H2 (los errores varían según el perfil del participante).</li>
+    <li><b>Diseño de la arquitectura y del contrato de datos.</b> Se escribieron cinco registros de decisión de arquitectura (Supabase y RabbitMQ, CloudEvents, ubicación como hipótesis, coordenadas en el servidor e identificador sin IMEI) y los esquemas JSON de los 13 eventos, antes de programar productores o consumidores.</li>
+    <li><b>Construcción por <i>sprints</i> (S0 a S8).</b> Se priorizó por tiempo y no solo por valor: la recolección duraba 30 días, así que la APK instalable fue lo primero (S0) y el <i>launcher</i> llegó después (S4 a S7). La Figura 1 muestra la carga de cada <i>sprint</i>.</li>
+    <li><b>Recolección con participantes (27 de octubre al 2 de diciembre).</b> Instalación en clase el 27 de octubre, consentimiento informado por tipo de dato y operación diaria de la PC del equipo, con un registro de incidentes.</li>
+    <li><b>Modelado y evaluación.</b> Piloto interno con tres algoritmos (S4), siete algoritmos por participante (S5), ensayo de corte el 3 de diciembre y corte oficial el 6 de diciembre, tras los tres días de gracia para datos atrasados.</li>
+    <li><b>Prueba de campo del <i>launcher</i> (29 de noviembre al 5 de diciembre).</b> Los tres integrantes usaron el <i>launcher</i> como pantalla de inicio, con su propio modelo, y se midieron la latencia, la batería y el error con el dueño.</li>
+    <li><b>Revisiones con el profesor.</b> El 27 de octubre (instalación), el 1 de diciembre (demo, que añadió la comparación con una regla de solo ubicación) y el 8 de diciembre (presentación final).</li>
+  </ol>
+
+  <figure class="bloque">
+    <p class="num">Figura 1</p>
+    <p class="tit">Todos los sprints quedaron bajo el límite de 21 puntos; el S2 se redujo porque la instalación en clase no se realizó</p>
+    <img src="informe/sprints.png" alt="Barras con los puntos entregados por sprint, de S0 a S8">
+    <p class="nota"><i>Nota.</i> Cada barra es un <i>sprint</i> de una semana, con sus fechas en el eje horizontal, y su altura son los puntos de historia entregados (escala de Fibonacci, Planning Poker). La línea discontinua es la capacidad del equipo: 21 puntos por <i>sprint</i>. En total se entregaron 153 puntos. El S2 tiene 10 porque la instalación del 13 de octubre no se realizó y el cronograma se corrió una semana (plan 2.1); el S8, con 13, cerró el trabajo con la comparación de modelos, la regla de ubicación y la calibración de umbrales.</p>
+  </figure>
+
+  <p>El plan se reajustó tres veces por causas externas, sin abandonar ningún entregable: la instalación del 13 de octubre no se realizó (plan 2.1), la base gratuita de Supabase no alcanzaba para 80 participantes (plan 2.2) y la presentación final se adelantó al 8 de diciembre (plan 2.4).</p>
+
+  <h2>Cómo se verificó cada cambio</h2>
+  <p>Cada cambio pasó por un <i>pull request</i> con integración continua en verde. Además, toda prueba nueva se comprobó rompiendo a propósito el código que debía vigilar: si la prueba seguía pasando, no servía. Este control lo hizo un agente revisor independiente, con un mínimo de 90 % de mutaciones detectadas en las rutas críticas (servidor, aplicación, contratos y paridad del modelo).</p>
+</section>
+
+<!-- ============ 3. REQUERIMIENTOS ============ -->
+<section class="salto">
+  <h1>Requerimientos</h1>
+  <p>Los requerimientos funcionales se escribieron como historias de usuario para cuatro roles: participante, dueño del celular, equipo investigador y profesor. Se agruparon en cuatro épicas: E1 Recolectar, E2 Procesar y vigilar, E3 Modelo y E4 Protección. Cada historia tiene criterios de aceptación y una Definición de Hecho común: código revisado, pruebas comprobadas por mutación, documentación actualizada en el mismo cambio y verificación en un celular o en la PC real. La Tabla 2 lista las 27 historias de usuario y las 5 historias técnicas, con el módulo que las implementa y la evidencia de que se atendieron.</p>
+
+  <p class="num">Tabla 2</p>
+  <p class="tit">Requerimientos funcionales atendidos, con su módulo y su evidencia</p>
+  <table>
+    <thead><tr><th style="width:7%">ID</th><th style="width:34%">Requerimiento</th><th style="width:17%">Módulo</th><th style="width:30%">Evidencia</th><th style="width:12%">Estado</th></tr></thead>
+    <tbody>
+      <tr><td colspan="5"><b>E1. Recolectar</b></td></tr>
+      <tr><td>HU-01</td><td>Instalar la app y ver en una pantalla de Estado si todo funciona</td><td>App móvil</td><td>Instalación en clase del 27/10; 16 personas instalaron</td><td>Atendido</td></tr>
+      <tr><td>HU-02</td><td>Aceptar por separado cada tipo de dato</td><td>App, Supabase</td><td>Consentimiento por tipo; pruebas de seguridad SQL</td><td>Atendido</td></tr>
+      <tr><td>HU-03</td><td>Capturar en segundo plano uso, sesiones, ubicación y movimiento</td><td>Captura nativa</td><td>160 421 eventos recibidos al 06/12</td><td>Atendido</td></tr>
+      <tr><td>HU-04</td><td>No enviar el nombre de apps fuera del catálogo público</td><td>Captura nativa</td><td>Prueba JVM de <code>ProcesadorUso</code></td><td>Atendido</td></tr>
+      <tr><td>HU-05</td><td>Guardar los datos en el celular si no hay internet</td><td>App (cola local)</td><td>Prueba sin red del piloto; ningún dato perdido en 12 incidentes</td><td>Atendido</td></tr>
+      <tr><td>HU-07</td><td>Pasos por marca para que Android no detenga la app; poca batería</td><td>App, guía</td><td>Guía de instalación; 0,6 % de batería al día</td><td>Atendido</td></tr>
+      <tr><td>HU-08</td><td>Pausar, revocar un tipo de dato o retirarse desde la app</td><td>App, Supabase</td><td>Retiro con borrado probado de punta a punta (04/11)</td><td>Atendido</td></tr>
+      <tr><td>HU-09</td><td>Aviso de versión nueva que se instala encima sin perder datos</td><td>App, CI</td><td>Firma fija y aviso en la app</td><td>Atendido</td></tr>
+      <tr><td>HU-10</td><td>Marcar las propias apps críticas</td><td>App móvil</td><td>Lista de apps instaladas para marcar</td><td>Atendido</td></tr>
+      <tr><td>HU-11</td><td>Modo simulacro para marcar el uso de otra persona</td><td>App, Supabase</td><td>Botón con inicio y fin controlados por el servidor</td><td>Atendido<sup>a</sup></td></tr>
+      <tr><td>HU-12</td><td>Copia de lo que el servidor tiene del participante</td><td>Supabase</td><td><code>fn_exportar_datos</code> probada</td><td>Atendido</td></tr>
+      <tr><td>HU-13</td><td>Corte automático a los 30 días de cada participante</td><td>Supabase</td><td>Migración <code>0019</code>, con 3 días de gracia</td><td>Atendido</td></tr>
+      <tr><td colspan="5"><b>E2. Procesar y vigilar</b></td></tr>
+      <tr><td>HU-06</td><td>Cobertura por participante y alerta cuando deja de enviar</td><td>Calidad, Grafana</td><td>Panel de cobertura y alertas</td><td>Atendido</td></tr>
+      <tr><td>TH-01</td><td>Relay del outbox a RabbitMQ, una cola por consumidor, reintentos y DLQ</td><td>Relay</td><td>Conteos de Supabase iguales a los de la PC; colas en 0</td><td>Atendido</td></tr>
+      <tr><td>TH-02</td><td>Histórico en la PC, outbox de 3 días y respaldo diario</td><td>Ingesta, respaldos</td><td>Supabase usa 43 MB de 500 (9 %)</td><td>Atendido</td></tr>
+      <tr><td colspan="5"><b>E3. Modelo</b></td></tr>
+      <tr><td>HU-14</td><td>Primeros modelos en un piloto interno</td><td><code>ml/</code></td><td>Piloto de punta a punta (S4)</td><td>Atendido</td></tr>
+      <tr><td>HU-16</td><td>Siete algoritmos por participante con FAR, FRR, EER y AUC</td><td><code>ml/</code></td><td>Corte oficial del 06/12</td><td>Atendido</td></tr>
+      <tr><td>HU-25</td><td>Comparar T, LT y LTM para responder H1</td><td><code>ml/</code></td><td>AUC 0,689, 0,898 y 0,898 (Figura 5)</td><td>Atendido<sup>b</sup></td></tr>
+      <tr><td>HU-26</td><td>Comparar el modelo con una regla de solo ubicación</td><td><code>ml/</code></td><td>FAR 41,2 % frente a 58,5 %, con el mismo FRR</td><td>Atendido</td></tr>
+      <tr><td>SP-01</td><td>Exportar a ONNX y obtener el mismo puntaje en Android</td><td><code>ml/</code>, app</td><td>Paridad en 200 vectores, diferencia &lt; 1e-4</td><td>Atendido</td></tr>
+      <tr><td colspan="5"><b>E4. Protección (<i>launcher</i>)</b></td></tr>
+      <tr><td>HU-15</td><td>Pedir PIN u ocultar las apps críticas si el uso no se parece al del dueño</td><td><i>Launcher</i></td><td>Demo del 01/12; prueba de campo</td><td>Atendido</td></tr>
+      <tr><td>HU-17</td><td>El modelo corre dentro del celular</td><td>Inferencia ONNX</td><td>Mediana de 13 ms en 386 evaluaciones</td><td>Atendido</td></tr>
+      <tr><td>HU-18</td><td>Mismas variables en el celular que en el entrenamiento</td><td><code>Features.kt</code></td><td>Paridad con <code>features.py</code></td><td>Atendido</td></tr>
+      <tr><td>HU-19</td><td>Responder «Fui yo» después del PIN</td><td><i>Launcher</i>, adaptación</td><td>3 respuestas en la prueba de campo</td><td>Atendido</td></tr>
+      <tr><td>HU-20</td><td>Registrar cada decisión y proponer umbrales nuevos</td><td>Adaptación</td><td>Juicio diario corrido el 06/12</td><td>Atendido</td></tr>
+      <tr><td>HU-21</td><td>Observar en sombra hasta un día con 5 evaluaciones y 10 % de PIN o menos</td><td><i>Launcher</i></td><td>2 de 3 dueños activaron la protección</td><td>Atendido</td></tr>
+      <tr><td>HU-22</td><td>Pausar la protección o avisar que se presta el celular</td><td><i>Launcher</i></td><td>Pausa hasta la medianoche</td><td>Atendido</td></tr>
+      <tr><td>HU-23</td><td>No delatar cuáles apps son críticas</td><td><i>Launcher</i></td><td>Íconos sin marca; ContextApp fuera del cajón</td><td>Atendido</td></tr>
+      <tr><td>HU-24</td><td>Fondo, favoritos, reloj y cajón propios</td><td><i>Launcher</i></td><td>Usado como inicio en la prueba de campo</td><td>Atendido</td></tr>
+      <tr><td>HU-27</td><td>Umbrales calibrados con las aperturas críticas del dueño</td><td><code>ml/</code>, app</td><td>Percentiles 92 y 95 en validación</td><td>Atendido</td></tr>
+      <tr><td colspan="5"><b>Infraestructura del equipo</b></td></tr>
+      <tr><td>TH-03</td><td>CI con dos versiones, firma fija, publicación automática y permisos congelados</td><td>GitHub Actions</td><td>Un permiso nuevo hace fallar el CI</td><td>Atendido</td></tr>
+      <tr><td>TH-04</td><td>Revisor de pruebas por mutación antes de cada <i>commit</i> con código</td><td>Repositorio</td><td>Veredicto exigido por los <i>hooks</i></td><td>Atendido</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> Atendido significa que la historia cumplió sus criterios de aceptación y la Definición de Hecho. FAR = tasa de usos ajenos aceptados; FRR = tasa de usos legítimos marcados; EER = tasa de error cuando FAR y FRR se igualan; AUC = área bajo la curva ROC. Fuente: <i>product backlog</i> del proyecto y corte oficial del 06/12/2026.<br><sup>a</sup> La función se construyó, pero la ventana de simulacros cerró el 02/12 sin simulacros válidos; la evaluación usó impostores cruzados. <sup>b</sup> Resultado descriptivo: con 4 participantes válidos no se alcanzan los 5 pares que pide el intervalo de confianza.</p>
+
+  <h2>Requerimientos no funcionales</h2>
+  <p>La Tabla 3 reúne los requerimientos de calidad que guiaron el diseño y el valor medido al cierre.</p>
+  <div class="bloque">
+  <p class="num">Tabla 3</p>
+  <p class="tit">Requerimientos no funcionales y su resultado medido</p>
+  <table>
+    <thead><tr><th style="width:18%">Atributo</th><th style="width:40%">Requerimiento</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td>Privacidad</td><td>Cumplir la Ley 29733; identificador seudónimo sin IMEI; cada participante ve solo sus datos</td><td>UUID y código P01…; seguridad por fila en todas las tablas, probada en SQL; retiro con borrado en todas las bases</td></tr>
+      <tr><td>Rendimiento</td><td>Decidir en el celular, sin red, en menos de lo que dura un parpadeo (unos 100 ms)</td><td>13 ms de mediana, 36 ms de P95 y 89 ms de máximo en 386 evaluaciones</td></tr>
+      <tr><td>Consumo</td><td>No afectar la batería del participante de forma perceptible</td><td>Cerca del 0,6 % de la batería al día</td></tr>
+      <tr><td>Capacidad</td><td>Atender a 80 participantes con el plan gratuito de Supabase</td><td>43 MB de 500 usados; el histórico (250 MB) vive en la PC</td></tr>
+      <tr><td>Fiabilidad</td><td>No perder datos ante fallas de la PC o de la red</td><td>12 incidentes del 25/10 al 14/11 sin pérdida de datos</td></tr>
+      <tr><td>Usabilidad</td><td>No molestar al dueño mientras el modelo se ajusta</td><td>Modo sombra; FRR de diseño de 8 %; en la prueba de campo, 16,2 %</td></tr>
+      <tr><td>Mantenibilidad</td><td>Un contrato único de eventos y pruebas automáticas por capa</td><td>13 esquemas CloudEvents validados en el CI; diez flujos de pruebas en GitHub Actions</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> Cifras al 06/12/2026, salvo la batería (ventana de 8 h medida el 04/12 en un motorola edge 50) y los incidentes (registro de operación de la PC del equipo).</p>
+  </div>
+</section>
+
+<!-- ============ 4. ARQUITECTURA ============ -->
+<section class="salto">
+  <h1>Arquitectura del software</h1>
+  <p>El sistema tiene tres zonas: el celular, Supabase y la PC del equipo (Figura 2). El celular captura el contexto y decide; Supabase es la fuente de verdad para la identidad, los consentimientos y los modelos; la PC guarda el histórico, vigila la calidad y entrena. Tres reglas explican casi todas las decisiones: el celular nunca es autoridad sobre nada que afecte el modelo, la privacidad o la identidad; ninguna variable del modelo usa la identidad de la aplicación; y toda fecha se convierte a la hora de Lima antes de contar días.</p>
+  <figure class="bloque">
+    <p class="num">Figura 2</p>
+    <p class="tit">Los datos van del celular a la PC por eventos, y el modelo vuelve al celular, donde se decide sin red</p>
+    <img src="informe/arquitectura.png" alt="Diagrama de arquitectura con el celular, Supabase y la PC del equipo">
+    <p class="nota"><i>Nota.</i> Las flechas azules siguen un dato. En la fila superior, el uso capturado en el celular va a Supabase por RPC, el relay lo lleva a RabbitMQ y la ingesta lo guarda en PostgreSQL. En la fila inferior, el histórico se convierte en un conjunto de datos, se entrena con scikit-learn (Pedregosa et al., 2011), se exporta a ONNX y se publica en Supabase Storage, de donde el celular lo descarga. Las flechas grises son métricas y paneles internos de la PC; la línea discontinua es la publicación de la APK desde GitHub Actions.</p>
+  </figure>
+
+  <h2>Estilo arquitectónico: orientado a eventos</h2>
+  <p>La captura y la ingesta funcionan por eventos con el formato CloudEvents 1.0 (Cloud Native Computing Foundation, 2019). Hay 13 tipos de eventos, cada uno con su esquema JSON en la carpeta <code>contracts/</code>, y ningún productor ni consumidor se programó sin su esquema. El celular escribe en un <i>outbox</i> de Supabase; el relay escucha con <code>LISTEN/NOTIFY</code> y publica en un <i>exchange</i> de RabbitMQ de tipo <i>topic</i>, con una cola <i>quorum</i> por consumidor, reintentos y cola de mensajes muertos (DLQ). Los consumidores son idempotentes por el identificador del evento, así que repetir un mensaje no duplica datos. El retiro de un participante se resuelve por coreografía: el evento <code>participante.retirado</code> hace que cada servicio borre lo suyo.</p>
+  <p>El entrenamiento, en cambio, es por lotes: se congela un corte de los datos, se entrena y se evalúa, y el modelo elegido se publica. La inferencia nunca corre en el servidor. Así la decisión no depende de la red y al servidor no le cuesta nada cada apertura.</p>
+
+  <h2>Dónde vive cada dato</h2>
+  <p>Una medición en desarrollo mostró que, con todo el histórico en Supabase, el plan gratuito se llenaría en unos nueve días con 80 participantes. Por eso el histórico (<code>usos</code>, <code>sesiones</code>, <code>movimiento</code> y la copia cruda de cada evento) pasó al PostgreSQL de la PC, con respaldo diario. En Supabase quedan la identidad, los consentimientos, las ubicaciones, los simulacros, los modelos y un <i>outbox</i> de tres días; la ingesta borra lo publicado solo cuando ya tiene la copia en la PC.</p>
+</section>
+
+<!-- ============ 5. MÓDULOS ============ -->
+<section class="salto">
+  <h1>Módulos y funciones</h1>
+  <p>El repositorio se organiza en un módulo por carpeta, cada uno con un responsable. La Tabla 4 describe la función de cada módulo y su tecnología, en el orden en que un dato los recorre.</p>
+  <p class="num">Tabla 4</p>
+  <p class="tit">Módulos del sistema, en el orden del pipeline, con sus funciones</p>
+  <table>
+    <thead><tr><th style="width:17%">Módulo</th><th style="width:15%">Etapa</th><th style="width:48%">Funciones</th><th>Tecnología</th></tr></thead>
+    <tbody>
+      <tr><td>Captura nativa (<code>captura/</code>, <code>buffer/</code>)</td><td>Contexto</td><td>Registra aperturas de apps, sesiones de desbloqueo, ubicación, movimiento y estado del celular en segundo plano; reemplaza el nombre de la app por su categoría si no está en el catálogo público; guarda en una cola local si no hay red</td><td>Kotlin, WorkManager</td></tr>
+      <tr><td>App de recolección (<code>mobile/lib</code>)</td><td>Contexto</td><td>Ingreso, consentimiento por tipo de dato, permisos guiados, pantalla de Estado, pausa, retiro, copia de datos, modo simulacro y envío por RPC</td><td>Flutter, Dart</td></tr>
+      <tr><td>Supabase (<code>supabase/</code>)</td><td>Fuente de verdad</td><td>Autenticación, consentimientos, ubicaciones, simulacros y modelos; <i>outbox</i> de eventos; reglas que solo el servidor aplica: corte a los 30 días, simulacros y retiro; seguridad por fila en todas las tablas</td><td>PostgreSQL, 26 migraciones</td></tr>
+      <tr><td>Relay (<code>backend/relay</code>)</td><td>Transporte</td><td>Lleva el <i>outbox</i> a RabbitMQ (ida) y escribe en Supabase lo que vuelve a la app, como <code>modelo.publicado</code> (vuelta)</td><td>Python, RabbitMQ</td></tr>
+      <tr><td>Ingesta (<code>backend/ingesta</code>)</td><td>Procesamiento</td><td>Valida cada evento contra su esquema, lo normaliza, guarda el histórico en la PC y barre del <i>outbox</i> lo que ya tiene copia</td><td>Python, PostgreSQL</td></tr>
+      <tr><td>Calidad (<code>backend/calidad</code>)</td><td>Procesamiento</td><td>Calcula la cobertura de cada participante en ventanas de 15 min, decide su validez y emite alertas</td><td>Python</td></tr>
+      <tr><td>Paradas (<code>backend/paradas</code>)</td><td>Procesamiento</td><td>Detecta paradas y lugares habituales diarios para vigilar la recolección</td><td>Python</td></tr>
+      <tr><td>Aprendizaje (<code>ml/</code>)</td><td>Procesamiento y decisión</td><td>Limpieza, variables (T, LT y LTM; 49 en total), siete algoritmos por persona, evaluación por fechas, comparación con la regla de ubicación, umbrales y exportación a ONNX con prueba de paridad</td><td>Python, scikit-learn, ONNX</td></tr>
+      <tr><td>Registro de modelos (<code>backend/registro_modelos</code>)</td><td>Decisión</td><td>Publica el modelo y el perfil de cada dueño en un <i>bucket</i> privado, comprueba su huella <code>sha256</code> y borra los de quien se retira</td><td>Python, Supabase Storage</td></tr>
+      <tr><td><i>Launcher</i> e inferencia (<code>launcher/</code>, <code>inferencia/</code>)</td><td>Decisión</td><td>Pantalla de inicio con cajón, favoritos y reloj; al tocar una app crítica calcula las variables del momento, corre el modelo y abre, pide PIN u oculta; si el modelo falla, pide PIN</td><td>Kotlin, ONNX Runtime</td></tr>
+      <tr><td>Adaptación (<code>backend/adaptacion</code>)</td><td>Adaptación</td><td>Guarda cada evaluación y cada «Fui yo»; un juicio diario detecta cambios de hábitos y propone umbrales nuevos, que una persona revisa antes de publicar</td><td>Python</td></tr>
+      <tr><td>Infraestructura (<code>infra/</code>)</td><td>Operación</td><td>RabbitMQ, PostgreSQL, Prometheus y Grafana en Docker Compose; rutina de prender y apagar con comparación de conteos; respaldo diario; reporte en PDF</td><td>Docker, PowerShell, Bash</td></tr>
+      <tr><td>Contratos (<code>contracts/</code>)</td><td>Transversal</td><td>Esquema JSON de los 13 eventos y del manifiesto del modelo, con ejemplos válidos e inválidos que se prueban en el CI</td><td>JSON Schema</td></tr>
+    </tbody>
+  </table>
+  <p class="nota"><i>Nota.</i> Las etapas son las del pipeline del curso: contexto, procesamiento, decisión y adaptación. Las rutas entre paréntesis son carpetas del repositorio.</p>
+
+  <h2>El modelo de cada dueño</h2>
+  <p>Cada apertura se describe con tres grupos de variables. T reúne el tiempo y el uso: hora, día de la semana, categoría y criticidad de la app, posición en la sesión y tiempo desde el desbloqueo. LT agrega la ubicación: distancia a los lugares habituales y al historial de ubicaciones. LTM agrega el movimiento: quieto, a pie o en vehículo. Se entrenan siete algoritmos: cuatro supervisados (regresión logística, árbol de decisión, bosque aleatorio y red MLP), que aprenden del dueño y de otras personas, y tres de una clase (<i>k</i> vecinos, Isolation Forest y autoencoder), que aprenden solo del dueño. Con los tres grupos suman 21 candidatos por persona. Los datos se dividen por fechas: entrenamiento hasta el 16 de noviembre, validación del 17 al 23 y prueba del 24 de noviembre al 2 de diciembre. Se elige el candidato de mayor AUC en validación, y sus umbrales son los percentiles 92 (PIN) y 95 (ocultar) de las aperturas críticas del dueño en validación. La prueba no interviene en la elección.</p>
+</section>
+
+<!-- ============ 6. RESULTADOS ============ -->
+<section class="salto">
+  <h1>Resultados de la construcción y del estudio</h1>
+  <h2>Recolección</h2>
+  <p>La Figura 3 muestra cuántas personas llegaron a cada paso del estudio y la Figura 4, cuántos datos llegaron cada día. De las 24 cuentas creadas, 14 enviaron datos reales y 4 cumplieron la regla de validez (al menos 20 días con datos y 70 % de las ventanas de 15 min cubiertas). Las otras 10 siguen en los datos como impostores para los demás.</p>
+  <figure class="bloque">
+    <p class="num">Figura 3</p>
+    <p class="tit">De 24 cuentas creadas, 14 enviaron datos reales: la meta del plan era 20</p>
+    <img src="informe/embudo.png" alt="Barras horizontales con el número de cuentas en cada paso del estudio">
+    <p class="nota"><i>Nota.</i> Cada barra cuenta las cuentas que llegaron a ese paso, de arriba abajo en el orden del estudio; la línea roja es la meta de 20 participantes. Completar el perfil era opcional, por eso hay menos perfiles (13) que envíos (14). Corte oficial del 06/12/2026.</p>
+  </figure>
+  <figure class="bloque">
+    <p class="num">Figura 4</p>
+    <p class="tit">Los envíos crecieron con cada instalación hasta un máximo de 8261 eventos en un día</p>
+    <img src="informe/eventos_dia.png" alt="Barras apiladas con los eventos recibidos por día y tipo">
+    <p class="nota"><i>Nota.</i> Cada barra es un día en hora de Lima, y cada color, un tipo de evento. Las aperturas de apps (azul) son la mayor parte y son lo que evalúa el modelo; la ubicación y el movimiento son su contexto. Los envíos terminan el 2 de diciembre, el tope de la recolección. En total llegaron 160 421 eventos y 67 676 aperturas al corte oficial del 06/12/2026.</p>
+  </figure>
+
+  <h2>Modelo (hipótesis H1)</h2>
+  <p>En los cuatro dueños válidos, el algoritmo elegido en validación fue siempre el bosque aleatorio: dos con LT y dos con LTM. La Figura 5 compara los tres grupos de variables. Agregar la ubicación elevó el AUC del bosque de 0,689 a 0,898; el movimiento no agregó más. Frente a una regla de solo ubicación, con el mismo 6,7 % de usos legítimos marcados, el modelo aceptó un 41,2 % de usos ajenos y la regla, un 58,5 %: 17,3 puntos porcentuales menos. Con cuatro participantes, estos resultados son descriptivos y no generalizables, y por eso se informan por participante, como recomiendan Eberz et al. (2017).</p>
+  <figure class="bloque">
+    <p class="num">Figura 5</p>
+    <p class="tit">Agregar la ubicación elevó el AUC del mejor modelo de 0,689 a 0,898; el movimiento no agregó más</p>
+    <img src="informe/modelos_h1.png" alt="Barras con el AUC-ROC de cada grupo de variables">
+    <p class="nota"><i>Nota.</i> El AUC-ROC mide qué tan bien separa el modelo el uso del dueño del de otra persona: 1 es perfecto y 0,5 es el azar. T usa solo tiempo y app; LT agrega el lugar y LTM, además, el movimiento. Azul: bosque aleatorio, el mejor algoritmo; gris: media de los siete algoritmos. Prueba del 24/11 al 02/12 con impostores cruzados, en los 4 participantes válidos; corte oficial del 06/12/2026.</p>
+  </figure>
+
+  <h2>Prueba de campo del <i>launcher</i></h2>
+  <p>Del 29 de noviembre al 5 de diciembre, los tres integrantes usaron el <i>launcher</i> como pantalla de inicio. Se registraron 241 evaluaciones del dueño. El <i>launcher</i> le pidió el PIN o le ocultó apps al dueño en el 16,2 % de ellas (IC 95 %: 12,1 % a 21,4 %), por encima del 8 % de diseño; la mayoría eran de un integrante cuyo modelo pedía el PIN de más. Dos de los tres dueños activaron la protección; el tercero siguió en sombra, que es lo que la sombra debe hacer con un modelo que todavía no se ajusta. La decisión tomó 13 ms de mediana, y la batería bajó cerca de 0,6 % al día.</p>
+</section>
+
+<!-- ============ 7. LECCIONES ============ -->
+<section class="salto">
+  <h1>Lecciones aprendidas</h1>
+  <ol>
+    <li><b>Cada gráfico debe hablar por sí solo.</b> El profesor lo pidió en la revisión del 1 de diciembre, y notó además una fecha que no coincidía con la de la exposición. Un gráfico que necesita a su autor al lado para entenderse no comunica. Desde entonces, cada figura lleva un título que dice la conclusión y no solo el tema; ejes con su unidad; una nota que explica cómo leerla, qué significa cada color y de qué fecha son los datos; y la fecha del corte en cada cifra. Todas las figuras de este informe se hicieron con esa regla.</li>
+    <li><b>Que un servicio esté sano no significa que los datos lleguen.</b> El 3 de noviembre, la ingesta llevaba horas sin escribir y su contenedor seguía marcado como sano. Desde entonces, la cadena se comprueba siguiendo un evento real del <i>outbox</i> a la PC y comparando conteos, y eso hace la rutina «prender proyecto».</li>
+    <li><b>Una prueba solo vale si falla cuando el código está mal.</b> Una prueba de la pausa pasaba también sin la pausa. Por eso toda prueba nueva se comprobó rompiendo el código, con un revisor distinto del autor.</li>
+    <li><b>Medir antes de escalar.</b> Medir el volumen real de un solo celular mostró que la base gratuita se llenaría en nueve días con 80 personas; mover el histórico a la PC antes de la instalación evitó una falla segura.</li>
+    <li><b>Un umbral vale para el modelo con que se fijó.</b> El juicio de cambio de hábitos (más de 10 % de PIN en tres días) se fijó cuando el diseño pedía el PIN al dueño en cerca del 5 %. Con un modelo que lo pedía más, dio una falsa alarma. Por eso los umbrales nuevos los revisa una persona antes de publicarse.</li>
+    <li><b>Lo largo va primero.</b> La recolección duraba 30 días, así que la APK instalable se priorizó sobre el <i>launcher</i>, aunque el núcleo era el modelo. Aun así, reclutar fue lo más difícil: de 24 cuentas, solo 4 personas cumplieron la regla de validez.</li>
+    <li><b>Una falla segura debe elegirse a conciencia.</b> Si el modelo no se puede usar, una app crítica pide el PIN: abrirla dejaría pasar a cualquiera justo cuando algo falla, y ocultarla castigaría al dueño por un error técnico.</li>
+    <li><b>Un proceso que nunca muere acumula memoria.</b> Como pantalla de inicio, el <i>launcher</i> no se reinicia, y cada sincronización dejaba memoria sin devolver hasta congelarlo a las 33 h. Se diagnosticó con el historial de cierres de Android y queda como trabajo pendiente.</li>
+    <li><b>La documentación se actualiza en el mismo cambio que el código.</b> Fechas viejas en el plan se repitieron como si valieran; desde el 7 de noviembre, cada <i>pull request</i> actualiza los documentos que toca.</li>
+  </ol>
+
+  <h2>Limitaciones y trabajo futuro</h2>
+  <p>Con cuatro participantes válidos, los resultados son descriptivos y no permiten el intervalo de confianza de H1 ni la comparación por perfil de H2. La ventana de simulacros cerró sin simulacros válidos, así que la evaluación usó impostores cruzados (otra persona en su propio celular) y no el uso ajeno en el mismo teléfono. Android espacia el trabajo periódico, y a una parte de las aperturas críticas le faltó una ubicación reciente. Como trabajo futuro quedan repetir los simulacros, desplegar cada consumidor en su propio contenedor, comparar el bosque con XGBoost (Chen y Guestrin, 2016) con el mismo reparto temporal, reutilizar un solo motor de Flutter para la sincronización de fondo y explorar el aprendizaje federado para no centralizar los datos.</p>
+
+  <h2>Conclusión</h2>
+  <p>Se construyó y se puso a funcionar un sistema completo que cubre las cuatro etapas del curso: captura el contexto en el celular, lo procesa en una cadena de eventos sin perder datos, decide con un modelo propio del dueño en 13 ms y sin red, y se adapta con la sombra, el «Fui yo» y la revisión de umbrales. Se atendieron los 32 elementos del <i>backlog</i>. En los datos disponibles, la ubicación mejoró la detección y el modelo superó a una regla de solo ubicación; confirmarlo exige más participantes válidos.</p>
+</section>
+
+<!-- ============ REFERENCIAS ============ -->
+<section class="salto ref">
+  <h1>Referencias</h1>
+  <p>Chen, T. y Guestrin, C. (2016). XGBoost: A scalable tree boosting system. En <i>Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining</i> (pp. 785–794). ACM. https://doi.org/10.1145/2939672.2939785</p>
+  <p>Cloud Native Computing Foundation. (2019). <i>CloudEvents specification</i> (versión 1.0). https://github.com/cloudevents/spec</p>
+  <p>Congreso de la República del Perú. (2011). <i>Ley N.° 29733, Ley de Protección de Datos Personales</i>. https://www.gob.pe/institucion/congreso-de-la-republica/normas-legales/243470</p>
+  <p>Eberz, S., Rasmussen, K. B., Lenders, V. y Martinovic, I. (2017). Evaluating behavioral biometrics for continuous authentication: Challenges and metrics. En <i>Proceedings of the 2017 ACM Asia Conference on Computer and Communications Security</i> (pp. 386–399). ACM. https://doi.org/10.1145/3052973.3053032</p>
+  <p>Fridman, L., Weber, S., Greenstadt, R. y Kam, M. (2017). Active authentication on mobile devices via stylometry, application usage, web browsing, and GPS location. <i>IEEE Systems Journal, 11</i>(2), 513–521. https://doi.org/10.1109/JSYST.2015.2472579</p>
+  <p>Hayashi, E., Das, S., Amini, S., Hong, J. y Oakley, I. (2013). CASA: Context-aware scalable authentication. En <i>Proceedings of the Ninth Symposium on Usable Privacy and Security</i> (artículo 3). ACM. https://doi.org/10.1145/2501604.2501607</p>
+  <p>Khan, H., Atwater, A. y Hengartner, U. (2014). A comparative evaluation of implicit authentication schemes. En <i>Research in Attacks, Intrusions and Defenses</i> (LNCS 8688, pp. 255–275). Springer. https://doi.org/10.1007/978-3-319-11379-1_13</p>
+  <p>Mahbub, U. y Chellappa, R. (2016). <i>PATH: Person authentication using trace histories</i> [Preprint]. arXiv. https://arxiv.org/abs/1610.07935</p>
+  <p>Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., Blondel, M., Prettenhofer, P., Weiss, R., Dubourg, V., Vanderplas, J., Passos, A., Cournapeau, D., Brucher, M., Perrot, M. y Duchesnay, É. (2011). Scikit-learn: Machine learning in Python. <i>Journal of Machine Learning Research, 12</i>, 2825–2830. https://jmlr.org/papers/v12/pedregosa11a.html</p>
+  <p>Riva, O., Qin, C., Strauss, K. y Lymberopoulos, D. (2012). Progressive authentication: Deciding when to authenticate on mobile phones. En <i>Proceedings of the 21st USENIX Security Symposium</i> (pp. 301–316). USENIX Association. https://www.usenix.org/conference/usenixsecurity12/technical-sessions/presentation/riva</p>
+</section>
+
+</body>
+</html>

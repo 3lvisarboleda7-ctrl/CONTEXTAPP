@@ -57,3 +57,9 @@ ml/paridad/demo/
 
 # PDF de los artículos citados: tienen derechos de autor, no se suben
 paper/fuentes/
+
+# Entrega del 08/12: la captura de Grafana muestra la cobertura por participante (seudónimo);
+# ni ella ni los manuales en PDF que la incluyen entran a git. Se regeneran desde los .html.
+docs/entrega/manuales/pc_grafana_*.png
+docs/entrega/MANUAL_INSTALACION.pdf
+docs/entrega/MANUAL_USO.pdf
