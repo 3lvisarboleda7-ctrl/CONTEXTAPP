@@ -121,7 +121,7 @@ El mejor modelo de cada participante se exportó a ONNX y se ejecutó en el celu
 
 Si el modelo no se puede ejecutar, la app crítica pide el PIN.
 
-[PENDIENTE: confirmar al terminar.] La prueba de campo dura 7 días (29/11 al 05/12) con los tres integrantes del equipo: el día 1 solo observa, y cada uno se activa al día siguiente del primer día con 5 evaluaciones o más en que la tasa de PIN no pasó del 10 %. Como los participantes son los autores, el FRR se reporta por persona y no se generaliza.
+La prueba de campo duró 7 días (29/11 al 05/12) con los tres integrantes del equipo, cada uno con su propio modelo en su celular: el *launcher* empezaba observando (sombra), y la protección de cada uno se activaba al día siguiente del primer día con 5 evaluaciones o más en que la tasa de PIN no pasó del 10 %. Como los participantes son los autores, el FRR se reporta por persona y no se generaliza (§4.9).
 
 ## 4. Resultados
 
@@ -250,7 +250,26 @@ Con 4 dueños válidos, toda celda por edad, estado civil o ingresos tendría me
 
 ### 4.9 Prueba de campo del *launcher*
 
-[PENDIENTE, 06/12 (Steven): activación, tasa de PIN, latencia y batería por persona.]
+Del 29/11 al 05/12, los tres integrantes del equipo usaron el *launcher* como pantalla de inicio, con la aplicación de desarrollo y el modelo de cada uno entrenado con sus propios datos. Hubo 241 evaluaciones de apps críticas. Se cuenta como rechazo del dueño (FRR) todo nivel medio o alto, también en sombra y en pausa. Cuando el modelo no se puede ejecutar, el *launcher* pide el PIN sin registrar una evaluación, así que esos casos no aparecen aquí. [Resumen de la prueba de campo](https://github.com/3lvisarboleda7-ctrl/CONTEXTAPP/issues/241)
+
+**Tabla 5.** Prueba de campo del *launcher* por integrante (29/11 al 05/12)
+
+| Integrante | Evaluaciones | PIN u ocultar al dueño (FRR) | IC 95 % | Protección activa |
+|---|---|---|---|---|
+| 1 | 38 | 13,2 % (5) | 5,8–27,3 % | Desde el 29/11 |
+| 2 | 193 | 17,6 % (34) | 12,9–23,6 % | No: sus días tuvieron 27 %, 18 % y 15 % de PIN |
+| 3 | 10 | 0 % (0) | 0–27,8 % | Desde el 04/12 |
+| **Total** | **241** | **16,2 % (39)** | **12,1–21,4 %** | **2 de 3** |
+
+Los intervalos suponen aperturas independientes, así que son el mínimo de la incertidumbre.
+
+- **Respuesta del dueño.** Con la protección activa se pidieron 5 PIN: en 3 el dueño respondió «Fui yo», 2 quedaron sin responder y ninguno fue «No fui yo».
+- **Latencia.** La decisión tardó 13 ms de mediana en el celular (P95 de 58 ms, máximo de 89 ms), por debajo de los 100 ms del requisito y sin conexión a internet.
+- **Batería.** En el celular del integrante 2, en una ventana de 8 horas, la aplicación consumió unos 1,2 mAh por hora en CPU y *wakelocks*, alrededor del 0,6 % de la batería al día.
+- **Cambio de hábitos.** Con los días hasta el 04/12, el juicio diario no detectó a nadie. Con el 05/12 detectó al integrante 2, con 26,9 %, 18,0 % y 15,1 % de PIN en sus 3 días con datos. No había cambiado de hábitos: es la falsa alarma esperable cuando el modelo pide el PIN al dueño en más del 10 % de sus aperturas. Nadie llegó a los 100 puntajes que pide la recalibración.
+- **Estabilidad.** El 05/12, el *launcher* del integrante 1 dejó de abrir apps tras unas 33 horas encendido, y Android lo cerró por falta de memoria: cada sincronización reserva memoria que no se devuelve del todo. La captura no perdió datos.
+
+El FRR quedó por encima del 8 % previsto en el diseño (§3.5), sobre todo por el integrante 2. En su celular, las 2 de 13 aperturas medidas por cable que no tenían un punto de ubicación reciente fueron justo las 2 de riesgo alto: sin ubicación, el modelo pierde una de sus señales principales y se vuelve más estricto con el dueño. Con tres personas, que además son los autores, estas cifras muestran que el modelo puede decidir en el celular en milisegundos, pero no estiman el FRR de otros usuarios.
 
 ## 5. Discusión
 
