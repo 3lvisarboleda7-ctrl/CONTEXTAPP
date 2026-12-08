@@ -133,6 +133,9 @@ LEYENDAS: dict[str, tuple[str, str]] = {
     "modelos_correlacion": ("Qué variables del modelo dicen casi lo mismo",
                             "Correlación de Spearman media entre dueños: rojo, suben juntas; azul, una baja cuando "
                             "la otra sube; blanco, sin relación. Se escribe el valor desde 0,3."),
+    "modelos_correlacion_todas": ("Las 49 variables del modelo: cuáles dicen casi lo mismo",
+                                  ("Correlación de Spearman media entre dueños: rojo, suben juntas; azul, una baja "
+                                   "cuando la otra sube; gris, sin valor. Recuadro: 0,7 o más en valor absoluto.")),
     "modelos_importancia": ("Cuánto aporta cada variable al modelo",
                             "Cuánto cae el AUC-ROC si se desordena la variable (o el bloque entero): más larga la "
                             "barra, más depende el modelo de ella."),
@@ -912,6 +915,48 @@ def calor_correlacion(etiquetas: list[str], m: list[list[float | None]], carpeta
     if n > 1:
         ax.text(n - 2, 0, f"1. {etiquetas[0]}", ha="right", va="center", fontsize=8.5, color=TINTA_2)
     return _guardar(fig, carpeta, "modelos_correlacion")
+
+
+def calor_correlacion_todas(etiquetas: list[str], m: list[list[float | None]],
+                            grupos: list[tuple[int, str]], carpeta: Path) -> Path:
+    """Las 49 variables del modelo, solo bajo la diagonal, separadas por grupo.
+
+    No caben los valores: el color da el signo y la fuerza, un recuadro marca los pares de
+    0,7 o más (los de la tabla) y el gris, los pares sin valor (ningún dueño tuvo las dos
+    variables cambiando a la vez). `grupos` dice dónde empieza cada grupo, como pa.GRUPOS_LTM.
+    """
+    n = len(etiquetas)
+    datos = np.array([[np.nan if v is None else v for v in fila] for fila in m], dtype=float).reshape(n, n)
+    sub = datos[1:, :-1]  # fila r = variable r + 2; columna j = variable j + 1
+    abajo = np.tril(np.ones_like(sub, dtype=bool))
+    fig, ax = plt.subplots(figsize=(ANCHO, 7.2))
+    ax.imshow(np.ma.masked_array(np.ones_like(sub), ~(abajo & ~np.isfinite(sub))),
+              cmap=LinearSegmentedColormap.from_list("sin_valor", [GRIS_CLARO, GRIS_CLARO]), aspect="auto")
+    img = ax.imshow(np.ma.masked_array(sub, ~abajo | ~np.isfinite(sub)), cmap=MAPA_DIVERGENTE, vmin=-1, vmax=1,
+                    aspect="auto")
+    for i, j in zip(*np.nonzero(abajo & np.isfinite(sub) & (np.abs(np.nan_to_num(sub)) >= pa.CORRELACION_FUERTE))):
+        ax.add_patch(matplotlib.patches.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False, edgecolor=TINTA,
+                                                  linewidth=0.8))
+    # Un grupo que empieza en la variable k (índice k): línea bajo la fila k−1 y a la izquierda de la columna k.
+    for k, nombre in grupos:
+        if k > 0:
+            ax.plot([-0.5, k - 0.5], [k - 1.5, k - 1.5], color=TINTA_2, linewidth=0.6)
+            ax.plot([k - 0.5, k - 0.5], [k - 1.5, n - 1.5], color=TINTA_2, linewidth=0.6)
+        # En el blanco sobre la diagonal: la fila k solo llega hasta la columna k.
+        ax.text(k + 0.8, k - 0.5, nombre, ha="left", va="top", fontsize=6.5, color=TINTA_2)
+    ax.set_yticks(range(n - 1), [f"{k}. {e}" for k, e in enumerate(etiquetas[1:], start=2)], fontsize=5.5)
+    ax.set_xticks([j for j in range(n - 1) if j == 0 or (j + 1) % 5 == 0],
+                  [str(j + 1) for j in range(n - 1) if j == 0 or (j + 1) % 5 == 0], fontsize=6)
+    ax.xaxis.tick_top()
+    ax.tick_params(length=0)
+    for lado in ax.spines.values():
+        lado.set_visible(False)
+    escala = ax.inset_axes([0.62, 0.88, 0.34, 0.02])
+    fig.colorbar(img, cax=escala, orientation="horizontal", ticks=[-1, 0, 1])
+    escala.set_xticklabels(["−1", "0", "1"], fontsize=6)
+    escala.tick_params(length=0)
+    escala.set_title("ρ de Spearman", fontsize=6.5, color=TINTA_2)
+    return _guardar(fig, carpeta, "modelos_correlacion_todas")
 
 
 def h1_barras(grupos: list[str], series: list[tuple[str, list[float | None]]], carpeta: Path) -> Path:

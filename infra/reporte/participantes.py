@@ -1027,6 +1027,24 @@ VARIABLES_CON_NOMBRE = [
     "tiene_ubicacion", "en_lugar_habitual", "log_distancia_lugar", "frecuencia_franja_lugar", "log_distancia_knn",
     "velocidad_ms",
 ]
+# Las 49 variables del modelo LTM, en el orden de features.nombres("LTM") (ml/contextapp_ml/features.py),
+# para la figura con todas. No hay paquete compartido con ml/ a propósito: test_reporte compara esta lista
+# con la de features.py.
+_CATEGORIAS_ML = ("banca", "billetera", "pagos", "correo", "autenticador", "mensajeria", "redes",
+                  "entretenimiento", "productividad", "navegador", "compras", "transporte", "utilidades", "otro")
+VARIABLES_LTM = (
+    ["hora_sin", "hora_cos", "dia_sin", "dia_cos", "es_habil"]
+    + [f"cat_{c}" for c in _CATEGORIAS_ML]
+    + ["es_critica", "posicion_en_sesion", "log_segundos_desde_desbloqueo"]
+    + [f"ant_{c}" for c in _CATEGORIAS_ML]
+    + ["ant_ninguna", "criticas_en_sesion", "log_duracion_anterior"]
+    + ["tiene_ubicacion", "en_lugar_habitual", "log_distancia_lugar", "frecuencia_franja_lugar", "log_distancia_knn"]
+    + [f"mov_{a}" for a in ("quieto", "a_pie", "en_vehiculo", "desconocida")]
+    + ["velocidad_ms"]
+)
+# Dónde empieza cada grupo de la figura con las 49 (índice en VARIABLES_LTM): se separan con una línea.
+GRUPOS_LTM = [(0, "Tiempo"), (5, "Categoría de la app"), (19, "Sesión"), (22, "Categoría anterior"),
+              (37, "Sesión"), (39, "Lugar"), (44, "Movimiento")]
 # Desde aquí, dos variables «dicen casi lo mismo»: el mismo número que dice el texto del PDF.
 CORRELACION_FUERTE = 0.7
 # Pares que van juntos por cómo se calculan (ml/contextapp_ml/features.py), no por la conducta de nadie.
@@ -1066,8 +1084,11 @@ def resumen_correlacion(D: dict) -> dict | None:
     if not filas:
         return None
     rho = {frozenset((r["variable_a"], r["variable_b"])): r["rho_media"] for r in filas}
+    def matriz_de(vs: list[str]) -> list[list[float | None]]:
+        return [[None if i == j else rho.get(frozenset((a, b))) for j, b in enumerate(vs)] for i, a in enumerate(vs)]
+
     vs = VARIABLES_CON_NOMBRE
-    matriz = [[None if i == j else rho.get(frozenset((a, b))) for j, b in enumerate(vs)] for i, a in enumerate(vs)]
+    matriz = matriz_de(vs)
     fuertes = [{"a": r["variable_a"], "b": r["variable_b"], "etiqueta_a": etiqueta_variable(r["variable_a"]),
                 "etiqueta_b": etiqueta_variable(r["variable_b"]), "rho": r["rho_media"], "minimo": r["rho_min"],
                 "maximo": r["rho_max"], "duenos": r["duenos"],
@@ -1076,6 +1097,10 @@ def resumen_correlacion(D: dict) -> dict | None:
     fuertes.sort(key=lambda f: (-abs(f["rho"]), f["a"], f["b"]))
     return {
         "variables": vs, "etiquetas": [etiqueta_variable(v) for v in vs], "matriz": matriz,
+        # Las 49, para la figura con todas: las mismas correlaciones, en el orden del modelo.
+        "etiquetas_todas": [etiqueta_variable(v) for v in VARIABLES_LTM], "matriz_todas": matriz_de(VARIABLES_LTM),
+        # Sin ningún par con valor: no cambió en el entrenamiento de ningún dueño, no le aporta nada al modelo.
+        "constantes": [v for v in VARIABLES_LTM if not any(v in par for par in rho)],
         "fuertes": fuertes, "pares": len(filas), "duenos": max(int(r["duenos"] or 0) for r in filas),
     }
 

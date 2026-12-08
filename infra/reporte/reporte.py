@@ -954,8 +954,19 @@ def seccion_correlacion(doc, K: dict | None, figs: Path) -> None:
     doc.figura(g.calor_correlacion(K["etiquetas"], K["matriz"], figs),
                "Correlación entre las variables con nombre propio",
                f"Spearman media entre {quienes}, con las aperturas de entrenamiento. Faltan las 32 columnas "
-               "binarias de la categoría de la app, la categoría anterior y el movimiento; sus pares fuertes van "
-               "en la tabla siguiente. Una raya: una de las dos variables no cambió para ningún dueño.")
+               "binarias de la categoría de la app, la categoría anterior y el movimiento: están en la figura "
+               "siguiente, con las 49 variables. Una raya: ningún dueño tuvo las dos variables cambiando a la vez.")
+    # Los números de la nota salen de los grupos: si cambia el orden del modelo, cambian con él.
+    tramos = [(k, (pa.GRUPOS_LTM + [(len(K["etiquetas_todas"]), "")])[i + 1][0], nombre)
+              for i, (k, nombre) in enumerate(pa.GRUPOS_LTM)]
+    doc.figura(g.calor_correlacion_todas(K["etiquetas_todas"], K["matriz_todas"], pa.GRUPOS_LTM, figs),
+               "Correlación entre las 49 variables del modelo",
+               f"Spearman media entre {quienes}, con las aperturas de entrenamiento, en el orden del modelo. "
+               "Las líneas separan los grupos: "
+               + ", ".join(f"{nombre.lower()} ({a + 1}–{b})" for a, b, nombre in tramos[:-1])
+               + f" y {tramos[-1][2].lower()} ({tramos[-1][0] + 1}–{tramos[-1][1]}). "
+               "Un recuadro marca los pares de 0,7 o más en valor absoluto; gris: el par no tiene valor, porque "
+               "ningún dueño tuvo las dos variables cambiando a la vez.", alto_max=20 * cm)
     if not fuertes:
         doc.p(f"Ninguno de los {K['pares']} pares de las 49 variables llega a una correlación media de 0,7: "
               "ninguna variable repite a otra.")
@@ -975,6 +986,13 @@ def seccion_correlacion(doc, K: dict | None, figs: Path) -> None:
                   + (f"; los {PARES_EN_TABLA} más fuertes de {len(fuertes)}" if len(fuertes) > PARES_EN_TABLA
                      else "")
                   + ". «Por su cálculo»: van juntas por cómo se definen, no por la conducta de los participantes.")
+    if K["constantes"]:
+        nombres = [f"«{pa.etiqueta_variable(v)}»" for v in K["constantes"]]
+        lista = nombres[0] if len(nombres) == 1 else ", ".join(nombres[:-1]) + " y " + nombres[-1]
+        uno = len(nombres) == 1
+        doc.p(f"De las 49 variables, {'una' if uno else len(nombres)} no {'cambió' if uno else 'cambiaron'} en las "
+              f"aperturas de entrenamiento de ningún dueño, así que no le {'aporta' if uno else 'aportan'} nada "
+              f"al modelo: {lista}. En la figura, todos {'sus pares' if uno else 'los pares de cada una'} van en gris.")
     doc.p("<b>Qué significa para la importancia.</b> Al desordenar una variable, el modelo todavía tiene a las "
           "que se le parecen, así que la importancia por permutación se reparte entre las variables "
           "correlacionadas: una puede parecer poco importante solo porque otra dice lo mismo. Por eso el aporte "
