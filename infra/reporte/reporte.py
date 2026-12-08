@@ -938,6 +938,178 @@ def texto_importancia(I: dict) -> str:
     return texto
 
 
+def _celda(R: dict, metrica: str, algoritmo: str | None, grupo: str) -> float | None:
+    """La media entre dueños de una métrica para un algoritmo y grupo, o None si no se midió."""
+    return (R.get("por_metrica") or {}).get(metrica, {}).get((algoritmo, grupo), (None, None))[0]
+
+
+def _nombre(algoritmo: str) -> str:
+    """El nombre en medio de una frase: «el bosque aleatorio», pero «el MLP» y «el Isolation Forest»."""
+    nombre = pa.ALGORITMOS.get(algoritmo, algoritmo)
+    return nombre if any(c.isupper() for c in nombre[1:]) else nombre[:1].lower() + nombre[1:]
+
+
+# Los nombres femeninos de pa.ALGORITMOS: «la regresión logística», no «el regresión logística».
+FEMENINOS = {"regresion_logistica"}
+
+
+def _el(algoritmo: str | None, mayuscula: bool = False) -> str:
+    """«el bosque aleatorio» o «la regresión logística»."""
+    art = "la" if algoritmo in FEMENINOS else "el"
+    return f"{art.capitalize() if mayuscula else art} {_nombre(algoritmo)}"
+
+
+def _del(algoritmo: str | None) -> str:
+    """«del bosque aleatorio» o «de la regresión logística»."""
+    return f"{'de la' if algoritmo in FEMENINOS else 'del'} {_nombre(algoritmo)}"
+
+
+def _con_signo(v: float | None, dec: int = 3) -> str:
+    if v is None:
+        return "—"
+    # Con el signo de la cifra ya redondeada: −0,0002 se escribe «0,000», no «−0,000».
+    r = round(v, dec)
+    return ("+" if r > 0 else "−" if r < 0 else "") + num(abs(r), dec)
+
+
+def texto_auc_algoritmos(R: dict) -> str:
+    """Cómo leer las barras de AUC-ROC por algoritmo, con las cifras de la corrida."""
+    algs, n = R["algoritmos"], len(R["duenos"])
+    con_lt = [a for a in algs if _celda(R, "auc_roc", a, "LT") is not None]
+    # Con la cifra que se escribe: un 0,7496 sale «0,750» y tiene que contar como que llega.
+    meta = [a for a in con_lt if round(_celda(R, "auc_roc", a, "LT"), 3) >= 0.75]
+    dispersion = ("del único dueño (con uno solo no hay desviación, así que no hay raya)" if n == 1 else
+                  f"y cuánto cambia el resultado entre los {cuenta(n, 'dueño', 'dueños')}: la raya es una "
+                  "desviación estándar hacia cada lado")
+    texto = (f"<b>Cada algoritmo, uno por uno.</b> La ablación de H1 compara el mejor algoritmo con la media "
+             f"de todos; la figura siguiente muestra cada algoritmo con los tres grupos de variables{',' if n == 1 else ''} "
+             f"{dispersion}. "
+             f"Son las mismas cifras de las figuras de análisis de ml/.")
+    if con_lt:
+        texto += (f" Con el lugar (LT), {len(meta)} de {cuenta(len(con_lt), 'algoritmo', 'algoritmos')} "
+                  f"{'llega' if len(meta) == 1 else 'llegan'} a la meta de 0,75"
+                  + (f" ({lista([_nombre(a) for a in meta])})" if meta else "") + ".")
+    # Con las cifras como se escriben: 0,7004 → 0,6996 es «de 0,700 a 0,700», no una pérdida.
+    ganancia = [(round(_celda(R, "auc_roc", a, "LT"), 3) - round(_celda(R, "auc_roc", a, "T"), 3), a)
+                for a in con_lt if _celda(R, "auc_roc", a, "T") is not None]
+    if len(ganancia) > 1:
+        d, a = min(ganancia)
+        cual = "menos gana" if round(d, 3) >= 0 else "más pierde"
+        texto += (f" El que {cual} con el lugar es {_el(a)}: de {_n(_celda(R, 'auc_roc', a, 'T'))} a "
+                  f"{_n(_celda(R, 'auc_roc', a, 'LT'))}.")
+    if 1 < n < 5:
+        texto += " Con tan pocos dueños las rayas son anchas: un solo dueño mueve mucho la media."
+    return texto
+
+
+def _cambio(antes: float, despues: float) -> str:
+    """«baja de a a b», «sube de a a b» o «no cambia (a)», según las cifras como se escriben."""
+    a, b = round(antes, 3), round(despues, 3)
+    if a == b:
+        return f"no cambia ({_n(antes)})"
+    return f"{'baja' if b < a else 'sube'} de {_n(antes)} a {_n(despues)}"
+
+
+def texto_eer_algoritmos(R: dict) -> str:
+    """Qué es el EER y qué dice en esta corrida."""
+    texto = ("<b>El EER.</b> Es la tasa de error en el umbral en que los dos errores se igualan: pedirle el PIN al "
+             "dueño y dejar pasar sin PIN a otra persona. Resume en una cifra cuánto se equivoca el modelo sin "
+             "elegir todavía un umbral y, al revés que el AUC-ROC, <b>más bajo es mejor</b>: 0,5 es el azar.")
+    mejor = R.get("mejor")
+    t, lt, ltm = (_celda(R, "eer", mejor, g) for g in pa.GRUPOS)
+    if t is not None and lt is not None:
+        texto += f" Con el lugar, el EER {_del(mejor)} {_cambio(t, lt)}"
+        texto += f"; sumar el movimiento lo deja en {_n(ltm)}." if ltm is not None else "."
+    con_lt = [(_celda(R, "eer", a, "LT"), a) for a in R["algoritmos"] if _celda(R, "eer", a, "LT") is not None]
+    if con_lt:
+        v, a = min(con_lt)
+        # Solo si se ve más bajo escrito: 0,2099 frente a 0,2101 son los dos «0,210».
+        if a != mejor and (lt is None or round(v, 3) < round(lt, 3)):
+            texto += f" El más bajo con LT es el {_del(a)} ({_n(v)})."
+    return texto
+
+
+def texto_errores_algoritmos(R: dict) -> str:
+    """El FRR y el FAR al umbral de la app: uno bajo solo sirve si el otro también lo es."""
+    texto = ("<b>Los dos errores al umbral de la app.</b> El AUC-ROC y el EER no fijan un umbral; la app sí: pide "
+             "el PIN desde el umbral medio, el percentil 92 de las aperturas críticas del dueño en validación (o el "
+             "95 de todas, si tiene menos de 50 críticas). La figura siguiente muestra, con ese umbral, las "
+             "aperturas del dueño a las que se pediría el PIN (FRR, arriba) y las de otra persona que pasarían sin "
+             "PIN (FAR, abajo). Los dos se mueven en sentido contrario, así que <b>un FRR bajo solo sirve si el FAR "
+             "también lo es</b>.")
+    con_lt = [(_celda(R, "frr_medio", a, "LT"), a) for a in R["algoritmos"]
+              if _celda(R, "frr_medio", a, "LT") is not None and _celda(R, "far_medio", a, "LT") is not None]
+    mejor = R.get("mejor")
+    frr, far = _celda(R, "frr_medio", mejor, "LT"), _celda(R, "far_medio", mejor, "LT")
+    if con_lt:
+        v, a = min(con_lt)
+        far_a = _celda(R, "far_medio", a, "LT")
+        # Solo si de verdad deja pasar a casi todos: con un FAR bajo, su FRR bajo sería una virtud.
+        if a != mejor and far_a >= 0.5 and (far is None or far_a > far):
+            texto += (f" Con el lugar, {_el(a)} casi no le pide el PIN al dueño ({pct(v, 1)}), pero deja "
+                      f"pasar sin PIN el {pct(_celda(R, 'far_medio', a, 'LT'), 1)} de las aperturas de otra persona: "
+                      "es un modelo que casi no pide el PIN a nadie.")
+    if frr is not None and far is not None:
+        texto += (f" {_el(mejor, mayuscula=True)}, el de mejor AUC-ROC, se lo pide al dueño en el {pct(frr, 1)} de sus "
+                  f"aperturas y deja pasar el {pct(far, 1)} de las de otra persona"
+                  + (": el umbral está puesto para no molestar al dueño, y el precio es dejar pasar a una parte de "
+                     "los demás." if round(far, 3) > round(frr, 3) else "."))
+    return texto
+
+
+def filas_h1_algoritmos(R: dict) -> list[list[str]]:
+    """La tabla del cambio de AUC-ROC por algoritmo al sumar variables (analisis/h1.csv de ml/)."""
+    n = len(R.get("duenos") or [])
+    filas = [["Algoritmo", *[f"{b} → {m}" for b, m in pa.PARES_H1]]]
+    for f in R.get("h1_algoritmos") or []:
+        # Una celda con menos dueños que el resto lleva cuántos entre paréntesis (la nota lo dice).
+        filas.append([pa.ALGORITMOS.get(f["algoritmo"], f["algoritmo"]),
+                      *[_con_signo(f[par][0]) + (f" ({f[par][1]})" if 0 < f[par][1] != n else "")
+                        for par in pa.PARES_H1]])
+    return filas
+
+
+def _h1_incompleta(R: dict) -> bool:
+    n = len(R.get("duenos") or [])
+    return any(0 < f[par][1] != n for f in R.get("h1_algoritmos") or [] for par in pa.PARES_H1)
+
+
+def seccion_algoritmos(doc, R: dict, figs: Path, quienes: str, etiquetas: list[str]) -> None:
+    """Cada algoritmo con cada grupo de variables: AUC-ROC, EER, los dos errores y el cambio de H1."""
+    if not R["algoritmos"]:
+        return
+    doc.h2("Cada algoritmo con cada grupo de variables", reserva=12 * cm)
+    nota = (f"Prueba con impostores cruzados; media de {quienes} y, en la raya, una desviación estándar hacia cada "
+            "lado. T: tiempo y aplicación; L: lugar; M: movimiento.")
+    doc.p(texto_auc_algoritmos(R))
+    auc = pa.matriz_metrica(R, "auc_roc")
+    doc.figura(g.barras_algoritmos(R["algoritmos"], etiquetas, [("AUC-ROC", *auc)], figs, "modelos_auc_algoritmos"),
+               "AUC-ROC de cada algoritmo con cada grupo de variables", nota)
+    doc.p(texto_eer_algoritmos(R))
+    eer = pa.matriz_metrica(R, "eer")
+    doc.figura(g.barras_algoritmos(R["algoritmos"], etiquetas, [("EER", *eer)], figs, "modelos_eer_algoritmos"),
+               "EER de cada algoritmo con cada grupo de variables", nota)
+    doc.p(texto_errores_algoritmos(R))
+    frr, far = pa.matriz_metrica(R, "frr_medio"), pa.matriz_metrica(R, "far_medio")
+    doc.figura(g.barras_algoritmos(R["algoritmos"], etiquetas, [("FRR: PIN al dueño", *frr),
+                                                                 ("FAR: otra persona sin PIN", *far)],
+                                   figs, "modelos_errores_algoritmos"),
+               "Los dos errores de cada algoritmo al umbral que pide el PIN",
+               nota + " Todas las aperturas de la prueba, no solo las críticas.")
+    n = len(R["duenos"])
+    doc.p("<b>H1, algoritmo por algoritmo.</b> La tabla siguiente es la prueba de H1 para cada algoritmo: cuánto "
+          "cambia el AUC-ROC de cada dueño al sumar el lugar y el movimiento, comparado consigo mismo, y la media "
+          "entre dueños. Un valor positivo dice que las variables sumadas mejoran la detección.")
+    doc.tabla("Cambio del AUC-ROC al sumar variables, por algoritmo", filas_h1_algoritmos(R),
+              [0.34, 0.22, 0.22, 0.22],
+              f"Media de la diferencia de cada dueño en la prueba ({cuenta(n, 'dueño', 'dueños')}). "
+              + ("Entre paréntesis, cuántos dueños tienen medidos los dos grupos, cuando no son todos. "
+                 if _h1_incompleta(R) else "")
+              + ("Sin intervalo de confianza: con menos de 5 dueños no hay pares suficientes, así que el "
+                 "resultado es descriptivo." if n < 5 else
+                 "El intervalo de confianza de cada diferencia está en analisis/h1.csv de la corrida de ml/."))
+
+
 def seccion_importancia(doc, I: dict | None, figs: Path, quienes: str):
     if I is None or not I["bloques"]:
         return
@@ -1131,6 +1303,7 @@ def seccion_modelo(doc, D: dict, figs: Path) -> dict | None:
                        f"Prueba con impostores cruzados; media de {quienes}.")
             if R["corrida"] == "oficial":
                 doc.p(texto_h2(len(R["duenos"])))
+            seccion_algoritmos(doc, R, figs, quienes, etiquetas)
         seccion_importancia(doc, pa.resumen_importancia(D, R), figs, quienes)
         seccion_correlacion(doc, pa.resumen_correlacion(D), figs)
         if R["elegidos"]:

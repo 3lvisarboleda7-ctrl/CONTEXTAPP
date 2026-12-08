@@ -1467,3 +1467,195 @@ def test_h2_no_se_responde_si_los_duenos_no_llegan_al_minimo_por_grupo():
     assert "no se responde" in rp.texto_h2(1) and "1 dueño válido" in rp.texto_h2(1)
     cinco = rp.texto_h2(5)
     assert "no se responde" not in cinco and "está en el artículo" in cinco
+
+
+@pytest.mark.parametrize("v, texto", [(None, "—"), (0.2093, "+0,209"), (-0.0342, "−0,034"),
+                                      (-0.00018, "0,000"), (0.0004, "0,000"), (0.0, "0,000")])
+def test_el_signo_es_el_de_la_cifra_redondeada(v, texto):
+    assert rp._con_signo(v) == texto
+
+
+@pytest.mark.parametrize("algoritmo, nombre", [("bosque", "bosque aleatorio"), ("mlp", "MLP"), ("knn", "kNN"),
+                                               ("isolation_forest", "Isolation Forest"),
+                                               ("autoencoder", "autoencoder"), ("otro", "otro")])
+def test_nombre_del_algoritmo_en_una_frase(algoritmo, nombre):
+    assert rp._nombre(algoritmo) == nombre
+
+
+def _R_algoritmos(cambios: dict | None = None):
+    """El resumen de _dos_duenos, con {(código, algoritmo, grupo, métrica): valor} cambiados."""
+    from test_participantes import _dos_duenos
+    D = _dos_duenos()
+    for (cod, alg, grupo, metrica), v in (cambios or {}).items():
+        for r in D["modelos_metricas"]:
+            if (r["codigo"], r["algoritmo"], r["grupo"]) == (cod, alg, grupo):
+                r[metrica] = v
+    return rp.pa.resumen_modelos(D)
+
+
+def test_los_textos_por_algoritmo_dicen_las_cifras_de_la_corrida():
+    R = _R_algoritmos()
+    auc = rp.texto_auc_algoritmos(R)
+    # Con LT: bosque 0,89 y knn 0,70; solo el bosque llega a 0,75. El knn gana 0,15 y el bosque 0,24.
+    assert "1 de 2 algoritmos llega a la meta de 0,75 (bosque aleatorio)" in auc
+    assert "El que menos gana con el lugar es el kNN: de 0,550 a 0,700" in auc
+    assert "rayas son anchas" in auc  # 2 dueños
+    eer = rp.texto_eer_algoritmos(R)
+    assert "el EER del bosque aleatorio no cambia (0,210); sumar el movimiento lo deja en 0,210" in eer
+    err = rp.texto_errores_algoritmos(R)
+    assert "un FRR bajo solo sirve si el FAR también lo es" in err
+    assert "El bosque aleatorio, el de mejor AUC-ROC, se lo pide al dueño en el 9,0 %" in err
+    assert "casi no le pide" not in err  # el de menor FRR es el mismo bosque
+
+
+def test_el_contraste_de_errores_nombra_al_de_menor_frr_si_no_es_el_mejor():
+    R = _R_algoritmos({("P01", "knn", "LT", "frr_medio"): 0.0, ("P02", "knn", "LT", "frr_medio"): 0.02,
+                       ("P01", "knn", "LT", "far_medio"): 0.9, ("P02", "knn", "LT", "far_medio"): 0.94})
+    err = rp.texto_errores_algoritmos(R)
+    assert "el kNN casi no le pide el PIN al dueño (1,0 %), pero deja pasar sin PIN el 92,0 %" in err
+    eer = rp.texto_eer_algoritmos(_R_algoritmos({("P01", "knn", "LT", "eer"): 0.01,
+                                                   ("P02", "knn", "LT", "eer"): 0.03}))
+    assert "El más bajo con LT es el del kNN (0,020)." in eer
+
+
+def test_la_tabla_de_h1_por_algoritmo_y_su_nota():
+    filas = rp.filas_h1_algoritmos(_R_algoritmos())
+    assert filas[0] == ["Algoritmo", "T → LT", "T → LTM", "LT → LTM"]
+    assert filas[1] == ["Bosque aleatorio", "+0,240", "+0,250", "+0,010"]
+    assert filas[2][0] == "kNN" and filas[2][3] == "−0,010"
+
+
+def test_los_textos_por_algoritmo_aguantan_una_corrida_sin_cifras():
+    R = {"algoritmos": [], "duenos": [], "mejor": None, "por_metrica": {}, "h1_algoritmos": []}
+    for texto in (rp.texto_auc_algoritmos(R), rp.texto_eer_algoritmos(R), rp.texto_errores_algoritmos(R)):
+        assert texto and "None" not in texto
+    assert rp.filas_h1_algoritmos(R) == [["Algoritmo", "T → LT", "T → LTM", "LT → LTM"]]
+    doc = Mock()
+    rp.seccion_algoritmos(doc, R, Path("."), "los dueños válidos", [])
+    assert not doc.mock_calls  # sin algoritmos, ni el subtítulo
+    # Un datos.json anterior, sin por_metrica: los textos no se rompen.
+    viejo = {"algoritmos": ["bosque"], "duenos": ["P01"], "mejor": "bosque"}
+    assert "None" not in rp.texto_eer_algoritmos(viejo) + rp.texto_errores_algoritmos(viejo)
+
+
+def test_el_eer_dice_si_sube_baja_o_no_cambia():
+    sube = rp.texto_eer_algoritmos(_R_algoritmos({("P01", "bosque", "T", "eer"): 0.10, ("P02", "bosque", "T", "eer"): 0.10,
+                                                  ("P01", "bosque", "LT", "eer"): 0.30,
+                                                  ("P02", "bosque", "LT", "eer"): 0.30}))
+    assert "sube de 0,100 a 0,300" in sube and "baja" not in sube
+    baja = rp.texto_eer_algoritmos(_R_algoritmos({("P01", "bosque", "LT", "eer"): 0.02,
+                                                  ("P02", "bosque", "LT", "eer"): 0.02}))
+    assert "baja de 0,210 a 0,020" in baja
+    # Empate en el EER con LT: gana el bosque, que ya se nombró; no se repite.
+    assert "El más bajo con LT" not in rp.texto_eer_algoritmos(_R_algoritmos())
+
+
+def test_el_contraste_de_errores_solo_si_deja_pasar_a_casi_todos():
+    # El kNN pide poco el PIN, pero también deja pasar poco: no es «un modelo que no pide el PIN a nadie».
+    R = _R_algoritmos({("P01", "knn", "LT", "frr_medio"): 0.05, ("P02", "knn", "LT", "frr_medio"): 0.05,
+                       ("P01", "knn", "LT", "far_medio"): 0.05, ("P02", "knn", "LT", "far_medio"): 0.05})
+    err = rp.texto_errores_algoritmos(R)
+    assert "casi no le pide" not in err and "a nadie" not in err
+    # Si el mejor deja pasar menos de lo que molesta al dueño, no se habla de «el precio».
+    R = _R_algoritmos({(c, "bosque", "LT", m): v for c in ("P01", "P02")
+                       for m, v in (("frr_medio", 0.30), ("far_medio", 0.10))})
+    err = rp.texto_errores_algoritmos(R)
+    assert "deja pasar el 10,0 % de las de otra persona." in err and "el precio" not in err
+
+
+def test_con_un_solo_dueno_no_hay_raya():
+    from test_participantes import con_modelo
+    auc = rp.texto_auc_algoritmos(rp.pa.resumen_modelos(con_modelo({})))
+    assert "del único dueño" in auc and "los 1 dueño" not in auc and "rayas son anchas" not in auc
+
+
+def _R_manual(auc_t: dict, auc_lt: dict, duenos: int) -> dict:
+    por = {"auc_roc": {**{(a, "T"): (v, None) for a, v in auc_t.items()},
+                       **{(a, "LT"): (v, None) for a, v in auc_lt.items()}}}
+    return {"algoritmos": list(auc_lt), "duenos": [f"P{i:02d}" for i in range(duenos)], "mejor": list(auc_lt)[0],
+            "por_metrica": por}
+
+
+def test_la_meta_cuenta_la_cifra_como_se_escribe_y_los_bordes_del_texto():
+    texto = rp.texto_auc_algoritmos(_R_manual({"bosque": 0.6, "knn": 0.6}, {"bosque": 0.75, "knn": 0.7496}, 5))
+    assert "2 de 2 algoritmos llegan a la meta" in texto
+    assert "rayas son anchas" not in texto  # con 5 dueños ya no se avisa
+    uno = rp.texto_auc_algoritmos(_R_manual({"bosque": 0.6}, {"bosque": 0.8}, 4))
+    assert "El que menos gana" not in uno and "1 de 1 algoritmo llega" in uno and "rayas son anchas" in uno
+    pierden = rp.texto_auc_algoritmos(_R_manual({"bosque": 0.7, "knn": 0.65}, {"bosque": 0.6, "knn": 0.4}, 4))
+    assert "El que más pierde con el lugar es el kNN: de 0,650 a 0,400" in pierden
+
+
+def test_la_nota_de_h1_por_algoritmo_segun_los_duenos():
+    for n, esperado in ((4, "Sin intervalo de confianza"), (5, "analisis/h1.csv")):
+        R = _R_algoritmos()
+        R["duenos"] = [f"P{i:02d}" for i in range(n)]
+        doc = Mock()
+        monkeypatch_g = Mock()
+        viejo = rp.g
+        rp.g = monkeypatch_g
+        try:
+            rp.seccion_algoritmos(doc, R, Path("."), "los dueños válidos", ["T", "LT", "LTM"])
+        finally:
+            rp.g = viejo
+        nota = doc.tabla.call_args.args[3]
+        assert esperado in nota
+        assert doc.figura.call_count == 3
+
+
+def test_los_femeninos_llevan_la_y_de_la():
+    assert rp._el("regresion_logistica") == "la regresión logística"
+    assert rp._el("bosque", mayuscula=True) == "El bosque aleatorio"
+    assert rp._del("regresion_logistica") == "de la regresión logística" and rp._del("knn") == "del kNN"
+    R = _R_manual({"regresion_logistica": 0.6, "bosque": 0.6}, {"regresion_logistica": 0.65, "bosque": 0.9}, 4)
+    R["mejor"] = "bosque"
+    assert "El que menos gana con el lugar es la regresión logística" in rp.texto_auc_algoritmos(R)
+    R = _R_algoritmos()
+    R["mejor"] = "regresion_logistica"
+    R["por_metrica"]["eer"][("regresion_logistica", "T")] = (0.3, None)
+    R["por_metrica"]["eer"][("regresion_logistica", "LT")] = (0.2, None)
+    R["por_metrica"]["frr_medio"][("regresion_logistica", "LT")] = (0.1, None)
+    R["por_metrica"]["far_medio"][("regresion_logistica", "LT")] = (0.4, None)
+    eer, err = rp.texto_eer_algoritmos(R), rp.texto_errores_algoritmos(R)
+    assert "el EER de la regresión logística baja" in eer and "del regresión" not in eer
+    assert "La regresión logística, el de mejor AUC-ROC" in err and "El regresión" not in err
+
+
+def test_las_comparaciones_usan_la_cifra_que_se_escribe():
+    assert rp._cambio(0.2101, 0.2099) == "no cambia (0,210)"
+    casi = rp.texto_auc_algoritmos(_R_manual({"bosque": 0.6, "knn": 0.7004}, {"bosque": 0.9, "knn": 0.6996}, 5))
+    assert "El que menos gana con el lugar es el kNN: de 0,700 a 0,700" in casi and "pierde" not in casi
+    R = _R_algoritmos({(c, "bosque", "LT", m): v for c in ("P01", "P02")
+                       for m, v in (("frr_medio", 0.1), ("far_medio", 0.10001))})
+    assert "el precio" not in rp.texto_errores_algoritmos(R)
+    # Empate escrito en el EER con LT: no se nombra a otro como «el más bajo».
+    R = _R_algoritmos({(c, "knn", "LT", "eer"): 0.2099 for c in ("P01", "P02")}
+                      | {(c, "bosque", "LT", "eer"): 0.2101 for c in ("P01", "P02")})
+    assert "El más bajo con LT" not in rp.texto_eer_algoritmos(R)
+
+
+def test_bordes_del_contraste_de_errores():
+    def con(frr_knn, far_knn, far_bosque):
+        return rp.texto_errores_algoritmos(_R_algoritmos(
+            {(c, a, "LT", m): v for c in ("P01", "P02") for a, m, v in
+             (("knn", "frr_medio", frr_knn), ("knn", "far_medio", far_knn), ("bosque", "far_medio", far_bosque))}))
+    assert "casi no le pide" in con(0.01, 0.5, 0.2)       # 0,5 justo cuenta
+    assert "casi no le pide" not in con(0.01, 0.6, 0.8)   # deja pasar menos que el mejor
+    igual = rp.texto_errores_algoritmos(_R_algoritmos(
+        {(c, "bosque", "LT", m): 0.2 for c in ("P01", "P02") for m in ("frr_medio", "far_medio")}))
+    assert "deja pasar el 20,0 % de las de otra persona." in igual and "el precio" not in igual
+
+
+def test_sin_duenos_no_se_habla_del_unico():
+    assert "único dueño" not in rp.texto_auc_algoritmos(_R_manual({"bosque": 0.6}, {"bosque": 0.8}, 0))
+
+
+def test_la_tabla_de_h1_dice_cuantos_duenos_cuando_faltan():
+    from test_participantes import _dos_duenos
+    D = _dos_duenos()
+    D["modelos_metricas"] = [r for r in D["modelos_metricas"]
+                             if (r["codigo"], r["algoritmo"], r["grupo"]) != ("P02", "knn", "LT")]
+    R = rp.pa.resumen_modelos(D)
+    filas = rp.filas_h1_algoritmos(R)
+    assert filas[2][1] == "+0,150 (1)" and filas[2][2] == "+0,140" and filas[1][1] == "+0,240"
+    assert rp._h1_incompleta(R) and not rp._h1_incompleta(_R_algoritmos())

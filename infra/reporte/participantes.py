@@ -843,6 +843,12 @@ def resumen_modelos(D: dict) -> dict | None:
     en_prueba = [e["prueba"] for e in elegidos if e["prueba"]]
     resumen = {m: (_media([r[m] for r in en_prueba]), _desviacion([r[m] for r in en_prueba]))
                for m in ("auc_roc", "auc_pr", "eer", "far_medio", "frr_medio", "far_alto", "frr_alto")}
+    # Las mismas cifras que las figuras de ml/ (analisis/prueba_cruzados_*.png): media y
+    # desviación entre dueños de cada algoritmo y grupo, no solo la del modelo elegido.
+    por_metrica = {m: {(a, g): (_media(v := [r.get(m) for r in prueba if (r["algoritmo"], r["grupo"]) == (a, g)]),
+                                _desviacion(v))
+                       for a in algoritmos for g in GRUPOS}
+                   for m in METRICAS_ALGORITMO}
     return {
         "corte": d(corrida[0]["corte"]), "estado": estado,
         # Un datos.json anterior al 03/12 no la trae: entonces solo se leían controles.
@@ -851,7 +857,47 @@ def resumen_modelos(D: dict) -> dict | None:
         "calor": calor, "algoritmos": algoritmos, "media_grupo": media_grupo, "mejor": mejor,
         "mejor_grupo": {g: calor.get((mejor, g)) for g in GRUPOS} if mejor else {},
         "elegidos": elegidos, "resumen": resumen,
+        "por_metrica": por_metrica, "h1_algoritmos": h1_por_algoritmo(prueba, algoritmos),
     }
+
+
+# Las métricas que se comparan entre algoritmos (FRR y FAR al umbral medio: el que pide el PIN).
+METRICAS_ALGORITMO = ("auc_roc", "eer", "frr_medio", "far_medio")
+# Las comparaciones de H1, como ml/contextapp_ml/ablacion_h1.py: (base, con más variables).
+PARES_H1 = (("T", "LT"), ("T", "LTM"), ("LT", "LTM"))
+
+
+def h1_por_algoritmo(prueba: list[dict], algoritmos: list[str]) -> list[dict]:
+    """Cuánto cambia el AUC-ROC de cada algoritmo al sumar variables, como `analisis/h1.csv` de ml/.
+
+    La diferencia es por dueño (cada uno contra sí mismo) y después la media entre dueños;
+    solo cuentan los dueños con los dos grupos medidos. None si ninguno los tiene.
+    """
+    auc = {(r["codigo"], r["algoritmo"], r["grupo"]): r.get("auc_roc") for r in prueba}
+    filas = []
+    for a in algoritmos:
+        fila: dict = {"algoritmo": a}
+        for base, mas in PARES_H1:
+            difs = [auc[(c, a, mas)] - v for (c, a2, g), v in auc.items()
+                    if a2 == a and g == base and _finito(v) and _finito(auc.get((c, a, mas)))]
+            fila[(base, mas)] = (_media(difs), len(difs))
+        filas.append(fila)
+    return filas
+
+
+def _finito(v) -> bool:
+    return v is not None and math.isfinite(v)
+
+
+def matriz_metrica(R: dict, metrica: str) -> tuple[np.ndarray, np.ndarray]:
+    """(medias, desviaciones) de una métrica por algoritmo (filas, en el orden de R['algoritmos'])
+    y grupo (T, LT, LTM); NaN donde falta."""
+    celdas = R["por_metrica"][metrica]
+    medias = np.array([[np.nan if celdas[(a, g)][0] is None else celdas[(a, g)][0] for g in GRUPOS]
+                       for a in R["algoritmos"]], dtype=float).reshape(len(R["algoritmos"]), len(GRUPOS))
+    desv = np.array([[np.nan if celdas[(a, g)][1] is None else celdas[(a, g)][1] for g in GRUPOS]
+                     for a in R["algoritmos"]], dtype=float).reshape(len(R["algoritmos"]), len(GRUPOS))
+    return medias, desv
 
 
 def matriz_calor(R: dict) -> np.ndarray:

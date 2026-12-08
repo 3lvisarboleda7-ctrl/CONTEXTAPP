@@ -130,6 +130,14 @@ LEYENDAS: dict[str, tuple[str, str]] = {
                       "aplicación; L: lugar; M: movimiento."),
     "modelos_h1": ("Cuánto mejora la detección al sumar el lugar y el movimiento (H1)",
                    "AUC-ROC con cada grupo de variables: más alto, mejor; 0,5 es el azar."),
+    "modelos_auc_algoritmos": ("Cada algoritmo con cada grupo de variables: AUC-ROC",
+                               "Media entre dueños y su desviación (la raya): más alto, mejor; 0,5 es el azar."),
+    "modelos_eer_algoritmos": ("Cada algoritmo con cada grupo de variables: EER",
+                               "Error cuando los dos errores se igualan, media entre dueños y su desviación: más "
+                               "bajo, mejor; 0,5 es el azar."),
+    "modelos_errores_algoritmos": ("Los dos errores al umbral que pide el PIN",
+                                   "Arriba, aperturas del dueño a las que se pediría el PIN (FRR); abajo, aperturas "
+                                   "de otra persona que pasarían sin PIN (FAR). En los dos, más bajo es mejor."),
     "modelos_correlacion": ("Qué variables del modelo dicen casi lo mismo",
                             "Correlación de Spearman media entre dueños: rojo, suben juntas; azul, una baja cuando "
                             "la otra sube; blanco, sin relación. Se escribe el valor desde 0,3."),
@@ -988,6 +996,51 @@ def h1_barras(grupos: list[str], series: list[tuple[str, list[float | None]]], c
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12 - 0.1 * (lineas - 1)), ncols=max(1, len(series)))
     _grid_y(ax)
     return _guardar(fig, carpeta, "modelos_h1")
+
+
+def barras_algoritmos(algoritmos: list[str], grupos: list[str],
+                      paneles: list[tuple[str, np.ndarray, np.ndarray]], carpeta: Path, nombre: str) -> Path:
+    """Una métrica por panel: barras por algoritmo y grupo (T, LT, LTM), con la desviación entre dueños.
+
+    Cada panel es (rótulo del eje, medias, desviaciones), con una fila por algoritmo y una
+    columna por grupo. Una celda sin dato no se dibuja; sin desviación (un solo dueño), sin raya.
+    Escala fija de 0 a 1 para que dos figuras se puedan comparar a simple vista.
+    """
+    import textwrap
+
+    n = max(1, len(algoritmos))
+    # Con dos paneles, más bajos: a 2,6 pulgadas cada uno la figura no cabía bajo su párrafo (08/12).
+    alto_panel = 2.6 if len(paneles) == 1 else 2.0
+    fig, ejes = plt.subplots(len(paneles), 1, figsize=(ANCHO, alto_panel * len(paneles) + 0.6), sharex=True,
+                             squeeze=False, gridspec_kw={"hspace": 0.18})
+    x = np.arange(n)
+    ancho = 0.8 / max(1, len(grupos))
+    for ax, (eje, medias, desv) in zip(ejes[:, 0], paneles):
+        for k, grupo in enumerate(grupos):
+            pos = x - 0.4 + ancho * (k + 0.5)
+            m = medias[:, k] if medias.size else np.full(n, np.nan)
+            s = desv[:, k] if desv.size else np.full(n, np.nan)
+            ok = np.isfinite(m)
+            ax.bar(pos[ok], m[ok], width=ancho - 0.03, color=S[k % len(S)], zorder=3,
+                   label=grupo.replace("\n", ": "))
+            con_s = ok & np.isfinite(s)
+            if con_s.any():
+                # Una tasa no baja de 0 ni pasa de 1: la raya se corta ahí, no fuera del eje.
+                yerr = [np.minimum(s[con_s], m[con_s]), np.minimum(s[con_s], 1 - m[con_s])]
+                ax.errorbar(pos[con_s], m[con_s], yerr=yerr, fmt="none", ecolor=TINTA_2, elinewidth=0.9,
+                            capsize=2.5, zorder=4)
+        ax.set_ylim(0, 1.0)
+        ax.tick_params(axis="x", length=0)
+        ax.set_ylabel(eje)
+        ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: _coma(v, 1)))
+        _grid_y(ax)
+    fig.subplots_adjust(top=0.97)
+    abajo = ejes[-1, 0]
+    abajo.set_xticks(x, [textwrap.fill(pa.ALGORITMOS.get(a, a), 11) for a in algoritmos] if algoritmos else [""])
+    lineas = max((len(textwrap.wrap(pa.ALGORITMOS.get(a, a), 11)) for a in algoritmos), default=1)
+    abajo.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16 - 0.1 * (lineas - 1)),
+                 ncols=max(1, len(grupos)))
+    return _guardar(fig, carpeta, nombre)
 
 
 def importancia(bloques: list[tuple[str, float, int]], variables: list[dict], carpeta: Path) -> Path:
