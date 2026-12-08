@@ -55,9 +55,14 @@ def test_cada_cuaderno_corre_de_cero_con_datos_sinteticos(
     nb = nbformat.read(ML / "notebooks" / f"{algoritmo}.ipynb", as_version=4)
     ejecutado = NotebookClient(nb, kernel_name="contextapp-prueba", timeout=180,
                               resources={"metadata": {"path": str(ML)}}).execute()
-    codigos = [c for c in ejecutado.cells if c.cell_type == "code"]
-    assert all(c.execution_count is not None for c in codigos)
-    assert codigos[-1].outputs  # El display contiene métricas; no se guarda el cuaderno ejecutado.
+    codigos = {c.id: c for c in ejecutado.cells if c.cell_type == "code"}
+    assert all(c.execution_count is not None for c in codigos.values())
+    # El display contiene métricas; no se guarda el cuaderno ejecutado.
+    assert codigos["medir"].outputs
+    imagenes = [s for s in codigos["grafico"].outputs if "image/png" in s.get("data", {})]
+    assert len(imagenes) == 1  # Una sola figura, sin texto del objeto que devuelve.
+    assert not [s for s in codigos["grafico"].outputs if "text/plain" in s.get("data", {})
+                and "image/png" not in s["data"]]
 
 
 def test_cuadernos_aplican_m3_y_modo_exploratorio(datos_cuadernos, monkeypatch):
@@ -111,3 +116,64 @@ def test_un_corte_preliminar_mide_la_validez_hasta_el_corte(tmp_path, monkeypatc
     antes = cuadernos.evaluar_algoritmo("knn", datos=tmp_path, exploratorio=True,
                                         corte="2026-11-24")
     assert "prueba_cruzados" not in set(antes.get("conjunto", []))
+
+
+def _fila(codigo, grupo, conjunto, auc, eer=0.2, frr=0.1):
+    return {"codigo": codigo, "grupo": grupo, "algoritmo": "knn", "conjunto": conjunto,
+            "auc_roc": auc, "eer": eer, "frr_medio": frr}
+
+
+def _barras(ax):
+    return [round(b.get_height(), 6) for b in ax.patches]
+
+
+def test_graficar_separa_escenarios_y_promedia_entre_personas():
+    import matplotlib.pyplot as plt
+
+    r = pd.DataFrame([
+        _fila("P01", "T", "prueba_cruzados", 0.6), _fila("P02", "T", "prueba_cruzados", 0.8),
+        _fila("P01", "LTM", "prueba_cruzados", 0.9), _fila("P02", "LTM", "prueba_cruzados", 0.7),
+        _fila("P01", "LT", "prueba_cruzados", 0.5), _fila("P01", "LT", "prueba_A", 0.3),
+        _fila("P01", "LTM", "validacion", 0.0),  # No es prueba: no se grafica.
+        {"codigo": "P03", "grupo": "T", "algoritmo": "knn", "error": "sin datos"},
+    ])
+    fig = cuadernos.graficar(r)
+    ejes = fig.axes
+    assert len(ejes) == 2 * 3  # Dos escenarios de prueba × tres métricas.
+    titulos = [ax.get_title() for ax in ejes]
+    assert titulos[0].startswith("prueba_A") and titulos[3].startswith("prueba_cruzados")
+    assert "n = 2 personas" in titulos[3] and "n = 1 personas" in titulos[0]
+    # Orden T, LT, LTM y media entre personas de cada grupo.
+    assert [t.get_text() for t in ejes[3].get_xticklabels()] == ["T", "LT", "LTM"]
+    assert _barras(ejes[3]) == [0.7, 0.5, 0.8]
+    assert _barras(ejes[4]) == [0.2, 0.2, 0.2]
+    assert _barras(ejes[5]) == [0.1, 0.1, 0.1]
+    # prueba_A solo tiene LT: no mezcla el AUC de prueba_cruzados y deja T y LTM sin barra,
+    # con el mismo eje que los demás escenarios.
+    alturas = _barras(ejes[0])
+    assert pd.isna(alturas[0]) and alturas[1] == 0.3 and pd.isna(alturas[2])
+    plt.close(fig)
+
+
+def test_graficar_no_dibuja_en_cero_una_metrica_sin_calcular():
+    import matplotlib.pyplot as plt
+
+    r = pd.DataFrame([_fila("P01", "T", "prueba_cruzados", None),
+                      _fila("P01", "LTM", "prueba_cruzados", 0.9)])
+    fig = cuadernos.graficar(r)
+    alturas = [b.get_height() for b in fig.axes[0].patches]
+    assert pd.isna(alturas[0]) and alturas[1] == pytest.approx(0.9)
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("resultados", [
+    pd.DataFrame(columns=["codigo", "grupo", "algoritmo", "familia", "conjunto", "error"]),
+    pd.DataFrame([{"codigo": "P01", "grupo": "T", "algoritmo": "knn", "error": "x"}]),
+    pd.DataFrame([_fila("P01", "T", "validacion", 0.5)]),
+])
+def test_graficar_sin_metricas_de_prueba_lo_dice_sin_fallar(resultados):
+    import matplotlib.pyplot as plt
+
+    fig = cuadernos.graficar(resultados)
+    assert [t.get_text() for t in fig.axes[0].texts] == ["Sin métricas de prueba que graficar"]
+    plt.close(fig)

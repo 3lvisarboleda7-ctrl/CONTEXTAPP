@@ -7,7 +7,8 @@ Pipeline S6 y preparación S7 (17/11): [comandos, criterio de selección y pendi
 ONNX/manifiesto por persona; `interpretabilidad` y `analisis_s7` generan
 permutación, SHAP opcional, H1/H2, figuras y diagnósticos M14/M15.
 `experimento_movimiento` compara M13 sin cambiar las variables del launcher.
-Los siete cuadernos de `notebooks/` importan `cuadernos.evaluar_algoritmo` y
+Los siete cuadernos de `notebooks/` importan `cuadernos.evaluar_algoritmo` (tabla) y
+`cuadernos.graficar` (barras T/LT/LTM por escenario de prueba), y
 se versionan sin salidas. Todo está probado con datos sintéticos; falta la
 corrida con el histórico real y el ensayo completo con Elvis y Steven.
 

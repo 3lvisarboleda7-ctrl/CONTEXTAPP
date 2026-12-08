@@ -36,3 +36,42 @@ def evaluar_algoritmo(algoritmo, datos=None, *, exploratorio=None, corte=None):
                             algoritmos=(algoritmo,))
               for grupo in features.GRUPOS]
     return pd.concat(partes, ignore_index=True)
+
+
+METRICAS_GRAFICO = (("auc_roc", "AUC-ROC (↑)"), ("eer", "EER (↓)"), ("frr_medio", "FRR medio (↓)"))
+
+
+def graficar(resultados):
+    """Barras T/LT/LTM por métrica y escenario de prueba: media ± desviación entre Pxx.
+
+    Cada escenario va en su propia fila: nunca se promedian entre sí. Sin
+    métricas devuelve una figura que lo dice, para que el cuaderno no falle.
+    """
+    import matplotlib.pyplot as plt
+
+    pruebas = (resultados.dropna(subset=["conjunto"]) if "conjunto" in resultados
+               else pd.DataFrame(columns=["conjunto"]))
+    pruebas = pruebas[pruebas["conjunto"].astype(str).str.startswith("prueba_")]
+    escenarios = sorted(pruebas["conjunto"].unique())
+    if not escenarios:
+        fig, ax = plt.subplots(figsize=(6, 1.5))
+        ax.axis("off")
+        ax.text(0.5, 0.5, "Sin métricas de prueba que graficar", ha="center", va="center")
+        return fig
+    grupos = [g for g in features.GRUPOS if g in set(pruebas["grupo"])]
+    fig, ejes = plt.subplots(len(escenarios), len(METRICAS_GRAFICO), squeeze=False,
+                             figsize=(4 * len(METRICAS_GRAFICO), 3.2 * len(escenarios)))
+    for fila, escenario in zip(ejes, escenarios):
+        parte = pruebas[pruebas["conjunto"] == escenario]
+        n = parte["codigo"].nunique()
+        for ax, (metrica, etiqueta) in zip(fila, METRICAS_GRAFICO):
+            valores = pd.to_numeric(parte[metrica], errors="coerce").groupby(parte["grupo"])
+            medias = valores.mean().reindex(grupos)
+            desviaciones = valores.std().reindex(grupos).fillna(0)
+            # Una métrica que no se pudo calcular queda sin barra, no en cero.
+            ax.bar(grupos, medias, yerr=desviaciones, capsize=4,
+                   color=["#4C78A8", "#F58518", "#54A24B"][:len(grupos)])
+            ax.set_ylim(0, 1)
+            ax.set_title(f"{escenario} · {etiqueta}\nn = {n} personas", fontsize=10)
+    fig.tight_layout()
+    return fig

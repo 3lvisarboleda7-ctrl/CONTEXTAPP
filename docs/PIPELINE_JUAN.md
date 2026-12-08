@@ -207,8 +207,11 @@ se adelanta la división ni se inventan métricas para poder hacer la comparaci�
 
 Hay un cuaderno por cada uno de los siete algoritmos. Importan
 `contextapp_ml.cuadernos.evaluar_algoritmo`, corren T/LT/LTM y solo muestran
-métricas agregadas por Pxx/escenario. Se probaron desde un kernel nuevo con
-datos inventados. Están versionados sin salidas ni contadores de ejecución.
+métricas agregadas por Pxx/escenario. Después de la tabla, `cuadernos.graficar`
+dibuja AUC-ROC, EER y FRR medio en barras T/LT/LTM, una fila por escenario de
+prueba (media ± desviación entre personas; una métrica sin calcular queda sin
+barra, no en cero). Se probaron desde un kernel nuevo con datos inventados.
+Están versionados sin salidas ni contadores de ejecución.
 
 Configurar `CONTEXTAPP_DATOS` con el dataset privado. M3 está activo por
 defecto; `CONTEXTAPP_EXPLORATORIO=1` declara un ensayo. Después de ejecutarlos,
