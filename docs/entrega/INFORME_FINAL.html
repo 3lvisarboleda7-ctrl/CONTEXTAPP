@@ -36,6 +36,13 @@
   .ref p { text-indent: -1.27cm; padding-left: 1.27cm; }
   code { font-family: Consolas, monospace; font-size: 10pt; }
   .resumen p { text-indent: 0; }
+  .indice { line-height: 1.5; }
+  .indice .ent { display: flex; align-items: baseline; gap: 4px; break-inside: avoid; }
+  .indice .n1 { font-weight: bold; margin-top: 0.35em; }
+  .indice .n2 { padding-left: 1.27cm; font-size: 11pt; }
+  .indice .d { flex: 1; border-bottom: 1px dotted #000; margin: 0 2px; transform: translateY(-3px); }
+  .indice .t { max-width: 88%; }
+  .indice .sub { margin-top: 0.8em; }
 </style>
 </head>
 <body>
@@ -57,6 +64,44 @@
   <h1>Resumen</h1>
   <p>ContextApp es un modelo predictivo de seguridad móvil que estima si quien usa un celular ya desbloqueado es su dueño, a partir de dónde, cuándo y qué tipo de aplicación se abre. Cuando el uso no se parece al del dueño, un <i>launcher</i> pide un PIN propio u oculta las aplicaciones críticas, como la banca, la billetera o el correo. Este informe describe cómo se construyó el sistema entre el 3 de octubre y el 7 de diciembre de 2026, en nueve <i>sprints</i> de una semana: la aplicación Android de recolección y protección (Flutter y Kotlin), el servidor en Supabase, la cadena de eventos de la PC del equipo (RabbitMQ, PostgreSQL, Prometheus y Grafana), el entrenamiento por lotes de siete algoritmos por persona y la inferencia en el propio celular con ONNX Runtime. Se atendieron las 27 historias de usuario y las 5 historias técnicas del <i>product backlog</i> (153 puntos). En el estudio se crearon 24 cuentas, 14 personas enviaron datos y 4 cumplieron la regla de validez. Con el corte oficial del 6 de diciembre de 2026, el bosque aleatorio alcanzó un AUC-ROC medio de 0,689 con tiempo y uso, y de 0,898 al agregar la ubicación. En el celular, la decisión tomó 13 ms de mediana. El informe cierra con los requerimientos atendidos, las lecciones aprendidas y los límites del estudio.</p>
   <p><i>Palabras clave:</i> autenticación implícita, seguridad móvil, arquitectura orientada a eventos, aprendizaje automático en el dispositivo, <i>launcher</i> Android</p>
+</section>
+
+
+
+
+<section class="salto indice" id="indice">
+<h1>Índice</h1>
+<div class="ent n1"><span class="t">Introducción</span><span class="d"></span><span class="n">4</span></div>
+<div class="ent n2"><span class="t">Objetivo y alcance</span><span class="d"></span><span class="n">4</span></div>
+<div class="ent n2"><span class="t">Equipo y responsabilidades</span><span class="d"></span><span class="n">4</span></div>
+<div class="ent n1"><span class="t">Acciones realizadas para desarrollar el trabajo</span><span class="d"></span><span class="n">6</span></div>
+<div class="ent n2"><span class="t">Cómo se verificó cada cambio</span><span class="d"></span><span class="n">7</span></div>
+<div class="ent n1"><span class="t">Requerimientos</span><span class="d"></span><span class="n">8</span></div>
+<div class="ent n2"><span class="t">Requerimientos no funcionales</span><span class="d"></span><span class="n">10</span></div>
+<div class="ent n1"><span class="t">Arquitectura del software</span><span class="d"></span><span class="n">11</span></div>
+<div class="ent n2"><span class="t">Estilo arquitectónico: orientado a eventos</span><span class="d"></span><span class="n">12</span></div>
+<div class="ent n2"><span class="t">Dónde vive cada dato</span><span class="d"></span><span class="n">12</span></div>
+<div class="ent n1"><span class="t">Módulos y funciones</span><span class="d"></span><span class="n">13</span></div>
+<div class="ent n2"><span class="t">El modelo de cada dueño</span><span class="d"></span><span class="n">14</span></div>
+<div class="ent n1"><span class="t">Resultados de la construcción y del estudio</span><span class="d"></span><span class="n">15</span></div>
+<div class="ent n2"><span class="t">Recolección</span><span class="d"></span><span class="n">15</span></div>
+<div class="ent n2"><span class="t">Modelo (hipótesis H1)</span><span class="d"></span><span class="n">16</span></div>
+<div class="ent n2"><span class="t">Prueba de campo del launcher</span><span class="d"></span><span class="n">17</span></div>
+<div class="ent n1"><span class="t">Lecciones aprendidas</span><span class="d"></span><span class="n">18</span></div>
+<div class="ent n2"><span class="t">Limitaciones y trabajo futuro</span><span class="d"></span><span class="n">19</span></div>
+<div class="ent n2"><span class="t">Conclusión</span><span class="d"></span><span class="n">19</span></div>
+<div class="ent n1"><span class="t">Referencias</span><span class="d"></span><span class="n">20</span></div>
+<h2 class="sub">Tablas</h2>
+<div class="ent n2"><span class="t">Tabla 1. <i>Responsabilidades de cada integrante del equipo</i></span><span class="d"></span><span class="n">5</span></div>
+<div class="ent n2"><span class="t">Tabla 2. <i>Requerimientos funcionales atendidos, con su módulo y su evidencia</i></span><span class="d"></span><span class="n">8</span></div>
+<div class="ent n2"><span class="t">Tabla 3. <i>Requerimientos no funcionales y su resultado medido</i></span><span class="d"></span><span class="n">10</span></div>
+<div class="ent n2"><span class="t">Tabla 4. <i>Módulos del sistema, en el orden del pipeline, con sus funciones</i></span><span class="d"></span><span class="n">13</span></div>
+<h2 class="sub">Figuras</h2>
+<div class="ent n2"><span class="t">Figura 1. <i>Todos los sprints quedaron bajo el límite de 21 puntos; el S2 se redujo porque la instalación en clase no se realizó</i></span><span class="d"></span><span class="n">7</span></div>
+<div class="ent n2"><span class="t">Figura 2. <i>Los datos van del celular a la PC por eventos, y el modelo vuelve al celular, donde se decide sin red</i></span><span class="d"></span><span class="n">11</span></div>
+<div class="ent n2"><span class="t">Figura 3. <i>De 24 cuentas creadas, 14 enviaron datos reales: la meta del plan era 20</i></span><span class="d"></span><span class="n">15</span></div>
+<div class="ent n2"><span class="t">Figura 4. <i>Los envíos crecieron con cada instalación hasta un máximo de 8261 eventos en un día</i></span><span class="d"></span><span class="n">16</span></div>
+<div class="ent n2"><span class="t">Figura 5. <i>Agregar la ubicación elevó el AUC del mejor modelo de 0,689 a 0,898; el movimiento no agregó más</i></span><span class="d"></span><span class="n">17</span></div>
 </section>
 
 <!-- ============ 1. INTRODUCCIÓN ============ -->
