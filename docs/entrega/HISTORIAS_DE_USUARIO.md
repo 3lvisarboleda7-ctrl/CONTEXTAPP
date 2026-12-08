@@ -144,7 +144,7 @@ El curso indica que las historias técnicas se escriben **en texto técnico**, s
 | Estimación · Valor · Prioridad | 8 pts · 21 · Must |
 | Riesgo | Alto: un error deja pasar a un impostor o bloquea al dueño |
 | Depende de · Módulo · Asignada · Sprint | — · mobile · Steven · S4 |
-| Requisito no funcional | Decidir en menos de 100 ms en un celular de gama media (medido en la prueba de campo: mediana de 13 ms, P95 de 58 ms y máximo de 89 ms en 241 aperturas) |
+| Requisito no funcional | Decidir en menos de 100 ms en un celular de gama media (medido en las 386 evaluaciones registradas al 06/12/2026: mediana de 13 ms, P95 de 36 ms y máximo de 89 ms) |
 
 **Escenario 1: nivel medio.**
 **Dado que** la protección está activa
