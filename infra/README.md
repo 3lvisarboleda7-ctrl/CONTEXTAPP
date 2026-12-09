@@ -204,6 +204,8 @@ Se abre en http://localhost:3000 → carpeta *ContextApp* → **Cobertura de cap
 
 Dos umbrales están puestos a propósito en el número de [PLAN §6.1](../docs/PLAN.md#61-muestra) y no en uno «de aviso temprano»: 70 % de cobertura y 28 días. Avisar antes llena el panel de rojo por un día flojo y la gente deja de mirarlo.
 
+**Los identificadores son texto: en un panel con unidad, la columna del participante va con unidad `string`.** Grafana le aplica la unidad del panel también a las columnas de texto que parecen números, y hasta el 08/12 «Días con datos» mostraba un identificador como `12345678` con la forma «12.3», y uno como `12e45678` (12 × 10⁴⁵⁶⁷⁸) con la forma «∞». Con la unidad `string`, Grafana no los convierte a número.
+
 ### Verificar los paneles
 
 ```powershell
