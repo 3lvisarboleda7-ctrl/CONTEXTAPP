@@ -7,6 +7,7 @@ Aquí están los dos documentos para abrir o imprimir:
 | [Alcance](ALCANCE.pdf) | Una página: objetivos, beneficios, alcance, límites y metas |
 | [Guía de instalación y uso inicial](GUIA_INSTALACION_PILOTO.pdf) | Ocho páginas: las 15 capturas de Juan y los pasos, desde ingreso hasta pausa |
 | [Guía para participantes](GUIA_INSTALACION.pdf) | Una hoja con el QR de descarga y los pasos de la versión de participantes. Generada desde [GUIA_INSTALACION.md](../GUIA_INSTALACION.md), sin las notas del equipo |
+| [Video de instalación de Dev](VIDEO_INSTALACION_DEV.mp4) | 2 min 34 s, sin audio (11/12): los 16 pasos para instalar ContextApp Dev, desde el QR de descarga hasta el launcher con PIN y apps críticas, con las capturas de [manuales/](manuales/). El QR apunta a la APK Dev del 01/12 (ARM64): si se publica otra, hay que regenerarlo |
 | [QR de descarga](QR_DESCARGA.png) | Enlace fijo `recoleccion/ultima`: sigue sirviendo aunque se publique otra APK |
 | [Carta de presentación](CARTA_PRESENTACION.pdf) | Una página, para que la firme el profesor del curso (PLAN §6.6). APA 7, blanco y negro, con el escudo de la UNI. Se genera desde [CARTA_PRESENTACION.html](CARTA_PRESENTACION.html) |
 | [Hoja informativa](HOJA_INFORMATIVA.pdf) | Una página para quien duda en participar: qué se recoge y qué no, un dato de ejemplo, permisos y retiro (PLAN §6.6). Se genera desde [HOJA_INFORMATIVA.html](HOJA_INFORMATIVA.html) |
