@@ -45,6 +45,11 @@
   @page :first {
     @bottom-center { content: none; }
   }
+  .launcher-capturas .cels { gap: 15px; }
+  .launcher-capturas .cels div { flex-basis: 43%; max-width: 43%; }
+  .launcher-capturas .cels img { display: block; margin: 0 auto; width: auto; max-width: 100%; height: 9.6cm; max-height: 9.6cm; }
+  .portada .revision { margin-top: .45cm; font-size: 11pt; }
+  .launcher-capturas .cels img { height: 14cm; max-height: 14cm; }
 </style>
 </head>
 <body>
@@ -57,6 +62,7 @@
   <div>Elvis Arboleda, Steven Cadillo y Juan Medina</div>
   <div>Desarrollo Adaptativo e Integración con Software</div>
   <div>8 de diciembre de 2026</div>
+  <div class="revision">Capturas del launcher añadidas el 11 de diciembre de 2026</div>
 </section>
 
 <section class="salto">
@@ -121,13 +127,13 @@
   <p>El <i>launcher</i> reemplaza la pantalla de inicio del celular. Se ve y se usa como cualquier inicio: reloj, fondo, favoritos y un cajón con todas las apps. La diferencia está en qué pasa al tocar una app crítica.</p>
   <h2>B.1 Primer uso</h2>
   <ol>
-    <li>En Ajustes de Android → <b>Apps predeterminadas</b> → <b>App de inicio</b>, elegir <b>«ContextApp Dev · Inicio»</b>.</li>
+    <li>En Ajustes de Android → <b>Apps predeterminadas</b> → <b>App de inicio</b>, elegir <b>ContextApp Dev</b> o <b>ContextApp Dev · Inicio</b>, según el celular.</li>
     <li>Crear un <b>PIN de 4 a 6 dígitos</b>. Se guarda protegido solo en el celular y nunca se envía a un servidor.</li>
     <li>En <b>ContextApp Dev</b>, entrar a Privacidad (escudo de arriba a la derecha), tocar <b>Marcar mis apps críticas</b> y elegir qué aplicaciones proteger, por ejemplo, correo o billetera.</li>
   </ol>
 
   <h2>B.2 Comprobar qué protección está funcionando</h2>
-  <p>Mantener presionado el fondo del inicio e ingresar el PIN para consultar <b>Estado de la protección</b>. Si aparece «Todavía sin tu modelo», avisar al equipo para que compruebe su publicación en Dev. Con un modelo, el estado mostrará «En observación» o «Protección activa».</p>
+  <p>Mantener presionado el fondo del inicio e ingresar el PIN para consultar <b>Estado de la protección</b>. Si aparece «Todavía sin tu modelo», avisar al equipo para que compruebe su publicación en Dev. Con un modelo, el estado mostrará «En observación» o «Protección activa» (Figura 3b).</p>
   <p>Para probar el uso habitual, dejar <b>Pruebas: forzar nivel</b> en <b>Lo que diga el modelo</b> y abrir una app crítica desde el inicio o el cajón. Para una demo guiada se puede forzar un nivel y restablecer «Lo que diga el modelo» al terminar. Los niveles forzados sirven para mostrar la interfaz.</p>
 
   <h2>B.3 Qué decide el <i>launcher</i> al tocar una app crítica</h2>
@@ -138,15 +144,15 @@
     <thead><tr><th style="width:16%">Nivel</th><th style="width:34%">Cuándo ocurre</th><th style="width:25%">Qué pasa</th><th>Qué hace el dueño</th></tr></thead>
     <tbody>
       <tr><td>Bajo</td><td>El uso se parece al del dueño</td><td>La app abre como siempre</td><td>Nada</td></tr>
-      <tr><td>Medio</td><td>El puntaje supera el umbral medio, sin superar el alto</td><td>Pide el PIN con el motivo («el lugar o la hora no se parecen a tu uso habitual»)</td><td>Escribir el PIN y responder <b>«Sí, fui yo»</b></td></tr>
-      <tr><td>Alto</td><td>El puntaje supera el umbral alto</td><td>Oculta <b>todas</b> las apps críticas, también del buscador</td><td>Tocar <b>Mostrar las apps ocultas</b> y escribir el PIN</td></tr>
+      <tr><td>Medio</td><td>El puntaje supera el umbral medio, sin superar el alto</td><td>Pide el PIN con el motivo («el lugar o la hora no se parecen a tu uso habitual»)</td><td>Escribir el PIN (Figura 3a) y responder <b>«¿Fuiste tú?»</b> si aparece</td></tr>
+      <tr><td>Alto</td><td>El puntaje supera el umbral alto</td><td>Oculta <b>todas</b> las apps críticas, también del buscador</td><td>En Ajustes, tocar <b>Mostrar las apps ocultas</b> y escribir el PIN (Figura 3b)</td></tr>
     </tbody>
   </table>
   <p class="nota"><i>Nota.</i> Si el dueño tiene al menos 50 aperturas críticas en validación, se usan P92 y P95 de esas aperturas. Con menos de 50, se usan P95 y P99 de todas sus aperturas de validación. La frecuencia que verá en el celular depende de su uso. Si el modelo no se puede usar (por ejemplo, un archivo dañado), la app crítica pide el PIN: es la falla segura. Después de 5 PIN incorrectos hay que esperar 30 segundos.</p>
   </div>
 
   <h2>B.4 Responder «¿Fuiste tú?»</h2>
-  <p>Después de un PIN correcto, el <i>launcher</i> pregunta <b>«¿Fuiste tú?»</b>. Responder <b>«Sí, fui yo»</b> le dice al sistema que se equivocó con el dueño: esas respuestas sirven para proponer umbrales nuevos, que el equipo revisa antes de publicarlos. <b>«No fui yo»</b> registra un uso ajeno y no se usa para recalibrar.</p>
+  <p>Después de un PIN correcto, el <i>launcher</i> pregunta <b>«¿Fuiste tú?»</b> si la apertura generó un registro de evaluación del modelo. Al forzar un nivel de prueba se puede ver la solicitud de PIN sin que aparezca la pregunta. Responder <b>«Sí, fui yo»</b> le dice al sistema que se equivocó con el dueño: esas respuestas sirven para proponer umbrales nuevos, que el equipo revisa antes de publicarlos. <b>«No fui yo»</b> registra un uso ajeno y no se usa para recalibrar.</p>
 
   <h2>B.5 Los primeros días: «En observación»</h2>
   <p>Con un modelo nuevo, el <i>launcher</i> empieza <b>en observación</b> (sombra): evalúa cada apertura pero no pide nada. Pasa a <b>«Protección activa»</b> el día siguiente al primero que cumpla, en hora de Lima, al menos 5 evaluaciones válidas y un máximo de 10 % de aperturas que habrían requerido el PIN. Así no molesta al dueño con un modelo que todavía no se ajusta a él. Un modelo nuevo publicado después no lo devuelve a la observación.</p>
@@ -169,6 +175,17 @@
     </tbody>
   </table>
   <p class="nota"><i>Nota.</i> Pausar y prestar duran hasta la medianoche, para que nadie deje la protección apagada por olvido. «Pausar» sirve cuando el PIN molesta; «prestar», cuando otra persona usará el celular con permiso.</p>
+  </div>
+  <div class="salto">
+  <figure class="bloque launcher-capturas">
+    <p class="num">Figura 3</p>
+    <p class="tit">Solicitud de PIN y acceso a «Mostrar las apps ocultas»</p>
+    <div class="cels">
+      <div><img src="manuales/launcher_pin_apertura.png" alt="Aviso Abrir Yape con campo de PIN vacío">a. Solicitud de PIN al abrir una app crítica</div>
+      <div><img src="manuales/launcher_ajustes_dev.png" alt="Ajustes del launcher con Protección activa y la opción Mostrar las apps ocultas">b. Opción para volver a mostrar las apps críticas</div>
+    </div>
+    <p class="nota"><i>Nota.</i> Capturas de ContextApp Dev. La solicitud de PIN usa Yape como ejemplo. Para volver a mostrar las apps críticas, abrir el menú Ajustes del launcher y elegir la opción indicada.</p>
+  </figure>
   </div>
 </section>
 
