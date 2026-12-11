@@ -290,3 +290,38 @@ def test_t_se_llama_igual_en_las_figuras_y_el_cuaderno():
 
     for texto in (g.LEYENDAS["modelos_calor"][1], pa.BLOQUES["T"]):
         assert "tiempo y uso" not in texto.lower() and "aplicación" in texto
+
+
+@pytest.mark.parametrize("n", [0, 1, 7])
+def test_barras_por_algoritmo_cortan_la_raya_en_0_y_1(n, monkeypatch, tmp_path):
+    algoritmos = ["bosque", "mlp", "regresion_logistica", "arbol", "isolation_forest", "knn", "autoencoder"][:n]
+    medias = np.full((n, 3), 0.95)
+    desv = np.full((n, 3), 0.3)
+    if n:
+        medias[0] = [0.02, np.nan, 0.5]   # cerca de 0, sin dato y en el medio
+        desv[0] = [0.3, 0.3, np.nan]      # sin desviación: un solo dueño
+    fig = _rotulada(monkeypatch, lambda: g.barras_algoritmos(
+        algoritmos, GRUPOS_DOS_LINEAS, [("FRR", medias, desv), ("FAR", medias, desv)], tmp_path,
+        "modelos_errores_algoritmos"))
+    try:
+        assert len(fig.axes) == 2
+        assert all(ax.get_ylim() == (0, 1) for ax in fig.axes)  # escala fija, comparable entre figuras
+        if n:
+            assert fig.axes[0].patches[0].get_width() == pytest.approx(0.8 / 3 - 0.03)
+        rayas = [seg for ax in fig.axes for col in ax.collections for seg in col.get_segments()]
+        assert len(rayas) == 2 * (3 * n - 2 * (n > 0))  # ni la celda sin dato ni la sin desviación
+        for seg in rayas:
+            assert 0 <= seg[:, 1].min() and seg[:, 1].max() <= 1 + 1e-9
+        barras = [p for p in fig.axes[0].patches]
+        assert len(barras) == 3 * n - (n > 0)
+        leyenda = [t.get_text() for t in fig.axes[-1].get_legend().get_texts()]
+        assert leyenda == ["T: tiempo y app", "LT: + lugar", "LTM: + movimiento"]
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("nombre", ["modelos_auc_algoritmos", "modelos_eer_algoritmos",
+                                    "modelos_errores_algoritmos"])
+def test_las_figuras_por_algoritmo_tienen_titulo_y_como_leerlas(nombre):
+    titulo, leer = g.leyenda(nombre)
+    assert titulo and leer

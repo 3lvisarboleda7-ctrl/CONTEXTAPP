@@ -2233,3 +2233,101 @@ def test_la_correlacion_tiene_forma_cerrada(columna, valor, pasa):
     else:
         with pytest.raises(ValueError):
             pa.anonimizar(D)
+
+
+def _dos_duenos() -> dict:
+    """con_modelo con P02 también válido y con cifras propias, y un P03 no válido con cifras extremas."""
+    D = con_modelo({})
+    D["modelos_validez"][0]["valido"] = True
+    D["modelos_validez"].append({"codigo": "P03", "cobertura": 0.1, "dias_con_datos": 3, "motivo": "x",
+                                 "valido": False})
+    base = [r for r in D["modelos_metricas"] if r["codigo"] == "P01"]
+    D["modelos_metricas"] += [{**r, "codigo": "P02", "auc_roc": r["auc_roc"] - 0.10, "eer": 0.30,
+                               "frr_medio": 0.05, "far_medio": 0.40} for r in base]
+    D["modelos_metricas"] += [{**r, "codigo": "P03", "auc_roc": 0.0, "eer": 1.0, "frr_medio": 1.0,
+                               "far_medio": 1.0} for r in base]
+    return D
+
+
+def test_cada_algoritmo_lleva_media_y_desviacion_entre_duenos_validos():
+    R = pa.resumen_modelos(_dos_duenos())
+    assert R["duenos"] == ["P01", "P02"]  # P03 no es válido: sus cifras extremas no entran
+    media, desv = R["por_metrica"]["eer"][("bosque", "LT")]
+    assert media == pytest.approx(0.21) and desv == pytest.approx(np.std([0.12, 0.30], ddof=1))
+    # Solo la prueba cruzada: en validación el AUC es 0,01 más alto.
+    assert R["por_metrica"]["auc_roc"][("knn", "T")][0] == pytest.approx((0.60 + 0.50) / 2)
+    assert R["por_metrica"]["frr_medio"][("bosque", "LTM")][0] == pytest.approx(0.09)
+    assert R["por_metrica"]["far_medio"][("knn", "LT")][0] == pytest.approx(0.245)
+    medias, desvs = pa.matriz_metrica(R, "auc_roc")
+    assert medias.shape == desvs.shape == (2, 3)
+    assert medias[0, 1] == pytest.approx(0.89) and desvs[0, 1] == pytest.approx(np.std([0.94, 0.84], ddof=1))
+
+
+def test_un_solo_dueno_no_tiene_desviacion_y_una_celda_sin_dato_es_nan():
+    D = con_modelo({})
+    D["modelos_metricas"] = [r for r in D["modelos_metricas"] if (r["algoritmo"], r["grupo"]) != ("knn", "LTM")]
+    R = pa.resumen_modelos(D)
+    medias, desvs = pa.matriz_metrica(R, "eer")
+    assert np.isnan(medias[1, 2]) and np.isnan(desvs[1, 2])
+    assert medias[0, 0] == pytest.approx(0.12) and np.isnan(desvs[0, 0])
+
+
+def test_h1_por_algoritmo_es_la_media_de_las_diferencias_de_cada_dueno():
+    D = _dos_duenos()
+    # A P02 le falta el knn LT: en T → LT del knn solo cuenta P01, no la media de grupos distintos.
+    D["modelos_metricas"] = [r for r in D["modelos_metricas"]
+                             if (r["codigo"], r["algoritmo"], r["grupo"]) != ("P02", "knn", "LT")]
+    filas = {f["algoritmo"]: f for f in pa.resumen_modelos(D)["h1_algoritmos"]}
+    assert list(filas) == ["bosque", "knn"]
+    assert filas["bosque"][("T", "LT")] == (pytest.approx(0.24), 2)
+    assert filas["bosque"][("LT", "LTM")] == (pytest.approx(0.01), 2)
+    assert filas["knn"][("T", "LT")] == (pytest.approx(0.15), 1)
+    assert filas["knn"][("LT", "LTM")] == (pytest.approx(-0.01), 1)
+    assert filas["knn"][("T", "LTM")] == (pytest.approx(0.14), 2)
+
+
+def test_h1_sin_pares_queda_vacio():
+    assert pa.h1_por_algoritmo([], ["bosque"]) == [{"algoritmo": "bosque", ("T", "LT"): (None, 0),
+                                                   ("T", "LTM"): (None, 0), ("LT", "LTM"): (None, 0)}]
+    R = {"algoritmos": [], "por_metrica": {"eer": {}}}
+    medias, desvs = pa.matriz_metrica(R, "eer")
+    assert medias.shape == desvs.shape == (0, 3)
+
+
+def test_h1_por_algoritmo_usa_solo_la_prueba_y_salta_los_nan():
+    D = _dos_duenos()
+    for r in D["modelos_metricas"]:
+        if (r["codigo"], r["algoritmo"], r["grupo"]) == ("P01", "bosque", "LT"):
+            if r["conjunto"] == "validacion":
+                r["auc_roc"] = 0.99   # la validación no entra en H1
+    filas = {f["algoritmo"]: f for f in pa.resumen_modelos(D)["h1_algoritmos"]}
+    assert filas["bosque"][("T", "LT")] == (pytest.approx(0.24), 2)
+    prueba = [r for r in D["modelos_metricas"] if r["conjunto"] == "prueba_cruzados" and r["codigo"] != "P03"]
+    for r in prueba:
+        if (r["codigo"], r["algoritmo"], r["grupo"]) == ("P02", "bosque", "LT"):
+            r["auc_roc"] = float("nan")
+    f = pa.h1_por_algoritmo(prueba, ["bosque"])[0]
+    assert f[("T", "LT")] == (pytest.approx(0.24), 1)
+
+
+def test_h1_por_algoritmo_promedia_ganancias_distintas_y_solo_de_la_prueba():
+    D = _dos_duenos()
+    for r in D["modelos_metricas"]:
+        if (r["codigo"], r["algoritmo"], r["grupo"], r["conjunto"]) == ("P02", "bosque", "LT", "prueba_cruzados"):
+            r["auc_roc"] = 0.70   # P02: T 0,60 → LT 0,70, gana 0,10; P01 gana 0,24
+        if (r["codigo"], r["algoritmo"], r["grupo"], r["conjunto"]) == ("P01", "bosque", "LT", "validacion"):
+            r["auc_roc"] = 0.99
+    # La validación al final: si entrara en H1, pisaría a la prueba con la misma clave.
+    D["modelos_metricas"].sort(key=lambda r: r["conjunto"] == "validacion")
+    filas = {f["algoritmo"]: f for f in pa.resumen_modelos(D)["h1_algoritmos"]}
+    assert filas["bosque"][("T", "LT")] == (pytest.approx(0.17), 2)
+
+
+@pytest.mark.parametrize("malo", [float("nan"), float("inf")])
+def test_h1_salta_un_auc_no_finito_en_cualquiera_de_los_dos_grupos(malo):
+    prueba = [r for r in _dos_duenos()["modelos_metricas"]
+              if r["conjunto"] == "prueba_cruzados" and r["codigo"] != "P03"]
+    for r in prueba:
+        if (r["codigo"], r["algoritmo"], r["grupo"]) == ("P02", "bosque", "T"):
+            r["auc_roc"] = malo
+    assert pa.h1_por_algoritmo(prueba, ["bosque"])[0][("T", "LT")] == (pytest.approx(0.24), 1)
