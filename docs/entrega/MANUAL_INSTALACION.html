@@ -48,6 +48,10 @@
   }
   .parte-modelo h1 { margin-top: 1.2em; }
   .capturas-compactas .cels img { max-height: 6.4cm; }
+  .launcher-capturas .cels { gap: 15px; }
+  .launcher-capturas .cels div { flex-basis: 43%; max-width: 43%; }
+  .launcher-capturas .cels img { display: block; margin: 0 auto; width: auto; max-width: 100%; height: 9.6cm; max-height: 9.6cm; }
+  .portada .revision { margin-top: .45cm; font-size: 11pt; }
 </style>
 </head>
 <body>
@@ -60,6 +64,7 @@
   <div>Elvis Arboleda, Steven Cadillo y Juan Medina</div>
   <div>Desarrollo Adaptativo e Integración con Software</div>
   <div>8 de diciembre de 2026</div>
+  <div class="revision">Capturas del launcher añadidas el 11 de diciembre de 2026</div>
 </section>
 
 <section class="salto">
@@ -291,13 +296,23 @@ flutter build apk --flavor recoleccion -t lib/main.dart --dart-define-from-file=
     <p class="nota"><i>Nota.</i> Rojo significa que la captura no funciona (por ejemplo, en pausa o con la batería optimizada); ámbar, que funciona pero algo espera, como un primer envío; verde, que la captura y el envío funcionan.</p>
   </figure>
 
-  <h2>E.5 Instalar y comprobar el launcher en Dev</h2>
+  <h2 class="salto">E.5 Instalar y comprobar el launcher en Dev</h2>
   <ol class="pasos">
     <li>Instalar <b>ContextApp Dev</b> e iniciar sesión con la cuenta de pruebas asignada. Completar la configuración inicial y marcar una aplicación de prueba en <b>Privacidad → Marcar mis apps críticas</b>.</li>
-    <li>En Android, abrir <b>Ajustes → Apps predeterminadas → App de inicio</b> y seleccionar <b>ContextApp Dev · Inicio</b>. Pulsar el botón Inicio y crear un PIN de 4 a 6 dígitos.</li>
-    <li>Mantener presionado el fondo del inicio, ingresar el PIN y revisar <b>Estado de la protección</b>. Si indica «Todavía sin tu modelo», el equipo debe verificar que la cuenta tenga un modelo vigente en Dev y que el celular pueda sincronizarlo.</li>
+    <li>En Android, abrir <b>Ajustes → Apps predeterminadas → App de inicio</b> y seleccionar <b>ContextApp Dev</b> o <b>ContextApp Dev · Inicio</b>, según el celular (Figura 7a). Pulsar el botón Inicio y crear un PIN de 4 a 6 dígitos.</li>
+    <li>Mantener presionado el fondo del inicio, ingresar el PIN y revisar el <b>estado de la protección</b> (Figura 7b). Si indica «Todavía sin tu modelo», el equipo debe verificar que la cuenta tenga un modelo vigente en Dev y que el celular pueda sincronizarlo.</li>
     <li>Con <b>Pruebas: forzar nivel → Lo que diga el modelo</b>, abrir desde el inicio la app crítica elegida. Si el estado es «En observación», el modelo evalúa las aperturas en segundo plano mientras se reúne la evidencia para activar la protección.</li>
   </ol>
+
+  <figure class="bloque launcher-capturas">
+    <p class="num">Figura 7</p>
+    <p class="tit">Selección del inicio de Android y verificación de la protección</p>
+    <div class="cels">
+      <div><img src="manuales/launcher_inicio_predeterminado.png" alt="Android muestra ContextApp Dev seleccionada como aplicación de inicio">a. Elegir ContextApp Dev en Android</div>
+      <div><img src="manuales/launcher_ajustes_dev.png" alt="Ajustes del launcher con Protección activa y la opción Mostrar las apps ocultas">b. Comprobar el estado de la protección</div>
+    </div>
+    <p class="nota"><i>Nota.</i> ContextApp Dev en un TECNO con Android 13. El nombre de la aplicación de inicio puede variar según el dispositivo.</p>
+  </figure>
 
   <h2>E.6 Problemas frecuentes</h2>
   <div class="bloque">
