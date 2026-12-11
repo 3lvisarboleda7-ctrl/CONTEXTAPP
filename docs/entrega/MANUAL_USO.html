@@ -6,7 +6,7 @@
 <style>
   @page { size: A4; margin: 2.54cm; }
   html { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; }
-  body { margin: 0; line-height: 1.5; }
+  body { margin: 0; line-height: 1.35; }
   p { margin: 0 0 0.5em; text-align: left; }
   h1, h2, h3 { font-size: 12pt; margin: 0.8em 0 0.4em; }
   h1 { text-align: center; font-size: 13pt; break-after: avoid; }
@@ -26,14 +26,30 @@
   figure { margin: 0.3em 0 0.4em; break-inside: avoid; }
   figure > img { display: block; max-width: 100%; margin: 0 auto; border: 0.5px solid #999; }
   .cels { display: flex; gap: 10px; justify-content: center; align-items: flex-start; }
-  .cels div { flex: 1; max-width: 32%; text-align: center; font-size: 10pt; line-height: 1.25; }
-  .cels img { width: 100%; max-height: 10cm; object-fit: contain; border: 0.5px solid #999; }
+  .cels div { flex: 0 1 32%; max-width: 32%; text-align: center; font-size: 10pt; line-height: 1.25; }
+  .cels img { width: 100%; max-height: 8.8cm; object-fit: contain; border: 0.5px solid #999; }
   .bloque { break-inside: avoid; }
   ol, ul { margin: 0 0 0.6em 0.9cm; padding: 0; }
   li { margin: 0 0 0.25em; }
   pre { font-family: Consolas, monospace; font-size: 9.5pt; line-height: 1.3; background: #f3f3f3; border-left: 3px solid #888; padding: 6px 8px; margin: 0.3em 0 0.7em; white-space: pre-wrap; break-inside: avoid; }
   code { font-family: Consolas, monospace; font-size: 10pt; }
   .aviso { border: 1px solid #000; padding: 6px 10px; margin: 0.5em 0 0.8em; font-size: 11pt; break-inside: avoid; }
+  .pasos li { break-inside: avoid; }
+  pre, code { overflow-wrap: anywhere; }
+  @page {
+    @bottom-center {
+      content: counter(page);
+      font: 10pt "Times New Roman", Times, serif;
+    }
+  }
+  @page :first {
+    @bottom-center { content: none; }
+  }
+  .launcher-capturas .cels { gap: 15px; }
+  .launcher-capturas .cels div { flex-basis: 43%; max-width: 43%; }
+  .launcher-capturas .cels img { display: block; margin: 0 auto; width: auto; max-width: 100%; height: 9.6cm; max-height: 9.6cm; }
+  .portada .revision { margin-top: .45cm; font-size: 11pt; }
+  .launcher-capturas .cels img { height: 14cm; max-height: 14cm; }
 </style>
 </head>
 <body>
@@ -46,6 +62,7 @@
   <div>Elvis Arboleda, Steven Cadillo y Juan Medina</div>
   <div>Desarrollo Adaptativo e Integración con Software</div>
   <div>8 de diciembre de 2026</div>
+  <div class="revision">Capturas del launcher añadidas el 11 de diciembre de 2026</div>
 </section>
 
 <section class="salto">
@@ -82,6 +99,7 @@
     <p class="nota"><i>Nota.</i> Cada aviso dice qué pasa y trae el botón que lo arregla, a la derecha. «Último envío» indica cuándo llegaron los datos al servidor por última vez.</p>
   </figure>
 
+  <div class="bloque">
   <h2>A.2 Controlar los datos: pausar, quitar un tipo de dato o retirarse</h2>
   <p>Desde el ícono del escudo, arriba a la derecha de Estado, se entra a <b>Privacidad</b> (Figura 2). Ahí el participante decide sobre sus datos, sin pedir permiso a nadie:</p>
   <ol>
@@ -90,6 +108,7 @@
     <li><b>Ver una copia de los datos:</b> en «Tus datos», tocar «Ver una copia de mis datos en la nube».</li>
     <li><b>Retirarse del estudio:</b> al final de Privacidad, tocar «Retirarme del estudio» y confirmar. El retiro borra los datos del participante en todas las bases, incluidos sus modelos.</li>
   </ol>
+  </div>
   <figure class="bloque">
     <p class="num">Figura 2</p>
     <p class="tit">En Privacidad, cada tipo de dato se activa o desactiva por separado</p>
@@ -100,7 +119,7 @@
   </figure>
 
   <h2>A.3 Fin de la participación</h2>
-  <p>Cada participante recolecta 30 días desde su primer envío. La app muestra el último día y, al llegar, deja de recoger datos sola: no hace falta desinstalarla ese día. Después se puede desinstalar como cualquier app.</p>
+  <p>La app muestra el último día de participación y detiene la captura al terminar la ventana del estudio. La recolección oficial cerró el <b>2 de diciembre de 2026</b> y el equipo congeló el corte el <b>6 de diciembre</b>. Para una demostración, el equipo usa ContextApp Dev con una cuenta de pruebas.</p>
 </section>
 
 <section class="salto">
@@ -108,12 +127,14 @@
   <p>El <i>launcher</i> reemplaza la pantalla de inicio del celular. Se ve y se usa como cualquier inicio: reloj, fondo, favoritos y un cajón con todas las apps. La diferencia está en qué pasa al tocar una app crítica.</p>
   <h2>B.1 Primer uso</h2>
   <ol>
-    <li>En Ajustes de Android → <b>Apps predeterminadas</b> → <b>App de inicio</b>, elegir <b>«ContextApp Dev · Inicio»</b>.</li>
+    <li>En Ajustes de Android → <b>Apps predeterminadas</b> → <b>App de inicio</b>, elegir <b>ContextApp Dev</b> o <b>ContextApp Dev · Inicio</b>, según el celular.</li>
     <li>Crear un <b>PIN de 4 a 6 dígitos</b>. Se guarda protegido solo en el celular y nunca se envía a un servidor.</li>
-    <li>En la app de recolección, entrar a Privacidad (escudo de arriba a la derecha) y tocar «Marcar mis apps críticas» y elegir las que se quieren proteger (por ejemplo, banca, billetera y correo).</li>
+    <li>En <b>ContextApp Dev</b>, entrar a Privacidad (escudo de arriba a la derecha), tocar <b>Marcar mis apps críticas</b> y elegir qué aplicaciones proteger, por ejemplo, correo o billetera.</li>
   </ol>
 
-  <!--LAUNCHER_FIGURAS-->
+  <h2>B.2 Comprobar qué protección está funcionando</h2>
+  <p>Mantener presionado el fondo del inicio e ingresar el PIN para consultar <b>Estado de la protección</b>. Si aparece «Todavía sin tu modelo», avisar al equipo para que compruebe su publicación en Dev. Con un modelo, el estado mostrará «En observación» o «Protección activa» (Figura 3b).</p>
+  <p>Para probar el uso habitual, dejar <b>Pruebas: forzar nivel</b> en <b>Lo que diga el modelo</b> y abrir una app crítica desde el inicio o el cajón. Para una demo guiada se puede forzar un nivel y restablecer «Lo que diga el modelo» al terminar. Los niveles forzados sirven para mostrar la interfaz.</p>
 
   <h2>B.3 Qué decide el <i>launcher</i> al tocar una app crítica</h2>
   <div class="bloque">
@@ -123,18 +144,18 @@
     <thead><tr><th style="width:16%">Nivel</th><th style="width:34%">Cuándo ocurre</th><th style="width:25%">Qué pasa</th><th>Qué hace el dueño</th></tr></thead>
     <tbody>
       <tr><td>Bajo</td><td>El uso se parece al del dueño</td><td>La app abre como siempre</td><td>Nada</td></tr>
-      <tr><td>Medio</td><td>El puntaje supera el percentil 92 del dueño</td><td>Pide el PIN con el motivo («el lugar o la hora no se parecen a tu uso habitual»)</td><td>Escribir el PIN y responder <b>«Sí, fui yo»</b></td></tr>
-      <tr><td>Alto</td><td>El puntaje supera el percentil 95 del dueño</td><td>Oculta <b>todas</b> las apps críticas, también del buscador</td><td>Tocar <b>Mostrar las apps ocultas</b> y escribir el PIN</td></tr>
+      <tr><td>Medio</td><td>El puntaje supera el umbral medio, sin superar el alto</td><td>Pide el PIN con el motivo («el lugar o la hora no se parecen a tu uso habitual»)</td><td>Escribir el PIN (Figura 3a) y responder <b>«¿Fuiste tú?»</b> si aparece</td></tr>
+      <tr><td>Alto</td><td>El puntaje supera el umbral alto</td><td>Oculta <b>todas</b> las apps críticas, también del buscador</td><td>En Ajustes, tocar <b>Mostrar las apps ocultas</b> y escribir el PIN (Figura 3b)</td></tr>
     </tbody>
   </table>
-  <p class="nota"><i>Nota.</i> Los percentiles son los de las aperturas críticas del propio dueño en su validación, así que fijan de antemano cuántas veces se le pide algo. Si el modelo no se puede usar (por ejemplo, un archivo dañado), la app crítica pide el PIN: es la falla segura. Después de 5 PIN incorrectos hay que esperar 30 segundos.</p>
+  <p class="nota"><i>Nota.</i> Si el dueño tiene al menos 50 aperturas críticas en validación, se usan P92 y P95 de esas aperturas. Con menos de 50, se usan P95 y P99 de todas sus aperturas de validación. La frecuencia que verá en el celular depende de su uso. Si el modelo no se puede usar (por ejemplo, un archivo dañado), la app crítica pide el PIN: es la falla segura. Después de 5 PIN incorrectos hay que esperar 30 segundos.</p>
   </div>
 
   <h2>B.4 Responder «¿Fuiste tú?»</h2>
-  <p>Después de un PIN correcto, el <i>launcher</i> pregunta <b>«¿Fuiste tú?»</b>. Responder <b>«Sí, fui yo»</b> le dice al sistema que se equivocó con el dueño: esas respuestas sirven para proponer umbrales nuevos, que el equipo revisa antes de publicarlos. <b>«No fui yo»</b> registra un uso ajeno y no se usa para recalibrar.</p>
+  <p>Después de un PIN correcto, el <i>launcher</i> pregunta <b>«¿Fuiste tú?»</b> si la apertura generó un registro de evaluación del modelo. Al forzar un nivel de prueba se puede ver la solicitud de PIN sin que aparezca la pregunta. Responder <b>«Sí, fui yo»</b> le dice al sistema que se equivocó con el dueño: esas respuestas sirven para proponer umbrales nuevos, que el equipo revisa antes de publicarlos. <b>«No fui yo»</b> registra un uso ajeno y no se usa para recalibrar.</p>
 
   <h2>B.5 Los primeros días: «En observación»</h2>
-  <p>Con un modelo nuevo, el <i>launcher</i> empieza <b>en observación</b> (sombra): evalúa cada apertura pero no pide nada. Pasa a <b>«Protección activa»</b> el día siguiente al primero que cumpla 5 evaluaciones o más y 10 % de PIN o menos. Así no molesta al dueño con un modelo que todavía no se ajusta a él. Un modelo nuevo publicado después no lo devuelve a la observación.</p>
+  <p>Con un modelo nuevo, el <i>launcher</i> empieza <b>en observación</b> (sombra): evalúa cada apertura pero no pide nada. Pasa a <b>«Protección activa»</b> el día siguiente al primero que cumpla, en hora de Lima, al menos 5 evaluaciones válidas y un máximo de 10 % de aperturas que habrían requerido el PIN. Así no molesta al dueño con un modelo que todavía no se ajusta a él. Un modelo nuevo publicado después no lo devuelve a la observación.</p>
 
   <h2>B.6 Ajustes: pausar, prestar el celular y otras opciones</h2>
   <p>ContextApp no aparece en el cajón, a propósito: quien tenga el celular no debe saber que hay protección. Para entrar a <b>Ajustes</b>, se <b>mantiene presionado el fondo</b> del inicio y se escribe el PIN.</p>
@@ -148,12 +169,23 @@
       <tr><td>Pausar protección</td><td>Hasta la medianoche no pide el PIN; las aperturas se siguen evaluando y anotando</td></tr>
       <tr><td>Voy a prestar el celular</td><td>Hasta la medianoche no calcula ni anota nada: lo que haga otra persona no se registra</td></tr>
       <tr><td>Cambiar el PIN</td><td>Pide el PIN actual y uno nuevo dos veces</td></tr>
-      <tr><td>Abrir ContextApp</td><td>Lleva a la app de recolección: participación, captura y apps críticas</td></tr>
+      <tr><td>Abrir ContextApp</td><td>Abre ContextApp Dev para revisar Estado, Privacidad y las apps críticas de la cuenta de prueba</td></tr>
       <tr><td>Pruebas: forzar nivel</td><td>Solo para demostraciones: Normal, Medio o Alto. Debe quedar en <b>«Lo que diga el modelo»</b></td></tr>
       <tr><td>Cambiar la pantalla de inicio</td><td>Lleva a Ajustes de Android para volver al inicio de fábrica</td></tr>
     </tbody>
   </table>
   <p class="nota"><i>Nota.</i> Pausar y prestar duran hasta la medianoche, para que nadie deje la protección apagada por olvido. «Pausar» sirve cuando el PIN molesta; «prestar», cuando otra persona usará el celular con permiso.</p>
+  </div>
+  <div class="salto">
+  <figure class="bloque launcher-capturas">
+    <p class="num">Figura 3</p>
+    <p class="tit">Solicitud de PIN y acceso a «Mostrar las apps ocultas»</p>
+    <div class="cels">
+      <div><img src="manuales/launcher_pin_apertura.png" alt="Aviso Abrir Yape con campo de PIN vacío">a. Solicitud de PIN al abrir una app crítica</div>
+      <div><img src="manuales/launcher_ajustes_dev.png" alt="Ajustes del launcher con Protección activa y la opción Mostrar las apps ocultas">b. Opción para volver a mostrar las apps críticas</div>
+    </div>
+    <p class="nota"><i>Nota.</i> Capturas de ContextApp Dev. La solicitud de PIN usa Yape como ejemplo. Para volver a mostrar las apps críticas, abrir el menú Ajustes del launcher y elegir la opción indicada.</p>
+  </figure>
   </div>
 </section>
 
@@ -178,12 +210,12 @@
   </div>
 
   <h2>C.2 Leer el tablero de cobertura</h2>
-  <figure class="bloque">
-    <p class="num">Figura 3</p>
-    <p class="tit">El tablero ordena a los participantes del peor al mejor, para saber a quién llamar primero</p>
-    <img src="manuales/pc_grafana_1.png" alt="Tablero de cobertura en Grafana">
-    <p class="nota"><i>Nota.</i> Grafana, tablero <i>Cobertura de captura</i>, últimos 30 días, el 08/12/2026. Arriba, cuatro cifras «de un vistazo». En el centro, la cobertura de cada participante (porcentaje de ventanas de 15 min con datos) y sus días con datos frente a la meta de 28, con los de menor cobertura primero. Rojo es bajo el umbral de 70 % y verde, sobre él. Abajo, la cobertura diaria y el outbox pendiente del relay: un pico que no baja indica que la PC no está recibiendo. Los participantes aparecen con un identificador seudónimo.</p>
-  </figure>
+  <p>En Grafana, abrir <b>ContextApp → Cobertura de captura</b> y elegir un periodo con datos. Revisar los indicadores generales y después el detalle:</p>
+  <ol class="pasos">
+    <li><b>Cobertura.</b> Es el porcentaje de ventanas de 15 minutos con datos. El tablero muestra las coberturas más bajas primero y marca el umbral de 70 %.</li>
+    <li><b>Días con datos.</b> El tablero compara contra la meta original de 28 días. Para interpretar el corte oficial, consultar los criterios del informe técnico.</li>
+    <li><b>Outbox pendiente.</b> Si la acumulación se mantiene, comprobar con <code>proyecto.ps1 estado</code> si el relay y la ingesta están procesando envíos.</li>
+  </ol>
 
   <h2>C.3 Si algo falla</h2>
   <p>Un contenedor <i>healthy</i> no garantiza que los datos lleguen. La señal que cuenta es una cola que no baja: en la consola de RabbitMQ (<code>http://127.0.0.1:15672</code>), <code>ingesta.q</code> debe estar cerca de 0 y todas las <code>.dlq</code> en 0 (Figura 2 del <i>Manual de instalación</i>). Las fallas conocidas, con su síntoma, cómo detectarlas y qué hacer, están en <code>infra/README.md</code>, sección «Fallas conocidas y qué hacer». Una falla nueva se agrega ahí, al registro de incidentes.</p>
@@ -195,11 +227,11 @@ bash infra/reporte/generar.sh</pre>
 
   <h2>C.5 Actualizar el modelo de un dueño</h2>
   <ol>
-    <li>Congelar un corte de los datos y entrenar con <code>contextapp_ml.congelar</code> y <code>contextapp_ml.pipeline</code> (comandos completos en la Parte C del <i>Manual de instalación</i>). Se entrenan 21 candidatos por dueño (7 algoritmos × 3 grupos) y se elige el de mayor AUC en validación, con sus umbrales P92 y P95.</li>
+    <li>Congelar un corte de los datos y entrenar con <code>contextapp_ml.congelar</code> y <code>contextapp_ml.pipeline</code> (comandos completos en la Parte C del <i>Manual de instalación</i>). Se entrenan 21 candidatos por dueño (7 algoritmos × 3 grupos) y se elige el de mayor AUC en validación. Los umbrales se calculan con la regla descrita en B.3.</li>
     <li>Publicar: <code>python -m registro_svc.publicar &lt;carpeta&gt;</code> valida; con <code>--aplicar</code> publica y comprueba la huella <code>sha256</code>.</li>
     <li>El celular baja el modelo y lo usa desde la siguiente apertura, sin reiniciar.</li>
   </ol>
-  <p>El juicio diario de cambio de hábitos corre solo, cada hora, dentro del servicio de adaptación. Si un dueño supera el 10 % de PIN en 3 días con datos y tiene 100 puntajes o más en los últimos 30 días, deja umbrales propuestos en <code>adaptacion.juicios</code>. Una persona los revisa y los publica con el mismo comando que el modelo.</p>
+  <p>El juicio diario de cambio de hábitos corre solo, cada hora, dentro del servicio de adaptación. Si la tasa supera el 10 % en los últimos tres días con al menos cinco evaluaciones cada uno y hay 100 puntajes aptos para recalibrar en los últimos 30 días, el servicio deja umbrales propuestos en <code>adaptacion.juicios</code>. Una persona los revisa y los publica con el mismo comando que el modelo.</p>
 
   <h2>C.6 Atender un pedido de un participante</h2>
   <div class="bloque">
