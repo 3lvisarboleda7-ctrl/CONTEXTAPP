@@ -38,6 +38,7 @@
 19. [Trazabilidad: decisión → fuente](#19-trazabilidad-decisión--fuente)
 20. [Bibliografía verificada](#20-bibliografía-verificada)
 21. [Pendientes por confirmar con el profesor](#21-pendientes-por-confirmar-con-el-profesor)
+22. [Próximos pasos: seguir en dev después de la entrega](#22-próximos-pasos-seguir-en-dev-después-de-la-entrega)
 
 ---
 
@@ -1092,3 +1093,62 @@ Solanki et al. (2026), Alotaibi y Alotaibi (2025), Qiao et al. (2025), Konsta et
 7. **Duración de la recolección:** 30 días desde el primer envío de cada participante, con tope el 15/12, y que los resultados definitivos se presenten el 22/12 en vez del 08/12 (§6.2).
 8. **Carta de presentación:** pedirle que firme la carta para los participantes (§6.6).
 9. **Batería y tipo de red (resuelto):** el consentimiento decía que se capturan y la app no lo hacía (§7.1). Se implementó sin permisos nuevos (`celular.muestreado.v1`, PR #56), así el texto aceptado sigue siendo exacto y no hace falta una versión nueva del consentimiento. Solo informarlo.
+
+---
+
+## 22. Próximos pasos: seguir en dev después de la entrega
+
+*Anotado el 13/12/2026, después de la presentación. No hay nada hecho todavía: se retoma cuando Elvis lo pida.*
+
+Elvis sigue usando ContextApp Dev. A dev le faltan dos cosas que la APK de recolección sí tenía:
+
+1. **No llega a la PC.** El relay lee solo el outbox del proyecto real. Los eventos de dev se quedan en `eventos_entrada` de Supabase dev, sin publicar, y el barrido no los borra nunca, porque solo borra lo publicado que ya tiene copia en la PC. Medido el 13/12: 53 302 eventos sin publicar (12/10 → 13/12), 51 MB de outbox y 65 MB de base, de los 500 MB del plan gratuito. **El espacio no apura; lo que importa es que esos datos no tienen respaldo** (`respaldar.sh` copia solo la PC) y que no sirven para reentrenar.
+2. **No fija el día 1.** La APK dev envía `origen: prueba`, y sin día 1 el servidor rechaza los simulacros (`fuera_de_ventana_simulacros`). La contracara es que tampoco la alcanza el corte de 30 días.
+
+Por cuenta, en el outbox de dev al 13/12: P05 (Elvis) 36 771 eventos del 27/10 al 13/12, P01 (Steven) 10 837 del 11/10 al 08/12, P04 (Juan) 5 658 del 13/10 al 12/12, y P02 y P03 de dev, 36 de pruebas. La cuenta real de Elvis (P02) tuvo su día 1 el 03/11 y capturó hasta el 02/12.
+
+### 22.1 Carril dev en la PC (PR de infra)
+
+Se separan los entornos con configuración, **sin cambiar el código de los servicios**:
+
+| Pieza | Real (hoy) | Dev (nuevo) |
+|---|---|---|
+| RabbitMQ | vhost `contextapp` | vhost `contextapp_dev`, con el mismo `definitions.json` |
+| Postgres de la PC | base `contextapp_servicios` | base `contextapp_dev` en el mismo contenedor, con los mismos esquemas |
+| Relay | `relay` | `relay-dev`, con el `SUPABASE_DB_URL` de dev |
+| Consumidores | `backend` (lanzador) | `backend-dev`: ingesta, calidad, paradas, registro y adaptación contra dev |
+| Prometheus / Grafana | — | otro destino de raspado, con la etiqueta `entorno=dev` |
+
+- En `infra/.env` (lo llena Elvis): `SUPABASE_DB_URL_DEV`, `SUPABASE_URL_DEV` y `SUPABASE_SERVICE_ROLE_KEY_DEV`.
+- En el mismo PR, `respaldar.sh` respalda `contextapp_dev`, y `proyecto.ps1 prender|apagar|estado` muestra los conteos del carril dev.
+- Al prenderlo, los 53 302 pendientes viajan en tandas de 200. El barrido empieza a limpiar el outbox de dev, `ubicaciones` de dev se llena por primera vez y la adaptación del servidor corre en dev por primera vez.
+- **Comprobación:** seguir un evento real (`publicado_en` en el outbox de dev → `ingesta.q` del vhost dev en 0 → `contextapp_dev.ingesta.eventos`) y comparar los conteos por cuenta entre Supabase dev y la PC. Que el contenedor esté *healthy* no lo demuestra.
+- Por verificar al implementarlo: cómo importa RabbitMQ un `definitions.json` en otro vhost (`/api/definitions/<vhost>`) y cómo crear la base nueva, porque `postgres/init` solo corre la primera vez que se crea el volumen.
+
+### 22.2 Dataset personal de Elvis (PR de ml)
+
+Es un dataset aparte: **el del corte del 06/12 queda congelado y solo se lee**. Va en un módulo nuevo (`contextapp_ml.extraccion_personal`), sin tocar el extractor oficial, y se guarda en `ml/datos/elvis/` (ignorado por git) con un solo código de dueño y una columna `fuente` (`real` o `dev`).
+
+| Período | Fuente | Motivo |
+|---|---|---|
+| 27/10 – 02/11 | Dev P05 | Antes del día 1 real |
+| 03/11 – 02/12 | **Real P02** | Es la fuente validada; lo de dev en ese período es la misma apertura capturada por las dos apps |
+| 03/12 en adelante | Dev P05 | El uso que sigue |
+
+- **Antes de aplicar la regla, comprobarla:** comparar por día las aperturas de P02 y P05 entre el 03/11 y el 02/12. Si no coinciden, no era el mismo celular, y la regla cambia.
+- `conjuntos.py` filtra `origen == "real"` y divide por fechas fijas: el dataset personal necesita su propio criterio para los eventos `prueba` de dev.
+
+### 22.3 Impostores para el modelo de Elvis
+
+`conjuntos.py` toma como impostores a otros participantes **en los mismos días que el dueño**, y los participantes reales tienen datos solo hasta el 02/12. Para los días posteriores:
+
+- **Usar como impostores los datos de dev de Steven (P01) y Juan (P04).** Cubren hasta el 08/12 y el 12/12; si siguen usando dev, también más adelante. Igual que en el estudio, son impostores cruzados: ninguna variable usa la identidad de la app.
+  - **Pedirles permiso explícito antes.** Sus datos de dev se capturaron para probar la app, no para el estudio ni para un modelo de otra persona.
+  - Con 1 o 2 impostores por día, las métricas de esos días son mucho menos estables que las del corte oficial. Informarlas aparte.
+- Mientras no haya impostores suficientes, los días posteriores al 02/12 sirven para medir cómo se comporta el modelo actual con el tiempo: tasa de PIN pedido al dueño y deriva.
+- Otra opción es tomar impostores de días distintos (por ejemplo, el mismo día de la semana). Cambia la metodología del artículo y habría que justificarla.
+
+### 22.4 Choques con lo ya decidido
+
+- **31/12 ([PENDIENTES → 31/12](PENDIENTES.md#3112)):** `ingesta_svc.reduccion` deja las coordenadas de la PC y de Supabase real en 3 decimales, y la decisión D borra los parquet. Eso alcanza a los datos de P02 de Elvis. Hay que decidir antes si el dataset personal se extrae con 4 decimales antes del 31/12 (son sus propios datos) o se acepta 3. También hay que decidir si la reducción se extiende a `contextapp_dev`.
+- **Un PR abierto a la vez:** primero el de infra; el de ml, recién cuando el primero esté fusionado y la cadena verificada.
