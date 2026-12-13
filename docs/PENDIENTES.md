@@ -2,7 +2,7 @@
 
 La lista viva del proyecto, por integrante. Se marca `[x]` al terminar, y lo terminado se queda para ver el avance. El detalle de cada hallazgo (`S1`, `M2`…) está en [HALLAZGOS.md](HALLAZGOS.md).
 
-Marcar una casilla cambia este archivo, así que entra con el siguiente PR o directo en la rama de trabajo. Última revisión: 08/12/2026.
+Marcar una casilla cambia este archivo, así que entra con el siguiente PR o directo en la rama de trabajo. Última revisión: 13/12/2026.
 
 ## Fechas que no se mueven
 
@@ -516,6 +516,15 @@ Para la presentación del 08/12 el profesor pidió mostrar qué decide ContextAp
 - [ ] Hacer un respaldo nuevo y borrar los anteriores en `C:\respaldos\contextapp`: tienen 4 decimales.
 - [x] Colas v1 de RabbitMQ (S4): borradas el 08/11.
 - [ ] Limpiar los parquet de cada máquina, según la decisión D.
+
+## Después de la entrega: seguir en dev (desde el 13/12)
+
+Detalle y datos medidos en [PLAN §22](PLAN.md#22-próximos-pasos-seguir-en-dev-después-de-la-entrega). Nada empezado: se retoma cuando Elvis lo pida.
+
+- [ ] **Elvis.** Carril dev en la PC (§22.1): vhost `contextapp_dev`, base `contextapp_dev`, `relay-dev` y `backend-dev`, con respaldo y `proyecto.ps1`. Verificarlo siguiendo un evento real.
+- [ ] **Elvis.** Dataset personal (§22.2): P05 de dev del 27/10 al 02/11 y desde el 03/12, P02 real del 03/11 al 02/12. Antes, comprobar que en el período compartido son las mismas aperturas.
+- [ ] **Elvis.** Pedir a Steven y a Juan permiso para usar sus datos de dev (P01 y P04) como impostores del modelo de Elvis (§22.3).
+- [ ] **Elvis.** Decidir antes del 31/12 si el dataset personal se extrae con 4 decimales o con 3, y si la reducción alcanza a `contextapp_dev` (§22.4).
 
 ## Opcional
 
